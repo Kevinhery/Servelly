@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { sql } from 'drizzle-orm';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import * as schema from './schema';
@@ -46,4 +47,14 @@ export function openDatabase(path: string, options: OpenDatabaseOptions = {}): D
     migrate(db, { migrationsFolder: options.migrationsFolder ?? defaultMigrationsFolder() });
   }
   return { db, sqlite, close: () => sqlite.close() };
+}
+
+/** Vérifie que la base répond (route /api/health). */
+export function isDatabaseHealthy(db: Db): boolean {
+  try {
+    db.get(sql`select 1`);
+    return true;
+  } catch {
+    return false;
+  }
 }

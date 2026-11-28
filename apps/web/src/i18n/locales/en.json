@@ -1,0 +1,38 @@
+{
+  "app": {
+    "name": "Restokasa POS",
+    "tagline": "Point of sale and management for restaurants and bars"
+  },
+  "profiles": {
+    "pos": "Till",
+    "waiter": "Waiter",
+    "kds": "Kitchen display",
+    "kiosk": "Kiosk",
+    "menu": "Menu",
+    "admin": "Back office"
+  },
+  "status": {
+    "checking": "Connecting to the server…",
+    "online": "Local server connected",
+    "offline": "Connection lost. Retrying…",
+    "station": "Station {{station}}"
+  },
+  "settings": {
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "language": "Language"
+  },
+  "placeholder": {
+    "comingSoon": "This screen will be available in a later step.",
+    "kdsStation": "Preparation station: {{station}}",
+    "table": "Table: {{table}}"
+  },
+  "errors": {
+    "internal": "Something went wrong. Please try again.",
+    "notFound": "Page not found.",
+    "badRequest": "Invalid request.",
+    "validation": "Some information is not valid.",
+    "forbidden": "You are not allowed to do this."
+  }
+}

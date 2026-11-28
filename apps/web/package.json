@@ -1,0 +1,34 @@
+{
+  "name": "@restokasa/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Interface React : caisse, admin, serveur mobile, KDS, kiosque, menu QR",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test --trace off",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@restokasa/shared": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
+    "i18next": "^27.2.10",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-i18next": "^18.0.3",
+    "react-router": "^7.18.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0"
+  }
+}

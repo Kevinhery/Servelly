@@ -1,0 +1,16 @@
+@import 'tailwindcss';
+
+/* Mode sombre piloté par la classe .dark sur <html> (choix de l'utilisateur) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  /* Polices système uniquement : aucune police téléchargée (100 % hors ligne) */
+  font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}

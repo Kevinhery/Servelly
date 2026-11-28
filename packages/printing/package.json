@@ -1,0 +1,14 @@
+{
+  "name": "@restokasa/printing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Encodeur ESC/POS et transports d'impression — étape E5",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "app": {
+    "name": "Restokasa POS",
+    "tagline": "Caisse et gestion pour restaurant et bar"
+  },
+  "profiles": {
+    "pos": "Caisse",
+    "waiter": "Serveur",
+    "kds": "Écran cuisine",
+    "kiosk": "Borne",
+    "menu": "Menu",
+    "admin": "Gestion"
+  },
+  "status": {
+    "checking": "Connexion au serveur…",
+    "online": "Serveur local connecté",
+    "offline": "Connexion perdue. Nouvel essai en cours…",
+    "station": "Poste {{station}}"
+  },
+  "settings": {
+    "theme": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "language": "Langue"
+  },
+  "placeholder": {
+    "comingSoon": "Cet écran sera disponible dans une prochaine étape.",
+    "kdsStation": "Poste de préparation : {{station}}",
+    "table": "Table : {{table}}"
+  },
+  "errors": {
+    "internal": "Une erreur est survenue. Réessayez.",
+    "notFound": "Page introuvable.",
+    "badRequest": "Demande incorrecte.",
+    "validation": "Certaines informations ne sont pas valides.",
+    "forbidden": "Vous n'avez pas le droit de faire cette action."
+  }
+}

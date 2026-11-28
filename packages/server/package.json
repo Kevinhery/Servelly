@@ -1,0 +1,27 @@
+{
+  "name": "@restokasa/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serveur local Fastify : routes REST, WebSocket, auth PIN, sync",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.7",
+    "@restokasa/core": "workspace:*",
+    "@restokasa/db": "workspace:*",
+    "@restokasa/shared": "workspace:*",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

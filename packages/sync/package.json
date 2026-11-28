@@ -1,0 +1,14 @@
+{
+  "name": "@restokasa/sync",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Moteur de synchronisation (outbox, HLC, fusion) — étape E7",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

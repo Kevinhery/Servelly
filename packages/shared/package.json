@@ -1,0 +1,17 @@
+{
+  "name": "@restokasa/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Types, schémas Zod, constantes partagés entre client et serveur",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
