@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-electron/
+out/
+coverage/
+.turbo/
+*.log
+*.db
+*.db-wal
+*.db-shm
+data/
+test-results/
+playwright-report/
+.env
+.claude/settings.local.json

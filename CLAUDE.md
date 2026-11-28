@@ -1,0 +1,188 @@
+# CLAUDE.md — Restokasa POS
+
+> Ce fichier est lu automatiquement par Claude Code à chaque session.
+> Il contient le contexte du projet, les décisions techniques déjà prises et
+> les règles à ne jamais enfreindre. Les détails sont dans `docs/`.
+
+## 1. Le projet en bref
+
+**Restokasa POS** est un logiciel de caisse et de gestion pour restaurant, bar,
+lounge et terrasse, destiné en premier lieu à la RDC.
+
+Trois principes structurent tout le projet :
+
+1. **100 % hors ligne.** Aucune fonction ne dépend d'Internet. Le réseau local
+   (Wi-Fi ou câble) suffit pour le multiposte.
+2. **Multiposte résilient.** Un poste principal + des postes secondaires qui
+   gardent une copie locale et continuent de vendre si le réseau tombe.
+   Téléphones/tablettes des serveurs, écran cuisine et kiosque via le Wi-Fi local.
+3. **Contexte RDC.** Double devise CDF/USD, Mobile Money (M-Pesa, Airtel Money,
+   Orange Money), coupures de courant fréquentes, personnel peu formé,
+   installation par clé USB, facture normalisée DGI.
+
+Documents de référence (à lire avant toute tâche importante) :
+
+| Fichier                | Contenu                                                                   |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `docs/SPEC.md`         | Exigences fonctionnelles numérotées (F1.1 → F15.4) avec priorités M/S/C   |
+| `docs/ARCHITECTURE.md` | Architecture, modèle de données, synchronisation, impression              |
+| `docs/ROADMAP.md`      | Étapes de développement (E0 → E14) avec cases à cocher et critères de fin |
+| `docs/ACCEPTANCE.md`   | Tests de recette R1 → R8 et non-fonctionnels                              |
+
+## 2. Stack technique (décidée — ne pas changer sans demander)
+
+| Couche           | Choix                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| Langage          | TypeScript strict partout (`"strict": true`, pas de `any` implicite)                |
+| Monorepo         | pnpm workspaces + Turborepo                                                         |
+| Base de données  | SQLite via `better-sqlite3` (chiffrement prévu : `better-sqlite3-multiple-ciphers`) |
+| ORM / migrations | Drizzle ORM + drizzle-kit (migrations SQL versionnées, jamais de `push` en prod)    |
+| Serveur local    | Fastify (REST) + WebSocket (`@fastify/websocket`)                                   |
+| Validation       | Zod (schémas partagés client/serveur dans `packages/shared`)                        |
+| Interface        | React 18 + Vite + Tailwind CSS + TanStack Query, interface tactile                  |
+| État client      | Zustand (état UI) ; données serveur via TanStack Query                              |
+| i18n             | i18next — `fr` par défaut, `en` ; `sw` et `ln` plus tard                            |
+| Bureau Windows   | Electron (embarque le serveur Fastify + SQLite dans le process principal)           |
+| Mobile Android   | Capacitor (même app React, build `.apk`)                                            |
+| Tests            | Vitest (unitaires/intégration), Playwright (parcours UI)                            |
+| Paquetage        | electron-builder (installateur NSIS `.exe`), Gradle via Capacitor (`.apk` signé)    |
+| PDF / Excel      | `pdfkit` (ou `@react-pdf/renderer`) et `exceljs`                                    |
+
+## 3. Structure du dépôt
+
+```
+restokasa-pos/
+├── apps/
+│   ├── desktop/      # Electron : démarre le serveur local + fenêtre caisse
+│   ├── web/          # React : caisse, admin, serveur mobile, KDS, kiosque, menu QR
+│   └── mobile/       # Capacitor : enveloppe Android de apps/web (profil "serveur")
+├── packages/
+│   ├── core/         # Logique métier PURE (aucune I/O) : argent, devises, TVA,
+│   │                 # additions, partage, stock, clôtures, droits
+│   ├── db/           # Schéma Drizzle, migrations, repositories, seed
+│   ├── server/       # Fastify : routes REST, WebSocket, auth PIN, sync
+│   ├── sync/         # Moteur de synchronisation (outbox, HLC, fusion)
+│   ├── printing/     # Encodeur ESC/POS + transports (TCP 9100, spooler Windows, fichier)
+│   ├── fiscal/       # Mentions légales, numérotation, interface DEF + file d'attente
+│   └── shared/       # Types, schémas Zod, constantes, clés i18n
+├── docs/
+└── CLAUDE.md
+```
+
+Règle de dépendances : `core` ne dépend de rien ; `db` → `core` ;
+`server` → `core, db, sync, printing, fiscal` ; `web` → `shared` uniquement
+(il parle au serveur par HTTP/WebSocket, jamais à la base directement).
+
+## 4. Commandes
+
+```bash
+pnpm install            # installer
+pnpm dev                # serveur local + web en mode dev (http://localhost:5173)
+pnpm dev:desktop        # lancer Electron en dev
+pnpm test               # tous les tests Vitest
+pnpm test:e2e           # Playwright
+pnpm lint && pnpm typecheck
+pnpm db:generate        # générer une migration après modification du schéma
+pnpm db:seed            # données de démo (établissement, produits, tables, utilisateurs)
+pnpm build:win          # installateur Windows
+pnpm build:apk          # APK Android
+```
+
+Tenir cette section à jour si une commande change.
+
+## 5. Règles métier INVIOLABLES
+
+Ces règles priment sur toute autre considération. En cas de doute, demander.
+
+### Argent
+
+- **Jamais de nombres flottants pour l'argent.** Montants en entiers, en unité
+  mineure : `USD` en cents, `CDF` en francs entiers.
+- Type `Money = { amount: number /* entier */, currency: 'CDF' | 'USD' }`, défini
+  dans `packages/core/money`. Toute opération passe par ces fonctions.
+- Taux de change stocké comme entier : **CDF pour 1 USD × 10 000**
+  (`rate_scaled`). Le taux du jour est saisi par le gérant et **historisé** ;
+  chaque paiement enregistre le taux utilisé.
+- Règles d'arrondi explicites et testées (CDF arrondi au franc, rendu de
+  monnaie arrondi selon le réglage de l'établissement, par ex. 50 ou 100 CDF).
+
+### Traçabilité
+
+- **Journal d'audit en ajout seul** (`audit_log`) avec chaînage par hachage
+  (chaque entrée contient le SHA-256 de la précédente). Jamais d'UPDATE ni de
+  DELETE sur cette table. Tracer : vente, annulation, remise, offert,
+  ouverture du tiroir, modification de prix, réouverture de ticket, connexion,
+  clôture.
+- **Un ticket payé ou un rapport Z n'est jamais modifié.** Toute correction
+  passe par un **avoir** (document négatif lié au ticket d'origine).
+- Les remises, offerts et annulations après envoi exigent un **motif** et le
+  **droit** correspondant ; sinon, validation par un responsable (PIN).
+
+### Données et synchronisation
+
+- Chaque enregistrement : `id` UUID v7, `station_id` d'origine, `created_at`,
+  `updated_at` (horloge logique hybride HLC), `deleted_at` (suppression logique).
+- Les données transactionnelles (lignes de ticket, paiements, mouvements de
+  stock, audit) sont **en ajout seul** : on ne fusionne pas, on additionne.
+- **Le stock n'est jamais stocké comme valeur modifiable** : c'est la somme
+  des mouvements (un instantané peut être mis en cache mais se recalcule).
+- Toute écriture métier se fait dans **une transaction SQLite** qui inclut
+  l'entrée d'audit et l'entrée d'outbox de sync. SQLite en mode WAL,
+  `synchronous=FULL` (aucune vente validée perdue en cas de coupure de courant).
+
+### Hors ligne
+
+- Aucun appel réseau vers Internet dans le code applicatif (pas de CDN, pas de
+  polices Google, pas de télémétrie). Toutes les ressources sont embarquées.
+- Un poste secondaire déconnecté peut : faire des ventes au comptoir, ouvrir de
+  nouvelles tables, poursuivre les tickets qu'il a ouverts. Les tickets ouverts
+  par un autre poste sont en **lecture seule** tant que la connexion n'est pas
+  revenue.
+
+### Sécurité
+
+- PIN et mots de passe hachés (argon2id). Jamais en clair, jamais dans les logs.
+- Contrôle des droits **côté serveur** pour chaque route (l'UI ne fait que masquer).
+
+## 6. Conventions de code
+
+- Code, identifiants, noms de tables et de colonnes **en anglais**
+  (`ticket`, `order_line`, `stock_movement`). Textes affichés **uniquement via
+  i18n** (clés en anglais, traduction `fr` obligatoire).
+- Commentaires et documentation en français.
+- Fonctions métier dans `packages/core`, pures et testées. Les routes Fastify
+  sont fines : valider (Zod) → vérifier les droits → appeler `core` + `db` →
+  répondre.
+- Référencer l'exigence dans le code et les tests quand c'est pertinent :
+  `// F3.1` ou `describe('F3.1 paiement mixte CDF/USD', …)`.
+- Messages de commit en français, préfixés : `feat(F2.9): partage de l'addition`.
+- Pas de nouvelle dépendance lourde sans le justifier dans le résumé de fin de tâche.
+
+## 7. Interface (UX)
+
+- Tactile d'abord : boutons ≥ 48 px, gros textes, couleurs par famille de produits.
+- Mode clair et sombre.
+- Objectif : une commande simple saisie en **moins de 15 secondes** ; un serveur
+  débutant opérationnel en 30 minutes.
+- Montants toujours affichés avec la devise ; afficher l'équivalent dans l'autre
+  devise quand c'est utile (encaissement, tableau de bord).
+- Langage simple, sans jargon technique, dans tous les messages.
+
+## 8. Façon de travailler
+
+1. Avant de coder une étape, lire la section correspondante de `docs/ROADMAP.md`
+   et les exigences F citées dans `docs/SPEC.md`.
+2. Proposer un court plan, puis implémenter par petits incréments.
+3. Écrire les tests en même temps que le code (obligatoire pour `packages/core`
+   et `packages/sync`).
+4. Lancer `pnpm lint && pnpm typecheck && pnpm test` avant de déclarer une tâche finie.
+5. Cocher les cases dans `docs/ROADMAP.md` et noter toute décision nouvelle dans
+   `docs/ARCHITECTURE.md` (section « Journal des décisions »).
+6. Si une exigence est ambiguë ou contradictoire, **s'arrêter et poser la
+   question** plutôt que deviner — surtout pour l'argent, la fiscalité et la sync.
+
+## 9. Hors périmètre de la version 1
+
+Commande en ligne et livraison, tableau de bord à distance par Internet,
+comptabilité générale, paie, multi-établissements, module hôtel. Ne pas les
+implémenter ; on peut préparer des points d'extension.

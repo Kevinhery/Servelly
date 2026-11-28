@@ -1,0 +1,211 @@
+# Architecture — Restokasa POS
+
+## 1. Vue d'ensemble
+
+```
+                    Routeur Wi-Fi de l'établissement (sans Internet)
+                                      │
+  ┌───────────────────────────────────┼─────────────────────────────────────┐
+  │                                   │                                     │
+┌─┴──────────────────────┐   ┌────────┴──────────────┐   ┌──────────────────┴─┐
+│ POSTE PRINCIPAL (PC)   │   │ POSTE SECONDAIRE (PC) │   │ Téléphones/tablettes│
+│ Electron               │◄──┤ Electron              │   │ Capacitor (.apk)    │
+│ ├ Fastify + WebSocket  │   │ ├ Fastify local       │   │ profil « serveur »  │
+│ ├ SQLite (référence)   │──►│ ├ SQLite (copie)      │   │ → parle au principal│
+│ ├ moteur de sync (hub) │   │ └ moteur de sync      │   └─────────────────────┘
+│ └ sert l'app web :     │   └───────────────────────┘   ┌─────────────────────┐
+│   /pos /kds /kiosk /m  │◄──────────────────────────────┤ Écran cuisine, borne,│
+└────────────────────────┘                               │ téléphone client (QR)│
+                                                         │ = navigateur web     │
+                                                         └─────────────────────┘
+```
+
+- **Poste principal** : base de référence, hub de synchronisation, sert l'app
+  web à tous les appareils légers (KDS, kiosque, menu QR, téléphones).
+- **Poste secondaire** : même logiciel en mode « secondaire ». Il a sa propre
+  base SQLite et son propre serveur local ; son interface caisse parle à son
+  serveur local, qui se synchronise avec le principal. Il continue donc de
+  vendre si le réseau tombe.
+- **Appareils légers** (téléphones serveurs, KDS, kiosque, menu QR) : clients
+  du poste principal uniquement. S'il est injoignable, ils affichent clairement
+  « Connexion perdue » et réessaient (pas de vente hors ligne sur téléphone en v1).
+
+Un seul code pour l'interface (`apps/web`), avec des **profils** selon l'URL :
+
+| Route            | Profil                                       | Appareil                        |
+| ---------------- | -------------------------------------------- | ------------------------------- |
+| `/pos`           | Caisse complète                              | PC poste principal / secondaire |
+| `/waiter`        | Prise de commande, plan de salle, inventaire | Téléphone/tablette serveur      |
+| `/kds/:station`  | Écran cuisine/bar                            | Tablette ou écran               |
+| `/kiosk`         | Borne libre-service                          | Tablette/écran tactile          |
+| `/m/:tableToken` | Menu QR client (page très légère)            | Téléphone du client             |
+| `/admin`         | Gestion, rapports, paramètres                | PC (gérant)                     |
+
+## 2. Modèle de données
+
+Champs communs à **toutes** les tables synchronisées :
+
+```ts
+id          text primary key   // UUID v7
+station_id  text not null      // poste d'origine
+created_at  text not null      // ISO 8601
+updated_at  text not null      // HLC sérialisé (ordre total entre postes)
+deleted_at  text               // suppression logique
+```
+
+### Tables principales
+
+| Table                                                                                                  | Champs clés                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `establishment`                                                                                        | nom, adresse, numéro fiscal (NIF), RCCM, logo, réglages d'arrondi, devise principale                                                                                                          |
+| `station`                                                                                              | nom, type (`main`/`secondary`/`mobile`/`kds`/`kiosk`), série de numérotation, dernière vue                                                                                                    |
+| `exchange_rate`                                                                                        | `rate_scaled` (CDF pour 1 USD × 10 000), valide_depuis, saisi_par                                                                                                                             |
+| `tax_rate`                                                                                             | libellé, taux en points de base (1 600 = 16 %)                                                                                                                                                |
+| `user`                                                                                                 | nom, rôle, `pin_hash`, badge, actif                                                                                                                                                           |
+| `permission`                                                                                           | user_id, clé de droit (`discount.apply`, `line.void_after_send`, `ticket.reopen`, `report.view`, …)                                                                                           |
+| `zone` / `dining_table`                                                                                | zone ; table : numéro, x, y, forme, capacité, `qr_token`                                                                                                                                      |
+| `product_family`                                                                                       | nom, parent_id, couleur, ordre                                                                                                                                                                |
+| `product`                                                                                              | nom, famille, prix de base, devise, tax_rate_id, photo, `prep_station_id`, disponible, code-barres                                                                                            |
+| `product_variant` / `modifier_group` / `modifier`                                                      | variantes (verre/bouteille), groupes de suppléments, supplément (prix, gratuit)                                                                                                               |
+| `price_rule`                                                                                           | product_id, zone_id?, plage horaire?, jours?, prix                                                                                                                                            |
+| `combo` / `combo_slot`                                                                                 | formules et menus composés                                                                                                                                                                    |
+| `prep_station`                                                                                         | cuisine, bar, grill… ; imprimante associée ; seuils orange/rouge                                                                                                                              |
+| `ticket`                                                                                               | numéro (`series-seq`), type (`table`/`counter`/`tab`/`kiosk`), table_id, serveur, couverts, statut (`open`/`bill_requested`/`paid`/`void`), ouvert_le, fermé_le, `owner_station_id`           |
+| `order_line`                                                                                           | ticket_id, produit/variante, quantité, prix unitaire figé, TVA figée, étape de service, commentaire, statut cuisine (`pending`/`sent`/`ready`/`served`/`void`)                                |
+| `order_line_modifier`                                                                                  | ligne, supplément, prix figé                                                                                                                                                                  |
+| `discount`                                                                                             | ticket_id ou ligne, type (%/montant/offert), motif, accordé_par                                                                                                                               |
+| `payment`                                                                                              | ticket_id, mode (`cash`/`mobile_money`/`card`/`cheque`/`voucher`/`credit`), opérateur MM, devise, montant, `rate_scaled`, référence, rendu                                                    |
+| `credit_note`                                                                                          | avoir lié à un ticket, motif, lignes                                                                                                                                                          |
+| `customer`                                                                                             | nom, téléphone, entreprise, NIF, plafond, points                                                                                                                                              |
+| `customer_ledger`                                                                                      | client, type (vente à crédit / règlement), montant (ajout seul)                                                                                                                               |
+| `stock_item`                                                                                           | nom, unité de base (`ml`/`g`/`piece`), conversions, seuil, CMP                                                                                                                                |
+| `unit_conversion`                                                                                      | stock_item_id, unité (`bottle`, `crate`, `glass`), facteur vers l'unité de base                                                                                                               |
+| `recipe` / `recipe_line`                                                                               | produit/variante → stock_item, quantité (unité de base)                                                                                                                                       |
+| `warehouse`                                                                                            | magasin, bar, cuisine                                                                                                                                                                         |
+| `stock_movement`                                                                                       | stock_item, dépôt, type (`sale`/`purchase`/`loss`/`breakage`/`staff`/`transfer_in`/`transfer_out`/`inventory_adjust`), quantité signée, coût unitaire, motif, user, ligne source (ajout seul) |
+| `inventory_count` / `inventory_count_line`                                                             | inventaire physique, quantités comptées, écarts                                                                                                                                               |
+| `supplier`, `supplier_product`, `purchase_order`, `purchase_line`, `goods_receipt`, `supplier_invoice` | achats                                                                                                                                                                                        |
+| `reservation`                                                                                          | date, service, nb personnes, nom, téléphone, table, acompte, statut                                                                                                                           |
+| `cash_session`                                                                                         | poste, caissier, ouverte_le, fond CDF, fond USD, fermée_le, statut                                                                                                                            |
+| `cash_count`                                                                                           | session, devise, coupure, nombre                                                                                                                                                              |
+| `cash_out`                                                                                             | session, montant, devise, motif, justificatif                                                                                                                                                 |
+| `z_report`                                                                                             | numéro séquentiel, période, totaux JSON, `content_hash`, `prev_hash` (ajout seul)                                                                                                             |
+| `fiscal_year`                                                                                          | année, statut, clôturé_le                                                                                                                                                                     |
+| `fiscal_queue`                                                                                         | document, statut d'envoi DEF, tentatives, dernière erreur                                                                                                                                     |
+| `audit_log`                                                                                            | horodatage, user, poste, action, entité, id, avant (JSON), après (JSON), `prev_hash`, `hash` (ajout seul)                                                                                     |
+| `sync_outbox` / `sync_state`                                                                           | journal des changements à pousser ; curseurs par poste                                                                                                                                        |
+
+### Règles de modélisation
+
+- Prix, TVA et taux **figés** sur la ligne/paiement au moment de la vente
+  (une modification ultérieure du catalogue ne change pas l'historique).
+- Quantités de stock en **entiers** dans l'unité de base (ml, g, pièce).
+- Index obligatoires : `order_line(ticket_id)`, `payment(ticket_id)`,
+  `stock_movement(stock_item_id, warehouse_id)`, `ticket(closed_at)`,
+  `audit_log(created_at)`. Vérifier la perf avec un jeu de 1 million de lignes (NF4).
+
+## 3. Synchronisation multiposte
+
+### Principe
+
+- Topologie **en étoile** : les secondaires se synchronisent avec le principal ;
+  le principal rediffuse aux autres.
+- Chaque écriture locale ajoute, dans la même transaction, une entrée dans
+  `sync_outbox` : `{ table, id, op, row, hlc, station_id }`.
+- Le secondaire **pousse** son outbox (par lots) et **tire** les changements
+  du principal depuis son dernier curseur. En ligne : WebSocket, poussée
+  immédiate ; sinon tentatives avec temporisation croissante.
+- Idempotence : appliquer deux fois le même changement ne change rien
+  (clé = `id` + `hlc`).
+
+### Résolution des conflits
+
+| Type de données                                                       | Stratégie                                                                                                  |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Ajout seul (lignes, paiements, mouvements de stock, audit, ledger, Z) | Pas de conflit possible : union des enregistrements                                                        |
+| Données de référence (produits, prix, tables, clients, utilisateurs)  | Dernier écrivain gagne selon le HLC ; l'écrasement est tracé                                               |
+| Ticket (en-tête)                                                      | Seul le `owner_station_id` peut le modifier hors ligne ; en ligne, verrou court obtenu auprès du principal |
+| Rupture (`product.available`)                                         | Dernier écrivain gagne, diffusé en priorité                                                                |
+
+### Numérotation des tickets
+
+La numérotation doit être continue et sans trou (exigence fiscale) alors que
+des postes vendent hors ligne. Décision v1 : **une série par poste**
+(`P1-000001`, `P2-000001`…), continue à l'intérieur de chaque série.
+⚠️ À faire valider par le conseiller fiscal / la DGI (voir F15.1). Ne pas
+changer sans décision écrite.
+
+### Découverte du poste principal
+
+1. Le principal annonce sa présence en **mDNS** (`_restokasa._tcp`) et par
+   **diffusion UDP** sur le réseau local (repli si le mDNS est filtré par le routeur).
+2. Les secondaires et les téléphones écoutent et se connectent seuls.
+3. Repli manuel : le principal affiche un **QR code d'appairage**
+   (IP, port, jeton d'appairage à usage unique). C'est la voie principale pour
+   les téléphones (Capacitor).
+4. Chaque appareil appairé reçoit un jeton propre (révocable depuis l'admin).
+
+## 4. Impression
+
+- `packages/printing` contient un **encodeur ESC/POS** maison (texte,
+  gras, double taille, alignement, coupe, ouverture tiroir `ESC p`, logo
+  bitmap, QR code) et une interface `PrinterTransport` :
+  - `TcpTransport` (port 9100) — imprimantes réseau, prioritaire ;
+  - `WindowsRawTransport` — USB via le spouleur Windows en mode RAW ;
+  - `FileTransport` — écrit le flux dans un fichier (tests, dev sans imprimante) ;
+  - Bluetooth : plus tard (côté Android).
+- Gabarits : ticket client, note avant paiement, facture nominative, bon
+  cuisine (par poste de préparation), rapport X/Z, relevé client, bon de commande.
+- Largeur 58 mm (32 caractères) et 80 mm (48 caractères).
+- File d'impression persistante : un bon cuisine non imprimé (imprimante
+  éteinte) est réessayé et signalé, jamais perdu.
+
+## 5. Sécurité
+
+- PIN : argon2id + sel ; verrouillage après 5 échecs.
+- Sessions courtes par appareil ; jetons d'appareil révocables.
+- Base chiffrée (SQLCipher via `better-sqlite3-multiple-ciphers`) ; clé
+  dérivée d'un secret d'installation stocké avec la protection de Windows (DPAPI,
+  via `safeStorage` d'Electron).
+- Journal d'audit chaîné par hachage ; commande de vérification d'intégrité
+  dans l'admin (« Vérifier le journal »).
+- Contrôle des droits sur chaque route serveur (middleware `requirePermission`).
+
+## 6. Sauvegardes et mises à jour
+
+- Sauvegarde : API `backup` de SQLite → fichier chiffré horodaté →
+  vérification (`PRAGMA integrity_check` sur la copie). Automatique chaque jour
+  - avant chaque mise à jour + manuelle vers clé USB.
+- Mise à jour : paquet signé `restokasa-update-x.y.z.rkpkg` sur clé USB.
+  Étapes : vérifier la signature → sauvegarde → installer → migrations →
+  contrôle de santé → en cas d'échec, **retour arrière automatique** (ancienne
+  version + sauvegarde).
+- Les migrations sont **vers l'avant uniquement** et testées sur une copie de
+  base réelle anonymisée.
+
+## 7. Fiscalité (DEF)
+
+```ts
+interface FiscalDevice {
+  status(): Promise<'online' | 'offline' | 'error'>;
+  submit(doc: FiscalDocument): Promise<FiscalReceipt>; // code DEF, QR, signature
+}
+```
+
+- `MockFiscalDevice` en v1 (tests et démo).
+- Toute facture passe par `fiscal_queue` ; un worker envoie dès que le DEF
+  répond et met à jour le document avec les éléments retournés.
+- Aucune hypothèse sur le protocole réel du DEF tant que la spécification DGI
+  n'est pas fournie.
+
+## 8. Journal des décisions
+
+| Date    | Décision                                                               | Raison                                                                      |
+| ------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 2026-11 | Electron plutôt que Tauri                                              | Serveur Node + SQLite embarqués dans le même process, une seule langue (TS) |
+| 2026-11 | Une app web unique avec profils par route                              | Un seul code pour caisse, mobile, KDS, kiosque, menu QR                     |
+| 2026-11 | Montants en entiers (unité mineure), taux × 10 000                     | Exactitude des calculs multi-devises                                        |
+| 2026-11 | Données transactionnelles en ajout seul + stock = somme des mouvements | Fusion multiposte sans conflit                                              |
+| 2026-11 | Numérotation par série de poste                                        | Continuité hors ligne — à valider fiscalement                               |
+
+_Ajouter une ligne à chaque nouvelle décision structurante._

@@ -1,0 +1,271 @@
+# Spécifications fonctionnelles — Restokasa POS
+
+Source : _Cahier des charges RestoCaisse v1.0 (8 novembre 2026)_, adapté pour
+le développement avec Claude Code.
+
+**Priorités :** **M** = indispensable · **S** = important pour la v1 · **C** = plus tard.
+Chaque exigence a un identifiant stable (`F2.9`) à citer dans le code, les tests
+et les commits. Les lignes « ✔ » donnent le critère de vérification attendu.
+
+---
+
+## 0. Utilisateurs et rôles
+
+| Rôle (code)   | Rôle                  | Accès principal                                      |
+| ------------- | --------------------- | ---------------------------------------------------- |
+| `owner`       | Propriétaire / gérant | Tout : rapports, paramètres, droits, clôtures        |
+| `cashier`     | Caissier              | Ventes, encaissement, clôture de sa caisse           |
+| `waiter`      | Serveur               | Plan de salle, commandes (téléphone/tablette)        |
+| `kitchen`     | Cuisine / bar         | Écran cuisine ou bon imprimé                         |
+| `storekeeper` | Magasinier            | Réceptions, inventaires, fournisseurs                |
+| `kiosk`       | Client (kiosque)      | Borne ou menu QR code (réseau local), sans connexion |
+
+Les rôles sont des modèles de droits ; les droits sont configurables
+individuellement (voir F12.2).
+
+---
+
+## F1 — Accueil et tableau de bord
+
+| Réf. | Exigence                                                                            | Prio |
+| ---- | ----------------------------------------------------------------------------------- | ---- |
+| F1.1 | Écran d'accueil en tuiles, filtrées selon les droits de l'utilisateur connecté      | M    |
+| F1.2 | Chiffre d'affaires du jour en CDF et USD, nombre de tickets, couverts, ticket moyen | M    |
+| F1.3 | Tables ouvertes, réservations du jour, commandes en attente en cuisine              | M    |
+| F1.4 | Alertes : stock bas, caisse non clôturée, sauvegarde en retard                      | S    |
+| F1.5 | Indicateur de l'état du réseau local et des postes connectés                        | S    |
+
+✔ F1.2 : les chiffres se mettent à jour en temps réel (WebSocket) après chaque encaissement.
+
+## F2 — Ventes et gestion des tables
+
+| Réf.  | Exigence                                                                                  | Prio |
+| ----- | ----------------------------------------------------------------------------------------- | ---- |
+| F2.1  | Plan de salle dessiné par glisser-déposer, plusieurs zones (salle, terrasse, VIP, bar)    | M    |
+| F2.2  | Couleur de la table selon l'état : libre, occupée, addition demandée, réservée            | M    |
+| F2.3  | Ouverture de table avec nombre de couverts et serveur                                     | M    |
+| F2.4  | Vente rapide au comptoir sans table                                                       | M    |
+| F2.5  | Ajout d'articles par catégories, photos, recherche ou code-barres                         | M    |
+| F2.6  | Suppléments, cuisson, commentaires libres envoyés à la cuisine                            | M    |
+| F2.7  | Envoi par étapes (entrées, plats, desserts)                                               | S    |
+| F2.8  | Transfert d'articles ou de toute la table vers une autre table                            | M    |
+| F2.9  | Fusion de tables et partage de l'addition (par personne, par article, en parts égales)    | M    |
+| F2.10 | Remises et offerts avec motif obligatoire et droit requis                                 | M    |
+| F2.11 | Annulation d'article après envoi : réservée au responsable, enregistrée au journal        | M    |
+| F2.12 | Prise de commande sur téléphone ou tablette du serveur, en temps réel sur le réseau local | M    |
+| F2.13 | Onglets bar (clients au comptoir) par nom                                                 | S    |
+
+✔ F2.2 : afficher aussi le temps écoulé depuis l'ouverture de la table.
+✔ F2.9 : partage en parts égales → la somme des parts = total exact (le reste d'arrondi va sur la dernière part).
+✔ F2.11 : un serveur qui tente l'annulation obtient une demande de PIN responsable ; refus tracé au journal.
+
+## F3 — Encaissement
+
+| Réf. | Exigence                                                                                           | Prio |
+| ---- | -------------------------------------------------------------------------------------------------- | ---- |
+| F3.1 | Paiement en espèces CDF, USD ou mixte, avec calcul de la monnaie à rendre dans la devise choisie   | M    |
+| F3.2 | Taux de change du jour saisi par le gérant et historisé                                            | M    |
+| F3.3 | Paiement Mobile Money (M-Pesa, Airtel Money, Orange Money) : saisie de la référence de transaction | M    |
+| F3.4 | Paiement par carte bancaire (terminal externe), chèque, bon d'achat                                | S    |
+| F3.5 | Paiement multiple sur une même addition                                                            | M    |
+| F3.6 | Vente à crédit sur compte client avec plafond, et règlements ultérieurs                            | M    |
+| F3.7 | Impression du ticket, de la note avant paiement et de la facture nominative                        | M    |
+| F3.8 | Ouverture automatique du tiroir-caisse                                                             | M    |
+| F3.9 | Pourboires et frais de service                                                                     | C    |
+
+✔ F3.1 : addition de 55 000 CDF, client paie 20 USD au taux 2 850 (= 57 000 CDF) → rendu 2 000 CDF, ou 0,70 USD si le rendu est demandé en USD (arrondi selon le réglage). Paiement mixte : 10 USD + 26 500 CDF sur la même addition → soldé. Tests unitaires obligatoires, avec les cas d'arrondi.
+✔ F3.3 : la référence Mobile Money est obligatoire et unique par opérateur (alerte si doublon).
+✔ F3.6 : vente refusée si le plafond est dépassé, sauf validation du gérant.
+
+## F4 — Écran cuisine et bar (KDS)
+
+| Réf. | Exigence                                                                             | Prio |
+| ---- | ------------------------------------------------------------------------------------ | ---- |
+| F4.1 | Routage automatique des articles vers le bon poste (cuisine, bar, grill, pâtisserie) | M    |
+| F4.2 | Affichage sur écran ou impression du bon sur imprimante dédiée                       | M    |
+| F4.3 | Minuteur par commande, couleur orange puis rouge en cas de retard                    | M    |
+| F4.4 | Bouton « prêt » qui avertit le serveur sur son téléphone                             | S    |
+| F4.5 | Statistiques de temps de préparation                                                 | C    |
+
+✔ F4.3 : seuils orange/rouge configurables par poste de préparation.
+
+## F5 — Kiosque et menu QR code
+
+| Réf. | Exigence                                                                              | Prio |
+| ---- | ------------------------------------------------------------------------------------- | ---- |
+| F5.1 | Borne de commande en libre-service (tablette ou écran tactile)                        | S    |
+| F5.2 | Menu sur QR code par table, accessible par le Wi-Fi de l'établissement, sans Internet | S    |
+| F5.3 | Validation de la commande client par un serveur avant envoi en cuisine                | S    |
+
+✔ F5.2 : le QR code encode `http://<ip-poste-principal>:<port>/m/<table_token>` ; page légère (< 300 Ko) qui marche sur un téléphone d'entrée de gamme.
+
+## F6 — Réservations
+
+| Réf. | Exigence                                                         | Prio |
+| ---- | ---------------------------------------------------------------- | ---- |
+| F6.1 | Calendrier des réservations par service (midi, soir) et par jour | S    |
+| F6.2 | Attribution d'une table, nombre de personnes, téléphone, note    | S    |
+| F6.3 | Acompte enregistré et déduit de l'addition                       | C    |
+
+## F7 — Produits, menus et prix
+
+| Réf. | Exigence                                                                     | Prio |
+| ---- | ---------------------------------------------------------------------------- | ---- |
+| F7.1 | Catalogue avec familles, sous-familles, photo, couleur du bouton             | M    |
+| F7.2 | Variantes (taille, verre / bouteille) et suppléments payants ou gratuits     | M    |
+| F7.3 | Formules et menus composés                                                   | S    |
+| F7.4 | Prix selon la zone (salle, VIP, terrasse) et la tranche horaire (happy hour) | S    |
+| F7.5 | Taux de TVA par produit                                                      | M    |
+| F7.6 | Import / export du catalogue depuis Excel                                    | S    |
+| F7.7 | Article indisponible (« rupture ») masqué sur tous les postes                | M    |
+
+✔ F7.4 : ordre de résolution du prix : (zone + horaire) > zone > horaire > prix de base. Testé.
+✔ F7.7 : la rupture se propage à tous les postes connectés en moins de 2 secondes.
+
+## F8 — Stock et fiches techniques
+
+| Réf. | Exigence                                                                    | Prio |
+| ---- | --------------------------------------------------------------------------- | ---- |
+| F8.1 | Articles de stock avec unités (bouteille, casier, kg, litre) et conversions | M    |
+| F8.2 | Fiche technique par plat ou cocktail : ingrédients et quantités             | M    |
+| F8.3 | Déduction automatique du stock à chaque vente                               | M    |
+| F8.4 | Plusieurs dépôts (magasin, bar, cuisine) et transferts entre dépôts         | S    |
+| F8.5 | Entrées, pertes, casse, consommation du personnel, avec motif               | M    |
+| F8.6 | Inventaire physique sur téléphone et calcul des écarts                      | M    |
+| F8.7 | Alerte de seuil minimum et proposition de commande                          | S    |
+| F8.8 | Valorisation du stock et calcul de la marge par produit                     | S    |
+| F8.9 | Gestion des emballages consignés (casiers, bouteilles)                      | C    |
+
+✔ F8.3 : vendre 10 cocktails → chaque ingrédient diminue exactement de 10 × la quantité de la fiche (test R5). Quantités en unité de base entière (ml, g, pièce) pour éviter les flottants.
+✔ F8.1 : vente au verre d'une bouteille de 750 ml (verre = 50 ml) → 15 verres = 1 bouteille.
+
+## F9 — Fournisseurs et achats
+
+| Réf. | Exigence                                                                      | Prio |
+| ---- | ----------------------------------------------------------------------------- | ---- |
+| F9.1 | Fiche fournisseur et liste des produits fournis avec prix                     | M    |
+| F9.2 | Bon de commande imprimable                                                    | S    |
+| F9.3 | Réception complète ou partielle qui met à jour le stock et le prix de revient | M    |
+| F9.4 | Suivi des factures et des sommes dues aux fournisseurs                        | S    |
+
+✔ F9.3 : prix de revient = coût moyen pondéré (CMP). Testé.
+
+## F10 — Clients et fidélité
+
+| Réf.  | Exigence                                                  | Prio |
+| ----- | --------------------------------------------------------- | ---- |
+| F10.1 | Fiche client : nom, téléphone, entreprise, numéro fiscal  | M    |
+| F10.2 | Compte client (ardoise) avec plafond et relevé imprimable | M    |
+| F10.3 | Points de fidélité et récompenses                         | C    |
+| F10.4 | Historique des consommations                              | S    |
+
+## F11 — Clôture de caisse
+
+| Réf.  | Exigence                                                                          | Prio |
+| ----- | --------------------------------------------------------------------------------- | ---- |
+| F11.1 | Ouverture de caisse avec fond de caisse en CDF et USD                             | M    |
+| F11.2 | Comptage guidé par billets et pièces, par devise                                  | M    |
+| F11.3 | Calcul des écarts par mode de paiement (espèces, Mobile Money, carte, crédit)     | M    |
+| F11.4 | Rapport X (en cours de journée) et rapport Z (clôture définitive, non modifiable) | M    |
+| F11.5 | Clôture par caissier et clôture générale de la journée                            | M    |
+| F11.6 | Sorties de caisse (dépenses payées en espèces) avec justificatif                  | S    |
+
+✔ F11.2 : coupures configurables. Par défaut CDF : 50, 100, 200, 500, 1 000, 5 000, 10 000, 20 000 ; USD : 1, 2, 5, 10, 20, 50, 100.
+✔ F11.4 : le Z porte un numéro séquentiel, un hachage de son contenu, et ne peut plus être modifié (test d'intégrité).
+
+## F12 — Personnel et droits
+
+| Réf.  | Exigence                                                                           | Prio |
+| ----- | ---------------------------------------------------------------------------------- | ---- |
+| F12.1 | Connexion rapide par code PIN personnel ou badge                                   | M    |
+| F12.2 | Rôles et droits détaillés (remises, annulations, réouverture de ticket, rapports…) | M    |
+| F12.3 | Validation par un responsable pour les actions sensibles                           | M    |
+| F12.4 | Ventes et commissions par serveur                                                  | S    |
+| F12.5 | Pointage des heures d'arrivée et de départ                                         | C    |
+
+✔ F12.1 : verrouillage automatique après inactivité (durée configurable) ; 5 PIN faux → blocage temporaire.
+
+## F13 — Rapports
+
+| Réf.  | Exigence                                                                      | Prio |
+| ----- | ----------------------------------------------------------------------------- | ---- |
+| F13.1 | Ventes par période, poste, serveur, produit, famille, heure, mode de paiement | M    |
+| F13.2 | Rapport des remises, offerts et annulations                                   | M    |
+| F13.3 | Produits les plus et les moins vendus, marges                                 | S    |
+| F13.4 | État du stock, mouvements, écarts d'inventaire                                | M    |
+| F13.5 | Export PDF et Excel de chaque rapport                                         | M    |
+| F13.6 | Graphiques sur le tableau de bord du gérant                                   | S    |
+
+## F14 — Exercices, paramètres, sauvegardes, mises à jour
+
+| Réf.  | Exigence                                                                                   | Prio |
+| ----- | ------------------------------------------------------------------------------------------ | ---- |
+| F14.1 | Clôture d'exercice annuelle et consultation des années précédentes sans changer de dossier | S    |
+| F14.2 | Assistant de premier démarrage : établissement, devises, TVA, plan de salle, imprimantes   | M    |
+| F14.3 | Personnalisation du ticket (logo, mentions, pied de page)                                  | M    |
+| F14.4 | Sauvegarde automatique quotidienne + sauvegarde manuelle sur clé USB en un clic            | M    |
+| F14.5 | Restauration guidée d'une sauvegarde                                                       | M    |
+| F14.6 | Mise à jour par fichier sur clé USB, avec sauvegarde automatique avant et retour arrière   | M    |
+
+✔ F14.4 : sauvegarde = copie cohérente via l'API backup de SQLite, chiffrée, avec vérification d'intégrité.
+
+## F15 — Conformité fiscale (facture normalisée RDC)
+
+En RDC, la réforme de la facture normalisée impose aux assujettis à la TVA
+d'émettre leurs factures via des **dispositifs électroniques fiscaux (DEF)** et
+un logiciel homologué par la DGI (généralisation commencée en 2025).
+⚠️ Les spécifications techniques exactes du DEF ne sont pas connues à ce stade :
+**ne rien inventer**, coder une interface abstraite et un adaptateur factice.
+
+| Réf.  | Exigence                                                                                              | Prio |
+| ----- | ----------------------------------------------------------------------------------------------------- | ---- |
+| F15.1 | Mentions obligatoires sur factures et tickets (numéro fiscal, TVA, numérotation continue)             | M    |
+| F15.2 | Module d'interface avec un DEF homologué, prévu dès la conception                                     | S    |
+| F15.3 | File d'attente des factures à transmettre si la liaison est indisponible, envoi automatique au retour | S    |
+| F15.4 | Démarche d'homologation auprès de la DGI (hors code, à la charge du prestataire)                      | S    |
+
+---
+
+## Exigences non fonctionnelles
+
+### Hors ligne et continuité (NF1)
+
+- NF1.1 Aucune fonction ne dépend d'Internet.
+- NF1.2 Si le réseau local tombe, chaque poste de caisse continue à vendre ; fusion automatique sans doublons au retour.
+- NF1.3 Une coupure de courant ne fait perdre aucune vente validée.
+- NF1.4 Redémarrage complet en moins de 30 secondes.
+
+### Sécurité (NF2)
+
+- NF2.1 Journal d'audit inaltérable (qui, quand, quel poste, avant/après).
+- NF2.2 Tickets payés et rapports Z non modifiables ; corrections par avoir.
+- NF2.3 Base et sauvegardes chiffrées ; PIN et mots de passe hachés.
+
+### Ergonomie (NF3)
+
+- NF3.1 Interface tactile, gros boutons, couleurs par famille, mode clair/sombre.
+- NF3.2 Commande simple saisie en moins de 15 secondes.
+- NF3.3 Serveur débutant opérationnel après 30 minutes de formation.
+- NF3.4 Langues : français, anglais ; swahili et lingala en option.
+
+### Performance (NF4)
+
+| Critère           | Exigence                                                                |
+| ----------------- | ----------------------------------------------------------------------- |
+| Postes simultanés | ≥ 10 postes fixes et 30 appareils mobiles                               |
+| Temps de réponse  | < 1 s pour ajouter un article ou envoyer une commande                   |
+| Volume            | 5 ans d'historique (> 1 million de lignes de vente) sans ralentissement |
+| Matériel minimum  | PC Windows 10, 4 Go RAM ; Android 8, 2 Go RAM                           |
+
+### Matériel à prendre en charge (NF5)
+
+Imprimante thermique ESC/POS 58/80 mm (USB, réseau, Bluetooth en option),
+tiroir-caisse sur l'imprimante (RJ11), lecteur codes-barres USB (mode clavier),
+afficheur client (second écran ou afficheur USB), onduleur.
+
+### Installation (NF6)
+
+Installation d'un établissement de 3 postes en moins de 30 minutes, sans ligne
+de commande : installateur unique avec choix « Poste principal » / « Poste
+secondaire », découverte automatique du poste principal, appairage des
+téléphones par QR code.
