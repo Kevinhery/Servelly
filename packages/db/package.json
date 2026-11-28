@@ -1,0 +1,25 @@
+{
+  "name": "@restokasa/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Schéma Drizzle, migrations, connexion SQLite, transactions métier, seed",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:generate": "drizzle-kit generate",
+    "db:seed": "tsx src/seed-cli.ts"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@12.11.1",
+    "better-sqlite3-multiple-ciphers": "12.11.1"
+  }
+}
