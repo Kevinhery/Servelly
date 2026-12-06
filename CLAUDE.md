@@ -8,7 +8,8 @@
 
 **Servelly** (« Servez mieux, gérez simplement ») est un logiciel de caisse et
 de gestion en SaaS pour restaurant (Servelly Table), bar et lounge (Servelly Bar)
-et hôtel (Servelly Stay, à spécifier), destiné en premier lieu à la RDC.
+et hôtel (Servelly Stay), destiné en premier lieu à la RDC. Les modules se
+vendent séparément ou en offre combinée (licence par module, coupon d'activation).
 Révision 2 du 6 décembre 2026 : voir l'en-tête de `docs/SPEC.md`.
 
 Trois principes structurent tout le projet :
@@ -17,7 +18,8 @@ Trois principes structurent tout le projet :
    encaissement, cuisine, stock, clôture) ne dépend jamais d'Internet ; le réseau
    local suffit pour le multiposte. Internet sert à la création du compte, à
    l'activation du poste principal et à l'envoi des données à chaque clôture Z ;
-   une nouvelle journée ne s'ouvre pas sans l'accusé de cet envoi (F18).
+   une nouvelle journée ne s'ouvre pas sans l'accusé de cet envoi, sauf
+   ouverture de secours d'une journée avec le PIN du gérant (F18).
 2. **Multiposte résilient.** Un poste principal + des postes secondaires qui
    gardent une copie locale et continuent de vendre si le réseau tombe.
    Téléphones/tablettes des serveurs, écran cuisine et kiosque via le Wi-Fi local.
@@ -52,7 +54,7 @@ Documents de référence (à lire avant toute tâche importante) :
 | Tests            | Vitest (unitaires/intégration), Playwright (parcours UI)                            |
 | Paquetage        | electron-builder (installateur NSIS `.exe`), Gradle via Capacitor (`.apk` signé)    |
 | PDF / Excel      | `pdfkit` (ou `@react-pdf/renderer`) et `exceljs`                                    |
-| En ligne (E15)   | Fastify + PostgreSQL pour `apps/cloud` (proposé, hébergement à décider — SPEC Q2)   |
+| En ligne (E15)   | Fastify + PostgreSQL pour `apps/cloud` (proposé ; hébergé et payé par le propriétaire) |
 
 ## 3. Structure du dépôt
 
@@ -200,4 +202,4 @@ Ces règles priment sur toute autre considération. En cas de doute, demander.
 Commande en ligne et livraison, comptabilité générale, paie. Ne pas les
 implémenter ; on peut préparer des points d'extension. Depuis la révision 2,
 le tableau de bord à distance, le multi-établissements (E15–E17) et le module
-hôtel Servelly Stay (E18, après son cahier des charges) entrent dans le périmètre.
+hôtel Servelly Stay (E18–E20, SPEC F19) entrent dans le périmètre.

@@ -285,4 +285,10 @@ interface FiscalDevice {
 | 2026-12-06 | Envoi en ligne à la clôture Z, en réutilisant l'outbox ; ouverture de journée bloquée sans accusé du Z précédent ; seul `packages/cloud-link` sort sur Internet | F18 ; garder le cœur hors ligne et un seul point de sortie contrôlé |
 | 2026-12-06 | Connexion : compte Servelly (e-mail + mot de passe) pour le titulaire et l'activation ; PIN inchangé pour le personnel sur place | La maquette « Créer votre compte » ne remplace pas la connexion rapide par PIN |
 
+| 2026-12-06 | Ouverture de secours d'une journée (PIN gérant, motif, jamais deux jours de suite) + rappels toutes les 2 h tant qu'un envoi attend | Coupures Internet longues en RDC ; le gérant reste maître de l'ouverture |
+| 2026-12-06 | Licences par module (Table, Bar, Stay) et offres combinées ; coupon d'activation **signé** (Ed25519) vérifiable sans Internet, usage unique contrôlé en ligne ; paiement Mobile Money hors appli au début | Vente séparée des modules ; activation possible même sans connexion |
+| 2026-12-06 | Fin d'abonnement : jamais de blocage en plein service ; lecture seule du module à l'ouverture de journée suivante, après 7 jours de grâce | Un service en cours ne doit jamais s'arrêter |
+| 2026-12-06 | Servelly Stay intégré à la v1 (E18–E20), après E10 ; « porter sur la chambre » = nouveau mode de paiement vers un folio en ajout seul | Réutilise encaissement, clients, stock et rapports |
+| 2026-12-06 | Hébergement de `apps/cloud` géré et payé par le propriétaire de Servelly | Décision du propriétaire |
+
 _Ajouter une ligne à chaque nouvelle décision structurante._

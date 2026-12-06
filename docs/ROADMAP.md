@@ -16,14 +16,17 @@ Le produit devient **Servelly** (SaaS, modules Table, Bar et Stay, en ligne et
 hors ligne). Les étapes E0 à E14 gardent leur numéro ; on ajoute :
 
 - **E4b à E4e** : refonte visuelle (plan détaillé dans `docs/REFONTE.md`), faite **avant E5** ;
-- **E15 à E18** : compte en ligne, envoi des clôtures, portail, puis Servelly Stay.
+- **E15 à E17** : compte en ligne et licences, envoi des clôtures, portail ;
+- **E18 à E20** : Servelly Stay (hôtel), intégré dans la v1 (décision du 6 décembre 2026).
 
 Ordre recommandé :
-E4b → E4c → E4d → E4e → E5 → E6 → E7 → **E15 → E16** → E8 → E9 → E10 → E11 → E12 → E13 → **E17** → E14 → **E18**.
+E4b → E4c → E4d → E4e → E5 → E6 → E7 → **E15 → E16** → E8 → E9 → E10 → **E18 → E19 → E20** → E11 → E12 → E13 → **E17** → E14.
 
 E15 et E16 viennent juste après E7 parce qu'ils réutilisent le moteur de
-synchronisation (outbox) et les clôtures Z de E5. E18 (hôtel) attend son propre
-cahier des charges.
+synchronisation (outbox) et les clôtures Z de E5. Stay (E18–E20) vient après
+E10 : il réutilise l'encaissement, les clients, le stock (minibar) et les
+rapports, et passe ensuite par la fiscalité (E13) et le paquetage (E14) comme
+les autres modules.
 
 ---
 
@@ -265,12 +268,16 @@ Réf. F17.1–F17.4, F17.7, F16.5, NF1.1, NF6
 
 - [ ] `apps/cloud` : serveur en ligne (Fastify + PostgreSQL), comptes isolés, HTTPS
 - [ ] Création de compte (nom, e-mail, mot de passe argon2id, activité) et connexion du titulaire
-- [ ] Établissements et modules activés par compte
+- [ ] Établissements ; licences par module (Table, Bar, Stay) et offres combinées
+- [ ] Coupon d'activation signé (établissement, modules, date de fin), vérifié sans Internet, usage unique contrôlé en ligne ; saisie du coupon dans l'appli
+- [ ] Outil d'émission des coupons pour le fournisseur après paiement Mobile Money
+- [ ] Fin d'abonnement : alerte 15 jours avant, grâce de 7 jours, puis module en lecture seule à l'ouverture de journée suivante
 - [ ] Activation du poste principal avec le compte (jeton de poste signé, Internet une seule fois)
 - [ ] Module `packages/cloud-link` : seul code autorisé à appeler Internet ; Electron n'ouvre Internet que pour lui
-- [ ] Tests : isolation entre comptes, activation, refus d'un jeton invalide
+- [ ] Le sélecteur de module (E4c) n'affiche que les modules sous licence
+- [ ] Tests : isolation entre comptes, activation, coupon falsifié ou déjà utilisé refusé
 
-**Terminé quand :** on crée un compte, on active un poste principal, puis tout le service marche Internet coupé.
+**Terminé quand :** on crée un compte, on active un poste principal avec un coupon Table + Bar, Stay reste masqué, puis tout le service marche Internet coupé.
 
 ## E16 — Envoi des clôtures et ouverture de journée
 
@@ -280,7 +287,8 @@ Réf. F18.1–F18.7
 - [ ] Envoi chiffré, signé, idempotent, repris après coupure ; accusé de réception (empreinte du Z) gardé
 - [ ] Blocage de l'ouverture de journée sans accusé de la clôture précédente
 - [ ] Écran « Envoi en attente d'Internet » + bouton « Réessayer » + envoi automatique au retour
-- [ ] Règle de coupure prolongée selon la réponse à Q1 (SPEC F18.6)
+- [ ] Ouverture de secours d'une journée avec PIN du gérant et motif, tracée, jamais deux jours de suite (F18.6)
+- [ ] Rappels tant qu'un envoi attend : bandeau permanent + notification au gérant toutes les 2 h, sur la caisse et le téléphone (F18.8)
 - [ ] Tests : coupure pendant l'envoi, double envoi, ouverture refusée puis acceptée (R9)
 
 **Terminé quand :** le test R9 passe en automatique.
@@ -291,18 +299,45 @@ Réf. F17.2, F17.5, F17.6
 
 - [ ] Portail du titulaire : établissements, postes, état des envois
 - [ ] Rapports Z et tableau de bord à distance (données envoyées en F18)
-- [ ] Abonnement par module, période de grâce, alerte au gérant (selon Q3)
+- [ ] Suivi des abonnements et des coupons émis, renouvellement
 
 **Terminé quand :** le titulaire voit en ligne le Z de la veille de chacun de ses établissements.
 
-## E18 — Servelly Stay (gestion hôtelière)
+## E18 — Servelly Stay : chambres, tarifs et réservations
 
-Réf. F19 (à spécifier)
+Réf. F19.1–F19.4, F19.13, F17.4
 
-- [ ] Rédiger et faire valider le cahier des charges Stay (chambres, réservations, arrivées et départs, folio, ménage)
-- [ ] Découper Stay en étapes de développement dans cette feuille de route
+- [ ] Rôles `receptionist` et `housekeeping` et leurs droits
+- [ ] Chambres, types, étages, équipements, états
+- [ ] Tarifs par type (une devise), saisons, jours de semaine ; tarifs négociés (S)
+- [ ] Clients hôtel avec pièce d'identité protégée (droit dédié, jamais dans les logs)
+- [ ] Réservations : création, modification, annulation avec motif, acompte (S)
+- [ ] Planning chambres × jours en glisser-déposer, écran de départ du module Stay
+- [ ] Règles d'argent Stay soumises au gérant avant le code (devise des nuitées, acomptes, arrondis)
 
-**Terminé quand :** le cahier des charges Stay est validé et ses étapes sont ajoutées ici.
+**Terminé quand :** on crée, déplace et annule une réservation sur le planning, sans chevauchement possible sur une même chambre (test).
+
+## E19 — Servelly Stay : arrivées, note de chambre et départs
+
+Réf. F19.5–F19.8
+
+- [ ] Arrivée : fiche client, attribution de chambre, fiche de police imprimable
+- [ ] Folio (note de chambre) en ajout seul : nuitées, extras, acomptes
+- [ ] « Porter sur la chambre » depuis Table et Bar (mode de paiement, droit, plafond)
+- [ ] Départ : facture de séjour, encaissement multi-devises (F3), note partagée (S), avoir pour toute correction
+
+**Terminé quand :** un séjour de 3 nuits avec 2 consommations du bar portées sur la chambre se solde au départ en CDF + USD au franc près (test).
+
+## E20 — Servelly Stay : clôture de nuit, ménage et rapports
+
+Réf. F19.9–F19.12, F18
+
+- [ ] Clôture de nuit liée au Z : nuitées postées une seule fois, envoi en ligne (F18)
+- [ ] Ménage sur téléphone : chambres à faire, état propre / sale / hors service (S)
+- [ ] Rapports : occupation, prix moyen par nuit, revenu par chambre disponible, arrivées et départs (S)
+- [ ] Taxes de séjour et mentions hôtelières configurables (S)
+
+**Terminé quand :** relancer la clôture de nuit ne compte jamais une nuitée deux fois (test) et le rapport d'occupation est juste sur un mois de démonstration.
 
 ---
 
@@ -321,4 +356,4 @@ Ne pas les développer avant la fin de E14, sauf demande explicite.
 
 Commande en ligne et livraison, lecture automatique des confirmations Mobile
 Money. (Le tableau de bord à distance, le multi-établissements et le module
-hôtel entrent dans le périmètre avec la révision 2 : E15 à E18.)
+hôtel entrent dans le périmètre avec la révision 2 : E15 à E20.)

@@ -15,8 +15,9 @@ le développement avec Claude Code, puis révisé le 6 décembre 2026.
 | 3 | Interrupteurs clair/sombre et français/anglais toujours à portée de main             | F16.4         |
 | 4 | Nouvel écran de connexion d'après la maquette fournie                                | F16.5         |
 | 5 | Le produit devient un **SaaS** : compte établissement en ligne, abonnement par module | F17           |
-| 6 | Trois modules : **Servelly Table** (restaurant), **Servelly Bar**, **Servelly Stay** (hôtel), avec bascule | F17.4, F19 |
-| 7 | Fonctionnement **en ligne et hors ligne** : la vente reste possible sans Internet, mais chaque clôture est envoyée en ligne et une nouvelle journée ne s'ouvre pas sans cet envoi | F18, NF1 |
+| 6 | Trois modules vendus séparément ou en offre combinée : **Servelly Table** (restaurant), **Servelly Bar**, **Servelly Stay** (hôtel), avec bascule | F17.4, F17.5, F19 |
+| 7 | Fonctionnement **en ligne et hors ligne** : la vente reste possible sans Internet, mais chaque clôture est envoyée en ligne et une nouvelle journée ne s'ouvre pas sans cet envoi (sauf ouverture de secours d'une journée, avec rappels) | F18, NF1 |
+| 8 | Abonnements payés par Mobile Money, activés par coupon                                 | F17.8–F17.10 |
 
 Les exigences F1 à F15 restent valables sauf mention contraire.
 
@@ -36,6 +37,8 @@ et les commits. Les lignes « ✔ » donnent le critère de vérification attend
 | `kitchen`     | Cuisine / bar         | Écran cuisine ou bon imprimé                         |
 | `storekeeper` | Magasinier            | Réceptions, inventaires, fournisseurs                |
 | `kiosk`       | Client (kiosque)      | Borne ou menu QR code (réseau local), sans connexion |
+| `receptionist` | Réceptionniste (Stay) | Réservations, arrivées, départs, encaissement des séjours |
+| `housekeeping` | Ménage (Stay)        | État des chambres, sur téléphone                     |
 | _compte_      | Titulaire du compte Servelly | Compte en ligne (e-mail + mot de passe) : abonnement, modules, établissements, consultation à distance. Ce n'est pas un rôle de caisse : sur place, chacun se connecte par PIN |
 
 Les rôles sont des modèles de droits ; les droits sont configurables
@@ -314,7 +317,11 @@ Servelly (Internet requis à l'activation seulement, F17.3).
 | F17.2 | Un compte possède un ou plusieurs établissements ; chaque établissement a ses modules activés           | S    |
 | F17.3 | Activation d'un poste principal avec le compte (Internet requis une fois) ; les postes secondaires et téléphones s'appairent ensuite sur le réseau local comme avant | M |
 | F17.4 | Bascule entre les modules activés (Table, Bar, Stay) depuis le menu ; chaque module a son écran de départ et ses menus | M |
-| F17.5 | Abonnement par module ; si l'abonnement expire, la vente continue pendant une période de grâce et le gérant est prévenu (jamais de blocage en plein service) | S |
+| F17.5 | **Licence par module** (Table, Bar, Stay vendus séparément) et **offres combinées** (par ex. Table + Bar) ; seuls les modules sous licence apparaissent | M |
+| F17.8 | Paiement de l'abonnement par **Mobile Money** au fournisseur Servelly ; le client reçoit un **coupon d'activation** (code) qu'il saisit dans l'appli | M |
+| F17.9 | Le coupon est signé par Servelly et porte l'établissement, les modules et la date de fin. Il se vérifie **sans Internet** (signature) et ne sert qu'une fois (contrôlé en ligne dès que possible) | M |
+| F17.10 | 15 jours avant la fin, le gérant est prévenu ; après la fin, période de grâce (7 jours par défaut), puis seul le module concerné passe en lecture seule, **jamais en plein service** (à l'ouverture de journée suivante) | M |
+| F17.11 | Plus tard : autres moyens de paiement (carte, Mobile Money automatique)                                   | C    |
 | F17.6 | Portail en ligne du titulaire : établissements, postes activés, état des envois, rapports Z et tableau de bord à distance | S |
 | F17.7 | Données de chaque compte isolées (aucun compte ne voit les données d'un autre) ; échanges chiffrés (HTTPS) | M |
 
@@ -324,10 +331,12 @@ Servelly (Internet requis à l'activation seulement, F17.3).
 | --------------- | ------------ | ------------------------- | --------------------------------------------------------------- |
 | Servelly Table  | Restaurant   | Plan de salle             | Tables, couverts, étapes de service, écran cuisine              |
 | Servelly Bar    | Bar, lounge  | Onglets et vente comptoir | Onglets par nom, vente rapide, stock bouteille ↔ verre         |
-| Servelly Stay   | Hôtel        | Planning des chambres     | Voir F19 (à spécifier)                                          |
+| Servelly Stay   | Hôtel        | Planning des chambres     | Chambres, réservations, arrivées et départs, note de chambre (F19) |
 
 Table et Bar partagent le même cœur (catalogue, encaissement, clôtures) : un
-établissement qui a les deux bascule sans se reconnecter.
+établissement qui a les deux bascule sans se reconnecter. Avec Stay en plus, le
+restaurant et le bar peuvent porter une consommation sur la note d'une chambre
+(F19.7).
 
 ## F18 — Envoi en ligne et ouverture de journée (révision 2)
 
@@ -338,27 +347,45 @@ Table et Bar partagent le même cœur (catalogue, encaissement, clôtures) : un
 | F18.3 | Le serveur en ligne renvoie un accusé de réception (empreinte du Z) ; le poste le garde                   | M    |
 | F18.4 | **Une nouvelle journée ne peut pas être ouverte tant que l'accusé de la clôture précédente n'est pas reçu** | M |
 | F18.5 | Écran clair « Envoi en cours / en attente d'Internet » avec bouton « Réessayer » ; envoi automatique dès que la connexion revient | M |
-| F18.6 | Cas d'une coupure Internet prolongée : voir la question ouverte Q1 ci-dessous                            | M    |
+| F18.6 | **Ouverture de secours** si l'envoi n'a pas pu se faire : PIN du gérant (droit `day.emergency_open`), motif, valable **une journée**, tracée ; impossible deux journées de suite sans envoi réussi | M |
+| F18.8 | **Rappels pendant la journée** tant qu'un envoi est en attente : bandeau permanent et notification au gérant (à l'ouverture puis toutes les 2 heures, réglable), sur la caisse et sur son téléphone | M |
 | F18.7 | Tout envoi, échec et ouverture de journée est tracé au journal d'audit                                  | M    |
 
 ✔ F18.4 : clôture faite, Internet coupé → « Ouvrir la journée » est refusé avec un message simple ; Internet revenu → envoi, accusé, ouverture possible (test R9).
 
-**Questions ouvertes (à trancher avant E15–E16) :**
+**Décisions du 6 décembre 2026 :** ouverture de secours d'une journée avec le PIN
+du gérant et rappels dans la journée (F18.6, F18.8) ; hébergement de la partie en
+ligne géré et payé par le propriétaire de Servelly ; abonnements payés par Mobile
+Money contre un coupon d'activation (F17.8–F17.10) ; Stay intégré dès maintenant (F19).
 
-- **Q1 — Pas d'Internet le matin.** En RDC une coupure peut durer plusieurs jours. Faut-il bloquer
-  l'ouverture sans exception, ou permettre une « ouverture de secours » avec le PIN du gérant,
-  tracée, limitée (par ex. 1 journée), l'envoi restant obligatoire ensuite ?
-- **Q2 — Hébergement.** Où héberger la partie en ligne (serveur loué, fournisseur cloud, en RDC ou à l'étranger) et qui la paie ?
-- **Q3 — Abonnements.** Paiement des abonnements en ligne (Mobile Money, carte) dès la v1, ou activation manuelle par code pour commencer ?
+## F19 — Servelly Stay, gestion hôtelière (révision 2)
 
-## F19 — Servelly Stay, gestion hôtelière (révision 2, à spécifier)
+Module vendu seul ou combiné avec Table et Bar. Mêmes règles que le reste :
+hors ligne, argent en entiers, CDF/USD, audit, avoirs.
 
-Module annoncé, **non encore spécifié**. Contenu pressenti, à valider dans un
-cahier des charges dédié avant tout développement :
+**Rôles ajoutés :** `receptionist` (réception : réservations, arrivées, départs,
+encaissement des séjours) et `housekeeping` (ménage : état des chambres, sur téléphone).
 
-- chambres et types de chambres, tarifs par saison ;
-- planning des réservations, arrivées et départs (check-in / check-out) ;
-- fiche client et pièce d'identité (données personnelles protégées) ;
-- note de chambre (folio) ; consommations du restaurant et du bar portées sur la chambre ;
-- ménage et état des chambres ;
-- facture de séjour en CDF/USD, encaissement avec les modes de F3.
+| Réf.   | Exigence                                                                                                      | Prio |
+| ------ | ------------------------------------------------------------------------------------------------------------- | ---- |
+| F19.1  | Chambres : numéro, type, étage, capacité, équipements ; état (libre, occupée, sale, hors service)            | M    |
+| F19.2  | Tarifs par type de chambre, dans une devise (CDF ou USD), avec saisons et jours de semaine ; tarif négocié par client ou société (S) | M |
+| F19.3  | Planning visuel : chambres × jours, glisser une réservation pour la déplacer ou la prolonger                | M    |
+| F19.4  | Réservation : client, dates, type ou chambre, personnes, source (direct, téléphone, agence), acompte (S), annulation avec motif | M |
+| F19.5  | Arrivée (check-in) : fiche client avec pièce d'identité, attribution de la chambre, fiche de police imprimable | M |
+| F19.6  | Note de chambre (folio) : nuitées ajoutées automatiquement à la clôture de nuit, extras (blanchisserie, minibar…) | M |
+| F19.7  | **Porter sur la chambre** : depuis Servelly Table ou Bar, une addition est portée sur le folio d'une chambre occupée (nouveau mode de paiement, avec droit et plafond) | M |
+| F19.8  | Départ (check-out) : facture de séjour, encaissement avec tous les modes de F3 (CDF, USD, Mobile Money, crédit société), note partagée (S) | M |
+| F19.9  | Clôture de nuit (audit de nuit) liée au rapport Z ; envoyée en ligne comme les autres clôtures (F18)          | M    |
+| F19.10 | Ménage : liste des chambres à faire, état mis à jour sur téléphone, chambre « propre » libérée à la réception | S    |
+| F19.11 | Rapports : occupation, prix moyen par nuit, revenu par chambre disponible, arrivées et départs du jour       | S    |
+| F19.12 | Taxes de séjour et mentions légales hôtelières configurables (à confirmer avec la réglementation)            | S    |
+| F19.13 | Données personnelles des clients protégées : accès par droit, pièce d'identité jamais dans les journaux techniques | M |
+| F19.14 | Réservations en ligne et agences de voyage connectées                                                        | C    |
+
+✔ F19.7 : une consommation portée sur la chambre apparaît sur le folio en moins de 2 s et dans la facture de départ ; un ticket porté ne se corrige que par avoir.
+✔ F19.9 : une nuitée n'est jamais comptée deux fois, même si la clôture de nuit est relancée (test).
+
+Les points d'argent propres à Stay (devise et taux des nuitées, acomptes,
+arrondi des séjours, partage de note) seront soumis au gérant avant le
+développement, comme pour l'encaissement.
