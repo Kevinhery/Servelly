@@ -73,3 +73,27 @@ describe('serveur local', () => {
     expect(all).not.toContain('987654');
   });
 });
+
+describe('service de l’interface web', () => {
+  it('sert index.html pour les routes des profils, JSON 404 pour l’API', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const dir = mkdtempSync(join(tmpdir(), 'restokasa-web-'));
+    writeFileSync(join(dir, 'index.html'), '<div id="root"></div>');
+    const web = await buildServer({
+      db: h.db,
+      stationId: 'P1',
+      version: 't',
+      webDir: dir,
+      logger: false,
+    });
+    const pos = await web.inject('/kds/bar');
+    expect(pos.statusCode).toBe(200);
+    expect(pos.body).toContain('id="root"');
+    const api = await web.inject('/api/rien');
+    expect(api.statusCode).toBe(404);
+    expect(api.json().error.code).toBe('NOT_FOUND');
+    await web.close();
+  });
+});

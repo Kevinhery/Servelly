@@ -54,16 +54,18 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     socket.send(JSON.stringify({ type: 'hello', stationId: options.stationId }));
   });
 
-  if (options.webDir && existsSync(options.webDir)) {
-    await app.register(fastifyStatic, { root: options.webDir, wildcard: false });
-    // Application monopage : toute route hors API renvoie index.html
-    app.setNotFoundHandler((request, reply) => {
-      if (request.url.startsWith('/api') || request.url.startsWith('/ws')) {
-        return reply.status(404).send(errorBody('NOT_FOUND', 'errors.notFound'));
-      }
-      return reply.sendFile('index.html');
-    });
+  const serveWeb = Boolean(options.webDir && existsSync(options.webDir));
+  if (serveWeb) {
+    await app.register(fastifyStatic, { root: options.webDir as string, wildcard: false });
   }
+  // Un seul gestionnaire « introuvable » : l'API répond en JSON ; le reste
+  // renvoie index.html (application monopage) quand l'interface est servie
+  app.setNotFoundHandler((request, reply) => {
+    if (!serveWeb || request.url.startsWith('/api') || request.url.startsWith('/ws')) {
+      return reply.status(404).send(errorBody('NOT_FOUND', 'errors.notFound'));
+    }
+    return reply.sendFile('index.html');
+  });
 
   return app;
 }

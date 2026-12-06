@@ -38,8 +38,4 @@ export function registerErrorHandling(app: FastifyInstance): void {
     request.log.error({ err }, 'erreur inattendue');
     return reply.status(500).send(errorBody('INTERNAL', 'errors.internal'));
   });
-
-  app.setNotFoundHandler((_request, reply) => {
-    reply.status(404).send(errorBody('NOT_FOUND', 'errors.notFound'));
-  });
 }

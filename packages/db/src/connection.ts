@@ -15,6 +15,8 @@ export interface OpenDatabaseOptions {
   migrationsFolder?: string;
   /** Appliquer les migrations à l'ouverture (vrai par défaut). */
   migrate?: boolean;
+  /** Chemin du module natif SQLite compilé pour Electron (sinon : celui de Node). */
+  nativeBinding?: string;
 }
 
 export interface DatabaseHandle {
@@ -33,7 +35,10 @@ export function defaultMigrationsFolder(): string {
  * clés étrangères actives.
  */
 export function openDatabase(path: string, options: OpenDatabaseOptions = {}): DatabaseHandle {
-  const sqlite = new Database(path);
+  const sqlite = new Database(
+    path,
+    options.nativeBinding ? { nativeBinding: options.nativeBinding } : {},
+  );
   if (options.key) {
     sqlite.pragma(`key='${options.key.replaceAll("'", "''")}'`);
   }
