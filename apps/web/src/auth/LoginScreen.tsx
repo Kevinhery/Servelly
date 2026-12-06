@@ -119,6 +119,10 @@ function ModuleTiles() {
  */
 export function LoginScreen({ title }: { title?: string }) {
   const { t } = useTranslation();
+  // Le nom du profil n'est plus affiché à l'écran, seulement dans l'onglet
+  useEffect(() => {
+    document.title = title ? `${title} · ${t('app.name')}` : t('app.name');
+  }, [title, t]);
   const users = useLoginUsers();
   const setSession = useAuthStore((s) => s.setSession);
   const lockReason = useAuthStore((s) => s.lockReason);
@@ -167,11 +171,6 @@ export function LoginScreen({ title }: { title?: string }) {
       />
 
       <header className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-2 lg:px-8">
-        {title && (
-          <span className="rounded-lg bg-sunken px-3 py-1 text-sm font-semibold text-muted">
-            {title}
-          </span>
-        )}
         <div className="ml-auto flex flex-wrap items-center gap-2 sm:gap-3">
           <ServerStatus />
           <ThemeSwitch />

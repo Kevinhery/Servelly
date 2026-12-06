@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '../api';
 import { useAuthStore } from '../auth/store';
@@ -51,6 +51,10 @@ export function Layout({
   const session = useAuthStore((s) => s.session);
   const withNav = nav && !!session;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // Le nom du profil (Caisse, Serveur…) n'apparaît plus à l'écran, seulement dans l'onglet
+  useEffect(() => {
+    document.title = `${title} · ${t('app.name')}`;
+  }, [title, t]);
 
   return (
     <HeaderSlotContext.Provider value={slot}>
@@ -62,9 +66,6 @@ export function Layout({
             <div className={withNav ? 'md:hidden' : ''}>
               <Logo size={withNav ? 32 : 36} />
             </div>
-            <span className="hidden rounded-lg bg-sunken px-3 py-1 text-sm font-semibold text-muted sm:inline">
-              {title}
-            </span>
             <div
               ref={setSlot}
               data-header-slot

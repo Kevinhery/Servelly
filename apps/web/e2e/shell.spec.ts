@@ -38,7 +38,7 @@ test.describe('E0 — coquille de l’application', () => {
   });
 
   test('chaque profil a sa route', async ({ page }) => {
-    const header = page.locator('header');
+    // Le nom du profil n'est plus affiché à l'écran : il reste dans le titre de l'onglet
     for (const [path, label] of [
       ['/waiter', 'Serveur'],
       ['/kds/bar', 'Écran cuisine'],
@@ -47,7 +47,7 @@ test.describe('E0 — coquille de l’application', () => {
       ['/admin', 'Gestion'],
     ] as const) {
       await page.goto(path);
-      await expect(header.getByText(label, { exact: true })).toBeVisible();
+      await expect(page).toHaveTitle(`${label} · Servelly`);
     }
     await page.goto('/kds/bar');
     await expect(page.getByText('Poste de préparation : bar')).toBeVisible();
