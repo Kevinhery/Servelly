@@ -125,6 +125,20 @@ body {
   background: var(--sv-page);
   color: var(--sv-ink);
   -webkit-tap-highlight-color: transparent;
+  /* Chiffres de même largeur : les montants restent alignés */
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--sv-primary-ink);
+  scrollbar-color: color-mix(in srgb, var(--sv-muted) 45%, transparent) transparent;
+}
+
+/* Finitions inspirées d'impeccable : sélection, focus clavier aux couleurs du thème */
+::selection {
+  background: color-mix(in srgb, var(--sv-accent) 35%, transparent);
+  color: var(--sv-ink);
+}
+:focus-visible {
+  outline: 3px solid var(--sv-primary-ink);
+  outline-offset: 2px;
 }
 
 /*
@@ -174,7 +188,7 @@ body {
 @keyframes fx-rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -218,8 +232,9 @@ body {
   }
 }
 .fx-rise {
-  animation: fx-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--i, 0) * 45ms);
+  /* Entrée courte, cascade plafonnée : l'écran est utilisable tout de suite */
+  animation: fx-rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 4) * 30ms);
 }
 .fx-pop {
   animation: fx-pop 0.18s ease-out both;

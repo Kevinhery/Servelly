@@ -2,7 +2,7 @@
  * Menu latéral (F16.6) : choix du module (F17.4), entrées filtrées par les
  * droits, verrouillage. Sur téléphone, barre en bas avec les entrées principales.
  */
-import { BedDouble, ConciergeBell, Lock, Wine, type LucideIcon } from 'lucide-react';
+import { BedDouble, ConciergeBell, Lock, Wine, type IconType } from './icons';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { lock } from '../auth/session';
@@ -55,7 +55,7 @@ function NavEntry({ item, base }: { item: NavItem; base: string }) {
   );
 }
 
-export const MODULE_ICONS: Record<AppModule | 'stay', LucideIcon> = {
+export const MODULE_ICONS: Record<AppModule | 'stay', IconType> = {
   table: ConciergeBell,
   bar: Wine,
   stay: BedDouble,

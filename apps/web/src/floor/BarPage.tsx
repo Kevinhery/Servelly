@@ -1,4 +1,4 @@
-import { Wine } from 'lucide-react';
+import { Wine } from '../components/icons';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/PageHeader';
 import { useFloor } from './api';

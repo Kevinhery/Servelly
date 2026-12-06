@@ -1,4 +1,4 @@
-import { ArrowRight, ConciergeBell, Package, Receipt, Search } from 'lucide-react';
+import { ArrowRight, ConciergeBell, Package, Receipt, Search } from './icons';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';

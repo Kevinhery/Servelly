@@ -2,7 +2,7 @@
  * Interrupteurs clair/sombre et FR/EN (SPEC F16.4).
  * Vrais `role="switch"` : utilisables au clavier et lus par les lecteurs d'écran.
  */
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from './icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUiStore } from '../store';

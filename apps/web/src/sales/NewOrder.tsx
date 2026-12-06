@@ -1,4 +1,4 @@
-import { ConciergeBell, ShoppingBag, Wine } from 'lucide-react';
+import { ConciergeBell, ShoppingBag, Wine } from '../components/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DiningTable } from '@restokasa/shared';

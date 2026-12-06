@@ -12,7 +12,7 @@ import {
 import { useCan } from '../auth/store';
 import { useCatalog, useCatalogMutation, type CatalogEntity } from './api';
 import { CombosTab } from './CombosTab';
-import { ListChecks } from 'lucide-react';
+import { ListChecks } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { ExcelPanel } from './ExcelPanel';
 import { FamilyIconView } from './familyIcons';

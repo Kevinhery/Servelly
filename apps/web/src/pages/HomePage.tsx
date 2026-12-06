@@ -16,14 +16,15 @@ import {
   Boxes,
   ChefHat,
   House,
+  Lock,
   ListChecks,
   Settings,
   ShoppingBasket,
   UserCog,
   Vault,
   Wallet,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconType,
+} from '../components/icons';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { useTranslation } from 'react-i18next';
@@ -56,7 +57,7 @@ export const HOME_TILES: ReadonlyArray<{
   id: string;
   permission: PermissionKey;
   color: string;
-  icon: LucideIcon;
+  icon: IconType;
   /** Écran déjà disponible (chemin relatif au profil) */
   to?: string;
 }> = [
@@ -93,7 +94,7 @@ export const HOME_TILES: ReadonlyArray<{
 /** Couleur de chaque moyen de paiement dans les graphiques (jetons du thème) */
 const METHOD_STYLE: Record<
   (typeof PAYMENT_METHOD_VALUES)[number],
-  { color: string; icon: LucideIcon }
+  { color: string; icon: IconType }
 > = {
   cash: { color: 'var(--sv-success)', icon: Banknote },
   mobile_money: { color: 'var(--sv-accent)', icon: Smartphone },
@@ -126,7 +127,7 @@ function Block({
   index = 0,
 }: {
   title: string;
-  icon: LucideIcon;
+  icon: IconType;
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -139,10 +140,8 @@ function Block({
       style={{ '--i': index } as CSSProperties}
       data-testid={testId}
     >
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
-          <Icon size={22} aria-hidden="true" />
-        </span>
+      <div className="flex items-center gap-2">
+        <Icon size={22} className="text-accent-ink" aria-hidden="true" />
         <h3 className="flex-1 text-xl font-extrabold">{title}</h3>
         {aside}
       </div>
@@ -384,7 +383,7 @@ function ReportBlocks({ locale }: { locale: string }) {
         index={3}
         aside={
           <span className="flex items-center gap-2 text-sm font-semibold text-success-ink">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-success" aria-hidden />
+            <span className="h-2 w-2 rounded-full bg-success" aria-hidden />
             {t('homeV2.liveBadge')}
           </span>
         }
@@ -604,7 +603,10 @@ export function HomePage() {
         verify.mutate();
       }}
     >
-      {can('audit.verify') ? t('audit.verify') : `🔒 ${t('audit.verify')}`}
+      <span className="flex items-center gap-2">
+        {!can('audit.verify') && <Lock size={18} aria-hidden="true" />}
+        {t('audit.verify')}
+      </span>
     </button>
   );
   const noticeEl = notice && (

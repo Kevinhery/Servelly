@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.cache/**',
       '**/test-results/**',
+      // Skill tierce (impeccable) : code fourni tel quel, pas le nôtre
+      '.claude/**',
       '**/playwright-report/**',
       '**/drizzle/**',
       'apps/mobile/**',

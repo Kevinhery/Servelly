@@ -1,4 +1,4 @@
-import { Bell, BellRing, Clock, HandCoins, Percent } from 'lucide-react';
+import { Bell, BellRing, Clock, HandCoins, Percent } from './icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -21,11 +21,7 @@ interface Notice {
   to?: string;
 }
 
-function ticketLabel(
-  t: TFunction,
-  x: TicketSummary,
-  floor?: FloorResponse,
-) {
+function ticketLabel(t: TFunction, x: TicketSummary, floor?: FloorResponse) {
   const table = floor?.tables.find((tb) => tb.id === x.tableId);
   if (table) return t('order.tableTitle', { name: table.name });
   return x.tabName ?? `${t('order.counterTitle')} ${x.number}`;
@@ -123,9 +119,7 @@ export function NotificationBell() {
           className="glass-panel fx-pop absolute top-full right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-2xl border border-line p-3 text-left shadow-xl"
           data-testid="notif-panel"
         >
-          <p className="mb-2 px-1 text-sm font-bold tracking-wide text-muted uppercase">
-            {t('notifications.heading')}
-          </p>
+          <h2 className="mb-2 px-1 text-lg font-bold">{t('notifications.heading')}</h2>
           {count === 0 && (
             <p className="px-1 py-3 text-base text-muted">{t('notifications.none')}</p>
           )}

@@ -1,4 +1,4 @@
-/** Icônes des catégories (F16.6) : dessins SVG embarqués (lucide-react). */
+/** Icônes des catégories (F16.6) : dessins SVG embarqués (Font Awesome Free). */
 import type { FamilyIcon } from '@restokasa/shared';
 import {
   Beef,
@@ -18,10 +18,10 @@ import {
   Utensils,
   UtensilsCrossed,
   Wine,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconType,
+} from '../components/icons';
 
-export const FAMILY_ICON_COMPONENTS: Record<FamilyIcon, LucideIcon> = {
+export const FAMILY_ICON_COMPONENTS: Record<FamilyIcon, IconType> = {
   drink: CupSoda,
   beer: Beer,
   wine: Wine,

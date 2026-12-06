@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGrid } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { useCan } from '../auth/store';
 import { secondaryBtn } from '../catalog/ui';

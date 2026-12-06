@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import type { IconType } from './icons';
 import type { ReactNode } from 'react';
 
 /**
@@ -13,7 +13,7 @@ export function PageHeader({
 }: {
   title: string;
   subtitle?: string;
-  icon?: LucideIcon;
+  icon?: IconType;
   actions?: ReactNode;
 }) {
   return (
@@ -44,7 +44,7 @@ export function StatCard({
   label: string;
   value: string;
   sub?: string;
-  icon: LucideIcon;
+  icon: IconType;
 }) {
   return (
     <div

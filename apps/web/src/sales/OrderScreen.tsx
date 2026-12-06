@@ -11,7 +11,7 @@ import {
   type ComboItemInput,
   type TicketDetail,
 } from '@restokasa/shared';
-import { LayoutGrid, NotebookPen, Plus, Search } from 'lucide-react';
+import { LayoutGrid, NotebookPen, Plus, Search } from '../components/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { checkoutKey, useCheckout } from '../payments/api';
 import { FamilyIconView } from '../catalog/familyIcons';
@@ -428,8 +428,8 @@ function TicketPanel({
     <aside
       className="flex w-full flex-col gap-3 self-start rounded-3xl border border-line bg-surface p-4 shadow-sm lg:sticky lg:top-24 lg:w-[26rem]"
       data-testid="ticket-panel"
+      aria-label={t('order.current')}
     >
-      <p className="text-sm font-bold tracking-wide text-muted uppercase">{t('order.current')}</p>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-2xl font-extrabold">{title}</h2>
@@ -504,7 +504,7 @@ function TicketPanel({
       <TicketNote ticket={ticket} />
 
       <div className="flex flex-col gap-1 border-t border-line pt-3 text-base">
-        <p className="text-sm font-bold tracking-wide text-muted uppercase">{t('order.summary')}</p>
+        <h3 className="text-base font-semibold text-muted">{t('order.summary')}</h3>
         {(ticket.discount.CDF !== 0 || ticket.discount.USD !== 0) && (
           <>
             <div className="flex justify-between">
@@ -580,9 +580,7 @@ function TicketPanel({
         {t('pay.open')}
       </button>
       <div className="flex flex-col gap-2 border-t border-line pt-3">
-        <p className="text-sm font-bold tracking-wide text-muted uppercase">
-          {t('order.moreActions')}
-        </p>
+        <h3 className="text-base font-semibold text-muted">{t('order.moreActions')}</h3>
         <TicketActions ticket={ticket} />
         {!billDisc && (
           <button

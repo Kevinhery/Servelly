@@ -1,5 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { Banknote, BarChart3, Calculator, ClipboardList, Receipt, Users } from 'lucide-react';
+import {
+  Banknote,
+  BarChart3,
+  Calculator,
+  ClipboardList,
+  Receipt,
+  Users,
+} from '../components/icons';
 import { PageHeader, StatCard } from '../components/PageHeader';
 import { formatMoney } from '@restokasa/shared';
 import { formatTotals } from '../sales/OrderScreen';

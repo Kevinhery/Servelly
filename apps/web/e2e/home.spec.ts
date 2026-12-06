@@ -30,7 +30,7 @@ test.describe('E4f — accueil vivant et recherche générale', () => {
     for (const id of ['home-live', 'home-best', 'home-experience', 'home-secure']) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
-    await expect(page.getByTestId('home-live').locator('svg[role="img"]')).toBeVisible();
+    await expect(page.getByTestId('home-live').getByRole('img')).toBeVisible();
   });
 
   test('« + Ajouter » depuis une suggestion : choix Comptoir puis commande ouverte', async ({

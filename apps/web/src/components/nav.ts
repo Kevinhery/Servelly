@@ -16,13 +16,13 @@ import {
   Users,
   Vault,
   Wine,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconType,
+} from './icons';
 import type { AppModule } from '../store';
 
 export interface NavItem {
   id: string;
-  icon: LucideIcon;
+  icon: IconType;
   /** Droit requis ; absent = tout utilisateur connecté */
   permission?: PermissionKey;
   /** Chemin relatif au profil (/pos, /waiter, /admin) ; absent = bientôt disponible */
