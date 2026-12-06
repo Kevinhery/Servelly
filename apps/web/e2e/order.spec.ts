@@ -11,7 +11,7 @@ async function loginAs(page: Page, name: string, pin: string) {
 test.describe('E3 — prise de commande', () => {
   test('critère E3 : table + 3 articles + envoi en moins de 15 secondes', async ({ page }) => {
     await loginAs(page, 'Serveur', '3333');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await expect(page.getByTestId('table-2')).toHaveAttribute('data-state', 'free');
 
     const start = Date.now();
@@ -49,7 +49,7 @@ test.describe('E3 — prise de commande', () => {
 
   test('F2.4 / F2.13 : vente comptoir et onglet bar nommé', async ({ page }) => {
     await loginAs(page, 'Caissier', '2222');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('counter-sale').click();
     await expect(page.getByTestId('ticket-panel')).toContainText('Comptoir');
     // Code-barres inconnu : rien n'est ajouté ; recherche par nom
@@ -76,7 +76,7 @@ test.describe('E3 — prise de commande', () => {
 
   test('F2.7 : envoi par étapes — boisson tout de suite, plat plus tard', async ({ page }) => {
     await loginAs(page, 'Serveuse', '4444');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('table-3').click();
     await page.getByTestId('covers-2').click();
     await page.getByTestId('product-tile-Eau 50 cl').click();
@@ -97,7 +97,7 @@ test.describe('E3 — prise de commande', () => {
     page,
   }) => {
     await loginAs(page, 'Gérant', '1111');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('table-5').click();
     await page.getByTestId('covers-2').click();
     await page.getByTestId('product-tile-Coca-Cola 33 cl').click();
@@ -147,7 +147,7 @@ test.describe('E3 — prise de commande', () => {
     page,
   }) => {
     await loginAs(page, 'Serveur', '3333');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('table-7').click();
     await page.getByTestId('covers-2').click();
     await page.getByTestId('product-tile-Fufu + sombe').click();

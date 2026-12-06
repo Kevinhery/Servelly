@@ -41,10 +41,10 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
           )}
         </>
       ) : (
-        <p className="text-xl opacity-80">{t('app.tagline')}</p>
+        <p className="text-lg opacity-80">{t('app.tagline')}</p>
       )}
-      {station && <p className="text-lg">{t('placeholder.kdsStation', { station })}</p>}
-      {tableToken && <p className="text-lg">{t('placeholder.table', { table: tableToken })}</p>}
+      {station && <p className="text-base">{t('placeholder.kdsStation', { station })}</p>}
+      {tableToken && <p className="text-base">{t('placeholder.table', { table: tableToken })}</p>}
       {!STAFF_PROFILES.includes(profile) && (
         <p className="mt-6 text-base opacity-60">{t('placeholder.comingSoon')}</p>
       )}
@@ -58,7 +58,7 @@ export function NotFoundPage() {
   const { t } = useTranslation();
   return (
     <Layout title="404">
-      <p className="text-2xl">{t('errors.notFound')}</p>
+      <p className="text-xl">{t('errors.notFound')}</p>
     </Layout>
   );
 }

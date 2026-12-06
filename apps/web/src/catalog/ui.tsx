@@ -1,17 +1,20 @@
-/** Petits éléments d'interface du catalogue (tactile : ≥ 48 px). */
+/** Petits éléments d'interface (tactile : 40 px minimum, 48 px pour les actions principales). */
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api';
 
 export const inputCls =
-  'min-h-12 w-full rounded-xl border border-line bg-surface px-3 text-lg text-ink ' +
+  'min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-ink ' +
   'placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30';
+// Boutons compacts (40 px) à la largeur de leur texte ; les actions principales
+// d'un écran (Envoyer, Encaisser, Valider du PIN) gardent leurs propres 48 px.
 export const btnCls =
-  'min-h-12 rounded-xl px-5 text-lg font-semibold transition-colors disabled:opacity-50 active:scale-95 ' +
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-[0.95rem] font-semibold ' +
+  'transition-[background-color,transform] duration-150 disabled:opacity-50 active:scale-[0.97] ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
-export const primaryBtn = `${btnCls} bg-primary text-on-primary hover:bg-primary-hover`;
-export const secondaryBtn = `${btnCls} border-2 border-line-strong bg-surface text-ink hover:bg-sunken`;
+export const primaryBtn = `${btnCls} bg-primary text-on-primary shadow-sm hover:bg-primary-hover`;
+export const secondaryBtn = `${btnCls} border border-line-strong bg-surface text-ink hover:bg-sunken`;
 export const dangerBtn = `${btnCls} bg-danger text-white hover:bg-danger-hover`;
 /** Carte : surface claire, bordure fine, coins arrondis (maquette Servelly) */
 export const cardCls = 'rounded-2xl border border-line bg-surface shadow-sm';
@@ -54,7 +57,7 @@ export function Modal({
     >
       <div className="w-full max-w-2xl rounded-3xl border border-line bg-page p-6 text-left shadow-xl">
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h3 className="text-2xl font-semibold">{title}</h3>
+          <h3 className="text-xl font-semibold">{title}</h3>
           <button type="button" className={secondaryBtn} onClick={onClose}>
             {t('catalog.close')}
           </button>

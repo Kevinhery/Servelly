@@ -34,7 +34,7 @@ test.describe('E4 — encaissement', () => {
 
   test('R4 : CDF + USD + Mobile Money sur une même addition, rendu juste', async ({ page }) => {
     await loginAs(page, 'Caissier', '2222');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('table-4').click();
     await page.getByTestId('covers-2').click();
     // 5 Fufu (35 000 FC) + 1 Whisky (5 $)
@@ -72,7 +72,7 @@ test.describe('E4 — encaissement', () => {
     page,
   }) => {
     await loginAs(page, 'Gérant', '1111');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('counter-sale').click();
     await page.getByTestId('product-tile-Frites').click();
     const number = await ticketNumber(page);
@@ -103,13 +103,13 @@ test.describe('E4 — encaissement', () => {
 
   test('F1.2 : tableau de bord du jour mis à jour en temps réel', async ({ page, browser }) => {
     await loginAs(page, 'Gérant', '1111');
-    await page.getByTestId('tile-reports').click();
+    await page.getByTestId('nav-dashboard').click();
     await expect(page.getByTestId('dashboard')).toBeVisible();
     const before = Number(await page.getByTestId('dash-tickets').textContent());
 
     const other = await browser.newPage();
     await loginAs(other, 'Caissier', '2222');
-    await other.getByTestId('tile-sale').click();
+    await other.getByTestId('nav-floor').click();
     await other.getByTestId('counter-sale').click();
     await other.getByTestId('product-tile-Coca-Cola 33 cl').click();
     await other.getByTestId('ticket-pay').click();
@@ -127,7 +127,7 @@ test.describe('E4 — encaissement', () => {
 
   test('un caissier ne peut pas faire d’avoir sans le PIN du gérant', async ({ page }) => {
     await loginAs(page, 'Caissier', '2222');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('counter-sale').click();
     await page.getByTestId('product-tile-Eau 50 cl').click();
     const number = await ticketNumber(page);

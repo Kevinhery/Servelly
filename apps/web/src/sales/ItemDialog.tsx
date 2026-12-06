@@ -11,7 +11,7 @@ import {
 import { Modal, primaryBtn, inputCls } from '../catalog/ui';
 
 const choiceBtn =
-  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-medium aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-base font-medium aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 /** Étape de service (F2.7) et commentaire libre pour la cuisine (F2.6). */
 function CourseAndComment({
@@ -29,7 +29,7 @@ function CourseAndComment({
   return (
     <>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-lg font-semibold">{t('order.course')}</legend>
+        <legend className="mb-1 text-base font-semibold">{t('order.course')}</legend>
         <div className="flex flex-wrap gap-2">
           {[1, 2, 3].map((c) => (
             <button
@@ -44,7 +44,7 @@ function CourseAndComment({
           ))}
         </div>
       </fieldset>
-      <label className="flex flex-col gap-1 text-lg font-semibold">
+      <label className="flex flex-col gap-1 text-base font-semibold">
         {t('order.comment')}
         <input
           className={inputCls}
@@ -108,7 +108,7 @@ export function ProductDialog({
       <div className="flex flex-col gap-5" data-testid="product-dialog">
         {variants.length > 0 && (
           <fieldset>
-            <legend className="mb-2 text-lg font-semibold">{t('catalog.variant')}</legend>
+            <legend className="mb-2 text-base font-semibold">{t('catalog.variant')}</legend>
             <div className="flex flex-wrap gap-2">
               {variants.map((v) => (
                 <button
@@ -126,7 +126,7 @@ export function ProductDialog({
         )}
         {groups.map((g) => (
           <fieldset key={g.id}>
-            <legend className="mb-2 text-lg font-semibold">
+            <legend className="mb-2 text-base font-semibold">
               {g.name}
               {g.minSelect > 0 && (
                 <span className="ml-2 text-base text-danger-ink">{t('order.required')}</span>
@@ -166,7 +166,7 @@ export function ProductDialog({
           >
             −
           </button>
-          <span className="min-w-10 text-center text-2xl font-bold" data-testid="item-quantity">
+          <span className="min-w-10 text-center text-xl font-bold" data-testid="item-quantity">
             {quantity}
           </span>
           <button
@@ -247,7 +247,7 @@ export function ComboDialog({
       <div className="flex flex-col gap-5" data-testid="combo-dialog">
         {slots.map((s) => (
           <fieldset key={s.id}>
-            <legend className="mb-2 text-lg font-semibold">{s.name}</legend>
+            <legend className="mb-2 text-base font-semibold">{s.name}</legend>
             <div className="flex flex-wrap gap-2">
               {catalog.comboChoices
                 .filter((c) => c.slotId === s.id)

@@ -21,7 +21,7 @@ export function DashboardPage() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { data: d } = useDashboard();
-  if (!d) return <p className="text-lg">{t('catalog.loading')}</p>;
+  if (!d) return <p className="text-base">{t('catalog.loading')}</p>;
   return (
     <div className="flex w-full max-w-5xl flex-col gap-4" data-testid="dashboard">
       <PageHeader title={t('dash.title')} icon={BarChart3} />
@@ -57,8 +57,8 @@ export function DashboardPage() {
       </div>
       {d.byMethod.length > 0 && (
         <div className="rounded-2xl border border-line bg-surface p-5 text-left shadow-sm">
-          <h3 className="mb-2 text-xl font-bold">{t('dash.byMethod')}</h3>
-          <ul className="flex flex-col gap-1 text-lg" data-testid="dash-methods">
+          <h3 className="mb-2 text-lg font-bold">{t('dash.byMethod')}</h3>
+          <ul className="flex flex-col gap-1 text-base" data-testid="dash-methods">
             {d.byMethod.map((m) => (
               <li key={m.method} className="flex justify-between">
                 <span>{t(`pay.methods.${m.method}`)}</span>

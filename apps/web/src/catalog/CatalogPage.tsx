@@ -45,15 +45,15 @@ export function CatalogPage() {
             type="button"
             aria-selected={tab === value}
             data-testid={`catalog-tab-${value}`}
-            className="min-h-12 rounded-xl border-2 border-line px-5 text-lg font-medium aria-selected:border-primary aria-selected:bg-primary aria-selected:text-on-primary"
+            className="min-h-12 rounded-xl border-2 border-line px-5 text-base font-medium aria-selected:border-primary aria-selected:bg-primary aria-selected:text-on-primary"
             onClick={() => setParams({ tab: value }, { replace: true })}
           >
             {t(`catalog.tabs.${value}`)}
           </button>
         ))}
       </div>
-      {isPending && <p className="text-lg">{t('catalog.loading')}</p>}
-      {isError && <p className="text-lg text-danger-ink">{t('errors.internal')}</p>}
+      {isPending && <p className="text-base">{t('catalog.loading')}</p>}
+      {isError && <p className="text-base text-danger-ink">{t('errors.internal')}</p>}
       {catalog && tab === 'products' && <ProductsTab catalog={catalog} />}
       {catalog && tab === 'availability' && <AvailabilityTab catalog={catalog} />}
       {catalog && tab === 'families' && <FamiliesTab catalog={catalog} />}
@@ -114,7 +114,7 @@ function ProductsTab({ catalog }: { catalog: CatalogResponse }) {
                 />
               )}
               <span className="flex flex-1 flex-col">
-                <span className="text-lg font-semibold">{p.name}</span>
+                <span className="text-base font-semibold">{p.name}</span>
                 <span className="text-sm opacity-70">{familyLabel(catalog, p.familyId)}</span>
               </span>
               {!p.available && (
@@ -122,7 +122,7 @@ function ProductsTab({ catalog }: { catalog: CatalogResponse }) {
                   {t('catalog.outOfStock')}
                 </span>
               )}
-              <span className="text-lg font-semibold">
+              <span className="text-base font-semibold">
                 {formatMoney(p.basePrice, p.currency, i18n.language)}
               </span>
             </button>
@@ -152,15 +152,15 @@ function AvailabilityTab({ catalog }: { catalog: CatalogResponse }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg opacity-80">{t('catalog.availabilityHelp')}</p>
+      <p className="text-base opacity-80">{t('catalog.availabilityHelp')}</p>
       {error && (
-        <p role="alert" className="text-lg text-danger-ink">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}
       {leafFamilies.map((family) => (
         <section key={family.id}>
-          <h3 className="mb-2 text-xl font-semibold">{familyLabel(catalog, family.id)}</h3>
+          <h3 className="mb-2 text-lg font-semibold">{familyLabel(catalog, family.id)}</h3>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {catalog.products
               .filter((p) => p.familyId === family.id)
@@ -171,7 +171,7 @@ function AvailabilityTab({ catalog }: { catalog: CatalogResponse }) {
                   aria-pressed={!p.available}
                   data-testid={`availability-${p.name}`}
                   data-available={p.available}
-                  className={`flex min-h-24 flex-col items-center justify-center rounded-2xl p-3 text-lg font-semibold text-white shadow active:scale-95 ${
+                  className={`flex min-h-24 flex-col items-center justify-center rounded-2xl p-3 text-base font-semibold text-white shadow active:scale-95 ${
                     p.available ? '' : 'opacity-60 line-through grayscale'
                   }`}
                   style={{ backgroundColor: productColor(catalog, p) }}
@@ -354,11 +354,11 @@ function SimpleEditor<R extends { id: string }>({
       className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-sm"
       data-testid={`editor-${entity}`}
     >
-      <h3 className="text-xl font-semibold">{title}</h3>
+      <h3 className="text-lg font-semibold">{title}</h3>
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
           <li key={row.id} className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2 text-lg">
+            <span className="flex items-center gap-2 text-base">
               {swatch && (
                 <span
                   className="inline-block h-5 w-5 rounded"

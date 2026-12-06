@@ -11,8 +11,8 @@ export function BarPage() {
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4 text-left" data-testid="bar-page">
       <PageHeader title={t('bar.title')} subtitle={t('bar.hint')} icon={Wine} />
-      {isPending && <p className="text-lg">{t('catalog.loading')}</p>}
-      {isError && <p className="text-lg text-danger-ink">{t('errors.internal')}</p>}
+      {isPending && <p className="text-base">{t('catalog.loading')}</p>}
+      {isError && <p className="text-base text-danger-ink">{t('errors.internal')}</p>}
       {floor && <QuickSales floor={floor} />}
     </div>
   );

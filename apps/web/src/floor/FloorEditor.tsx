@@ -121,7 +121,7 @@ export function FloorEditor({ floor, zoneId }: { floor: FloorResponse; zoneId: s
                 type="button"
                 data-testid={`edit-table-${tb.name}`}
                 aria-pressed={selected === tb.id}
-                className={`absolute flex cursor-grab flex-col items-center justify-center border-2 border-line-strong bg-surface text-lg font-bold shadow active:cursor-grabbing aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-accent ${
+                className={`absolute flex cursor-grab flex-col items-center justify-center border-2 border-line-strong bg-surface text-base font-bold shadow active:cursor-grabbing aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-accent ${
                   tb.shape === 'round' ? 'rounded-full' : 'rounded-xl'
                 }`}
                 style={tableStyle(pos)}
@@ -157,7 +157,7 @@ export function FloorEditor({ floor, zoneId }: { floor: FloorResponse; zoneId: s
           />
         )}
         {error && (
-          <p role="alert" className="text-lg text-danger-ink">
+          <p role="alert" className="text-base text-danger-ink">
             {error}
           </p>
         )}

@@ -47,12 +47,12 @@ export function Variants({
 
   return (
     <section className={sectionCls}>
-      <h4 className="mb-1 text-xl font-semibold">{t('catalog.variants')}</h4>
+      <h4 className="mb-1 text-lg font-semibold">{t('catalog.variants')}</h4>
       <p className="mb-4 text-base opacity-70">{t('catalog.variantsHelp')}</p>
       <ul className="mb-4 flex flex-col gap-2" data-testid="variants">
         {variants.map((v) => (
           <li key={v.id} className={rowCls}>
-            <span className="text-lg">
+            <span className="text-base">
               {v.name} → <strong>{formatMoney(v.price, product.currency, locale)}</strong>
             </span>
             <button
@@ -99,7 +99,7 @@ export function Variants({
           </button>
         </div>
         {error && (
-          <p role="alert" className="text-lg text-danger-ink sm:col-span-3">
+          <p role="alert" className="text-base text-danger-ink sm:col-span-3">
             {error}
           </p>
         )}
@@ -125,7 +125,7 @@ export function ModifierLinks({
   if (catalog.modifierGroups.length === 0) return null;
   return (
     <section className={sectionCls}>
-      <h4 className="mb-1 text-xl font-semibold">{t('catalog.modifiers')}</h4>
+      <h4 className="mb-1 text-lg font-semibold">{t('catalog.modifiers')}</h4>
       <p className="mb-4 text-base opacity-70">{t('catalog.modifiersHelp')}</p>
       <div className="flex flex-wrap gap-2">
         {catalog.modifierGroups.map((g) => {
@@ -136,7 +136,7 @@ export function ModifierLinks({
               type="button"
               aria-pressed={Boolean(link)}
               data-testid={`modifier-link-${g.name}`}
-              className="min-h-12 rounded-xl border-2 border-line-strong px-4 text-lg aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
+              className="min-h-12 rounded-xl border-2 border-line-strong px-4 text-base aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
               onClick={async () => {
                 setError(null);
                 try {
@@ -159,7 +159,7 @@ export function ModifierLinks({
         })}
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-lg text-danger-ink">
+        <p role="alert" className="mt-2 text-base text-danger-ink">
           {error}
         </p>
       )}
@@ -208,7 +208,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
       className="flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-sm lg:col-span-3"
       data-testid="editor-modifier-groups"
     >
-      <h3 className="text-xl font-semibold">{t('catalog.modifierGroups')}</h3>
+      <h3 className="text-lg font-semibold">{t('catalog.modifierGroups')}</h3>
       {error && (
         <p role="alert" className="text-base text-danger-ink">
           {error}
@@ -222,7 +222,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
           return (
             <div key={g.id} className="flex flex-col gap-2 rounded-xl border border-line p-3">
               <div className="flex items-center justify-between gap-2">
-                <strong className="text-lg">
+                <strong className="text-base">
                   {g.name}{' '}
                   <span className="text-sm font-normal opacity-70">
                     {t('catalog.selectRange', { min: g.minSelect, max: g.maxSelect ?? '∞' })}
@@ -242,7 +242,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
                 {catalog.modifiers
                   .filter((m) => m.groupId === g.id)
                   .map((m) => (
-                    <li key={m.id} className="flex items-center justify-between gap-2 text-lg">
+                    <li key={m.id} className="flex items-center justify-between gap-2 text-base">
                       <span>
                         {m.name} ·{' '}
                         {m.price === 0

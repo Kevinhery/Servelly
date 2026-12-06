@@ -94,7 +94,7 @@ export function OrderScreen() {
     }
   };
 
-  if (!catalog || !ticket) return <p className="text-lg">{t('catalog.loading')}</p>;
+  if (!catalog || !ticket) return <p className="text-base">{t('catalog.loading')}</p>;
   // Reste ouvert après le paiement, pour annoncer la monnaie à rendre
   const checkoutDialog = paying && (
     <CheckoutDialog
@@ -262,7 +262,7 @@ function ProductGrid({
       type="button"
       aria-pressed={selected}
       data-testid={testId}
-      className="flex min-h-24 w-28 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface px-2 text-base font-semibold text-ink shadow-sm active:scale-95 aria-pressed:border-primary aria-pressed:bg-accent-soft"
+      className="flex min-h-16 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border-2 border-line bg-surface px-2 text-sm font-semibold text-ink shadow-sm active:scale-95 aria-pressed:border-primary aria-pressed:bg-accent-soft"
       onClick={() => setFamilyId(id)}
     >
       <span className="text-primary-ink">{icon}</span>
@@ -284,15 +284,15 @@ function ProductGrid({
       key={opts.key}
       type="button"
       data-testid={opts.testId}
-      className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-sm transition active:scale-95 hover:border-primary"
+      className="relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface text-left shadow-sm transition active:scale-[0.97] hover:border-primary"
       onClick={opts.onClick}
     >
-      <span className="relative block aspect-[4/3] w-full" aria-hidden="true">
+      <span className="relative block aspect-[16/9] w-full" aria-hidden="true">
         {opts.photo ? (
           <img src={opts.photo} alt="" className="h-full w-full object-cover" />
         ) : (
           <span
-            className="flex h-full w-full items-center justify-center text-4xl font-extrabold text-white/90"
+            className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white/90"
             style={{ backgroundColor: opts.color }}
           >
             {initials(opts.name)}
@@ -300,22 +300,24 @@ function ProductGrid({
         )}
         {opts.count > 0 && (
           <span
-            className="absolute top-2 right-2 flex h-8 min-w-8 items-center justify-center rounded-full bg-accent px-2 text-base font-extrabold text-on-accent shadow"
+            className="absolute top-1.5 right-1.5 flex h-7 min-w-7 items-center justify-center rounded-full bg-accent px-2 text-sm font-extrabold text-on-accent shadow"
             title={t('order.inTicket', { count: opts.count })}
           >
             {opts.count}
           </span>
         )}
       </span>
-      <span className="flex flex-1 flex-col gap-1 p-3">
-        <span className="line-clamp-2 text-base leading-snug font-semibold">{opts.name}</span>
+      <span className="flex flex-1 flex-col gap-1 p-2.5">
+        <span className="line-clamp-2 text-sm leading-snug font-semibold">{opts.name}</span>
         <span className="mt-auto flex items-center justify-between gap-2">
-          <span className="text-lg font-extrabold text-primary-ink">{opts.price}</span>
+          <span className="text-sm font-extrabold whitespace-nowrap text-primary-ink">
+            {opts.price}
+          </span>
           <span
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-on-primary"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary shadow-sm"
             aria-hidden="true"
           >
-            <Plus size={20} />
+            <Plus size={16} />
           </span>
         </span>
       </span>
@@ -325,11 +327,11 @@ function ProductGrid({
   return (
     <>
       <h2 className="sr-only">{t('order.categories')}</h2>
-      <div className="flex gap-3 overflow-x-auto pb-1" data-testid="category-strip">
+      <div className="flex gap-2 overflow-x-auto pb-1" data-testid="category-strip">
         {categoryCard(
           null,
           t('order.all'),
-          <LayoutGrid size={28} aria-hidden="true" />,
+          <LayoutGrid size={22} aria-hidden="true" />,
           familyId === null,
           `family-${t('order.all')}`,
         )}
@@ -337,7 +339,7 @@ function ProductGrid({
           categoryCard(
             f.id,
             f.name,
-            <FamilyIconView icon={f.icon} />,
+            <FamilyIconView icon={f.icon} size={22} />,
             topId === f.id,
             `family-${f.name}`,
           ),
@@ -360,7 +362,7 @@ function ProductGrid({
         </div>
       )}
       <div
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
         data-testid="product-grid"
       >
         {combos.map((c) =>
@@ -432,7 +434,7 @@ function TicketPanel({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-2xl font-extrabold">{title}</h2>
+          <h2 className="text-xl font-extrabold">{title}</h2>
           <p className="text-sm text-muted">
             {ticket.number} · {ticket.waiterName}
             {ticket.type === 'table' && ` · ${t('order.covers', { count: ticket.covers })}`}
@@ -531,15 +533,15 @@ function TicketPanel({
           </button>
         )}
         <div className="flex items-baseline justify-between pt-1">
-          <span className="text-xl font-bold">{t('order.total')}</span>
-          <span className="text-2xl font-extrabold" data-testid="ticket-total">
+          <span className="text-lg font-bold">{t('order.total')}</span>
+          <span className="text-xl font-extrabold" data-testid="ticket-total">
             {formatTotals(ticket.net, locale)}
           </span>
         </div>
         <ToPay ticket={ticket} locale={locale} />
       </div>
       {error && (
-        <p role="alert" className="text-lg text-danger-ink">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}
@@ -561,7 +563,7 @@ function TicketPanel({
       )}
       <button
         type="button"
-        className="min-h-14 rounded-2xl border-2 border-primary-ink bg-surface px-5 text-lg font-bold text-primary-ink transition-colors hover:bg-sunken disabled:border-line disabled:text-muted active:scale-95"
+        className="min-h-12 rounded-xl border-2 border-primary-ink bg-surface px-5 text-base font-bold text-primary-ink transition-colors hover:bg-sunken disabled:border-line disabled:text-muted active:scale-95"
         disabled={ticket.pendingCount === 0 || sending}
         onClick={() => onSend()}
         data-testid="ticket-send"
@@ -573,7 +575,7 @@ function TicketPanel({
       {/* F3.1 — encaisser l'addition (les articles non envoyés restent à envoyer) */}
       <button
         type="button"
-        className="min-h-16 rounded-2xl bg-primary px-5 text-xl font-bold text-on-primary hover:bg-primary-hover active:scale-95"
+        className="min-h-12 rounded-xl bg-primary px-5 text-base font-bold text-on-primary shadow-sm hover:bg-primary-hover active:scale-95"
         onClick={onPay}
         data-testid="ticket-pay"
       >

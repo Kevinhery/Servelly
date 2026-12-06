@@ -86,10 +86,10 @@ export function ApprovalDialog() {
       className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-blue/60 p-4"
     >
       <div className="flex max-h-full w-full max-w-xl flex-col items-center gap-5 overflow-auto rounded-3xl bg-page p-6 text-ink shadow-xl">
-        <h2 id="approval-title" className="text-2xl font-bold">
+        <h2 id="approval-title" className="text-xl font-bold">
           {t('approval.title')}
         </h2>
-        <p className="text-center text-lg">
+        <p className="text-center text-base">
           {t('approval.explain', {
             action: t(`permissions.${pending.permission.replace(/\./g, '_')}`),
           })}
@@ -104,7 +104,7 @@ export function ApprovalDialog() {
                   key={u.id}
                   type="button"
                   data-testid={`approver-tile-${u.name}`}
-                  className={`${ROLE_COLORS[u.role]} min-h-20 rounded-2xl p-3 text-lg font-semibold text-white active:scale-95`}
+                  className={`${ROLE_COLORS[u.role]} min-h-20 rounded-2xl p-3 text-base font-semibold text-white active:scale-95`}
                   onClick={() => setApprover(u)}
                 >
                   {u.name}
@@ -113,20 +113,20 @@ export function ApprovalDialog() {
           </div>
         ) : (
           <>
-            <p className="text-xl font-semibold">{t('auth.enterPin', { name: approver.name })}</p>
+            <p className="text-lg font-semibold">{t('auth.enterPin', { name: approver.name })}</p>
             <PinPad value={pin} onChange={setPin} onSubmit={submit} disabled={approve.isPending} />
           </>
         )}
 
         {approve.isError && (
-          <p role="alert" className="text-lg font-medium text-danger-ink">
+          <p role="alert" className="text-base font-medium text-danger-ink">
             {errorText(approve.error)}
           </p>
         )}
 
         <button
           type="button"
-          className="min-h-12 rounded-xl border border-line px-6 text-lg"
+          className="min-h-12 rounded-xl border border-line px-6 text-base"
           onClick={() => close(null)}
         >
           {t('approval.cancel')}

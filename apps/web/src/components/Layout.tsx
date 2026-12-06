@@ -57,7 +57,7 @@ export function Layout({
       <div className="flex min-h-screen bg-page text-ink">
         {withNav && <Sidebar />}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="glass-bar sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 lg:px-6 [&:has([data-header-slot]:not(:empty))_[data-global-search]]:hidden">
+          <header className="glass-bar sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 lg:px-6 [&:has([data-header-slot]:not(:empty))_[data-global-search]]:hidden">
             {/* Le logo est dans le menu latéral quand il est affiché */}
             <div className={withNav ? 'md:hidden' : ''}>
               <Logo size={withNav ? 32 : 36} />
@@ -85,7 +85,7 @@ export function Layout({
               {withNav && <NotificationBell />}
               {session && (
                 <span className="flex flex-col text-right leading-tight">
-                  <span className="text-base font-bold" data-testid="current-user">
+                  <span className="text-sm font-bold" data-testid="current-user">
                     {session.user.name}
                   </span>
                   <span className="text-xs font-medium text-muted">

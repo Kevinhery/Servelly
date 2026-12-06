@@ -18,7 +18,7 @@ export function RateWidget() {
   const rate = data.rate;
   return (
     <div
-      className={`flex flex-wrap items-center gap-3 rounded-2xl p-4 text-left text-lg ${
+      className={`flex flex-wrap items-center gap-3 rounded-2xl p-4 text-left text-base ${
         data.isToday ? 'bg-success-soft' : 'bg-accent-soft text-ink'
       }`}
       data-testid="rate-widget"
@@ -66,10 +66,10 @@ function RateDialog({ onClose }: { onClose: () => void }) {
           });
         }}
       >
-        <label className="flex items-center gap-3 text-xl">
+        <label className="flex items-center gap-3 text-lg">
           1 $ =
           <input
-            className={`${inputCls} w-40 text-2xl`}
+            className={`${inputCls} w-40 text-xl`}
             inputMode="decimal"
             autoFocus
             value={value}
@@ -79,7 +79,7 @@ function RateDialog({ onClose }: { onClose: () => void }) {
           FC
         </label>
         {error && (
-          <p role="alert" className="text-lg text-danger-ink">
+          <p role="alert" className="text-base text-danger-ink">
             {error}
           </p>
         )}
@@ -96,7 +96,7 @@ function RateDialog({ onClose }: { onClose: () => void }) {
             {t('approval.cancel')}
           </button>
         </div>
-        <h4 className="text-lg font-semibold">{t('rate.history')}</h4>
+        <h4 className="text-base font-semibold">{t('rate.history')}</h4>
         <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto" data-testid="rate-history">
           {history.map((r) => (
             <li key={r.id} className="flex justify-between border-b border-line py-1">

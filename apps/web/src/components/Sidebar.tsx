@@ -9,7 +9,7 @@ import { lock } from '../auth/session';
 import { useCan } from '../auth/store';
 import { LogoMark } from '../brand/Logo';
 import { startSection, useUiStore, type AppModule } from '../store';
-import { visibleNav, type NavItem } from './nav';
+import { groupedNav, visibleNav, type NavItem } from './nav';
 
 /** Racine du profil courant : /pos, /waiter ou /admin. */
 export function useProfileBase(): string {
@@ -18,7 +18,7 @@ export function useProfileBase(): string {
 }
 
 const itemCls =
-  'flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-semibold text-muted ' +
+  'flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-muted ' +
   'hover:bg-sunken hover:text-ink aria-[current=page]:bg-primary aria-[current=page]:text-on-primary';
 
 function NavEntry({ item, base }: { item: NavItem; base: string }) {
@@ -34,9 +34,9 @@ function NavEntry({ item, base }: { item: NavItem; base: string }) {
         title={t('nav.soon')}
         data-testid={`nav-${item.id}`}
       >
-        <Icon size={22} aria-hidden="true" className="shrink-0" />
+        <Icon size={18} aria-hidden="true" className="shrink-0" />
         <span className="hidden flex-1 lg:inline">{label}</span>
-        <span className="hidden text-xs font-medium lg:inline">{t('nav.soon')}</span>
+        <span className="hidden text-[0.7rem] font-medium lg:inline">{t('nav.soon')}</span>
       </span>
     );
   }
@@ -49,7 +49,7 @@ function NavEntry({ item, base }: { item: NavItem; base: string }) {
       aria-label={label}
       data-testid={`nav-${item.id}`}
     >
-      <Icon size={22} aria-hidden="true" className="shrink-0" />
+      <Icon size={18} aria-hidden="true" className="shrink-0" />
       <span className="hidden lg:inline">{label}</span>
     </NavLink>
   );
@@ -92,9 +92,9 @@ export function ModuleSwitch() {
             title={soon ? t('nav.soon') : t(`modules.${m}`)}
             data-testid={`module-${m}`}
             onClick={() => !soon && choose(m)}
-            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-line text-xs font-bold text-muted disabled:opacity-40 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
+            className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg border border-line text-[0.7rem] font-bold text-muted disabled:opacity-40 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
           >
-            <Icon size={20} aria-hidden="true" />
+            <Icon size={16} aria-hidden="true" />
             <span className="hidden lg:inline">{t(`modules.${m}`)}</span>
           </button>
         );
@@ -111,22 +111,37 @@ export function Sidebar() {
   const items = visibleNav(can, module);
   return (
     <aside
-      className="sticky top-0 hidden h-screen w-20 shrink-0 flex-col gap-4 border-r border-line bg-surface p-3 md:flex lg:w-64"
+      className="sticky top-0 hidden h-screen w-20 shrink-0 flex-col gap-3 border-r border-line bg-surface p-3 md:flex lg:w-60"
       data-testid="sidebar"
     >
       <div className="flex items-center gap-2 px-1 py-1">
-        <LogoMark size={40} />
+        <LogoMark size={34} />
         <span
-          className="hidden text-2xl font-extrabold tracking-tight lg:inline"
+          className="hidden text-lg font-extrabold tracking-tight lg:inline"
           style={{ color: 'var(--sv-logo-bell)' }}
         >
           {t('app.name')}
         </span>
       </div>
       <ModuleSwitch />
-      <nav aria-label={t('home.menu')} className="flex flex-1 flex-col gap-1 overflow-y-auto">
-        {items.map((item) => (
-          <NavEntry key={item.id} item={item} base={base} />
+      <nav aria-label={t('home.menu')} className="flex flex-1 flex-col gap-3 overflow-y-auto">
+        {groupedNav(items).map(({ group, items: entries }) => (
+          <div key={group} role="group" aria-labelledby={`nav-group-${group}`}>
+            {/* Petit sous-titre de la catégorie ; un trait suffit quand le menu est replié */}
+            <p
+              id={`nav-group-${group}`}
+              className="mb-1 hidden px-3 text-xs font-semibold text-muted/80 lg:block"
+              data-testid={`nav-group-${group}`}
+            >
+              {t(`nav.groups.${group}`)}
+            </p>
+            <hr className="mx-2 mb-1 border-line lg:hidden" aria-hidden="true" />
+            <div className="flex flex-col gap-0.5">
+              {entries.map((item) => (
+                <NavEntry key={item.id} item={item} base={base} />
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
       <button
@@ -135,7 +150,7 @@ export function Sidebar() {
         onClick={() => lock('manual')}
         aria-label={t('auth.lock')}
       >
-        <Lock size={22} aria-hidden="true" className="shrink-0" />
+        <Lock size={18} aria-hidden="true" className="shrink-0" />
         <span className="hidden lg:inline">{t('auth.lock')}</span>
       </button>
     </aside>

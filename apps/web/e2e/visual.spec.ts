@@ -36,7 +36,7 @@ test.describe('E4e / E4f — captures de référence', () => {
   test('accueil du gérant', async ({ page }) => {
     await page.goto('/pos');
     await loginAsManager(page);
-    await expect(page.getByTestId('tile-sale')).toBeVisible();
+    await expect(page.getByTestId('nav-floor')).toBeVisible();
     await expect(page.getByTestId('home-secure')).toBeVisible();
     // Masqués : la date, le taux et les chiffres du jour (ils changent avec les autres parcours)
     await expect(page).toHaveScreenshot('home.png', {

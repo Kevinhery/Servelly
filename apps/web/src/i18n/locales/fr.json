@@ -515,7 +515,13 @@
     "stock": "Stock",
     "users": "Personnel",
     "settings": "Paramètres",
-    "soon": "Bientôt"
+    "soon": "Bientôt",
+    "groups": {
+      "service": "Service",
+      "cash": "Caisse",
+      "manage": "Gestion",
+      "admin": "Administration"
+    }
   },
   "modules": {
     "choose": "Module",

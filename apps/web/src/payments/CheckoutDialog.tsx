@@ -18,7 +18,7 @@ type Method = (typeof PAYMENT_METHOD_VALUES)[number];
 type Cur = 'CDF' | 'USD';
 
 const choiceBtn =
-  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-base font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 /** Coupures proposées en un toucher (s'ajoutent au montant saisi) */
 const NOTES: Record<Cur, number[]> = {
@@ -69,7 +69,7 @@ function Summary({ c, locale }: { c: Checkout; locale: string }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1 rounded-2xl bg-surface p-4">
-      <div className="flex justify-between text-lg">
+      <div className="flex justify-between text-base">
         <span>{t('order.total')}</span>
         <strong data-testid="pay-due">{formatTotals(c.due, locale)}</strong>
       </div>
@@ -80,10 +80,10 @@ function Summary({ c, locale }: { c: Checkout; locale: string }) {
       )}
       {!c.settled && (
         <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-xl font-semibold">{t('pay.remaining')}</span>
-          <span className="text-3xl font-bold" data-testid="pay-remaining">
+          <span className="text-lg font-semibold">{t('pay.remaining')}</span>
+          <span className="text-2xl font-bold" data-testid="pay-remaining">
             {formatMoney(c.remaining.CDF, 'CDF', locale)}
-            <span className="mx-2 text-xl font-normal opacity-70">{t('pay.or')}</span>
+            <span className="mx-2 text-lg font-normal opacity-70">{t('pay.or')}</span>
             {formatMoney(c.remaining.USD, 'USD', locale)}
           </span>
         </div>
@@ -205,7 +205,7 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
           </button>
         ))}
         <input
-          className={`${inputCls} w-44 text-2xl`}
+          className={`${inputCls} w-44 text-xl`}
           inputMode="decimal"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -226,7 +226,7 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
             <button
               key={n}
               type="button"
-              className="min-h-12 rounded-xl bg-primary px-4 text-lg font-semibold text-on-primary hover:bg-primary-hover active:scale-95"
+              className="min-h-12 rounded-xl bg-primary px-4 text-base font-semibold text-on-primary hover:bg-primary-hover active:scale-95"
               onClick={() => setMinor((minor ?? 0) + n)}
               data-testid={`pay-note-${currency}-${n}`}
             >
@@ -236,7 +236,7 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
         </div>
       )}
       {method === 'cash' && (
-        <div className="flex items-center gap-2 text-lg">
+        <div className="flex items-center gap-2 text-base">
           <span>{t('pay.changeIn')}</span>
           {(['CDF', 'USD'] as const).map((cur) => (
             <button
@@ -256,13 +256,13 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
         <p className="text-base text-accent-ink">{t('pay.noChangeHint')}</p>
       )}
       {error && (
-        <p role="alert" className="text-lg text-danger-ink">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}
       <button
         type="button"
-        className={`${primaryBtn} min-h-16 text-xl`}
+        className={`${primaryBtn} min-h-16 text-lg`}
         disabled={!valid || add.isPending}
         onClick={() => void submit()}
         data-testid="pay-submit"
@@ -399,14 +399,14 @@ function Settled({ c, locale, onDone }: { c: Checkout; locale: string; onDone: (
       className="flex flex-col items-center gap-3 rounded-2xl bg-success p-6 text-white"
       data-testid="pay-settled"
     >
-      <p className="text-3xl font-bold">{t('pay.paid')}</p>
+      <p className="text-2xl font-bold">{t('pay.paid')}</p>
       {change && (
-        <p className="text-4xl font-bold" data-testid="pay-change">
+        <p className="text-3xl font-bold" data-testid="pay-change">
           {t('pay.giveBack', { amount: formatTotals(c.lastChange, locale) })}
         </p>
       )}
       {excess > 0 && (
-        <p className="text-lg">
+        <p className="text-base">
           {t('pay.voucherExcess', {
             amount: formatMoney(excess, c.payments.at(-1)?.currency ?? 'CDF', locale),
           })}
@@ -414,7 +414,7 @@ function Settled({ c, locale, onDone }: { c: Checkout; locale: string; onDone: (
       )}
       <button
         type="button"
-        className="min-h-16 rounded-2xl bg-surface px-8 text-xl font-bold text-success-ink"
+        className="min-h-16 rounded-2xl bg-surface px-8 text-lg font-bold text-success-ink"
         onClick={onDone}
         data-testid="pay-done"
       >
@@ -428,7 +428,7 @@ function PaymentList({ c, locale }: { c: Checkout; locale: string }) {
   const { t } = useTranslation();
   if (c.payments.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-1 text-lg" data-testid="pay-list">
+    <ul className="flex flex-col gap-1 text-base" data-testid="pay-list">
       {c.payments.map((p) => (
         <li key={p.id} className="flex justify-between border-b border-line py-1">
           <span>

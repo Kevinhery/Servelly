@@ -176,7 +176,8 @@ Ces règles priment sur toute autre considération. En cas de doute, demander.
 
 ## 7. Interface (UX)
 
-- Tactile d'abord : boutons ≥ 48 px, gros textes, couleurs par famille de produits.
+- Tactile d'abord : boutons ≥ 40 px (48 px pour les actions principales : Envoyer,
+  Encaisser, pavé du PIN), textes compacts, couleurs par famille de produits.
 - Mode clair et sombre.
 - Objectif : une commande simple saisie en **moins de 15 secondes** ; un serveur
   débutant opérationnel en 30 minutes.

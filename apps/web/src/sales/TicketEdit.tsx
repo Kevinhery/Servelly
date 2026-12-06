@@ -10,7 +10,7 @@ import { Modal, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } fr
 import { useSalesMutations } from './api';
 
 const chooseBtn =
-  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-base font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 function useGuarded(ticketId: string, onDone: () => void) {
   const { guarded } = useSalesMutations();
@@ -26,7 +26,7 @@ function useGuarded(ticketId: string, onDone: () => void) {
     }
   };
   const errorBox = error && (
-    <p role="alert" className="text-lg text-danger-ink">
+    <p role="alert" className="text-base text-danger-ink">
       {error}
     </p>
   );
@@ -46,7 +46,7 @@ function ReasonPicker({
   const { t } = useTranslation();
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-lg font-semibold">{t('order.edit.reason')}</legend>
+      <legend className="mb-1 text-base font-semibold">{t('order.edit.reason')}</legend>
       <div className="flex flex-wrap gap-2">
         {presets.map((p) => (
           <button
@@ -119,7 +119,7 @@ function DiscountForm({
         ))}
       </div>
       {kind === 'percent' && (
-        <label className="flex items-center gap-2 text-lg">
+        <label className="flex items-center gap-2 text-base">
           <input
             className={`${inputCls} w-28`}
             inputMode="decimal"
@@ -199,7 +199,7 @@ export function LineDialog({
   return (
     <Modal title={`${line.quantity}× ${line.name}`} onClose={onClose}>
       <div className="flex flex-col gap-4" data-testid="line-dialog">
-        <p className="text-lg">
+        <p className="text-base">
           {formatMoney(line.net, line.currency, i18n.language)}
           {line.discount > 0 && (
             <span className="ml-2 opacity-70">
@@ -244,7 +244,7 @@ export function LineDialog({
                 >
                   −
                 </button>
-                <span className="min-w-10 text-center text-2xl font-bold">{quantity}</span>
+                <span className="min-w-10 text-center text-xl font-bold">{quantity}</span>
                 <button
                   type="button"
                   className={chooseBtn}
@@ -315,7 +315,7 @@ function CancelDiscount({
   const { run, errorBox, busy } = useGuarded(ticketId, onDone);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-lg">{t('order.edit.hasDiscount')}</p>
+      <p className="text-base">{t('order.edit.hasDiscount')}</p>
       <ReasonPicker
         value={reason}
         onChange={setReason}

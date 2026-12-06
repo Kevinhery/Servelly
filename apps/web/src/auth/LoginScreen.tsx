@@ -8,7 +8,7 @@ import {
   type LoginUser,
 } from '@restokasa/shared';
 import { api, ApiError } from '../api';
-import { PinPad } from '../components/PinPad';
+import { PIN_LENGTH, PinPad } from '../components/PinPad';
 import { Logo } from '../brand/Logo';
 import { ServerStatus } from '../components/Layout';
 import { MODULE_ICONS } from '../components/Sidebar';
@@ -63,7 +63,7 @@ function initials(name: string): string {
 
 /** Pastille ronde aux initiales, teinte selon le rôle. */
 function Avatar({ user, size = 'md' }: { user: LoginUser; size?: 'md' | 'lg' }) {
-  const dim = size === 'lg' ? 'h-20 w-20 text-3xl' : 'h-14 w-14 text-xl';
+  const dim = size === 'lg' ? 'h-14 w-14 text-lg' : 'h-10 w-10 text-sm';
   return (
     <span
       aria-hidden="true"
@@ -82,7 +82,7 @@ function ModuleTiles() {
   const { t } = useTranslation();
   const { module, setModule } = useUiStore();
   return (
-    <div role="group" aria-label={t('modules.choose')} className="grid grid-cols-3 gap-3">
+    <div role="group" aria-label={t('modules.choose')} className="grid grid-cols-3 gap-2">
       {(['table', 'bar', 'stay'] as const).map((m) => {
         const Icon = MODULE_ICONS[m];
         const soon = m === 'stay';
@@ -94,12 +94,12 @@ function ModuleTiles() {
             aria-pressed={m === module}
             data-testid={`login-module-${m}`}
             onClick={() => !soon && setModule(m)}
-            className="flex min-h-28 flex-col items-start justify-between gap-2 rounded-2xl border-2 border-line bg-surface p-4 text-left shadow-sm transition-colors disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
+            className="flex min-h-20 flex-col items-start justify-between gap-1.5 rounded-xl border-2 border-line bg-surface p-3 text-left shadow-sm transition-colors disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
           >
-            <Icon size={28} aria-hidden="true" />
+            <Icon size={22} aria-hidden="true" />
             <span className="flex flex-col leading-tight">
               <span className="text-xs font-semibold opacity-80">{t('app.name')}</span>
-              <span className="text-lg font-extrabold">{t(`modules.${m}`)}</span>
+              <span className="text-sm font-extrabold">{t(`modules.${m}`)}</span>
               <span className="text-xs opacity-80">
                 {soon ? t('nav.soon') : t(`login.moduleHint.${m}`)}
               </span>
@@ -151,7 +151,7 @@ export function LoginScreen({ title }: { title?: string }) {
   }, [selected, login]);
 
   const submitPin = () => {
-    if (selected && pin.length >= 4) login.mutate({ userId: selected.id, pin });
+    if (selected && pin.length === PIN_LENGTH) login.mutate({ userId: selected.id, pin });
   };
 
   return (
@@ -166,7 +166,7 @@ export function LoginScreen({ title }: { title?: string }) {
         className="pointer-events-none absolute -right-32 -bottom-32 h-96 w-96 rounded-full bg-accent opacity-15 dark:opacity-10"
       />
 
-      <header className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-3 lg:px-8">
+      <header className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-2 lg:px-8">
         {title && (
           <span className="rounded-lg bg-sunken px-3 py-1 text-sm font-semibold text-muted">
             {title}
@@ -179,19 +179,19 @@ export function LoginScreen({ title }: { title?: string }) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-4 pb-10 lg:grid-cols-[1fr_minmax(0,32rem)] lg:gap-16 lg:px-8">
-        <section className="flex flex-col gap-6">
-          <Logo size={56} />
-          <h1 className="text-4xl leading-tight font-extrabold tracking-tight lg:text-5xl">
+      <main className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-6 px-4 pb-4 lg:grid-cols-[1fr_minmax(0,26rem)] lg:gap-14 lg:px-8">
+        <section className="flex flex-col gap-4">
+          <Logo size={44} />
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight lg:text-4xl">
             {t('login.headlineStart')}{' '}
             <span className="text-accent-ink">{t('login.headlineHighlight')}</span>
           </h1>
-          <p className="max-w-lg text-lg text-muted">{t('login.intro')}</p>
+          <p className="max-w-lg text-base text-muted">{t('login.intro')}</p>
           <ModuleTiles />
         </section>
 
         <section
-          className="flex flex-col items-center gap-5 rounded-3xl border border-line bg-surface p-6 shadow-xl lg:p-8"
+          className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-surface p-5 shadow-xl lg:p-6"
           data-testid="login-card"
         >
           {lockReason && !login.isError && (
@@ -203,16 +203,16 @@ export function LoginScreen({ title }: { title?: string }) {
           {!selected ? (
             <>
               <div className="flex w-full flex-col gap-1">
-                <h2 className="text-3xl font-extrabold">{t('auth.whoAreYou')}</h2>
-                <p className="text-base text-muted">{t('login.pickName')}</p>
+                <h2 className="text-2xl font-extrabold">{t('auth.whoAreYou')}</h2>
+                <p className="text-sm text-muted">{t('login.pickName')}</p>
               </div>
-              <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
                 {users.data?.map((u) => (
                   <button
                     key={u.id}
                     type="button"
                     data-testid={`user-tile-${u.name}`}
-                    className="flex min-h-20 items-center gap-3 rounded-2xl border border-line bg-page p-3 text-left transition-colors hover:border-primary active:scale-95"
+                    className="flex min-h-14 items-center gap-2.5 rounded-xl border border-line bg-page p-2 text-left transition-colors hover:border-primary active:scale-95"
                     onClick={() => {
                       login.reset();
                       setSelected(u);
@@ -220,8 +220,8 @@ export function LoginScreen({ title }: { title?: string }) {
                   >
                     <Avatar user={u} />
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-lg font-bold">{u.name}</span>
-                      <span className="text-sm text-muted">{t(`roles.${u.role}`)}</span>
+                      <span className="truncate text-sm font-bold">{u.name}</span>
+                      <span className="text-xs text-muted">{t(`roles.${u.role}`)}</span>
                     </span>
                   </button>
                 ))}
@@ -231,7 +231,7 @@ export function LoginScreen({ title }: { title?: string }) {
           ) : (
             <>
               <Avatar user={selected} size="lg" />
-              <h2 className="text-center text-2xl font-extrabold">
+              <h2 className="text-center text-lg font-extrabold">
                 {t('auth.enterPin', { name: selected.name })}
               </h2>
               <PinPad
@@ -242,7 +242,7 @@ export function LoginScreen({ title }: { title?: string }) {
               />
               <button
                 type="button"
-                className="min-h-12 rounded-xl px-6 text-lg font-semibold text-muted underline hover:text-ink"
+                className="min-h-10 rounded-xl px-5 text-sm font-semibold text-muted underline hover:text-ink"
                 onClick={() => {
                   setSelected(null);
                   setPin('');
@@ -257,7 +257,7 @@ export function LoginScreen({ title }: { title?: string }) {
           {login.isError && (
             <p
               role="alert"
-              className="text-lg font-medium text-danger-ink"
+              className="text-base font-medium text-danger-ink"
               data-testid="login-error"
             >
               {errorText(login.error)}
@@ -266,7 +266,7 @@ export function LoginScreen({ title }: { title?: string }) {
         </section>
       </main>
 
-      <footer className="relative z-10 px-4 pb-4 text-center text-sm text-muted">
+      <footer className="relative z-10 px-4 pb-3 text-center text-xs text-muted">
         {t('login.offline')}
       </footer>
     </div>

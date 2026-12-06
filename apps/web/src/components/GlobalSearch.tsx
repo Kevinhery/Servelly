@@ -162,7 +162,7 @@ export function GlobalSearch() {
         aria-controls="global-search-results"
         aria-label={t('search.label')}
         placeholder={t('search.placeholder')}
-        className={`${inputCls} glass-input rounded-full pl-10`}
+        className={`${inputCls} glass-input min-h-10! rounded-full pl-10 text-sm!`}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);

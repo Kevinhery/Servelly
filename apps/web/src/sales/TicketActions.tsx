@@ -9,7 +9,7 @@ import { formatTotals } from './OrderScreen';
 type Dialog = 'move' | 'transfer' | 'merge' | 'split' | null;
 
 const chooseBtn =
-  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-base font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 /** Actions sur l'addition : changer de table, transférer, fusionner (F2.8, F2.9), partager. */
 export function TicketActions({ ticket }: { ticket: TicketDetail }) {
@@ -57,7 +57,7 @@ function useAction() {
     }
   };
   const errorBox = error && (
-    <p role="alert" className="text-lg text-danger-ink">
+    <p role="alert" className="text-base text-danger-ink">
       {error}
     </p>
   );
@@ -93,7 +93,7 @@ function TablePicker({
                 <button
                   key={tb.id}
                   type="button"
-                  className={`min-h-14 rounded-xl text-lg font-bold text-white ${
+                  className={`min-h-14 rounded-xl text-base font-bold text-white ${
                     busy.has(tb.id) ? 'bg-primary' : 'bg-success'
                   }`}
                   onClick={() => onPick(tb.id)}
@@ -164,7 +164,7 @@ function TransferDialog({ ticket, onClose }: { ticket: TicketDetail; onClose: ()
         </ul>
         {items.length > 0 && (
           <>
-            <p className="text-lg font-semibold">{t('order.transferTo')}</p>
+            <p className="text-base font-semibold">{t('order.transferTo')}</p>
             <TablePicker
               freeOnly={false}
               exclude={ticket.tableId}
@@ -302,7 +302,7 @@ function SplitDialog({ ticket, onClose }: { ticket: TicketDetail; onClose: () =>
           ))}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-lg">{t('order.split.parts')}</span>
+          <span className="text-base">{t('order.split.parts')}</span>
           <button
             type="button"
             className={chooseBtn}
@@ -311,7 +311,7 @@ function SplitDialog({ ticket, onClose }: { ticket: TicketDetail; onClose: () =>
           >
             −
           </button>
-          <span className="min-w-10 text-center text-2xl font-bold" data-testid="split-parts">
+          <span className="min-w-10 text-center text-xl font-bold" data-testid="split-parts">
             {parts}
           </span>
           <button
@@ -371,7 +371,7 @@ function SplitDialog({ ticket, onClose }: { ticket: TicketDetail; onClose: () =>
         )}
 
         {result && (
-          <ol className="flex flex-col gap-1 text-xl" data-testid="split-result">
+          <ol className="flex flex-col gap-1 text-lg" data-testid="split-result">
             {result.map((p, i) => (
               <li key={i} className="flex justify-between border-b border-line py-1">
                 <span>{t('order.split.person', { n: i + 1 })}</span>
@@ -381,7 +381,7 @@ function SplitDialog({ ticket, onClose }: { ticket: TicketDetail; onClose: () =>
           </ol>
         )}
         {error && (
-          <p role="alert" className="text-lg text-danger-ink">
+          <p role="alert" className="text-base text-danger-ink">
             {error}
           </p>
         )}

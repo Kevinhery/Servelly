@@ -9,7 +9,7 @@ import { useOpenTickets } from './api';
 
 const choiceCls =
   'flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface p-3 ' +
-  'text-lg font-bold transition-colors hover:border-primary active:scale-95';
+  'text-base font-bold transition-colors hover:border-primary active:scale-95';
 
 /**
  * F16.6 — « + Ajouter » hors d'une addition (accueil, recherche) : un toucher
@@ -88,7 +88,7 @@ export function NewOrderDialog({
                   key={tb.id}
                   type="button"
                   data-testid={`new-order-table-${tb.name}`}
-                  className={`min-h-16 rounded-2xl text-xl font-bold text-white active:scale-95 ${taken ? 'bg-primary' : 'bg-success'}`}
+                  className={`min-h-16 rounded-2xl text-lg font-bold text-white active:scale-95 ${taken ? 'bg-primary' : 'bg-success'}`}
                   onClick={() => {
                     const open = tickets.find((x) => x.tableId === tb.id);
                     if (open)
@@ -127,7 +127,7 @@ export function NewOrderDialog({
           </form>
         )}
         {error && (
-          <p role="alert" className="text-lg text-danger-ink">
+          <p role="alert" className="text-base text-danger-ink">
             {error}
           </p>
         )}

@@ -16,14 +16,14 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
     const manager = await (await browser.newContext()).newPage();
     const cashier = await (await browser.newContext()).newPage();
     await loginAs(manager, 'Gérant', '1111');
-    await manager.getByTestId('tile-catalog').click();
+    await manager.getByTestId('nav-catalog').click();
     const row = manager.getByTestId('product-row-Tembo 72 cl');
     await expect(row).toHaveAttribute('data-available', 'true');
 
     await loginAs(cashier, 'Caissier', '2222');
     // Le caissier n'a pas la tuile « Catalogue » mais a « Ruptures »
-    await expect(cashier.getByTestId('tile-catalog')).toHaveCount(0);
-    await cashier.getByTestId('tile-availability').click();
+    await expect(cashier.getByTestId('nav-catalog')).toHaveCount(0);
+    await cashier.getByTestId('nav-availability').click();
     await cashier.getByTestId('availability-Tembo 72 cl').click();
     await expect(cashier.getByTestId('availability-Tembo 72 cl')).toHaveAttribute(
       'data-available',
@@ -41,7 +41,7 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
 
   test('F7.1 : le gérant crée un produit en USD', async ({ page }) => {
     await loginAs(page, 'Gérant', '1111');
-    await page.getByTestId('tile-catalog').click();
+    await page.getByTestId('nav-catalog').click();
     await page.getByTestId('new-product').click();
     await page.getByTestId('product-name').fill('Gin tonic');
     await page.getByTestId('product-price').fill('6,50');
@@ -54,7 +54,7 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
     page,
   }) => {
     await loginAs(page, 'Gérant', '1111');
-    await page.getByTestId('tile-catalog').click();
+    await page.getByTestId('nav-catalog').click();
     await page.getByTestId('product-row-Primus 72 cl').click();
     await expect(page.getByTestId('price-rules')).toContainText('Happy hour');
     const dialog = page.getByRole('dialog');
@@ -67,7 +67,7 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
 
   test('F7.2 : variante avec son propre prix et suppléments proposés', async ({ page }) => {
     await loginAs(page, 'Gérant', '1111');
-    await page.getByTestId('tile-catalog').click();
+    await page.getByTestId('nav-catalog').click();
     await page.getByTestId('product-row-Bouteille de vin').click();
     await page.getByTestId('variant-name').fill('Verre');
     await page.getByTestId('variant-price').fill('6');

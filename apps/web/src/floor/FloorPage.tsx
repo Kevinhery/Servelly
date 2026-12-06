@@ -36,8 +36,8 @@ export function FloorPage() {
           )
         }
       />
-      {isPending && <p className="text-lg">{t('catalog.loading')}</p>}
-      {isError && <p className="text-lg text-danger-ink">{t('errors.internal')}</p>}
+      {isPending && <p className="text-base">{t('catalog.loading')}</p>}
+      {isError && <p className="text-base text-danger-ink">{t('errors.internal')}</p>}
       {floor && zone && (
         <>
           <div role="tablist" className="flex flex-wrap gap-2">
@@ -48,7 +48,7 @@ export function FloorPage() {
                 type="button"
                 aria-selected={z.id === zone.id}
                 data-testid={`zone-${z.name}`}
-                className="min-h-12 rounded-full border-2 px-5 text-lg font-semibold aria-selected:text-white"
+                className="min-h-12 rounded-full border-2 px-5 text-base font-semibold aria-selected:text-white"
                 style={{
                   borderColor: z.color ?? '#5B6B70',
                   backgroundColor: z.id === zone.id ? (z.color ?? '#5B6B70') : undefined,

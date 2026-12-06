@@ -231,7 +231,7 @@ export function ProductForm({
         </Field>
 
         {error && (
-          <p role="alert" className="text-lg text-danger-ink sm:col-span-2">
+          <p role="alert" className="text-base text-danger-ink sm:col-span-2">
             {error}
           </p>
         )}
@@ -323,7 +323,7 @@ function PriceRules({
 
   return (
     <section className="mt-8 border-t border-line pt-6">
-      <h4 className="mb-1 text-xl font-semibold">{t('catalog.priceRules')}</h4>
+      <h4 className="mb-1 text-lg font-semibold">{t('catalog.priceRules')}</h4>
       <p className="mb-4 text-base opacity-70">
         {t('catalog.priceRulesHelp', {
           price: formatMoney(product.basePrice, product.currency, locale),
@@ -335,7 +335,7 @@ function PriceRules({
             key={r.id}
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sunken px-4 py-2"
           >
-            <span className="text-lg">
+            <span className="text-base">
               <strong>{r.label ?? t('catalog.specialPrice')}</strong>
               {variantName(r.variantId) && <> · {variantName(r.variantId)}</>} ·{' '}
               {zoneName(r.zoneId)}
@@ -451,7 +451,7 @@ function PriceRules({
           </div>
         </fieldset>
         {error && (
-          <p role="alert" className="text-lg text-danger-ink sm:col-span-3">
+          <p role="alert" className="text-base text-danger-ink sm:col-span-3">
             {error}
           </p>
         )}

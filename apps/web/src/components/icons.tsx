@@ -28,6 +28,7 @@ import {
   faBoxesStacked,
   faBurger,
   faCakeCandles,
+  faChampagneGlasses,
   faCalculator,
   faChartColumn,
   faChartLine,
@@ -36,7 +37,6 @@ import {
   faFire,
   faFish,
   faGear,
-  faGlassWater,
   faHandHoldingDollar,
   faHouse,
   faIceCream,
@@ -88,8 +88,8 @@ function fa(icon: IconDefinition): IconType {
       fixedWidth
       aria-hidden="true"
       className={className}
-      // Taille de l'icône = taille du texte ; carré grâce à fixedWidth
-      style={{ fontSize: size * 0.85, width: size, height: size, ...style }}
+      // Rendu compact (demande de Nygma) : 15 % sous la taille demandée
+      style={{ fontSize: size * 0.72, width: size * 0.85, height: size * 0.85, ...style }}
     />
   );
   Icon.displayName = icon.iconName;
@@ -117,7 +117,7 @@ export const Clock = fa(faClock);
 export const Coffee = fa(faMugHot);
 export const ConciergeBell = fa(faBellConcierge);
 export const CreditCard = fa(faCreditCard);
-export const CupSoda = fa(faGlassWater);
+export const CupSoda = fa(faChampagneGlasses);
 export const Drumstick = fa(faDrumstickBite);
 export const Fish = fa(faFish);
 export const Flame = fa(faFire);

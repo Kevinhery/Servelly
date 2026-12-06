@@ -12,29 +12,19 @@ import {
   Sparkles,
   Timer,
   Trophy,
-  BarChart3,
-  Boxes,
-  ChefHat,
   House,
   Lock,
-  ListChecks,
-  Settings,
-  ShoppingBasket,
-  UserCog,
-  Vault,
   Wallet,
   type IconType,
 } from '../components/icons';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 import {
   auditVerifyResponseSchema,
   type PAYMENT_METHOD_VALUES,
   formatMoney,
   type CatalogResponse,
-  type PermissionKey,
   type Product,
 } from '@restokasa/shared';
 import { useState } from 'react';
@@ -43,53 +33,14 @@ import { withApproval } from '../auth/approval';
 import { useAuthStore, useCan } from '../auth/store';
 import { useCatalog } from '../catalog/api';
 import { FamilyIconView } from '../catalog/familyIcons';
-import { primaryBtn } from '../catalog/ui';
+import { primaryBtn, secondaryBtn } from '../catalog/ui';
 import { AreaChart, Donut } from '../components/charts';
 import { useDashboard, useHomePayments, useSuggestions } from '../payments/api';
 import { formatRate } from '../payments/format';
 import { RateWidget } from '../payments/RateWidget';
 import { NewOrderDialog } from '../sales/NewOrder';
 import { formatTotals } from '../sales/OrderScreen';
-import { startSection, useUiStore } from '../store';
-
-/** Tuiles de l'écran d'accueil (F1.1), chacune liée au droit qui l'affiche. */
-export const HOME_TILES: ReadonlyArray<{
-  id: string;
-  permission: PermissionKey;
-  color: string;
-  icon: IconType;
-  /** Écran déjà disponible (chemin relatif au profil) */
-  to?: string;
-}> = [
-  { id: 'sale', permission: 'pos.sell', color: 'bg-primary', icon: ShoppingBasket, to: 'start' },
-  { id: 'payment', permission: 'payment.take', color: 'bg-success', icon: Wallet, to: 'start' },
-  { id: 'kitchen', permission: 'kitchen.view', color: 'bg-tile-rose', icon: ChefHat },
-  { id: 'cashClose', permission: 'cash.close', color: 'bg-tile-teal', icon: Vault },
-  {
-    id: 'reports',
-    permission: 'report.view',
-    color: 'bg-tile-indigo',
-    icon: BarChart3,
-    to: 'dashboard',
-  },
-  {
-    id: 'catalog',
-    permission: 'catalog.manage',
-    color: 'bg-tile-amber',
-    icon: ListChecks,
-    to: 'catalog',
-  },
-  {
-    id: 'availability',
-    permission: 'product.availability',
-    color: 'bg-danger',
-    icon: Ban,
-    to: 'catalog?tab=availability',
-  },
-  { id: 'stock', permission: 'stock.manage', color: 'bg-tile-lime', icon: Boxes },
-  { id: 'users', permission: 'users.manage', color: 'bg-tile-violet', icon: UserCog },
-  { id: 'settings', permission: 'settings.manage', color: 'bg-brand-slate', icon: Settings },
-];
+import { useUiStore } from '../store';
 
 /** Couleur de chaque moyen de paiement dans les graphiques (jetons du thème) */
 const METHOD_STYLE: Record<
@@ -136,13 +87,13 @@ function Block({
 }) {
   return (
     <section
-      className={`glass-card fx-rise flex flex-col gap-4 rounded-3xl p-5 ${className}`}
+      className={`glass-card fx-rise flex flex-col gap-3 rounded-2xl p-4 ${className}`}
       style={{ '--i': index } as CSSProperties}
       data-testid={testId}
     >
       <div className="flex items-center gap-2">
-        <Icon size={22} className="text-accent-ink" aria-hidden="true" />
-        <h3 className="flex-1 text-xl font-extrabold">{title}</h3>
+        <Icon size={18} className="text-accent-ink" aria-hidden="true" />
+        <h3 className="flex-1 text-base font-extrabold">{title}</h3>
         {aside}
       </div>
       {children}
@@ -170,15 +121,15 @@ function ProductCard({
       type="button"
       onClick={() => onAdd(product)}
       data-testid={`home-product-${product.name}`}
-      className="fx-rise fx-lift flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-sm active:scale-95"
+      className="fx-rise fx-lift flex flex-col overflow-hidden rounded-xl border border-line bg-surface text-left shadow-sm active:scale-[0.97]"
       style={{ '--i': index } as CSSProperties}
     >
-      <span className="relative block aspect-[4/3] w-full overflow-hidden">
+      <span className="relative block aspect-[16/9] w-full overflow-hidden">
         {product.photo ? (
           <img src={product.photo} alt="" className="h-full w-full object-cover" />
         ) : (
           <span
-            className="flex h-full w-full items-center justify-center text-3xl font-extrabold text-white/90"
+            className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white/90"
             style={{ backgroundColor: productColor(catalog, product) }}
           >
             {initials(product.name)}
@@ -190,14 +141,17 @@ function ProductCard({
           </span>
         )}
       </span>
-      <span className="flex flex-1 flex-col gap-2 p-3">
-        <span className="line-clamp-2 text-base leading-snug font-semibold">{product.name}</span>
-        <span className="text-lg font-extrabold text-primary-ink">
-          {formatMoney(product.basePrice, product.currency, locale)}
-        </span>
-        <span className="mt-auto flex min-h-10 items-center justify-center gap-1 rounded-full bg-primary text-sm font-bold text-on-primary">
-          <Plus size={16} aria-hidden="true" />
-          {t('homeV2.add')}
+      <span className="flex flex-1 flex-col gap-1.5 p-2.5">
+        <span className="line-clamp-2 text-sm leading-snug font-semibold">{product.name}</span>
+        {/* Prix et petit bouton « Ajouter » sur la même ligne : toute la carte reste touchable */}
+        <span className="mt-auto flex items-center justify-between gap-2">
+          <span className="text-sm font-extrabold whitespace-nowrap text-primary-ink">
+            {formatMoney(product.basePrice, product.currency, locale)}
+          </span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary shadow-sm">
+            <Plus size={16} aria-hidden="true" />
+            <span className="sr-only">{t('homeV2.add')}</span>
+          </span>
         </span>
       </span>
     </button>
@@ -229,10 +183,10 @@ function CategoriesBlock({
       )
     : [];
   const card =
-    'flex min-h-24 min-w-24 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-semibold transition-colors ' +
+    'flex min-h-16 min-w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border-2 px-3 text-sm font-semibold transition-colors ' +
     'border-line bg-surface hover:border-primary aria-pressed:border-accent aria-pressed:bg-accent-soft';
   const chip =
-    'min-h-10 shrink-0 rounded-full border border-line bg-surface px-4 text-sm font-semibold transition-colors ' +
+    'min-h-9 shrink-0 rounded-full border border-line bg-surface px-3.5 text-sm font-semibold transition-colors ' +
     'aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
   return (
     <Block title={t('homeV2.categories')} icon={LayoutGrid} testId="home-categories" index={1}>
@@ -262,7 +216,7 @@ function CategoriesBlock({
             }}
             data-testid={`home-family-${f.name}`}
           >
-            <FamilyIconView icon={f.icon} size={28} />
+            <FamilyIconView icon={f.icon} size={22} />
             {f.name}
           </button>
         ))}
@@ -296,7 +250,7 @@ function CategoriesBlock({
         </div>
       )}
       {familyId && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
           {shown.map((p, i) => (
             <ProductCard
               key={p.id}
@@ -349,7 +303,7 @@ function SuggestionsBlock({
         </span>
       }
     >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
         {products.map((p, i) => (
           <ProductCard
             key={p.id}
@@ -391,21 +345,19 @@ function ReportBlocks({ locale }: { locale: string }) {
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <div className="flex flex-col">
             <span className="text-sm font-medium text-muted">{t('dash.revenue')}</span>
-            <strong className="text-3xl font-extrabold" data-testid="dash-revenue">
+            <strong className="text-2xl font-extrabold" data-testid="dash-revenue">
               {formatTotals(d.revenue, locale)}
             </strong>
           </div>
           <div className="flex flex-col">
             <span className="text-sm font-medium text-muted">{t('dash.tickets')}</span>
-            <strong className="text-2xl font-extrabold">{d.tickets}</strong>
+            <strong className="text-xl font-extrabold">{d.tickets}</strong>
           </div>
           <div className="flex flex-col">
             <span className="text-sm font-medium text-muted">
               {t('dash.open', { count: d.openTickets })}
             </span>
-            <strong className="text-2xl font-extrabold">
-              {formatTotals(d.openAmount, locale)}
-            </strong>
+            <strong className="text-xl font-extrabold">{formatTotals(d.openAmount, locale)}</strong>
           </div>
         </div>
         <AreaChart
@@ -430,10 +382,10 @@ function ReportBlocks({ locale }: { locale: string }) {
           ].map((x) => (
             <div
               key={x.k}
-              className="flex items-center justify-between rounded-2xl bg-sunken px-4 py-3"
+              className="flex items-center justify-between rounded-xl bg-sunken px-3 py-2"
             >
-              <dt className="text-base font-medium text-muted">{t(`homeV2.exp.${x.k}`)}</dt>
-              <dd className="text-xl font-extrabold" data-testid={`exp-${x.k}`}>
+              <dt className="text-sm font-medium text-muted">{t(`homeV2.exp.${x.k}`)}</dt>
+              <dd className="text-base font-extrabold" data-testid={`exp-${x.k}`}>
                 {x.v}
               </dd>
             </div>
@@ -537,8 +489,8 @@ function PaymentsBlock({
         </p>
       )}
       <div className="flex flex-col gap-3 rounded-2xl bg-success-soft px-4 py-3">
-        <span className="flex items-center gap-2 text-base font-semibold">
-          <ShieldCheck size={22} aria-hidden="true" className="shrink-0 text-success-ink" />
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <ShieldCheck size={18} aria-hidden="true" className="shrink-0 text-success-ink" />
           {t('homeV2.sealed')}
         </span>
         {verifyButton}
@@ -558,9 +510,7 @@ export function HomePage() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const can = useCan();
-  const module = useUiStore((s) => s.module);
   const { effects, setEffects } = useUiStore();
-  const navigate = useNavigate();
   const name = useAuthStore((s) => s.session?.user.name ?? '');
   const { data: catalog } = useCatalog();
   const [notice, setNotice] = useState<string | null>(null);
@@ -586,7 +536,6 @@ export function HomePage() {
     onError: (err) => setNotice(err instanceof ApiError ? t(err.messageKey) : t('errors.internal')),
   });
 
-  const tiles = HOME_TILES.filter((tile) => can(tile.permission));
   const sell = can('pos.sell');
   const reports = can('report.view');
   const payments = can('payment.take') || reports;
@@ -596,7 +545,7 @@ export function HomePage() {
     <button
       type="button"
       data-testid="verify-audit"
-      className="min-h-11 rounded-xl border-2 border-line-strong bg-surface px-4 text-base font-semibold"
+      className={`${secondaryBtn} self-start`}
       disabled={verify.isPending}
       onClick={() => {
         setNotice(null);
@@ -621,8 +570,8 @@ export function HomePage() {
   });
 
   return (
-    <div className="fx-aurora -m-4 flex w-[calc(100%+2rem)] max-w-none flex-col gap-5 p-4 text-left lg:-m-6 lg:w-[calc(100%+3rem)] lg:p-6">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+    <div className="fx-aurora -m-4 flex w-[calc(100%+2rem)] max-w-none flex-col gap-4 p-4 text-left lg:-m-6 lg:w-[calc(100%+3rem)] lg:p-6">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
         <PageHeader
           title={t('home.hello', { name })}
           subtitle={today.charAt(0).toUpperCase() + today.slice(1)}
@@ -645,30 +594,6 @@ export function HomePage() {
         />
         <RateWidget />
 
-        {/* Accès rapides : petits boutons vers les écrans permis */}
-        <nav aria-label={t('home.menu')} className="fx-rise flex flex-wrap gap-2">
-          {tiles.map((tile) => (
-            <button
-              key={tile.id}
-              type="button"
-              data-testid={`tile-${tile.id}`}
-              className="glass-card fx-lift flex min-h-12 items-center gap-2 rounded-full py-1 pr-4 pl-1 text-base font-semibold active:scale-95"
-              onClick={() =>
-                tile.to
-                  ? navigate(tile.to === 'start' ? startSection(module) : tile.to)
-                  : setNotice(t('placeholder.comingSoon'))
-              }
-            >
-              <span
-                className={`${tile.color} flex h-10 w-10 items-center justify-center rounded-full text-white`}
-              >
-                <tile.icon size={20} aria-hidden="true" />
-              </span>
-              {t(`home.tiles.${tile.id}`)}
-            </button>
-          ))}
-        </nav>
-
         {sell && catalog && (
           <>
             <CategoriesBlock catalog={catalog} locale={locale} onAdd={onAdd} />
@@ -677,7 +602,7 @@ export function HomePage() {
         )}
 
         {(reports || payments) && (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
             {reports && <ReportBlocks locale={locale} />}
             {payments && (
               <PaymentsBlock locale={locale} verifyButton={verifyButton} notice={noticeEl} />

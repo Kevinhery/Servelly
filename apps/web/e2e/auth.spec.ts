@@ -16,16 +16,21 @@ async function loginAs(page: Page, name: string, pin: string) {
 test.describe('E1 — connexion par PIN et droits', () => {
   test('un serveur ne voit ni les rapports ni les paramètres', async ({ page }) => {
     await loginAs(page, 'Serveur', '3333');
-    await expect(page.getByTestId('tile-sale')).toBeVisible();
-    await expect(page.getByTestId('tile-reports')).toHaveCount(0);
-    await expect(page.getByTestId('tile-settings')).toHaveCount(0);
+    await expect(page.getByTestId('nav-floor')).toBeVisible();
+    await expect(page.getByTestId('nav-dashboard')).toHaveCount(0);
+    await expect(page.getByTestId('nav-settings')).toHaveCount(0);
   });
 
-  test('le gérant voit toutes les tuiles', async ({ page }) => {
+  test('le gérant voit tout le menu, rangé par catégorie', async ({ page }) => {
     await loginAs(page, 'Gérant', '1111');
-    for (const id of ['sale', 'payment', 'reports', 'settings', 'users', 'stock']) {
-      await expect(page.getByTestId(`tile-${id}`)).toBeVisible();
+    for (const id of ['floor', 'dashboard', 'catalog', 'settings', 'users', 'stock']) {
+      await expect(page.getByTestId(`nav-${id}`)).toBeVisible();
     }
+    for (const group of ['service', 'cash', 'manage', 'admin']) {
+      await expect(page.getByTestId(`nav-group-${group}`)).toBeVisible();
+    }
+    // Accueil sans doublon du menu
+    await expect(page.getByTestId('tile-catalog')).toHaveCount(0);
   });
 
   test('PIN faux : message clair avec les essais restants', async ({ page }) => {

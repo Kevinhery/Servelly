@@ -77,7 +77,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
               style={tableStyle(tb)}
               onClick={() => (tk ? goTo(tk.id) : setOpening(tb))}
             >
-              <span className="text-xl font-bold">{tb.name}</span>
+              <span className="text-lg font-bold">{tb.name}</span>
               {tk ? (
                 <>
                   <span className="text-xs leading-tight">
@@ -95,7 +95,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
 
       <QuickSales floor={floor} />
       {error && (
-        <p role="alert" className="text-lg text-danger-ink">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}
@@ -188,7 +188,7 @@ export function QuickSales({ floor }: { floor: FloorResponse }) {
           <button
             key={x.id}
             type="button"
-            className="min-h-12 rounded-xl bg-primary px-4 text-lg font-semibold text-on-primary"
+            className="min-h-12 rounded-xl bg-primary px-4 text-base font-semibold text-on-primary"
             data-testid={`open-ticket-${x.tabName ?? x.number}`}
             onClick={() => goTo(x.id)}
           >
@@ -197,7 +197,7 @@ export function QuickSales({ floor }: { floor: FloorResponse }) {
         ))}
       </div>
       {error && (
-        <p role="alert" className="text-lg text-danger-ink">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}
@@ -254,7 +254,7 @@ export function CoversDialog({
           <button
             key={n}
             type="button"
-            className="min-h-16 rounded-2xl bg-primary text-2xl font-bold text-white active:scale-95"
+            className="min-h-16 rounded-2xl bg-primary text-xl font-bold text-white active:scale-95"
             data-testid={`covers-${n}`}
             onClick={() => onOpen(n)}
           >
@@ -291,7 +291,7 @@ function PaidTodayDialog({
           <li key={x.id}>
             <button
               type="button"
-              className="flex min-h-14 w-full items-center justify-between rounded-xl border-2 border-line px-4 text-lg"
+              className="flex min-h-14 w-full items-center justify-between rounded-xl border-2 border-line px-4 text-base"
               onClick={() => onPick(x.id)}
               data-testid={`paid-${x.number}`}
             >

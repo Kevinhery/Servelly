@@ -8,7 +8,7 @@ import { formatTotals } from '../sales/OrderScreen';
 import { useCheckout, useCreditNote } from './api';
 
 const choiceBtn =
-  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-base font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 /**
  * Ticket payé = verrouillé (lecture seule). Toute correction passe par un
@@ -25,32 +25,32 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
     <div className="flex w-full max-w-3xl flex-col gap-4 text-left" data-testid="paid-view">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-2xl font-bold">{title}</h2>
+          <h2 className="text-xl font-bold">{title}</h2>
           <p className="text-base opacity-70">
             {ticket.number} · {ticket.waiterName}
           </p>
         </div>
-        <span className="rounded-xl bg-success px-4 py-2 text-lg font-bold text-white">
+        <span className="rounded-xl bg-success px-4 py-2 text-base font-bold text-white">
           {ticket.status === 'paid' ? t('pay.paid') : t('pay.closed')}
         </span>
       </div>
       <ul className="flex flex-col gap-1 rounded-2xl bg-surface p-4">
         {lines.map((l) => (
-          <li key={l.id} className="flex justify-between text-lg">
+          <li key={l.id} className="flex justify-between text-base">
             <span>
               <strong>{l.quantity}×</strong> {l.name}
             </span>
             <span>{formatMoney(l.net, l.currency, locale)}</span>
           </li>
         ))}
-        <li className="mt-2 flex justify-between border-t border-line pt-2 text-xl font-bold">
+        <li className="mt-2 flex justify-between border-t border-line pt-2 text-lg font-bold">
           <span>{t('order.total')}</span>
           <span data-testid="paid-total">{formatTotals(ticket.net, locale)}</span>
         </li>
       </ul>
       {c && (
         <>
-          <ul className="flex flex-col gap-1 text-lg">
+          <ul className="flex flex-col gap-1 text-base">
             {c.payments.map((p) => (
               <li key={p.id} className="flex justify-between">
                 <span>
@@ -63,7 +63,7 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
           </ul>
           {c.creditNotes.length > 0 && (
             <ul
-              className="flex flex-col gap-1 rounded-xl bg-danger-soft p-3 text-lg"
+              className="flex flex-col gap-1 rounded-xl bg-danger-soft p-3 text-base"
               data-testid="credit-notes"
             >
               {c.creditNotes.map((n) => (
@@ -136,9 +136,9 @@ function CreditNoteDialog({
     return (
       <Modal title={t('credit.create')} onClose={onClose}>
         <div className="flex flex-col items-center gap-4" data-testid="credit-done">
-          <p className="text-2xl font-bold">{t('credit.done')}</p>
+          <p className="text-xl font-bold">{t('credit.done')}</p>
           {(refund.CDF > 0 || refund.USD > 0) && (
-            <p className="text-3xl font-bold" data-testid="credit-refund">
+            <p className="text-2xl font-bold" data-testid="credit-refund">
               {t('credit.giveBack', { amount: formatTotals(refund, i18n.language) })}
             </p>
           )}
@@ -195,7 +195,7 @@ function CreditNoteDialog({
           </ul>
         )}
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-lg font-semibold">{t('order.edit.reason')}</legend>
+          <legend className="mb-1 text-base font-semibold">{t('order.edit.reason')}</legend>
           <div className="flex flex-wrap gap-2">
             {presets.map((p) => (
               <button
@@ -219,7 +219,7 @@ function CreditNoteDialog({
           />
         </fieldset>
         <fieldset className="flex flex-wrap items-center gap-2">
-          <legend className="mb-1 text-lg font-semibold">{t('credit.refund')}</legend>
+          <legend className="mb-1 text-base font-semibold">{t('credit.refund')}</legend>
           <button
             type="button"
             aria-pressed={refundMethod === 'cash' && refundCurrency === 'CDF'}
@@ -257,7 +257,7 @@ function CreditNoteDialog({
           )}
         </fieldset>
         {error && (
-          <p role="alert" className="text-lg text-danger-ink">
+          <p role="alert" className="text-base text-danger-ink">
             {error}
           </p>
         )}

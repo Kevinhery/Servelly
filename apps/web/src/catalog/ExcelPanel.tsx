@@ -85,7 +85,7 @@ export function ExcelPanel() {
       className="flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-sm"
       data-testid="excel-panel"
     >
-      <h3 className="text-xl font-semibold">{t('import.title')}</h3>
+      <h3 className="text-lg font-semibold">{t('import.title')}</h3>
       <p className="text-base opacity-80">{t('import.help')}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -116,7 +116,7 @@ export function ExcelPanel() {
         </label>
       </div>
       {error && (
-        <p role="alert" className="text-lg text-danger-ink">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}
@@ -124,7 +124,7 @@ export function ExcelPanel() {
         <div className="flex flex-col gap-2" data-testid="import-result">
           {result.issues.length > 0 ? (
             <>
-              <p className="text-lg font-semibold text-danger-ink">{t('import.hasIssues')}</p>
+              <p className="text-base font-semibold text-danger-ink">{t('import.hasIssues')}</p>
               <ul className="list-disc pl-6 text-base">
                 {result.issues.map((i, n) => (
                   <li key={n}>
@@ -136,7 +136,7 @@ export function ExcelPanel() {
             </>
           ) : (
             <>
-              <p className="text-lg font-semibold">
+              <p className="text-base font-semibold">
                 {result.applied ? t('import.applied') : t('import.preview')}
               </p>
               <ul className="text-base">

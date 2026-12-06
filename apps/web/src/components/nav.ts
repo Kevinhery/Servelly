@@ -20,8 +20,13 @@ import {
 } from './icons';
 import type { AppModule } from '../store';
 
+/** Catégories du menu latéral, chacune avec un petit sous-titre */
+export const NAV_GROUPS = ['service', 'cash', 'manage', 'admin'] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
+
 export interface NavItem {
   id: string;
+  group: NavGroup;
   icon: IconType;
   /** Droit requis ; absent = tout utilisateur connecté */
   permission?: PermissionKey;
@@ -34,30 +39,54 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { id: 'home', icon: House, to: '', primary: true },
+  { id: 'home', group: 'service', icon: House, to: '', primary: true },
   {
     id: 'floor',
+    group: 'service',
     icon: LayoutGrid,
     permission: 'pos.sell',
     to: 'floor',
     module: 'table',
     primary: true,
   },
-  { id: 'bar', icon: Wine, permission: 'pos.sell', to: 'bar', module: 'bar', primary: true },
-  { id: 'dashboard', icon: BarChart3, permission: 'report.view', to: 'dashboard', primary: true },
-  { id: 'catalog', icon: ListChecks, permission: 'catalog.manage', to: 'catalog', primary: true },
+  {
+    id: 'bar',
+    group: 'service',
+    icon: Wine,
+    permission: 'pos.sell',
+    to: 'bar',
+    module: 'bar',
+    primary: true,
+  },
+  {
+    id: 'dashboard',
+    group: 'cash',
+    icon: BarChart3,
+    permission: 'report.view',
+    to: 'dashboard',
+    primary: true,
+  },
+  {
+    id: 'catalog',
+    group: 'manage',
+    icon: ListChecks,
+    permission: 'catalog.manage',
+    to: 'catalog',
+    primary: true,
+  },
   {
     id: 'availability',
+    group: 'service',
     icon: ConciergeBell,
     permission: 'product.availability',
     to: 'catalog?tab=availability',
   },
-  { id: 'kitchen', icon: ChefHat, permission: 'kitchen.view' },
-  { id: 'cashClose', icon: Vault, permission: 'cash.close' },
-  { id: 'customers', icon: Users, permission: 'customer.manage' },
-  { id: 'stock', icon: Boxes, permission: 'stock.manage' },
-  { id: 'users', icon: UserCog, permission: 'users.manage' },
-  { id: 'settings', icon: Settings, permission: 'settings.manage' },
+  { id: 'kitchen', group: 'service', icon: ChefHat, permission: 'kitchen.view' },
+  { id: 'cashClose', group: 'cash', icon: Vault, permission: 'cash.close' },
+  { id: 'customers', group: 'manage', icon: Users, permission: 'customer.manage' },
+  { id: 'stock', group: 'manage', icon: Boxes, permission: 'stock.manage' },
+  { id: 'users', group: 'admin', icon: UserCog, permission: 'users.manage' },
+  { id: 'settings', group: 'admin', icon: Settings, permission: 'settings.manage' },
 ];
 
 /** Entrées visibles pour un utilisateur et un module. */
@@ -69,4 +98,12 @@ export function visibleNav(can: (key: PermissionKey) => boolean, module: AppModu
     // « Disponibilités » fait doublon avec le catalogue pour qui peut le gérer
     (item) => !(item.id === 'availability' && can('catalog.manage')),
   );
+}
+
+/** Entrées regroupées par catégorie, dans l'ordre du menu ; catégories vides omises. */
+export function groupedNav(items: NavItem[]): Array<{ group: NavGroup; items: NavItem[] }> {
+  return NAV_GROUPS.map((group) => ({
+    group,
+    items: items.filter((i) => i.group === group),
+  })).filter((g) => g.items.length > 0);
 }

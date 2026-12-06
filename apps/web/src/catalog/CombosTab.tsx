@@ -48,7 +48,7 @@ export function CombosTab({ catalog }: { catalog: CatalogResponse }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg opacity-80">{t('combo.help')}</p>
+      <p className="text-base opacity-80">{t('combo.help')}</p>
       {catalog.combos.map((c) => (
         <ComboCard key={c.id} catalog={catalog} combo={c} locale={i18n.language} />
       ))}
@@ -111,7 +111,7 @@ export function CombosTab({ catalog }: { catalog: CatalogResponse }) {
           </button>
         </div>
         {error && (
-          <p role="alert" className="text-lg text-danger-ink sm:col-span-4">
+          <p role="alert" className="text-base text-danger-ink sm:col-span-4">
             {error}
           </p>
         )}
@@ -146,7 +146,7 @@ function ComboCard({
       data-testid={`combo-${combo.name}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl font-semibold">
+        <h3 className="text-lg font-semibold">
           {combo.name} · {formatMoney(combo.price, combo.currency, locale)}
           <span className="ml-2 text-sm font-normal opacity-70">
             {familyLabel(catalog, combo.familyId)}
@@ -171,7 +171,7 @@ function ComboCard({
           return (
             <div key={slot.id} className="flex flex-col gap-2 rounded-xl border border-line p-3">
               <div className="flex items-center justify-between gap-2">
-                <strong className="text-lg">
+                <strong className="text-base">
                   {slot.name}{' '}
                   <span className="text-sm font-normal opacity-70">
                     {t('catalog.selectRange', { min: slot.minSelect, max: slot.maxSelect })}
@@ -189,7 +189,7 @@ function ComboCard({
               </div>
               <ul className="flex flex-col gap-1">
                 {choices.map((ch) => (
-                  <li key={ch.id} className="flex items-center justify-between gap-2 text-lg">
+                  <li key={ch.id} className="flex items-center justify-between gap-2 text-base">
                     <span>
                       {catalog.products.find((p) => p.id === ch.productId)?.name ?? '?'}
                       {ch.supplement > 0 && (
@@ -315,7 +315,7 @@ function ComboCard({
         </button>
       </form>
       {error && (
-        <p role="alert" className="text-lg text-danger-ink">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}

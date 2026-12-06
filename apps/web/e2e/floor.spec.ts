@@ -11,7 +11,7 @@ async function loginAs(page: Page, name: string, pin: string) {
 test.describe('E3 — plan de salle', () => {
   test('F2.1 : le gérant déplace une table par glisser-déposer et la renomme', async ({ page }) => {
     await loginAs(page, 'Gérant', '1111');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await page.getByTestId('zone-Terrasse').click();
     await expect(page.getByTestId('table-9')).toBeVisible();
     await page.getByTestId('floor-edit-toggle').click();
@@ -42,7 +42,7 @@ test.describe('E3 — plan de salle', () => {
 
   test('un serveur voit le plan mais ne peut pas le modifier', async ({ page }) => {
     await loginAs(page, 'Serveur', '3333');
-    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('nav-floor').click();
     await expect(page.getByTestId('table-1')).toBeVisible();
     await expect(page.getByTestId('floor-edit-toggle')).toHaveCount(0);
   });
