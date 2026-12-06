@@ -23,7 +23,10 @@ export type CatalogEntity =
   | 'variants'
   | 'modifier-groups'
   | 'modifiers'
-  | 'product-modifier-groups';
+  | 'product-modifier-groups'
+  | 'combos'
+  | 'combo-slots'
+  | 'combo-choices';
 
 interface SaveArgs {
   entity: CatalogEntity;

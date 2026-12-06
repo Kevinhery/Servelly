@@ -47,7 +47,7 @@ Réf. F7.1, F7.2, F7.4, F7.5, F7.7, F7.3 (S), F7.6 (S)
 - [x] Variantes et groupes de suppléments
 - [x] Règles de prix par zone et horaire — fonction `resolvePrice()` dans `core`, testée
 - [x] Rupture de stock diffusée en temps réel (WebSocket)
-- [ ] Formules (S) ; import/export Excel du catalogue (S)
+- [x] Formules (S) ; import/export Excel du catalogue (S)
 
 **Terminé quand :** le prix d'une bière change automatiquement en happy hour et en zone VIP (tests) ; une rupture disparaît de tous les écrans ouverts.
 

@@ -129,7 +129,8 @@
       "availability": "Disponibilité",
       "families": "Familles",
       "settings": "Zones, TVA, postes",
-      "excel": "Excel"
+      "excel": "Excel",
+      "combos": "Formules"
     },
     "search": "Rechercher un produit ou un code-barres",
     "newProduct": "Nouveau produit",
@@ -240,5 +241,17 @@
     "duplicateName": "ce produit apparaît deux fois.",
     "unknownProduct": "produit introuvable.",
     "currencyChangeWithVariants": "impossible de changer la devise d'un produit qui a des variantes."
+  },
+  "combo": {
+    "help": "Une formule a un prix fixe. Le client choisit un article à chaque étape ; certains choix peuvent coûter un supplément. Seuls les articles dans la devise de la formule peuvent être proposés.",
+    "name": "Nom de la formule",
+    "price": "Prix de la formule",
+    "add": "Créer la formule",
+    "product": "Article",
+    "chooseProduct": "Choisir un article",
+    "supplement": "Supplément",
+    "slotName": "Nouvelle étape",
+    "slotHint": "Plat",
+    "addSlot": "Ajouter l'étape"
   }
 }

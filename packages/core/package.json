@@ -9,7 +9,8 @@
     "./money": "./src/money/index.ts",
     "./permissions": "./src/permissions/permissions.ts",
     "./permissions-public": "./src/permissions/public.ts",
-    "./pricing": "./src/pricing/pricing.ts"
+    "./pricing": "./src/pricing/pricing.ts",
+    "./combo": "./src/pricing/combo.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",

@@ -4,7 +4,8 @@
  * E0 : établissement, poste principal, 4 utilisateurs.
  * E2 : TVA, postes de préparation, 3 zones, familles et produits, avec un
  * happy hour (17 h – 19 h) et un prix VIP sur la bière, des variantes
- * (verre / carafe) et des suppléments (accompagnement, sauce).
+ * (verre / carafe), des suppléments (accompagnement, sauce) et une formule
+ * « Menu midi » (plat + boisson, poisson à +3 000 F).
  * Les tables de salle arrivent en E3.
  *
  * PIN de démo (à changer en production) :
@@ -17,6 +18,9 @@ import { hashPin } from './pin';
 import { hashBadge } from './repositories/auth';
 import type { USER_ROLES } from './schema';
 import {
+  combo,
+  comboChoice,
+  comboSlot,
   establishment,
   prepStation,
   priceRule,
@@ -49,7 +53,9 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
   const ctx = { stationId: 'P1', userId: null, hlc: new HybridLogicalClock('P1') };
   if (db.select().from(establishment).all().length > 0) {
     // Base créée avant E2 : on complète seulement le catalogue
-    return { created: seedDemoCatalog(db, ctx) };
+    const added = seedDemoCatalog(db, ctx);
+    seedDemoCombo(db, ctx);
+    return { created: added };
   }
 
   const pinHashes = await Promise.all(DEMO_USERS.map((u) => hashPin(u.pin)));
@@ -91,6 +97,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
     });
   });
   seedDemoCatalog(db, ctx);
+  seedDemoCombo(db, ctx);
   return { created: true };
 }
 
@@ -238,4 +245,42 @@ export function defaultDatabasePath(): string {
     process.env['RESTOKASA_DB'] ??
     fileURLToPath(new URL('../../../data/restokasa.db', import.meta.url))
   );
+}
+
+/** Formule de démo, ajoutée aussi aux bases créées avant les formules. */
+function seedDemoCombo(db: Db, ctx: Parameters<typeof withTransaction>[1]): void {
+  if (db.select().from(combo).all().length > 0) return;
+  const plats = db
+    .select()
+    .from(productFamily)
+    .all()
+    .find((f) => f.name === 'Plats');
+  const products = db.select().from(product).all();
+  if (!plats) return;
+  withTransaction(db, ctx, (tx) => {
+    // F7.3 — formule « Menu midi » : 15 000 F pour 1 plat + 1 boisson
+    const lunch = tx.insert(combo, {
+      name: 'Menu midi',
+      familyId: plats.id,
+      price: 15000,
+      currency: 'CDF',
+      color: '#0f766e',
+    });
+    const dish = tx.insert(comboSlot, { comboId: lunch.id, name: 'Plat', sortOrder: 0 });
+    const drink = tx.insert(comboSlot, { comboId: lunch.id, name: 'Boisson', sortOrder: 1 });
+    (
+      [
+        [dish.id, 'Fufu + sombe', 0],
+        [dish.id, 'Riz + haricots', 0],
+        [dish.id, 'Poisson braisé (tilapia)', 3000],
+        [drink.id, 'Coca-Cola 33 cl', 0],
+        [drink.id, 'Fanta 33 cl', 0],
+        [drink.id, 'Eau 50 cl', 0],
+      ] as const
+    ).forEach(([slotId, n, supplement], i) => {
+      const p = products.find((x) => x.name === n);
+      if (p) tx.insert(comboChoice, { slotId, productId: p.id, supplement, sortOrder: i });
+    });
+    tx.audit({ action: 'combo.seed', entity: 'combo', entityId: lunch.id });
+  });
 }

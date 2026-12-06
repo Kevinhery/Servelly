@@ -6,6 +6,9 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../connection';
 import {
+  combo,
+  comboChoice,
+  comboSlot,
   modifier,
   modifierGroup,
   priceRule,
@@ -83,6 +86,9 @@ export interface CatalogRows {
   modifierGroups: ModifierGroupRow[];
   modifiers: ModifierRow[];
   productModifierGroups: ProductModifierGroupRow[];
+  combos: (typeof combo.$inferSelect)[];
+  comboSlots: (typeof comboSlot.$inferSelect)[];
+  comboChoices: (typeof comboChoice.$inferSelect)[];
 }
 
 /** Enregistrements actifs dont `column` vaut `value` */
@@ -156,6 +162,24 @@ export function listCatalog(db: Db): CatalogRows {
       .from(productModifierGroup)
       .where(isNull(productModifierGroup.deletedAt))
       .orderBy(asc(productModifierGroup.sortOrder))
+      .all(),
+    combos: db
+      .select()
+      .from(combo)
+      .where(isNull(combo.deletedAt))
+      .orderBy(asc(combo.sortOrder), asc(combo.name))
+      .all(),
+    comboSlots: db
+      .select()
+      .from(comboSlot)
+      .where(isNull(comboSlot.deletedAt))
+      .orderBy(asc(comboSlot.sortOrder))
+      .all(),
+    comboChoices: db
+      .select()
+      .from(comboChoice)
+      .where(isNull(comboChoice.deletedAt))
+      .orderBy(asc(comboChoice.sortOrder))
       .all(),
   };
 }

@@ -93,4 +93,22 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
     await page.getByTestId('excel-confirm').click();
     await expect(page.getByTestId('import-result')).toContainText('Import terminé');
   });
+
+  test('F7.3 : le gérant crée une formule avec une étape et un choix à supplément', async ({
+    page,
+  }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.goto('/pos/catalog?tab=combos');
+    await expect(page.getByTestId('combo-Menu midi')).toContainText('Poisson braisé (tilapia) +3');
+    await page.getByTestId('combo-name').fill('Menu soir');
+    await page.getByTestId('combo-price').fill('20000');
+    await page.getByTestId('combo-add').click();
+    const card = page.getByTestId('combo-Menu soir');
+    await card.getByLabel('Nouvelle étape').fill('Grillade');
+    await card.getByRole('button', { name: "+ Ajouter l'étape" }).click();
+    await card.getByLabel('Article').selectOption({ label: 'Poulet braisé' });
+    await card.getByLabel('Supplément').fill('2000');
+    await card.getByRole('button', { name: '+', exact: true }).click();
+    await expect(card).toContainText('Poulet braisé +2');
+  });
 });

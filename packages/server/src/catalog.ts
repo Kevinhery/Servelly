@@ -15,6 +15,9 @@ import {
 } from '@restokasa/core';
 import {
   countLive,
+  combo,
+  comboChoice,
+  comboSlot,
   findLive,
   listCatalog,
   listLiveBy,
@@ -37,6 +40,9 @@ import {
 import {
   availabilityInputSchema,
   catalogResponseSchema,
+  comboChoiceInputSchema,
+  comboInputSchema,
+  comboSlotInputSchema,
   modifierGroupInputSchema,
   modifierInputSchema,
   productModifierGroupInputSchema,
@@ -221,6 +227,7 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
       },
       inUse: (d, id) =>
         countLive(d, product, product.familyId, id) > 0 ||
+        countLive(d, combo, combo.familyId, id) > 0 ||
         countLive(d, productFamily, productFamily.parentId, id) > 0,
     },
     {
@@ -233,6 +240,12 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
         requireLive(tx.db, taxRate, values['taxRateId'], 'taxRateId');
         requireLive(tx.db, prepStation, values['prepStationId'], 'prepStationId');
         if (!id) return;
+        // Un produit proposé dans une formule garde la devise de la formule
+        for (const choice of listLiveBy(tx.db, comboChoice, comboChoice.productId, id)) {
+          const slot = findLive(tx.db, comboSlot, choice.slotId);
+          const parent = slot ? findLive(tx.db, combo, slot.comboId) : undefined;
+          if (parent && parent.currency !== values['currency']) throw currencyMismatch();
+        }
         // Changement de devise : les suppléments payants proposés doivent suivre
         for (const link of listLiveBy(
           tx.db,
@@ -246,8 +259,14 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
         }
       },
       cascade: (tx, id) => {
+        for (const c of listLiveBy(tx.db, comboChoice, comboChoice.productId, id)) {
+          tx.softDelete(comboChoice, c.id);
+        }
         for (const r of listPriceRules(tx.db, id)) tx.softDelete(priceRule, r.id);
         for (const v of listLiveBy(tx.db, productVariant, productVariant.productId, id)) {
+          for (const c of listLiveBy(tx.db, comboChoice, comboChoice.variantId, v.id)) {
+            tx.softDelete(comboChoice, c.id);
+          }
           tx.softDelete(productVariant, v.id);
         }
         for (const l of listLiveBy(
@@ -273,6 +292,9 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
       cascade: (tx, id) => {
         for (const r of listLiveBy(tx.db, priceRule, priceRule.variantId, id)) {
           tx.softDelete(priceRule, r.id);
+        }
+        for (const c of listLiveBy(tx.db, comboChoice, comboChoice.variantId, id)) {
+          tx.softDelete(comboChoice, c.id);
         }
       },
     },
@@ -313,6 +335,66 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
         for (const c of paidCurrencies(tx.db, values['groupId'] as string)) {
           if (c !== p.currency) throw currencyMismatch();
         }
+      },
+    },
+    {
+      path: 'combos',
+      entity: 'combo',
+      table: combo,
+      schema: comboInputSchema,
+      check: (tx, values, id) => {
+        requireLive(tx.db, productFamily, values['familyId'], 'familyId');
+        if (!id) return;
+        // Les articles proposés doivent rester dans la devise de la formule
+        for (const slot of listLiveBy(tx.db, comboSlot, comboSlot.comboId, id)) {
+          for (const choice of listLiveBy(tx.db, comboChoice, comboChoice.slotId, slot.id)) {
+            if (findLive(tx.db, product, choice.productId)?.currency !== values['currency']) {
+              throw currencyMismatch();
+            }
+          }
+        }
+      },
+      cascade: (tx, id) => {
+        for (const slot of listLiveBy(tx.db, comboSlot, comboSlot.comboId, id)) {
+          for (const c of listLiveBy(tx.db, comboChoice, comboChoice.slotId, slot.id)) {
+            tx.softDelete(comboChoice, c.id);
+          }
+          tx.softDelete(comboSlot, slot.id);
+        }
+      },
+    },
+    {
+      path: 'combo-slots',
+      entity: 'combo_slot',
+      table: comboSlot,
+      schema: comboSlotInputSchema,
+      check: (tx, values, id) => {
+        requireLive(tx.db, combo, values['comboId'], 'comboId');
+        const before = id ? findLive(tx.db, comboSlot, id) : undefined;
+        if (before && before.comboId !== values['comboId']) throw invalidReference('comboId');
+      },
+      cascade: (tx, id) => {
+        for (const c of listLiveBy(tx.db, comboChoice, comboChoice.slotId, id)) {
+          tx.softDelete(comboChoice, c.id);
+        }
+      },
+    },
+    {
+      path: 'combo-choices',
+      entity: 'combo_choice',
+      table: comboChoice,
+      schema: comboChoiceInputSchema,
+      check: (tx, values) => {
+        const slot = findLive(tx.db, comboSlot, values['slotId'] as string);
+        const parent = slot ? findLive(tx.db, combo, slot.comboId) : undefined;
+        if (!slot || !parent) throw invalidReference('slotId');
+        const p = findLive(tx.db, product, values['productId'] as string);
+        if (!p) throw invalidReference('productId');
+        const variantId = values['variantId'] as string | null;
+        if (variantId !== null && findLive(tx.db, productVariant, variantId)?.productId !== p.id) {
+          throw invalidReference('variantId');
+        }
+        if (p.currency !== parent.currency) throw currencyMismatch();
       },
     },
     {
@@ -363,7 +445,13 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
         const updated = tx.update(cfg.table, id, values as never) as Record<string, unknown>;
         // « Modification de prix » tracée à part (CLAUDE.md §5)
         const priceField =
-          cfg.entity === 'product' ? 'basePrice' : cfg.entity === 'price_rule' ? 'price' : null;
+          cfg.entity === 'product'
+            ? 'basePrice'
+            : ['price_rule', 'product_variant', 'combo', 'modifier'].includes(cfg.entity)
+              ? 'price'
+              : cfg.entity === 'combo_choice'
+                ? 'supplement'
+                : null;
         const priceChanged = priceField !== null && before[priceField] !== updated[priceField];
         tx.audit({
           action: priceChanged ? `${cfg.entity}.price_change` : `${cfg.entity}.update`,

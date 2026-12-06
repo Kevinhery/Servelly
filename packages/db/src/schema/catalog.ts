@@ -176,3 +176,55 @@ export const priceRule = sqliteTable(
   },
   (t) => [index('price_rule_product_idx').on(t.productId)],
 );
+
+/**
+ * F7.3 — formule (menu composé) : prix fixe TTC dans une seule devise.
+ * Les articles proposés sont dans la même devise ; le prix est réparti
+ * entre les articles choisis au prorata de leur prix normal (core/pricing).
+ */
+export const combo = sqliteTable('combo', {
+  ...commonColumns,
+  name: text('name').notNull(),
+  familyId: text('family_id')
+    .notNull()
+    .references(() => productFamily.id),
+  price: integer('price').notNull(),
+  currency: currency('currency'),
+  color: text('color'),
+  available: integer('available', { mode: 'boolean' }).notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+/** Étape d'une formule (« Plat », « Boisson ») */
+export const comboSlot = sqliteTable(
+  'combo_slot',
+  {
+    ...commonColumns,
+    comboId: text('combo_id')
+      .notNull()
+      .references(() => combo.id),
+    name: text('name').notNull(),
+    minSelect: integer('min_select').notNull().default(1),
+    maxSelect: integer('max_select').notNull().default(1),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [index('combo_slot_combo_idx').on(t.comboId)],
+);
+
+/** Article proposé dans une étape, avec un supplément éventuel (devise de la formule) */
+export const comboChoice = sqliteTable(
+  'combo_choice',
+  {
+    ...commonColumns,
+    slotId: text('slot_id')
+      .notNull()
+      .references(() => comboSlot.id),
+    productId: text('product_id')
+      .notNull()
+      .references(() => product.id),
+    variantId: text('variant_id').references(() => productVariant.id),
+    supplement: integer('supplement').notNull().default(0),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [index('combo_choice_slot_idx').on(t.slotId)],
+);

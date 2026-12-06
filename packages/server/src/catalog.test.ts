@@ -363,6 +363,77 @@ describe('F7.2 variantes et suppléments', () => {
   });
 });
 
+describe('F7.3 formules', () => {
+  it('le Menu midi de démo : 2 étapes, poisson à +3 000 F', async () => {
+    const c = await catalog(waiter);
+    const lunch = c.combos.find((x) => x.name === 'Menu midi');
+    expect(lunch).toMatchObject({ price: 15000, currency: 'CDF', available: true });
+    const slots = c.comboSlots.filter((s) => s.comboId === lunch?.id);
+    expect(slots.map((s) => s.name)).toEqual(['Plat', 'Boisson']);
+    const fish = c.products.find((p) => p.name === 'Poisson braisé (tilapia)');
+    expect(c.comboChoices.find((ch) => ch.productId === fish?.id)?.supplement).toBe(3000);
+  });
+
+  it('crée une formule ; un article dans une autre devise est refusé', async () => {
+    const c = await catalog();
+    const fam = c.families.find((f) => f.name === 'Spiritueux');
+    const res = await send('POST', '/api/catalog/combos', {
+      name: 'Soirée whisky',
+      familyId: fam?.id,
+      price: 2000,
+      currency: 'USD',
+    });
+    expect(res.statusCode).toBe(201);
+    const comboId = (res.json() as { id: string }).id;
+    const slot = await send('POST', '/api/catalog/combo-slots', {
+      comboId,
+      name: 'Verre',
+      maxSelect: 2,
+    });
+    const slotId = (slot.json() as { id: string }).id;
+    const whisky = c.products.find((p) => p.name === 'Whisky (verre)');
+    const beer = c.products.find((p) => p.name === 'Simba 72 cl');
+    expect(
+      (await send('POST', '/api/catalog/combo-choices', { slotId, productId: whisky?.id }))
+        .statusCode,
+    ).toBe(201);
+    const bad = await send('POST', '/api/catalog/combo-choices', { slotId, productId: beer?.id });
+    expect(bad.json()).toMatchObject({ error: { code: 'CURRENCY_MISMATCH' } });
+    // Le whisky ne peut plus passer en CDF tant qu'il est dans la formule
+    const { id, updatedAt: _u, available: _a, ...input } = whisky as Product;
+    void _u;
+    void _a;
+    const change = await send('PUT', `/api/catalog/products/${id}`, {
+      ...input,
+      currency: 'CDF',
+      basePrice: 15000,
+    });
+    expect(change.statusCode).toBe(409);
+    // Supprimer la formule emporte étapes et choix
+    expect((await send('DELETE', `/api/catalog/combos/${comboId}`)).statusCode).toBe(204);
+    const after = await catalog();
+    expect(after.comboSlots.some((s) => s.comboId === comboId)).toBe(false);
+    expect(after.comboChoices.some((ch) => ch.slotId === slotId)).toBe(false);
+  });
+
+  it('modification du prix de la formule tracée', async () => {
+    const c = await catalog();
+    const lunch = c.combos.find((x) => x.name === 'Menu midi');
+    const { id, updatedAt: _u, available: _a, ...input } = lunch as NonNullable<typeof lunch>;
+    void _u;
+    void _a;
+    expect(
+      (await send('PUT', `/api/catalog/combos/${id}`, { ...input, price: 16000 })).statusCode,
+    ).toBe(200);
+    const entry = h.db
+      .select()
+      .from(auditLog)
+      .all()
+      .find((e) => e.action === 'combo.price_change');
+    expect(JSON.parse(entry?.afterJson ?? '{}')).toMatchObject({ price: 16000 });
+  });
+});
+
 describe('F7.7 rupture diffusée en temps réel', () => {
   // Vrai client WebSocket (celui de Node), sur un port local éphémère
   let baseUrl = '';

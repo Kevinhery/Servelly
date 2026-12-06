@@ -129,7 +129,8 @@
       "availability": "Availability",
       "families": "Families",
       "settings": "Zones, VAT, stations",
-      "excel": "Excel"
+      "excel": "Excel",
+      "combos": "Combos"
     },
     "search": "Search a product or barcode",
     "newProduct": "New product",
@@ -240,5 +241,17 @@
     "duplicateName": "this product appears twice.",
     "unknownProduct": "product not found.",
     "currencyChangeWithVariants": "cannot change the currency of a product that has variants."
+  },
+  "combo": {
+    "help": "A combo has a fixed price. The customer picks an item at each step; some choices can cost extra. Only items in the combo's currency can be offered.",
+    "name": "Combo name",
+    "price": "Combo price",
+    "add": "Create combo",
+    "product": "Item",
+    "chooseProduct": "Choose an item",
+    "supplement": "Extra charge",
+    "slotName": "New step",
+    "slotHint": "Main dish",
+    "addSlot": "Add step"
   }
 }

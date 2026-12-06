@@ -97,6 +97,35 @@ export const productModifierGroupInputSchema = z.object({
   sortOrder,
 });
 
+/** F7.3 — formule : prix fixe TTC, devise unique */
+export const comboInputSchema = z.object({
+  name,
+  familyId: id,
+  price,
+  currency: CURRENCY,
+  color: color.nullable().default(null),
+  sortOrder,
+});
+
+export const comboSlotInputSchema = z
+  .object({
+    comboId: id,
+    name,
+    minSelect: z.number().int().min(0).max(10).default(1),
+    maxSelect: z.number().int().min(1).max(10).default(1),
+    sortOrder,
+  })
+  .refine((v) => v.maxSelect >= v.minSelect, { path: ['maxSelect'] });
+
+export const comboChoiceInputSchema = z.object({
+  slotId: id,
+  productId: id,
+  variantId: id.nullable().default(null),
+  /** Supplément dans la devise de la formule (0 = inclus) */
+  supplement: price.default(0),
+  sortOrder,
+});
+
 export const availabilityInputSchema = z.object({ available: z.boolean() });
 
 export const priceRuleInputSchema = z.object({
@@ -135,6 +164,16 @@ export const modifierGroupSchema = z.object({
 });
 export const modifierSchema = modifierInputSchema.extend(row);
 export const productModifierGroupSchema = productModifierGroupInputSchema.extend(row);
+export const comboSchema = comboInputSchema.extend({ ...row, available: z.boolean() });
+export const comboSlotSchema = z.object({
+  ...row,
+  comboId: z.string(),
+  name: z.string(),
+  minSelect: z.number(),
+  maxSelect: z.number(),
+  sortOrder: z.number(),
+});
+export const comboChoiceSchema = comboChoiceInputSchema.extend(row);
 
 export const catalogResponseSchema = z.object({
   taxRates: z.array(taxRateSchema),
@@ -147,6 +186,9 @@ export const catalogResponseSchema = z.object({
   modifierGroups: z.array(modifierGroupSchema),
   modifiers: z.array(modifierSchema),
   productModifierGroups: z.array(productModifierGroupSchema),
+  combos: z.array(comboSchema),
+  comboSlots: z.array(comboSlotSchema),
+  comboChoices: z.array(comboChoiceSchema),
 });
 
 export type TaxRateInput = z.input<typeof taxRateInputSchema>;
@@ -165,6 +207,9 @@ export type Variant = z.infer<typeof variantSchema>;
 export type ModifierGroup = z.infer<typeof modifierGroupSchema>;
 export type Modifier = z.infer<typeof modifierSchema>;
 export type ProductModifierGroup = z.infer<typeof productModifierGroupSchema>;
+export type Combo = z.infer<typeof comboSchema>;
+export type ComboSlot = z.infer<typeof comboSlotSchema>;
+export type ComboChoice = z.infer<typeof comboChoiceSchema>;
 export type CatalogResponse = z.infer<typeof catalogResponseSchema>;
 
 /** Événements temps réel diffusés sur /ws */
