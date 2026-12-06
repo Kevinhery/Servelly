@@ -36,6 +36,7 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
     case 'ticket.changed':
       void client.invalidateQueries({ queryKey: ticketKey(event.ticketId) });
       void client.invalidateQueries({ queryKey: checkoutKey(event.ticketId) });
+      void client.invalidateQueries({ queryKey: ['cash'] });
       // F1.2 — le tableau de bord suit chaque vente en temps réel
       void client.invalidateQueries({ queryKey: DASHBOARD_KEY });
       void client.invalidateQueries({ queryKey: PAID_KEY });
@@ -43,6 +44,9 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
       break;
     case 'rate.changed':
       void client.invalidateQueries({ queryKey: RATE_KEY });
+      break;
+    case 'cash.changed':
+      void client.invalidateQueries({ queryKey: ['cash'] });
       break;
     case 'hello':
       break;

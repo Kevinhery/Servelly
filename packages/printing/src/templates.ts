@@ -192,3 +192,52 @@ export function kitchenTicketDocument(
   b.push({ kind: 'cut' });
   return { width, blocks: b };
 }
+
+/** Rubrique d'un rapport : titre facultatif et lignes « libellé … valeur » */
+export interface ReportSection {
+  title?: string;
+  rows: LabelValue[];
+}
+
+/** E5 — rapport de caisse (X, Z, clôture d'un caissier) déjà calculé et formaté */
+export interface ReportData {
+  /** « RAPPORT Z N° 000012 », « RAPPORT X », « CLÔTURE DE CAISSE » */
+  title: string;
+  /** Date, période, poste… une ligne chacune */
+  subtitle: string[];
+  sections: ReportSection[];
+  /** Mentions finales (empreinte du Z, signature…) */
+  footer?: string[];
+  reprint?: string;
+}
+
+/** F11.4 — gabarit des rapports X et Z et de la clôture d'un caissier */
+export function reportDocument(
+  data: ReportData,
+  branding: ReceiptBranding,
+  width: PaperWidth = 80,
+): PrintDocument {
+  const w = COLUMNS[width];
+  const b: Block[] = [
+    { kind: 'text', text: branding.name, align: 'center', bold: true },
+    { kind: 'feed' },
+    { kind: 'text', text: data.title, align: 'center', bold: true, double: true },
+  ];
+  if (data.reprint) b.push({ kind: 'text', text: data.reprint, align: 'center', bold: true });
+  for (const s of data.subtitle) b.push({ kind: 'text', text: s, align: 'center' });
+  for (const section of data.sections) {
+    b.push({ kind: 'rule' });
+    if (section.title) b.push({ kind: 'text', text: section.title, bold: true });
+    for (const r of section.rows) b.push(...pre(columns(r.label, r.value, w), r.bold));
+  }
+  if (data.footer?.length) {
+    b.push({ kind: 'rule' }, ...data.footer.map((text) => ({ kind: 'text', text }) as Block));
+  }
+  b.push({ kind: 'cut' });
+  return { width, blocks: b };
+}
+
+/** F3.8 — impulsion d'ouverture du tiroir-caisse, sans rien imprimer */
+export function drawerDocument(width: PaperWidth = 80): PrintDocument {
+  return { width, blocks: [{ kind: 'drawer' }] };
+}

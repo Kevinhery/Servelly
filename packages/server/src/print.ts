@@ -29,7 +29,9 @@ import {
 } from '@restokasa/db';
 import {
   FileTransport,
+  drawerDocument,
   kitchenTicketDocument,
+  reportDocument,
   KITCHEN_LABELS_FR,
   LABELS_FR,
   receiptDocument,
@@ -43,6 +45,7 @@ import {
   type PrinterTransport,
   type PrintDocument,
   type ReceiptKind,
+  type ReportData,
 } from '@restokasa/printing';
 import {
   formatMoney,
@@ -58,7 +61,7 @@ import { AppError } from './errors';
 import { buildTicketDetail } from './sales';
 
 /** Textes imprimés propres au serveur (langue de l'établissement : français en v1). */
-const TEXT_FR = {
+export const TEXT_FR = {
   counter: 'Comptoir',
   tab: 'Onglet',
   table: 'Table',
@@ -289,6 +292,32 @@ export function createPrintService(options: PrintServiceOptions) {
       const doc = ticketDocument(ticketId, kind, customer);
       return enqueue(doc, target, kind, ticketId);
     },
+
+    /**
+     * F3.8 — impulsion d'ouverture du tiroir branché sur l'imprimante du poste.
+     * Sans imprimante réglée : rien (null).
+     */
+    openDrawer() {
+      const s = settings();
+      if (!s.receiptPrinter) return null;
+      return enqueue(drawerDocument(s.width), s.receiptPrinter, 'drawer', null);
+    },
+
+    /**
+     * F11.4 — rapport X, Z ou clôture de caisse. `required` : erreur sans
+     * imprimante (impression demandée) ; sinon rien (impression automatique).
+     */
+    printReport(data: ReportData, refId: string | null, required = false) {
+      const s = settings();
+      if (!s.receiptPrinter) {
+        if (required) throw new AppError(409, 'NO_PRINTER', 'errors.noPrinter');
+        return null;
+      }
+      return enqueue(reportDocument(data, s.branding, s.width), s.receiptPrinter, 'report', refId);
+    },
+
+    /** Date et heure au format imprimé (jj/mm/aaaa hh:mm) */
+    formatDate: fmtDate,
 
     /** F4.2 — un bon par poste de préparation équipé d'une imprimante. */
     printKitchen(

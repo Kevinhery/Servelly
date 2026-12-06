@@ -12,6 +12,7 @@ import {
   type RealtimeEvent,
 } from '@restokasa/shared';
 import { registerAuth, type AuthApi } from './auth';
+import { registerCash, type DayOpenGate } from './cash';
 import { registerCatalog } from './catalog';
 import { createWriter } from './crud';
 import { registerFloor } from './floor';
@@ -47,6 +48,8 @@ export interface ServerOptions {
   printTransport?: (target: string) => PrinterTransport;
   /** Relance automatique de la file d'impression (ms) ; `false` pour la couper (tests) */
   printQueueIntervalMs?: number | false;
+  /** F18.4 (E16) — point de contrôle à l'ouverture d'une journée */
+  dayOpenGate?: DayOpenGate;
 }
 
 /** Champs jamais écrits dans les journaux (CLAUDE.md §5). */
@@ -145,12 +148,26 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     realtime,
   });
   registerPayments(app, {
+    print,
+    onPrintQueued: kickQueue,
     db: options.db,
     stationId: options.stationId,
     hlc,
     ...nowOption,
     auth,
     realtime,
+  });
+
+  registerCash(app, {
+    print,
+    onPrintQueued: kickQueue,
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    auth,
+    realtime,
+    ...(options.dayOpenGate ? { dayOpenGate: options.dayOpenGate } : {}),
   });
 
   // « Vérifier le journal » (ARCHITECTURE §5) — action protégée

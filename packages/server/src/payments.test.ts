@@ -54,6 +54,15 @@ beforeEach(async () => {
     });
     tokens[name] = (res.json() as LoginResponse).token;
   }
+  // E5 — le gérant et le caissier ouvrent leur caisse (fonds à zéro)
+  for (const name of ['Gérant', 'Caissier']) {
+    await app.inject({
+      method: 'POST',
+      url: '/api/cash/sessions',
+      headers: { authorization: `Bearer ${tokens[name]}` },
+      payload: { floatCdf: 0, floatUsd: 0 },
+    });
+  }
   catalog = (await app.inject({ url: '/api/catalog', headers: as() })).json() as CatalogResponse;
   floor = (await app.inject({ url: '/api/floor', headers: as() })).json() as FloorResponse;
 });

@@ -7,11 +7,13 @@ import {
   columns,
   encodeCp858,
   EscPos,
+  drawerDocument,
   FileTransport,
   kitchenTicketDocument,
   KITCHEN_LABELS_FR,
   LABELS_FR,
   receiptDocument,
+  reportDocument,
   renderEscPos,
   renderText,
   TcpTransport,
@@ -182,5 +184,36 @@ describe('transports', () => {
     await expect(
       new TcpTransport('127.0.0.1', 1, 1000).send(Uint8Array.from([1])),
     ).rejects.toThrow();
+  });
+});
+
+describe('F11.4 gabarit des rapports X et Z', () => {
+  it('titre, rubriques en colonnes, empreinte et duplicata', () => {
+    const doc = reportDocument(
+      {
+        title: 'RAPPORT Z N° 000001',
+        subtitle: ['Journée n° 1'],
+        sections: [
+          { title: 'Ventes', rows: [{ label: 'Additions payées', value: '3', bold: true }] },
+        ],
+        footer: ['Empreinte : abc'],
+        reprint: 'DUPLICATA',
+      },
+      { name: 'Chez Mama', headerLines: [], footerLines: [] },
+      58,
+    );
+    const text = renderText(doc);
+    // Titre en double largeur : coupé à 16 colonnes sur 58 mm
+    expect(text).toMatch(/RAPPORT Z N°\s+000001/);
+    expect(text).toContain('DUPLICATA');
+    expect(text.split('\n').find((l) => l.startsWith('Additions payées'))?.length).toBe(32);
+    expect(text).toContain('Empreinte : abc');
+    expect(doc.blocks.at(-1)).toEqual({ kind: 'cut' });
+  });
+
+  it('F3.8 impulsion du tiroir seule', () => {
+    const bytes = Buffer.from(renderEscPos(drawerDocument())).toString('latin1');
+    expect(bytes).toContain('\x1bp\x00');
+    expect(drawerDocument().blocks).toEqual([{ kind: 'drawer' }]);
   });
 });

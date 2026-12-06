@@ -9,13 +9,14 @@ import { FloorPage } from '../floor/FloorPage';
 import { OrderScreen } from '../sales/OrderScreen';
 import { DashboardPage } from '../payments/DashboardPage';
 import { SettingsPage } from '../printing/SettingsPage';
+import { CashPage } from '../cash/CashPage';
 import { HomePage } from './HomePage';
 
 /** Profils réservés au personnel connecté (les écrans cuisine, borne et menu QR
  * seront liés à l'appareil en E6/E11). */
 const STAFF_PROFILES: readonly Profile[] = ['pos', 'waiter', 'admin'];
 
-export type Section = 'catalog' | 'floor' | 'bar' | 'ticket' | 'dashboard' | 'settings';
+export type Section = 'catalog' | 'floor' | 'bar' | 'ticket' | 'dashboard' | 'settings' | 'cash';
 
 /** Écran provisoire d'un profil (rempli dans les étapes E1 à E11). */
 export function ProfilePage({ profile, section }: { profile: Profile; section?: Section }) {
@@ -39,6 +40,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
             <DashboardPage />
           ) : section === 'settings' ? (
             <SettingsPage />
+          ) : section === 'cash' ? (
+            <CashPage />
           ) : (
             <HomePage />
           )}

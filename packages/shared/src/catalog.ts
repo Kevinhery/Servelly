@@ -288,5 +288,7 @@ export const realtimeEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ticket.changed'), ticketId: z.string() }),
   /** Nouveau taux du jour (F3.2) */
   z.object({ type: z.literal('rate.changed') }),
+  /** Caisse ouverte ou fermée, sortie de caisse, rapport Z (E5) */
+  z.object({ type: z.literal('cash.changed') }),
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

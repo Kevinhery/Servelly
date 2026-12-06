@@ -8,6 +8,18 @@ async function loginAs(page: Page, name: string, pin: string) {
   await expect(page.getByTestId('current-user')).toHaveText(name);
 }
 
+/** E5 — encaisser demande une caisse ouverte ; un autre parcours a pu l'ouvrir en même temps */
+async function ensureTill(page: Page) {
+  await page.getByTestId('nav-cashClose').click();
+  const form = page.getByTestId('cash-open-form');
+  const session = page.getByTestId('cash-session');
+  await expect(form.or(session)).toBeVisible();
+  if (await form.isVisible()) {
+    await page.getByTestId('cash-open').click();
+    await expect(session).toBeVisible();
+  }
+}
+
 async function approveAsManager(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Validation responsable' });
   await dialog.getByTestId('approver-tile-Gérant').click();
@@ -34,6 +46,7 @@ test.describe('E4 — encaissement', () => {
 
   test('R4 : CDF + USD + Mobile Money sur une même addition, rendu juste', async ({ page }) => {
     await loginAs(page, 'Caissier', '2222');
+    await ensureTill(page);
     await page.getByTestId('nav-floor').click();
     await page.getByTestId('table-4').click();
     await page.getByTestId('covers-2').click();
@@ -72,6 +85,7 @@ test.describe('E4 — encaissement', () => {
     page,
   }) => {
     await loginAs(page, 'Gérant', '1111');
+    await ensureTill(page);
     await page.getByTestId('nav-floor').click();
     await page.getByTestId('counter-sale').click();
     await page.getByTestId('product-tile-Frites').click();
@@ -109,6 +123,7 @@ test.describe('E4 — encaissement', () => {
 
     const other = await browser.newPage();
     await loginAs(other, 'Caissier', '2222');
+    await ensureTill(other);
     await other.getByTestId('nav-floor').click();
     await other.getByTestId('counter-sale').click();
     await other.getByTestId('product-tile-Coca-Cola 33 cl').click();
@@ -127,6 +142,7 @@ test.describe('E4 — encaissement', () => {
 
   test('un caissier ne peut pas faire d’avoir sans le PIN du gérant', async ({ page }) => {
     await loginAs(page, 'Caissier', '2222');
+    await ensureTill(page);
     await page.getByTestId('nav-floor').click();
     await page.getByTestId('counter-sale').click();
     await page.getByTestId('product-tile-Eau 50 cl').click();

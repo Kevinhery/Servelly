@@ -82,7 +82,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: 'catalog?tab=availability',
   },
   { id: 'kitchen', group: 'service', icon: ChefHat, permission: 'kitchen.view' },
-  { id: 'cashClose', group: 'cash', icon: Vault, permission: 'cash.close' },
+  { id: 'cashClose', group: 'cash', icon: Vault, permission: 'payment.take', to: 'cash' },
   { id: 'customers', group: 'manage', icon: Users, permission: 'customer.manage' },
   { id: 'stock', group: 'manage', icon: Boxes, permission: 'stock.manage' },
   { id: 'users', group: 'admin', icon: UserCog, permission: 'users.manage' },

@@ -9,3 +9,4 @@ export * from './repositories/catalog';
 export * from './repositories/sales';
 export * from './repositories/payments';
 export * from './repositories/printing';
+export * from './repositories/cash';

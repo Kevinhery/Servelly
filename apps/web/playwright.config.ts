@@ -11,7 +11,20 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
   use: { baseURL: `http://localhost:${PORT}`, trace: 'off' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: /closing\.spec\.ts/,
+    },
+    // E5 — clôtures : après tous les autres parcours (le Z ferme la journée de tout le monde)
+    {
+      name: 'closing',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: /closing\.spec\.ts/,
+      dependencies: ['chromium'],
+    },
+  ],
   webServer: {
     command: 'pnpm build && pnpm --filter @restokasa/server exec tsx src/main.ts',
     url: `http://localhost:${PORT}/api/health`,

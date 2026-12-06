@@ -164,14 +164,14 @@ Réf. F16.6, F1.1, F1.2 — corrections de Nygma du 6 décembre 2026 sur la maqu
 Réf. F3.7, F3.8, F4.2, F11.1–F11.6, F14.3, NF2.1, NF2.2
 
 - [x] Encodeur ESC/POS + `TcpTransport`, `WindowsRawTransport`, `FileTransport`
-- [ ] Gabarits : ticket, note, facture nominative, bon cuisine par poste, X, Z
+- [x] Gabarits : ticket, note, facture nominative, bon cuisine par poste, X, Z
 - [ ] Personnalisation du ticket (logo, mentions, pied de page) — en-tête, mentions et pied de page faits ; logo imprimé à faire
-- [ ] Ouverture du tiroir à l'encaissement espèces (tracée)
+- [x] Ouverture du tiroir à l'encaissement espèces (tracée)
 - [x] File d'impression persistante avec relance
-- [ ] Ouverture de caisse (fonds CDF + USD), sorties de caisse (S) ; ouverture de journée avec un point de contrôle prévu pour F18.4
-- [ ] Comptage guidé par coupures, écarts par mode de paiement
-- [ ] Rapport X ; rapport Z numéroté, haché, chaîné, non modifiable ; clôture par caissier + générale
-- [ ] Vérification d'intégrité du journal d'audit et des Z dans l'admin
+- [x] Ouverture de caisse (fonds CDF + USD), sorties de caisse (S) ; ouverture de journée avec un point de contrôle prévu pour F18.4
+- [x] Comptage guidé par coupures, écarts par mode de paiement — coupures par défaut de la SPEC ; réglage des coupures à faire avec les paramètres (E14)
+- [x] Rapport X ; rapport Z numéroté, haché, chaîné, non modifiable ; clôture par caissier + générale
+- [x] Vérification d'intégrité du journal d'audit et des Z dans l'admin — journal : accueil du gérant ; Z : écran Clôture de caisse
 
 **Terminé quand :** un service complet de démonstration se termine par un Z correct imprimé dans un fichier ; toute tentative de modifier un Z échoue (test).
 

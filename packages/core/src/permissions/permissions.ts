@@ -27,6 +27,8 @@ export const PERMISSION_KEYS = [
   'ticket.reopen',
   /** Ouvrir le tiroir-caisse sans vente */
   'drawer.open',
+  /** Sortie de caisse : dépense payée en espèces (F11.6) */
+  'cash.outflow',
   /** Clôturer sa caisse (F11.5) */
   'cash.close',
   /** Clôture générale de la journée */

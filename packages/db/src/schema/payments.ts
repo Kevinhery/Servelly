@@ -10,6 +10,7 @@ import { MOBILE_MONEY_OPERATORS, PAYMENT_METHODS } from '@restokasa/core';
 import { commonColumns } from './common';
 import { orderLine, ticket } from './sales';
 import { user } from './tables';
+import { cashSession } from './cash';
 
 const currency = (name: string) => text(name, { enum: ['CDF', 'USD'] }).notNull();
 
@@ -110,12 +111,15 @@ export const payment = sqliteTable(
     voucherExcess: integer('voucher_excess').notNull().default(0),
     customerId: text('customer_id').references(() => customer.id),
     creditNoteId: text('credit_note_id').references(() => creditNote.id),
+    /** E5 — caisse du caissier qui a encaissé (null : paiement d'avant E5) */
+    cashSessionId: text('cash_session_id').references(() => cashSession.id),
     userId: text('user_id')
       .notNull()
       .references(() => user.id),
   },
   (t) => [
     index('payment_ticket_idx').on(t.ticketId),
+    index('payment_cash_session_idx').on(t.cashSessionId),
     index('payment_created_idx').on(t.createdAt),
     // F3.3 — une référence Mobile Money n'est acceptée qu'une fois par opérateur
     uniqueIndex('payment_mobile_money_ref_unique')

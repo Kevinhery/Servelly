@@ -40,6 +40,7 @@ import {
   listPayments,
   loadTicketContents,
   nextCreditNoteSeq,
+  openCashSessionOf,
   paidTicketsBetween,
   payment,
   paymentsBetween,
@@ -71,6 +72,7 @@ import type { AuthApi } from './auth';
 import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
 import { toCoreDiscount, toCoreLine } from './sales';
 import { AppError } from './errors';
+import type { PrintService } from './print';
 import type { RealtimeHub } from './realtime';
 
 export interface PaymentsOptions {
@@ -80,7 +82,14 @@ export interface PaymentsOptions {
   now?: () => Date;
   auth: AuthApi;
   realtime: RealtimeHub;
+  /** F3.8 — tiroir-caisse ouvert à chaque encaissement en espèces */
+  print?: PrintService;
+  onPrintQueued?: () => void;
 }
+
+/** E5 — tout encaissement passe par la caisse ouverte du caissier */
+const cashSessionRequired = () =>
+  new AppError(409, 'CASH_SESSION_REQUIRED', 'errors.cashSessionRequired');
 
 /** Même jour calendaire, heure locale du poste */
 const sameLocalDay = (a: Date, b: Date) =>
@@ -274,6 +283,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
       if (!t0) throw notFound();
       const rate0 = ticketRate(listPayments(db, [id]));
       if (rate0 === null) throw new AppError(409, 'NO_EXCHANGE_RATE', 'errors.noExchangeRate');
+      if (!openCashSessionOf(db, userId)) throw cashSessionRequired();
 
       // F3.6 — plafond : contrôlé avant l'écriture pour pouvoir demander le PIN du gérant
       if (input.method === 'credit') {
@@ -285,7 +295,9 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         }
       }
 
-      write(request, (tx) => {
+      const drawer = write(request, (tx) => {
+        const session = openCashSessionOf(tx.db, userId);
+        if (!session) throw cashSessionRequired();
         const t = findTicket(tx.db, id);
         if (!t) throw notFound();
         if (t.status !== 'open' && t.status !== 'bill_requested') {
@@ -337,6 +349,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
           voucherExcess: o.voucherExcess,
           customerId: input.method === 'credit' ? (input.customerId ?? null) : null,
           creditNoteId: null,
+          cashSessionId: session.id,
           userId,
         });
         if (input.method === 'credit') {
@@ -379,7 +392,20 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
             after: { number: t.number, due, rateScaled: rate },
           });
         }
+        // F3.8 — espèces reçues ou monnaie rendue : le tiroir s'ouvre (tracé)
+        const opensDrawer = input.method === 'cash' || o.change.CDF > 0 || o.change.USD > 0;
+        if (opensDrawer) {
+          tx.audit({
+            action: 'drawer.open',
+            entity: 'payment',
+            entityId: row.id,
+            reason: 'payment',
+            after: { ticketNumber: t.number },
+          });
+        }
+        return opensDrawer;
       });
+      if (drawer && options.print?.openDrawer()) options.onPrintQueued?.();
       changed(id);
       return checkout(id);
     },
@@ -451,6 +477,10 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         const t = findTicket(tx.db, id);
         if (!t) throw notFound();
         if (t.status !== 'paid') throw new AppError(409, 'TICKET_NOT_PAID', 'errors.ticketNotPaid');
+        // Remboursement en espèces : sorti de la caisse ouverte de celui qui rembourse
+        const session =
+          input.refundMethod === 'cash' ? openCashSessionOf(tx.db, userId) : undefined;
+        if (input.refundMethod === 'cash' && !session) throw cashSessionRequired();
         const totals = totalsOf(tx.db, id);
         const before = creditedQuantities(tx.db, id);
         const already = (lineId: string) =>
@@ -515,6 +545,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
               reference: note.number,
               customerId: null,
               creditNoteId: note.id,
+              cashSessionId: session?.id ?? null,
               userId,
             });
           }
@@ -548,8 +579,18 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
             approvedBy: approvedBy(request),
           },
         });
-        return { noteId: note.id, refund };
+        const opensDrawer = refund.CDF > 0 || refund.USD > 0;
+        if (opensDrawer) {
+          tx.audit({
+            action: 'drawer.open',
+            entity: 'credit_note',
+            entityId: note.id,
+            reason: 'refund',
+          });
+        }
+        return { noteId: note.id, refund, opensDrawer };
       });
+      if (result.opensDrawer && options.print?.openDrawer()) options.onPrintQueued?.();
       changed(id);
       const view = creditNoteViews(id).find((n) => n.id === result.noteId) as CreditNoteView;
       return reply.status(201).send({ creditNote: view, refund: result.refund });

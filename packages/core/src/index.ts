@@ -7,3 +7,4 @@ export * from './pricing/pricing';
 export * from './pricing/combo';
 export * from './ticket/ticket';
 export * from './payment/payment';
+export * from './cash/cash';
