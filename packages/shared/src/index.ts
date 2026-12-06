@@ -101,3 +101,4 @@ export * from './sales';
 export * from './payments';
 export * from './printing';
 export * from './cash';
+export * from './kitchen';

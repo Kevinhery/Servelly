@@ -16,7 +16,8 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "db:generate": "pnpm --filter @restokasa/db db:generate",
-    "db:seed": "pnpm --filter @restokasa/db db:seed"
+    "db:seed": "pnpm --filter @restokasa/db db:seed",
+    "build:apk": "pnpm --filter @restokasa/mobile build:apk"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

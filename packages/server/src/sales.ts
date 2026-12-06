@@ -225,6 +225,8 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
   const changed = (ticketId: string) => {
     realtime.broadcast({ type: 'ticket.changed', ticketId });
     realtime.broadcast({ type: 'floor.changed' });
+    // E6 — l'écran cuisine suit les envois et les annulations
+    realtime.broadcast({ type: 'kitchen.changed' });
   };
 
   // Additions ouvertes (plan de salle, liste des onglets)

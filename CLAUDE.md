@@ -100,7 +100,7 @@ pnpm build:apk          # APK Android
 ```
 
 Node : pnpm utilise automatiquement Node 24 LTS (`use-node-version` dans `.npmrc`).
-`pnpm build:win` et `pnpm build:apk` arrivent en E14 / E6.
+`pnpm build:win` arrive en E14. `pnpm build:apk` demande Android Studio (JDK + SDK) installé sur le PC.
 
 Tenir cette section à jour si une commande change.
 

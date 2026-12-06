@@ -67,6 +67,10 @@ import {
   faWallet,
   faWandMagicSparkles,
   faWineGlass,
+  faCheck,
+  faQrcode,
+  faTv,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
@@ -157,3 +161,7 @@ export const UtensilsCrossed = fa(faPlateWheat);
 export const Vault = fa(faVault);
 export const Wallet = fa(faWallet);
 export const Wine = fa(faWineGlass);
+export const Check = fa(faCheck);
+export const QrCode = fa(faQrcode);
+export const Tv = fa(faTv);
+export const X = fa(faXmark);

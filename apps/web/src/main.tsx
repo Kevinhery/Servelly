@@ -5,7 +5,9 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import './i18n';
 import './index.css';
 import { ApprovalDialog } from './auth/approval';
-import { NotFoundPage, ProfilePage, type Section } from './pages/ProfilePage';
+import { PairPage } from './devices/PairPage';
+import { loadDevice } from './devices/token';
+import { KdsPage, NotFoundPage, ProfilePage, type Section } from './pages/ProfilePage';
 import { initUi } from './store';
 
 const SECTIONS: readonly Section[] = [
@@ -16,6 +18,7 @@ const SECTIONS: readonly Section[] = [
   'dashboard',
   'settings',
   'cash',
+  'kitchen',
 ];
 
 initUi();
@@ -31,7 +34,12 @@ const router = createBrowserRouter([
       element: <ProfilePage profile={profile} section={section} />,
     })),
   ]),
-  { path: '/kds/:station', element: <ProfilePage profile="kds" /> },
+  { path: '/kds', element: <Navigate to="/kds/tout" replace /> },
+  { path: '/kds/:station', element: <KdsPage /> },
+  // F2.12 — adresse du QR code d'appairage
+  { path: '/pair', element: <PairPage /> },
+  // Appli Android : rouvre l'écran de l'appareil appairé (serveur ou cuisine)
+  { path: '/device', element: <Navigate to={loadDevice()?.home ?? '/waiter'} replace /> },
   { path: '/kiosk', element: <ProfilePage profile="kiosk" /> },
   { path: '/m/:tableToken', element: <ProfilePage profile="menu" /> },
   { path: '*', element: <NotFoundPage /> },

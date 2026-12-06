@@ -49,7 +49,8 @@ test.describe('E0 — coquille de l’application', () => {
       await page.goto(path);
       await expect(page).toHaveTitle(`${label} · Servelly`);
     }
+    // E6 — écran cuisine : sans appareil appairé, le personnel se connecte d'abord
     await page.goto('/kds/bar');
-    await expect(page.getByText('Poste de préparation : bar')).toBeVisible();
+    await expect(page.getByTestId('user-tile-Gérant')).toBeVisible();
   });
 });

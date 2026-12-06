@@ -115,8 +115,24 @@ export function OrderScreen() {
     );
   }
 
+  const onSend = async (course?: number) => {
+    setError(null);
+    try {
+      await send.mutateAsync({ id: ticket.id, course });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
   return (
-    <div className="flex w-full max-w-7xl flex-col gap-4 text-left lg:flex-row">
+    <div className="flex w-full max-w-7xl flex-col gap-4 pb-16 text-left lg:flex-row lg:pb-0">
+      <PhoneTicketBar
+        ticket={ticket}
+        title={title}
+        locale={i18n.language}
+        sending={send.isPending}
+        onSend={() => void onSend()}
+      />
       <section className="flex flex-1 flex-col gap-3">
         {/* Recherche dans la barre du haut (F16.6) : nom ou code-barres (douchette + Entrée) */}
         <InHeader>
@@ -153,14 +169,7 @@ export function OrderScreen() {
         error={error}
         sending={send.isPending}
         onPay={() => setPaying(true)}
-        onSend={async (course?: number) => {
-          setError(null);
-          try {
-            await send.mutateAsync({ id: ticket.id, course });
-          } catch (err) {
-            setError(errorText(err));
-          }
-        }}
+        onSend={onSend}
       />
       {checkoutDialog}
       {dialog?.product && (
@@ -392,6 +401,54 @@ function ProductGrid({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * E6 — téléphone du serveur : l'addition est sous les produits ; ce bandeau
+ * fixe garde le total et « Envoyer » sous le pouce, sans défiler.
+ */
+function PhoneTicketBar({
+  ticket,
+  title,
+  locale,
+  sending,
+  onSend,
+}: {
+  ticket: TicketDetail;
+  title: string;
+  locale: string;
+  sending: boolean;
+  onSend: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="glass-bar fixed inset-x-0 bottom-14 z-20 flex items-center gap-2 border-t border-line px-3 py-2 md:bottom-0 lg:hidden"
+      data-testid="phone-ticket-bar"
+    >
+      <button
+        type="button"
+        className="flex min-h-10 min-w-0 flex-1 flex-col items-start text-left"
+        onClick={() =>
+          document.querySelector('[data-testid="ticket-panel"]')?.scrollIntoView({ behavior: 'smooth' })
+        }
+      >
+        <span className="truncate text-sm font-bold">{title}</span>
+        <span className="text-xs text-muted">
+          {formatTotals(ticket.net, locale)} · {t('order.seeTicket')}
+        </span>
+      </button>
+      <button
+        type="button"
+        className="min-h-12 shrink-0 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-50 active:scale-95"
+        disabled={ticket.pendingCount === 0 || sending}
+        onClick={onSend}
+        data-testid="phone-ticket-send"
+      >
+        {ticket.pendingCount > 0 ? t('order.send', { count: ticket.pendingCount }) : t('order.allSent')}
+      </button>
+    </div>
   );
 }
 

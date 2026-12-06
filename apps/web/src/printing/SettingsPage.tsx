@@ -19,6 +19,7 @@ import { Field, cardCls, inputCls, primaryBtn, secondaryBtn, useErrorText } from
 import { Printer, Settings } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { PRINT_JOBS_KEY } from './PrintButtons';
+import { DevicesSettings } from '../devices/DevicesSettings';
 
 const SETTINGS_KEY = ['settings', 'printing'] as const;
 
@@ -280,12 +281,13 @@ export function SettingsPage() {
     <div className="flex w-full max-w-4xl flex-col gap-4 text-left" data-testid="settings-page">
       <PageHeader
         title={t('nav.settings')}
-        subtitle={t('settings.printing.title')}
+        subtitle={t('settings.subtitle')}
         icon={Settings}
       />
       <StationPrinting />
       <PrepPrinting />
       <PendingPrints />
+      <DevicesSettings />
     </div>
   );
 }

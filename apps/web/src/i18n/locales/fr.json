@@ -53,11 +53,11 @@
         "report": "Rapport",
         "drawer": "Tiroir"
       }
-    }
+    },
+    "subtitle": "Impression et appareils"
   },
   "placeholder": {
     "comingSoon": "Cet écran sera disponible dans une prochaine étape.",
-    "kdsStation": "Poste de préparation : {{station}}",
     "table": "Table : {{table}}"
   },
   "errors": {
@@ -103,7 +103,10 @@
     "noOpenDay": "Aucune journée ouverte.",
     "zOpenTickets": "Impossible de faire le Z : des additions sont encore ouvertes ({{tickets}}).",
     "zOpenSessions": "Impossible de faire le Z : des caisses sont encore ouvertes ({{users}}).",
-    "dayLocked": "La nouvelle journée ne peut pas encore s'ouvrir."
+    "dayLocked": "La nouvelle journée ne peut pas encore s'ouvrir.",
+    "deviceNotPaired": "Cet appareil n'est pas encore relié à la caisse. Demandez au gérant le QR code (Paramètres > Appareils) et scannez-le.",
+    "pairingExpired": "Ce code n'est plus valable (déjà utilisé ou plus de 10 minutes). Demandez un nouveau QR code au gérant.",
+    "nothingToPrepare": "Cette commande est déjà prête."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -422,10 +425,28 @@
         "amount": "Montant",
         "free": "Offert"
       },
-      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
-      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
-      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
-      "cancelReasons": ["Erreur", "Changement d'avis"]
+      "discountReasons": [
+        "Client fidèle",
+        "Retard du service",
+        "Geste commercial",
+        "Personnel"
+      ],
+      "freeReasons": [
+        "Offert maison",
+        "Erreur de commande",
+        "Plat raté",
+        "Client fidèle"
+      ],
+      "voidReasons": [
+        "Erreur de saisie",
+        "Client parti",
+        "Plat raté",
+        "Rupture"
+      ],
+      "cancelReasons": [
+        "Erreur",
+        "Changement d'avis"
+      ]
     },
     "backToBar": "Comptoir",
     "current": "Commande en cours",
@@ -444,7 +465,8 @@
       "tab": "Onglet bar",
       "kiosk": "Borne"
     },
-    "moreActions": "Autres actions"
+    "moreActions": "Autres actions",
+    "seeTicket": "Voir l'addition"
   },
   "rate": {
     "current": "Taux du jour : 1 $ = {{rate}} FC",
@@ -509,7 +531,12 @@
     "submit": "Créer l'avoir",
     "done": "Avoir enregistré.",
     "giveBack": "Rendre au client : {{amount}}",
-    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"]
+    "reasons": [
+      "Erreur de caisse",
+      "Client mécontent",
+      "Plat raté",
+      "Article non servi"
+    ]
   },
   "dash": {
     "title": "Aujourd'hui",
@@ -726,5 +753,46 @@
     "zVerifyOk_other": "{{count}} rapports Z vérifiés : aucune altération.",
     "zVerifyBroken": "Alerte : le rapport Z n° {{number}} a été altéré.",
     "goOpen": "Ouvrir ma caisse"
+  },
+  "kitchen": {
+    "title": "Écran cuisine",
+    "subtitle_one": "{{count}} commande à préparer",
+    "subtitle_other": "{{count}} commandes à préparer",
+    "stations": "Postes de préparation",
+    "allStations": "Tous les postes",
+    "empty": "Rien à préparer pour le moment.",
+    "ready": "Prêt",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "cardMeta": "N° {{number}} · {{waiter}}",
+    "readyTitle": "{{where}} : commande prête",
+    "readyFrom": "Venez la chercher au poste {{station}}"
+  },
+  "devices": {
+    "title": "Appareils",
+    "hint": "Reliez les téléphones des serveurs et les écrans cuisine à cette caisse : ils doivent être sur le même Wi-Fi. Créez un code, puis scannez le QR code avec l'appareil photo de l'appareil.",
+    "type": "Type d'appareil",
+    "types": {
+      "mobile": "Téléphone serveur",
+      "kds": "Écran cuisine / bar"
+    },
+    "name": "Nom",
+    "namePlaceholder": "Ex. Téléphone de Jean",
+    "namePlaceholderKds": "Ex. Écran du bar",
+    "station": "Poste affiché",
+    "pair": "Créer un QR code",
+    "scanHint": "Scannez ce code avec l'appareil photo du téléphone ou de la tablette.",
+    "otherAddress": "Autre adresse réseau",
+    "expires": "Valable jusqu'à {{time}}, une seule fois",
+    "none": "Aucun appareil relié pour l'instant.",
+    "lastSeen": "vu le {{date}}",
+    "revoke": "Retirer",
+    "revokeConfirm": "Retirer « {{name}} » ? Il ne pourra plus se connecter à la caisse.",
+    "revoked": "Retiré",
+    "pairTitle": "Relier cet appareil",
+    "pairHint": "Tapez le code affiché sur la caisse, ou scannez le QR code.",
+    "code": "Code d'appairage",
+    "pairSubmit": "Relier",
+    "pairing": "Liaison en cours…"
   }
 }

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Servelly</title>
+<!--
+  Page de départ de l'appli Android (E6). L'appli ne contient pas l'interface :
+  elle ouvre celle de la caisse sur le Wi-Fi local (http://adresse:4310).
+  Première fois : adresse + code d'appairage affichés dans Paramètres > Appareils.
+  Ensuite : la dernière adresse est rouverte directement (/device redirige vers
+  l'écran de l'appareil : serveur ou écran cuisine). Aucun appel vers Internet.
+-->
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #FBF9F4; color: #0F3D4C; }
+  @media (prefers-color-scheme: dark) { body { background: #0b1a20; color: #ECE7DB; } input { background: #12262e; color: inherit; } }
+  form { width: min(22rem, 90vw); display: flex; flex-direction: column; gap: .75rem; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  p { margin: 0; font-size: .9rem; opacity: .8; }
+  label { display: flex; flex-direction: column; gap: .25rem; font-weight: 600; font-size: .95rem; }
+  input { min-height: 3rem; border: 1px solid #c9c2b2; border-radius: .75rem; padding: 0 .75rem; font-size: 1.1rem; }
+  button { min-height: 3rem; border: 0; border-radius: .75rem; background: #0F3D4C; color: #fff; font-weight: 700; font-size: 1rem; }
+  #error { color: #b42318; font-weight: 600; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>Servelly</h1>
+  <p>Reliez ce téléphone à la caisse. Il doit être sur le même Wi-Fi. Sur la caisse : Paramètres &gt; Appareils &gt; Créer un QR code.</p>
+  <label>Adresse de la caisse
+    <input id="addr" inputmode="url" placeholder="192.168.1.10:4310" autocomplete="off" required>
+  </label>
+  <label>Code d'appairage
+    <input id="code" placeholder="ABCD2345" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em">
+  </label>
+  <p id="error" role="alert"></p>
+  <button type="submit">Relier</button>
+</form>
+<script>
+  var KEY = 'servelly.till';
+  var form = document.getElementById('f');
+  var addr = document.getElementById('addr');
+  var code = document.getElementById('code');
+  var error = document.getElementById('error');
+  function base(value) {
+    var v = value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(v)) v = 'http://' + v;
+    if (!/:\d+$/.test(v.replace(/^https?:\/\//, ''))) v += ':4310';
+    return v;
+  }
+  function check(url) {
+    // Réponse opaque (autre origine) : seule compte la joignabilité de la caisse
+    return fetch(url + '/api/health', { cache: 'no-store', mode: 'no-cors' });
+  }
+  var saved = localStorage.getItem(KEY);
+  if (saved && !/[?&]reset/.test(location.search)) {
+    addr.value = saved.replace(/^http:\/\//, '');
+    check(saved).then(function () { location.href = saved + '/device'; })
+      .catch(function () { error.textContent = 'Caisse introuvable. Vérifiez le Wi-Fi, puis réessayez.'; });
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    error.textContent = '';
+    var url = base(addr.value);
+    check(url).then(function () {
+      localStorage.setItem(KEY, url);
+      var c = code.value.trim();
+      location.href = c ? url + '/pair?code=' + encodeURIComponent(c) : url + '/device';
+    }).catch(function () { error.textContent = 'Caisse introuvable à cette adresse. Vérifiez le Wi-Fi et l\'adresse.'; });
+  });
+</script>
+</body>
+</html>

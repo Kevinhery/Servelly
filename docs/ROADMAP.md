@@ -179,12 +179,12 @@ Réf. F3.7, F3.8, F4.2, F11.1–F11.6, F14.3, NF2.1, NF2.2
 
 Réf. F2.12, F4.1–F4.4, F1.3
 
-- [ ] Profil `/waiter` optimisé téléphone : plan de salle, commande, envoi
-- [ ] Appairage par QR code (jeton d'appareil), reconnexion automatique
-- [ ] Routage des lignes vers les postes de préparation
-- [ ] Profil `/kds/:station` : cartes de commandes, minuteur, orange/rouge, bouton « prêt »
-- [ ] Notification « commande prête » sur le téléphone du serveur
-- [ ] Projet Capacitor `apps/mobile` → APK de debug
+- [x] Profil `/waiter` optimisé téléphone : plan de salle, commande, envoi (bandeau fixe total + « Envoyer »)
+- [x] Appairage par QR code (jeton d'appareil), reconnexion automatique
+- [x] Routage des lignes vers les postes de préparation
+- [x] Profil `/kds/:station` : cartes de commandes, minuteur, orange/rouge, bouton « prêt »
+- [x] Notification « commande prête » sur le téléphone du serveur
+- [!] Projet Capacitor `apps/mobile` → APK de debug — projet créé ; APK bloqué : Android Studio (JDK + SDK) à installer sur le PC
 
 **Terminé quand :** 1 caisse + 2 navigateurs « téléphone » + 1 KDS fonctionnent ensemble en temps réel sur le réseau local ; latence d'envoi < 1 s.
 

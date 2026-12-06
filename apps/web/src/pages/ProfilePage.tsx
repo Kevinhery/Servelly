@@ -1,7 +1,11 @@
 import type { Profile } from '@restokasa/shared';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { RequireAuth } from '../auth/session';
+import { loadDevice } from '../devices/token';
+import { KitchenPage } from '../kitchen/KitchenPage';
+import { ReadyAlerts } from '../kitchen/readyAlert';
+import { useRealtime } from '../realtime';
 import { Layout } from '../components/Layout';
 import { CatalogPage } from '../catalog/CatalogPage';
 import { BarPage } from '../floor/BarPage';
@@ -12,16 +16,66 @@ import { SettingsPage } from '../printing/SettingsPage';
 import { CashPage } from '../cash/CashPage';
 import { HomePage } from './HomePage';
 
-/** Profils réservés au personnel connecté (les écrans cuisine, borne et menu QR
- * seront liés à l'appareil en E6/E11). */
+/** Profils réservés au personnel connecté (borne et menu QR liés à l'appareil en E11). */
 const STAFF_PROFILES: readonly Profile[] = ['pos', 'waiter', 'admin'];
 
-export type Section = 'catalog' | 'floor' | 'bar' | 'ticket' | 'dashboard' | 'settings' | 'cash';
+export type Section =
+  | 'catalog'
+  | 'floor'
+  | 'bar'
+  | 'ticket'
+  | 'dashboard'
+  | 'settings'
+  | 'cash'
+  | 'kitchen';
+
+/** Écran cuisine dans le menu du personnel : poste choisi dans l'adresse (?station=) */
+function StaffKitchen() {
+  const [params, setParams] = useSearchParams();
+  return (
+    <KitchenPage
+      station={params.get('station') ?? 'tout'}
+      onStation={(slug) => setParams({ station: slug }, { replace: true })}
+    />
+  );
+}
+
+/** Écran cuisine qui tourne seul sur sa tablette appairée (sans PIN) */
+function KdsDeviceScreen({ station }: { station: string }) {
+  useRealtime(true);
+  return <KitchenScreen station={station} />;
+}
+
+function KitchenScreen({ station }: { station: string }) {
+  const navigate = useNavigate();
+  return <KitchenPage station={station} onStation={(slug) => navigate(`/kds/${slug}`, { replace: true })} />;
+}
+
+/** /kds/:station — tablette cuisine appairée, sinon personnel avec le droit */
+export function KdsPage() {
+  const { t } = useTranslation();
+  const { station = 'tout' } = useParams();
+  const title = t('profiles.kds');
+  if (loadDevice()?.type === 'kds') {
+    return (
+      <Layout title={title}>
+        <KdsDeviceScreen station={station} />
+      </Layout>
+    );
+  }
+  return (
+    <RequireAuth title={title}>
+      <Layout title={title}>
+        <KitchenScreen station={station} />
+      </Layout>
+    </RequireAuth>
+  );
+}
 
 /** Écran provisoire d'un profil (rempli dans les étapes E1 à E11). */
 export function ProfilePage({ profile, section }: { profile: Profile; section?: Section }) {
   const { t } = useTranslation();
-  const { station, tableToken } = useParams();
+  const { tableToken } = useParams();
   const staff = STAFF_PROFILES.includes(profile);
   const title = t(`profiles.${profile}`);
   const page = (
@@ -42,6 +96,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
             <SettingsPage />
           ) : section === 'cash' ? (
             <CashPage />
+          ) : section === 'kitchen' ? (
+            <StaffKitchen />
           ) : (
             <HomePage />
           )}
@@ -49,11 +105,11 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
       ) : (
         <p className="text-lg opacity-80">{t('app.tagline')}</p>
       )}
-      {station && <p className="text-base">{t('placeholder.kdsStation', { station })}</p>}
       {tableToken && <p className="text-base">{t('placeholder.table', { table: tableToken })}</p>}
       {!STAFF_PROFILES.includes(profile) && (
         <p className="mt-6 text-base opacity-60">{t('placeholder.comingSoon')}</p>
       )}
+      {staff && <ReadyAlerts />}
     </Layout>
   );
   // L'écran de connexion occupe tout l'écran, sans la coquille (F16.5)

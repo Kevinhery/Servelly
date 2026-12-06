@@ -1,0 +1,13 @@
+{
+  "appId": "com.servelly.waiter",
+  "appName": "Servelly",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

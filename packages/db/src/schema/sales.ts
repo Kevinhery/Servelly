@@ -88,6 +88,8 @@ export const orderLine = sqliteTable(
     prepStationId: text('prep_station_id'),
     kitchenStatus: text('kitchen_status', { enum: KITCHEN_STATUSES }).notNull().default('pending'),
     sentAt: text('sent_at'),
+    /** F4.4 — déclarée prête par l'écran cuisine */
+    readyAt: text('ready_at'),
     /** Ligne d'origine compensée par cette ligne négative */
     reversesLineId: text('reverses_line_id'),
     /** Motif : annulation, transfert… */

@@ -92,6 +92,13 @@
       "when": 1796590183978,
       "tag": "0012_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796592168481,
+      "tag": "0013_kitchen_devices",
+      "breakpoints": true
     }
   ]
 }

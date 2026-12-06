@@ -288,6 +288,18 @@ export const realtimeEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ticket.changed'), ticketId: z.string() }),
   /** Nouveau taux du jour (F3.2) */
   z.object({ type: z.literal('rate.changed') }),
+  /** Écran cuisine à rafraîchir : envoi, annulation, « prêt » (E6) */
+  z.object({ type: z.literal('kitchen.changed') }),
+  /** F4.4 — commande prête : le téléphone du serveur est prévenu */
+  z.object({
+    type: z.literal('kitchen.ready'),
+    ticketId: z.string(),
+    waiterId: z.string(),
+    number: z.string(),
+    tableName: z.string().nullable(),
+    tabName: z.string().nullable(),
+    station: z.string().nullable(),
+  }),
   /** Caisse ouverte ou fermée, sortie de caisse, rapport Z (E5) */
   z.object({ type: z.literal('cash.changed') }),
 ]);

@@ -13,6 +13,8 @@ import {
 } from '@restokasa/shared';
 import { registerAuth, type AuthApi } from './auth';
 import { registerCash, type DayOpenGate } from './cash';
+import { createDeviceGate, registerDevices } from './devices';
+import { registerKitchen } from './kitchen';
 import { registerCatalog } from './catalog';
 import { createWriter } from './crud';
 import { registerFloor } from './floor';
@@ -50,6 +52,10 @@ export interface ServerOptions {
   printQueueIntervalMs?: number | false;
   /** F18.4 (E16) — point de contrôle à l'ouverture d'une journée */
   dayOpenGate?: DayOpenGate;
+  /** E6 — exiger un appareil appairé hors du poste (par défaut : oui) */
+  requirePairing?: boolean;
+  /** E6 — adresses du poste sur le réseau local (tests) */
+  lanAddresses?: () => string[];
 }
 
 /** Champs jamais écrits dans les journaux (CLAUDE.md §5). */
@@ -72,6 +78,15 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   });
 
   registerErrorHandling(app);
+  // E6 — appairage : hors du poste, seuls les appareils appairés accèdent à l'API
+  app.addHook(
+    'onRequest',
+    createDeviceGate({
+      db: options.db,
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.requirePairing !== undefined ? { requirePairing: options.requirePairing } : {}),
+    }),
+  );
   await app.register(fastifyWebsocket);
 
   app.get('/api/health', async (): Promise<HealthResponse> => {
@@ -97,6 +112,14 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   app.decorate('auth', auth);
   const realtime = createRealtimeHub();
   app.decorate('realtime', realtime);
+  // E6 — codes d'appairage, appareils, révocation
+  registerDevices(app, {
+    db: options.db,
+    auth,
+    write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
+    ...nowOption,
+    ...(options.lanAddresses ? { lanAddresses: options.lanAddresses } : {}),
+  });
 
   registerCatalog(app, {
     db: options.db,
@@ -158,6 +181,13 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     realtime,
   });
 
+  registerKitchen(app, {
+    db: options.db,
+    auth,
+    realtime,
+    write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
+    ...nowOption,
+  });
   registerCash(app, {
     print,
     onPrintQueued: kickQueue,

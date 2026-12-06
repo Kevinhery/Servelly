@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import {
   APPROVAL_HEADER,
   apiErrorSchema,
+  DEVICE_HEADER,
   healthResponseSchema,
   PERMISSION_REQUIRED,
   type HealthResponse,
   type PermissionKey,
 } from '@restokasa/shared';
 import { useAuthStore } from './auth/store';
+import { deviceToken, saveDevice } from './devices/token';
 
 /**
  * Le client parle uniquement au serveur local, par une adresse relative
@@ -45,6 +47,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const token = useAuthStore.getState().session?.token;
   if (token) headers['authorization'] = `Bearer ${token}`;
   if (options.approvalToken) headers[APPROVAL_HEADER] = options.approvalToken;
+  // F2.12 — appareil appairé (téléphone, écran cuisine) : son jeton ouvre le réseau
+  const device = deviceToken();
+  if (device) headers[DEVICE_HEADER] = device;
   if (options.body !== undefined) headers['content-type'] = 'application/json';
 
   let res: Response;
@@ -70,6 +75,8 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (res.status === 401 && token && ['AUTH_REQUIRED', 'SESSION_EXPIRED'].includes(err.code)) {
     useAuthStore.getState().clear('expired');
   }
+  // Appareil révoqué ou jamais appairé : on oublie le jeton (écran « appairer »)
+  if (res.status === 401 && err.code === 'DEVICE_NOT_PAIRED' && device) saveDevice(null);
   if (res.status === 403 && err.code === PERMISSION_REQUIRED) {
     const permission = (details as { permission?: PermissionKey } | undefined)?.permission;
     if (permission) throw new PermissionRequiredError(permission);

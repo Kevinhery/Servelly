@@ -53,11 +53,11 @@
         "report": "Report",
         "drawer": "Drawer"
       }
-    }
+    },
+    "subtitle": "Printing and devices"
   },
   "placeholder": {
     "comingSoon": "This screen will be available in a later step.",
-    "kdsStation": "Preparation station: {{station}}",
     "table": "Table: {{table}}"
   },
   "errors": {
@@ -103,7 +103,10 @@
     "noOpenDay": "No day is open.",
     "zOpenTickets": "Cannot run the Z: some bills are still open ({{tickets}}).",
     "zOpenSessions": "Cannot run the Z: some tills are still open ({{users}}).",
-    "dayLocked": "The new day cannot open yet."
+    "dayLocked": "The new day cannot open yet.",
+    "deviceNotPaired": "This device is not linked to the till yet. Ask the manager for the QR code (Settings > Devices) and scan it.",
+    "pairingExpired": "This code is no longer valid (already used or older than 10 minutes). Ask the manager for a new QR code.",
+    "nothingToPrepare": "This order is already ready."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -422,10 +425,28 @@
         "amount": "Amount",
         "free": "Free"
       },
-      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
-      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
-      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
-      "cancelReasons": ["Mistake", "Changed mind"]
+      "discountReasons": [
+        "Loyal customer",
+        "Slow service",
+        "Goodwill",
+        "Staff"
+      ],
+      "freeReasons": [
+        "On the house",
+        "Order mistake",
+        "Failed dish",
+        "Loyal customer"
+      ],
+      "voidReasons": [
+        "Entry mistake",
+        "Customer left",
+        "Failed dish",
+        "Out of stock"
+      ],
+      "cancelReasons": [
+        "Mistake",
+        "Changed mind"
+      ]
     },
     "backToBar": "Counter",
     "current": "Current order",
@@ -444,7 +465,8 @@
       "tab": "Bar tab",
       "kiosk": "Kiosk"
     },
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "seeTicket": "See the bill"
   },
   "rate": {
     "current": "Today's rate: $1 = {{rate}} FC",
@@ -509,7 +531,12 @@
     "submit": "Create credit note",
     "done": "Credit note saved.",
     "giveBack": "Give back to customer: {{amount}}",
-    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"]
+    "reasons": [
+      "Till mistake",
+      "Unhappy customer",
+      "Failed dish",
+      "Item not served"
+    ]
   },
   "dash": {
     "title": "Today",
@@ -726,5 +753,46 @@
     "zVerifyOk_other": "{{count}} Z reports checked: no tampering.",
     "zVerifyBroken": "Warning: Z report no. {{number}} has been tampered with.",
     "goOpen": "Open my till"
+  },
+  "kitchen": {
+    "title": "Kitchen screen",
+    "subtitle_one": "{{count}} order to prepare",
+    "subtitle_other": "{{count}} orders to prepare",
+    "stations": "Preparation stations",
+    "allStations": "All stations",
+    "empty": "Nothing to prepare right now.",
+    "ready": "Ready",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "cardMeta": "No. {{number}} · {{waiter}}",
+    "readyTitle": "{{where}}: order ready",
+    "readyFrom": "Pick it up at {{station}}"
+  },
+  "devices": {
+    "title": "Devices",
+    "hint": "Link waiters' phones and kitchen screens to this till: they must be on the same Wi-Fi. Create a code, then scan the QR code with the device's camera.",
+    "type": "Device type",
+    "types": {
+      "mobile": "Waiter phone",
+      "kds": "Kitchen / bar screen"
+    },
+    "name": "Name",
+    "namePlaceholder": "e.g. John's phone",
+    "namePlaceholderKds": "e.g. Bar screen",
+    "station": "Station shown",
+    "pair": "Create a QR code",
+    "scanHint": "Scan this code with the phone or tablet camera.",
+    "otherAddress": "Other network address",
+    "expires": "Valid until {{time}}, once only",
+    "none": "No device linked yet.",
+    "lastSeen": "seen {{date}}",
+    "revoke": "Remove",
+    "revokeConfirm": "Remove “{{name}}”? It will no longer be able to connect to the till.",
+    "revoked": "Removed",
+    "pairTitle": "Link this device",
+    "pairHint": "Type the code shown on the till, or scan the QR code.",
+    "code": "Pairing code",
+    "pairSubmit": "Link",
+    "pairing": "Linking…"
   }
 }

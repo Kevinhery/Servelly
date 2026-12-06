@@ -5,6 +5,11 @@ import { CATALOG_KEY } from './catalog/api';
 import { FLOOR_KEY } from './floor/api';
 import { CUSTOMERS_KEY, DASHBOARD_KEY, PAID_KEY, RATE_KEY, checkoutKey } from './payments/api';
 import { TICKETS_KEY, ticketKey } from './sales/api';
+import { useAuthStore } from './auth/store';
+import { deviceToken } from './devices/token';
+import { notifyReady } from './kitchen/readyAlert';
+
+export const KITCHEN_KEY = ['kitchen'] as const;
 
 /**
  * Canal temps réel avec le serveur local (/ws, même origine).
@@ -48,6 +53,13 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
     case 'cash.changed':
       void client.invalidateQueries({ queryKey: ['cash'] });
       break;
+    case 'kitchen.changed':
+      void client.invalidateQueries({ queryKey: KITCHEN_KEY });
+      break;
+    case 'kitchen.ready':
+      // F4.4 — seul le serveur qui a pris la commande est prévenu
+      if (useAuthStore.getState().session?.user.id === event.waiterId) notifyReady(event);
+      break;
     case 'hello':
       break;
   }
@@ -66,13 +78,17 @@ export function useRealtime(enabled: boolean): void {
 
     const connect = () => {
       const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      socket = new WebSocket(`${scheme}://${window.location.host}/ws`);
+      // F2.12 — un appareil appairé présente son jeton (pas d'en-tête possible ici)
+      const device = deviceToken();
+      const query = device ? `?device=${encodeURIComponent(device)}` : '';
+      socket = new WebSocket(`${scheme}://${window.location.host}/ws${query}`);
       socket.onopen = () => {
         if (connectedOnce) {
           void client.invalidateQueries({ queryKey: CATALOG_KEY });
           void client.invalidateQueries({ queryKey: FLOOR_KEY });
           void client.invalidateQueries({ queryKey: ['ticket'] });
           void client.invalidateQueries({ queryKey: TICKETS_KEY });
+          void client.invalidateQueries({ queryKey: KITCHEN_KEY });
         }
         connectedOnce = true;
       };
