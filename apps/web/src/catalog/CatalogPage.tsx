@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { formatMoney, type CatalogResponse, type Product } from '@restokasa/shared';
 import { useCan } from '../auth/store';
 import { useCatalog, useCatalogMutation, type CatalogEntity } from './api';
+import { ModifierGroupsEditor } from './ProductExtras';
 import { familyLabel, ProductForm } from './ProductForm';
 import { Field, inputCls, primaryBtn, secondaryBtn, useErrorText } from './ui';
 
@@ -277,6 +278,7 @@ function SettingsTab({ catalog }: { catalog: CatalogResponse }) {
           lateMinutes: Number(v['lateMinutes'] || 20),
         })}
       />
+      <ModifierGroupsEditor catalog={catalog} />
     </div>
   );
 }

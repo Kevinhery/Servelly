@@ -64,6 +64,39 @@ export const productInputSchema = z.object({
   sortOrder,
 });
 
+/** F7.2 — variante : prix TTC complet, dans la devise du produit */
+export const variantInputSchema = z.object({
+  productId: id,
+  name,
+  price,
+  barcode: barcode.nullable().default(null),
+  sortOrder,
+});
+
+/** F7.2 — groupe de suppléments (cuisson, garnitures…) */
+export const modifierGroupInputSchema = z
+  .object({
+    name,
+    minSelect: z.number().int().min(0).max(20).default(0),
+    maxSelect: z.number().int().min(1).max(20).nullable().default(null),
+  })
+  .refine((v) => v.maxSelect === null || v.maxSelect >= v.minSelect, { path: ['maxSelect'] });
+
+/** Supplément : gratuit (0) ou payant, dans la devise des produits qui le proposent */
+export const modifierInputSchema = z.object({
+  groupId: id,
+  name,
+  price: price.default(0),
+  currency: CURRENCY.default('CDF'),
+  sortOrder,
+});
+
+export const productModifierGroupInputSchema = z.object({
+  productId: id,
+  groupId: id,
+  sortOrder,
+});
+
 export const availabilityInputSchema = z.object({ available: z.boolean() });
 
 export const priceRuleInputSchema = z.object({
@@ -93,6 +126,15 @@ export const zoneSchema = zoneInputSchema.extend(row);
 export const familySchema = familyInputSchema.extend(row);
 export const productSchema = productInputSchema.extend({ ...row, available: z.boolean() });
 export const priceRuleSchema = priceRuleInputSchema.extend(row);
+export const variantSchema = variantInputSchema.extend(row);
+export const modifierGroupSchema = z.object({
+  ...row,
+  name: z.string(),
+  minSelect: z.number(),
+  maxSelect: z.number().nullable(),
+});
+export const modifierSchema = modifierInputSchema.extend(row);
+export const productModifierGroupSchema = productModifierGroupInputSchema.extend(row);
 
 export const catalogResponseSchema = z.object({
   taxRates: z.array(taxRateSchema),
@@ -101,6 +143,10 @@ export const catalogResponseSchema = z.object({
   families: z.array(familySchema),
   products: z.array(productSchema),
   priceRules: z.array(priceRuleSchema),
+  variants: z.array(variantSchema),
+  modifierGroups: z.array(modifierGroupSchema),
+  modifiers: z.array(modifierSchema),
+  productModifierGroups: z.array(productModifierGroupSchema),
 });
 
 export type TaxRateInput = z.input<typeof taxRateInputSchema>;
@@ -115,6 +161,10 @@ export type Zone = z.infer<typeof zoneSchema>;
 export type Family = z.infer<typeof familySchema>;
 export type Product = z.infer<typeof productSchema>;
 export type PriceRuleRow = z.infer<typeof priceRuleSchema>;
+export type Variant = z.infer<typeof variantSchema>;
+export type ModifierGroup = z.infer<typeof modifierGroupSchema>;
+export type Modifier = z.infer<typeof modifierSchema>;
+export type ProductModifierGroup = z.infer<typeof productModifierGroupSchema>;
 export type CatalogResponse = z.infer<typeof catalogResponseSchema>;
 
 /** Événements temps réel diffusés sur /ws */

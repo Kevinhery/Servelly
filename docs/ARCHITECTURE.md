@@ -229,5 +229,6 @@ interface FiscalDevice {
 | 2026-12-06 | `resolvePrice` : (zone + horaire) > zone > horaire > base ; plages qui passent minuit rattachées au jour de début ; chevauchement de même niveau refusé à l'enregistrement (en cas de données importées, le prix le plus bas l'emporte) | F7.4, résultat prévisible et déterministe |
 | 2026-12-06 | Nouveau droit `product.availability` (rupture / retour en stock), donné par défaut au gérant, au caissier et à la cuisine ; le catalogue se lit par tout utilisateur connecté, se modifie avec `catalog.manage` | F7.7 : la cuisine et le bar déclarent les ruptures sans pouvoir changer les prix |
 | 2026-12-06 | Temps réel : `/ws` diffuse `product.availability` et `catalog.changed` à tous les écrans ; un produit supprimé emporte ses règles de prix ; une famille, une TVA, un poste ou une zone encore utilisés ne peuvent pas être supprimés | F7.7 (< 2 s) et intégrité du catalogue |
+| 2026-12-06 | Suppléments : un supplément payant est dans la devise des produits qui le proposent (contrôlé à la liaison, à l'ajout et au changement de devise du produit) ; les suppléments gratuits vont avec tout produit | Prolonge la règle « une seule devise par produit » validée par le gérant |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._

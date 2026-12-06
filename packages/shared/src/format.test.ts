@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatMoney,
-  minuteToTime,
-  moneyToInput,
-  parseMoneyInput,
-  timeToMinute,
-} from './format';
+import { formatMoney, minuteToTime, moneyToInput, parseMoneyInput, timeToMinute } from './format';
 
 const normalize = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
 

@@ -17,6 +17,11 @@ import {
   countLive,
   findLive,
   listCatalog,
+  listLiveBy,
+  modifier,
+  modifierGroup,
+  productModifierGroup,
+  productVariant,
   listPriceRules,
   priceRule,
   prepStation,
@@ -31,6 +36,11 @@ import {
 } from '@restokasa/db';
 import {
   availabilityInputSchema,
+  catalogResponseSchema,
+  modifierGroupInputSchema,
+  modifierInputSchema,
+  productModifierGroupInputSchema,
+  variantInputSchema,
   familyInputSchema,
   prepStationInputSchema,
   priceRuleInputSchema,
@@ -105,7 +115,8 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
       );
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new AppError(409, 'DUPLICATE_BARCODE', 'errors.duplicateBarcode');
+        // Code-barres en double, ou groupe de suppléments déjà lié au produit
+        throw new AppError(409, 'DUPLICATE', 'errors.duplicate');
       }
       throw err;
     }
@@ -118,8 +129,11 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     const p = findLive(tx.db, product, values['productId'] as string);
     if (!p) throw invalidReference('productId');
     requireLive(tx.db, zone, values['zoneId'], 'zoneId');
-    // Les variantes arrivent avec E2-2 : seule la règle « produit » est acceptée
-    if (values['variantId'] !== null) throw invalidReference('variantId');
+    // Règle d'une variante : la variante doit appartenir au produit
+    const variantId = values['variantId'] as string | null;
+    if (variantId !== null && findLive(tx.db, productVariant, variantId)?.productId !== p.id) {
+      throw invalidReference('variantId');
+    }
     const candidate = { ...(values as unknown as PriceRule), id: id ?? '' };
     try {
       validatePriceRule(candidate);
@@ -138,6 +152,26 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
       });
     }
   };
+
+  /**
+   * Règle validée par le gérant : un produit, ses variantes et ses suppléments
+   * payants sont dans la même devise (pas de conversion cachée).
+   */
+  const currencyMismatch = () => new AppError(409, 'CURRENCY_MISMATCH', 'errors.currencyMismatch');
+
+  const paidCurrencies = (d: Db, groupId: string): Set<string> =>
+    new Set(
+      listLiveBy(d, modifier, modifier.groupId, groupId)
+        .filter((m) => m.price > 0)
+        .map((m) => m.currency),
+    );
+
+  const productCurrencies = (d: Db, groupId: string): Set<string> =>
+    new Set(
+      listLiveBy(d, productModifierGroup, productModifierGroup.groupId, groupId)
+        .map((link) => findLive(d, product, link.productId)?.currency)
+        .filter((c): c is 'CDF' | 'USD' => c !== undefined),
+    );
 
   const entities: EntityConfig[] = [
     {
@@ -187,13 +221,91 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
       entity: 'product',
       table: product,
       schema: productInputSchema,
-      check: (tx, values) => {
+      check: (tx, values, id) => {
         requireLive(tx.db, productFamily, values['familyId'], 'familyId');
         requireLive(tx.db, taxRate, values['taxRateId'], 'taxRateId');
         requireLive(tx.db, prepStation, values['prepStationId'], 'prepStationId');
+        if (!id) return;
+        // Changement de devise : les suppléments payants proposés doivent suivre
+        for (const link of listLiveBy(
+          tx.db,
+          productModifierGroup,
+          productModifierGroup.productId,
+          id,
+        )) {
+          for (const c of paidCurrencies(tx.db, link.groupId)) {
+            if (c !== values['currency']) throw currencyMismatch();
+          }
+        }
       },
       cascade: (tx, id) => {
         for (const r of listPriceRules(tx.db, id)) tx.softDelete(priceRule, r.id);
+        for (const v of listLiveBy(tx.db, productVariant, productVariant.productId, id)) {
+          tx.softDelete(productVariant, v.id);
+        }
+        for (const l of listLiveBy(
+          tx.db,
+          productModifierGroup,
+          productModifierGroup.productId,
+          id,
+        )) {
+          tx.softDelete(productModifierGroup, l.id);
+        }
+      },
+    },
+    {
+      path: 'variants',
+      entity: 'product_variant',
+      table: productVariant,
+      schema: variantInputSchema,
+      check: (tx, values, id) => {
+        requireLive(tx.db, product, values['productId'], 'productId');
+        const before = id ? findLive(tx.db, productVariant, id) : undefined;
+        if (before && before.productId !== values['productId']) throw invalidReference('productId');
+      },
+      cascade: (tx, id) => {
+        for (const r of listLiveBy(tx.db, priceRule, priceRule.variantId, id)) {
+          tx.softDelete(priceRule, r.id);
+        }
+      },
+    },
+    {
+      path: 'modifier-groups',
+      entity: 'modifier_group',
+      table: modifierGroup,
+      schema: modifierGroupInputSchema,
+      inUse: (d, id) => countLive(d, productModifierGroup, productModifierGroup.groupId, id) > 0,
+      cascade: (tx, id) => {
+        for (const m of listLiveBy(tx.db, modifier, modifier.groupId, id)) {
+          tx.softDelete(modifier, m.id);
+        }
+      },
+    },
+    {
+      path: 'modifiers',
+      entity: 'modifier',
+      table: modifier,
+      schema: modifierInputSchema,
+      check: (tx, values) => {
+        requireLive(tx.db, modifierGroup, values['groupId'], 'groupId');
+        if ((values['price'] as number) === 0) return;
+        for (const c of productCurrencies(tx.db, values['groupId'] as string)) {
+          if (c !== values['currency']) throw currencyMismatch();
+        }
+      },
+    },
+    {
+      path: 'product-modifier-groups',
+      entity: 'product_modifier_group',
+      table: productModifierGroup,
+      schema: productModifierGroupInputSchema,
+      check: (tx, values) => {
+        const p = findLive(tx.db, product, values['productId'] as string);
+        if (!p) throw invalidReference('productId');
+        requireLive(tx.db, modifierGroup, values['groupId'], 'groupId');
+        for (const c of paidCurrencies(tx.db, values['groupId'] as string)) {
+          if (c !== p.currency) throw currencyMismatch();
+        }
       },
     },
     {
@@ -206,70 +318,11 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
   ];
 
   // Lecture : tout utilisateur connecté (les serveurs en ont besoin pour vendre)
-  app.get('/api/catalog', { preHandler: auth.requireAuth }, async (): Promise<CatalogResponse> => {
-    const rows = listCatalog(db);
-    return {
-      taxRates: rows.taxRates.map(({ id, updatedAt, label, rateBp }) => ({
-        id,
-        updatedAt,
-        label,
-        rateBp,
-      })),
-      prepStations: rows.prepStations.map(
-        ({ id, updatedAt, name, printer, warnMinutes, lateMinutes, sortOrder }) => ({
-          id,
-          updatedAt,
-          name,
-          printer,
-          warnMinutes,
-          lateMinutes,
-          sortOrder,
-        }),
-      ),
-      zones: rows.zones.map(({ id, updatedAt, name, color, sortOrder }) => ({
-        id,
-        updatedAt,
-        name,
-        color,
-        sortOrder,
-      })),
-      families: rows.families.map(({ id, updatedAt, name, parentId, color, sortOrder }) => ({
-        id,
-        updatedAt,
-        name,
-        parentId,
-        color,
-        sortOrder,
-      })),
-      products: rows.products.map((p) => ({
-        id: p.id,
-        updatedAt: p.updatedAt,
-        name: p.name,
-        familyId: p.familyId,
-        basePrice: p.basePrice,
-        currency: p.currency,
-        taxRateId: p.taxRateId,
-        photo: p.photo,
-        color: p.color,
-        barcode: p.barcode,
-        prepStationId: p.prepStationId,
-        available: p.available,
-        sortOrder: p.sortOrder,
-      })),
-      priceRules: rows.priceRules.map((r) => ({
-        id: r.id,
-        updatedAt: r.updatedAt,
-        productId: r.productId,
-        variantId: r.variantId,
-        zoneId: r.zoneId,
-        startMinute: r.startMinute,
-        endMinute: r.endMinute,
-        daysMask: r.daysMask,
-        price: r.price,
-        label: r.label,
-      })),
-    };
-  });
+  // Lecture : tout utilisateur connecté (les serveurs en ont besoin pour vendre).
+  // Le schéma partagé ne garde que les champs publics (pas de colonnes de sync).
+  app.get('/api/catalog', { preHandler: auth.requireAuth }, async (): Promise<CatalogResponse> =>
+    catalogResponseSchema.parse(listCatalog(db)),
+  );
 
   const manage = { preHandler: auth.requirePermission('catalog.manage') };
 

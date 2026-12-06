@@ -14,7 +14,16 @@ export function useCatalog() {
 }
 
 export type CatalogEntity =
-  'tax-rates' | 'prep-stations' | 'zones' | 'families' | 'products' | 'price-rules';
+  | 'tax-rates'
+  | 'prep-stations'
+  | 'zones'
+  | 'families'
+  | 'products'
+  | 'price-rules'
+  | 'variants'
+  | 'modifier-groups'
+  | 'modifiers'
+  | 'product-modifier-groups';
 
 interface SaveArgs {
   entity: CatalogEntity;

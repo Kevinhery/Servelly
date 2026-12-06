@@ -44,7 +44,7 @@ Réf. F12.1, F12.2, F12.3, F1.1, NF2.3
 Réf. F7.1, F7.2, F7.4, F7.5, F7.7, F7.3 (S), F7.6 (S)
 
 - [x] CRUD familles/sous-familles, produits (photo, couleur, code-barres, TVA, poste de préparation)
-- [ ] Variantes et groupes de suppléments
+- [x] Variantes et groupes de suppléments
 - [x] Règles de prix par zone et horaire — fonction `resolvePrice()` dans `core`, testée
 - [x] Rupture de stock diffusée en temps réel (WebSocket)
 - [ ] Formules (S) ; import/export Excel du catalogue (S)

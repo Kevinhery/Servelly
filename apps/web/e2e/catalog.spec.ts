@@ -64,4 +64,20 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
     await dialog.getByRole('button', { name: 'Ajouter le prix spécial' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Un autre prix spécial existe déjà');
   });
+
+  test('F7.2 : variante avec son propre prix et suppléments proposés', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('tile-catalog').click();
+    await page.getByTestId('product-row-Bouteille de vin').click();
+    await page.getByTestId('variant-name').fill('Verre');
+    await page.getByTestId('variant-price').fill('6');
+    await page.getByTestId('variant-add').click();
+    await expect(page.getByTestId('variants')).toContainText('Verre → 6,00 $');
+    await page.getByRole('button', { name: 'Fermer' }).click();
+    await page.getByTestId('product-row-Poulet braisé').click();
+    await expect(page.getByTestId('modifier-link-Accompagnement')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });

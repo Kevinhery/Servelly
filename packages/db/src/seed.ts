@@ -3,7 +3,8 @@
  *
  * E0 : établissement, poste principal, 4 utilisateurs.
  * E2 : TVA, postes de préparation, 3 zones, familles et produits, avec un
- * happy hour (17 h – 19 h) et un prix VIP sur la bière.
+ * happy hour (17 h – 19 h) et un prix VIP sur la bière, des variantes
+ * (verre / carafe) et des suppléments (accompagnement, sauce).
  * Les tables de salle arrivent en E3.
  *
  * PIN de démo (à changer en production) :
@@ -20,7 +21,11 @@ import {
   prepStation,
   priceRule,
   product,
+  modifier,
+  modifierGroup,
   productFamily,
+  productModifierGroup,
+  productVariant,
   station,
   taxRate,
   user,
@@ -168,6 +173,20 @@ function seedDemoCatalog(db: Db, ctx: Parameters<typeof withTransaction>[1]): bo
     const vip = tx.insert(zone, { name: 'VIP', color: '#a16207', sortOrder: 3 });
     const drinks = tx.insert(productFamily, { name: 'Boissons', color: '#0e7490', sortOrder: 1 });
     const food = tx.insert(productFamily, { name: 'Cuisine', color: '#c2410c', sortOrder: 2 });
+    // F7.2 — suppléments : accompagnement obligatoire (1 choix), sauces facultatives
+    const side = tx.insert(modifierGroup, { name: 'Accompagnement', minSelect: 1, maxSelect: 1 });
+    ['Frites', 'Riz', 'Plantain', 'Chikwangue'].forEach((m, i) =>
+      tx.insert(modifier, { groupId: side.id, name: m, price: 0, currency: 'CDF', sortOrder: i }),
+    );
+    const sauce = tx.insert(modifierGroup, { name: 'Sauce', minSelect: 0, maxSelect: 2 });
+    tx.insert(modifier, { groupId: sauce.id, name: 'Pili-pili', price: 0, currency: 'CDF' });
+    tx.insert(modifier, {
+      groupId: sauce.id,
+      name: 'Mayonnaise',
+      price: 500,
+      currency: 'CDF',
+      sortOrder: 1,
+    });
     let count = 0;
     DEMO_CATALOG.forEach(([name, color, post, items], i) => {
       const family = tx.insert(productFamily, {
@@ -187,6 +206,15 @@ function seedDemoCatalog(db: Db, ctx: Parameters<typeof withTransaction>[1]): bo
           sortOrder: j,
         });
         count++;
+        if (productName === 'Jus maracuja') {
+          // F7.2 — variantes avec prix complet
+          tx.insert(productVariant, { productId: p.id, name: 'Verre', price: 3000, sortOrder: 0 });
+          tx.insert(productVariant, { productId: p.id, name: 'Carafe', price: 9000, sortOrder: 1 });
+        }
+        if (post === 'kitchen' && name === 'Grillades') {
+          tx.insert(productModifierGroup, { productId: p.id, groupId: side.id });
+          tx.insert(productModifierGroup, { productId: p.id, groupId: sauce.id, sortOrder: 1 });
+        }
         if (productName === 'Primus 72 cl') {
           // Happy hour 17 h – 19 h et prix VIP (F7.4)
           tx.insert(priceRule, {

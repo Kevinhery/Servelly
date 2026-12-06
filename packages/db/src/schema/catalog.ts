@@ -4,7 +4,14 @@
  * USD en cents), avec leur devise (CLAUDE.md §5).
  */
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+  type AnySQLiteColumn,
+} from 'drizzle-orm/sqlite-core';
 import { commonColumns } from './common';
 
 const currency = (name: string) => text(name, { enum: ['CDF', 'USD'] }).notNull();

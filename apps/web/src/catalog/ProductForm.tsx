@@ -10,6 +10,7 @@ import {
   type Product,
 } from '@restokasa/shared';
 import { useCatalogMutation } from './api';
+import { ModifierLinks, Variants } from './ProductExtras';
 import {
   dangerBtn,
   Field,
@@ -238,6 +239,8 @@ export function ProductForm({
         </div>
       </form>
 
+      {product && <Variants catalog={catalog} product={product} locale={i18n.language} />}
+      {product && <ModifierLinks catalog={catalog} product={product} />}
       {product && <PriceRules catalog={catalog} product={product} locale={i18n.language} />}
     </Modal>
   );
@@ -256,9 +259,13 @@ function PriceRules({
   const { t } = useTranslation();
   const errorText = useErrorText();
   const { save, remove } = useCatalogMutation();
-  const rules = catalog.priceRules.filter((r) => r.productId === product.id && !r.variantId);
+  const rules = catalog.priceRules.filter((r) => r.productId === product.id);
+  const variants = catalog.variants.filter((v) => v.productId === product.id);
+  const variantName = (id: string | null) =>
+    id ? (variants.find((v) => v.id === id)?.name ?? '?') : null;
   const [form, setForm] = useState({
     label: '',
+    variantId: '',
     zoneId: '',
     start: '',
     end: '',
@@ -284,6 +291,7 @@ function PriceRules({
         entity: 'price-rules',
         body: {
           productId: product.id,
+          variantId: form.variantId || null,
           zoneId: form.zoneId || null,
           startMinute,
           endMinute,
@@ -292,7 +300,9 @@ function PriceRules({
           label: form.label.trim() || null,
         },
       });
-      if (result) setForm({ label: '', zoneId: '', start: '', end: '', days: 0, price: '' });
+      if (result) {
+        setForm({ label: '', variantId: '', zoneId: '', start: '', end: '', days: 0, price: '' });
+      }
     } catch (err) {
       setError(errorText(err));
     }
@@ -313,7 +323,9 @@ function PriceRules({
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-200 px-4 py-2 dark:bg-stone-800"
           >
             <span className="text-lg">
-              <strong>{r.label ?? t('catalog.specialPrice')}</strong> · {zoneName(r.zoneId)}
+              <strong>{r.label ?? t('catalog.specialPrice')}</strong>
+              {variantName(r.variantId) && <> · {variantName(r.variantId)}</>} ·{' '}
+              {zoneName(r.zoneId)}
               {r.startMinute !== null && r.endMinute !== null && (
                 <>
                   {' '}
@@ -351,6 +363,22 @@ function PriceRules({
             onChange={(e) => setForm({ ...form, label: e.target.value })}
           />
         </Field>
+        {variants.length > 0 && (
+          <Field label={t('catalog.variant')}>
+            <select
+              className={inputCls}
+              value={form.variantId}
+              onChange={(e) => setForm({ ...form, variantId: e.target.value })}
+            >
+              <option value="">{t('catalog.withoutVariant')}</option>
+              {variants.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label={t('catalog.zone')}>
           <select
             className={inputCls}

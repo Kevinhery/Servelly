@@ -166,7 +166,7 @@ describe('F7.1 catalogue', () => {
     expect((await send('POST', '/api/catalog/products', body)).statusCode).toBe(201);
     const dup = await send('POST', '/api/catalog/products', { ...body, name: 'B' });
     expect(dup.statusCode).toBe(409);
-    expect(dup.json()).toMatchObject({ error: { code: 'DUPLICATE_BARCODE' } });
+    expect(dup.json()).toMatchObject({ error: { code: 'DUPLICATE' } });
   });
 
   it('refuse une boucle de sous-familles', async () => {
@@ -255,6 +255,111 @@ describe('F7.4 règles de prix', () => {
     const c = await catalog();
     const vip = c.zones.find((z) => z.name === 'VIP');
     expect((await send('DELETE', `/api/catalog/zones/${vip?.id}`)).statusCode).toBe(409);
+  });
+});
+
+describe('F7.2 variantes et suppléments', () => {
+  it('le catalogue de démo contient variantes et suppléments liés', async () => {
+    const c = await catalog(waiter);
+    const juice = c.products.find((p) => p.name === 'Jus maracuja');
+    expect(
+      c.variants.filter((v) => v.productId === juice?.id).map((v) => [v.name, v.price]),
+    ).toEqual([
+      ['Verre', 3000],
+      ['Carafe', 9000],
+    ]);
+    const chicken = c.products.find((p) => p.name === 'Poulet braisé');
+    expect(c.productModifierGroups.filter((l) => l.productId === chicken?.id)).toHaveLength(2);
+    expect(c.modifiers.find((m) => m.name === 'Mayonnaise')).toMatchObject({
+      price: 500,
+      currency: 'CDF',
+    });
+  });
+
+  it('variante avec son prix complet et prix spécial propre à la variante', async () => {
+    const c = await catalog();
+    const wine = c.products.find((p) => p.name === 'Bouteille de vin');
+    const v = await send('POST', '/api/catalog/variants', {
+      productId: wine?.id,
+      name: 'Verre',
+      price: 600,
+    });
+    expect(v.statusCode).toBe(201);
+    const variantId = (v.json() as { id: string }).id;
+    const vip = c.zones.find((z) => z.name === 'VIP');
+    const rule = await send('POST', '/api/catalog/price-rules', {
+      productId: wine?.id,
+      variantId,
+      zoneId: vip?.id,
+      price: 800,
+    });
+    expect(rule.statusCode).toBe(201);
+    // Une variante d'un autre produit est refusée
+    const beer = c.products.find((p) => p.name === 'Simba 72 cl');
+    const wrong = await send('POST', '/api/catalog/price-rules', {
+      productId: beer?.id,
+      variantId,
+      zoneId: vip?.id,
+      price: 800,
+    });
+    expect(wrong.statusCode).toBe(400);
+    // Supprimer la variante supprime ses prix spéciaux
+    expect((await send('DELETE', `/api/catalog/variants/${variantId}`)).statusCode).toBe(204);
+    expect((await catalog()).priceRules.some((r) => r.variantId === variantId)).toBe(false);
+  });
+
+  it('un supplément payant doit être dans la devise du produit', async () => {
+    const c = await catalog();
+    const g = await send('POST', '/api/catalog/modifier-groups', { name: 'Glaçons', maxSelect: 1 });
+    const groupId = (g.json() as { id: string }).id;
+    expect(
+      (
+        await send('POST', '/api/catalog/modifiers', {
+          groupId,
+          name: 'Citron',
+          price: 50,
+          currency: 'USD',
+        })
+      ).statusCode,
+    ).toBe(201);
+    const beer = c.products.find((p) => p.name === 'Simba 72 cl');
+    const whisky = c.products.find((p) => p.name === 'Whisky (verre)');
+    const bad = await send('POST', '/api/catalog/product-modifier-groups', {
+      productId: beer?.id,
+      groupId,
+    });
+    expect(bad.statusCode).toBe(409);
+    expect(bad.json()).toMatchObject({ error: { code: 'CURRENCY_MISMATCH' } });
+    const ok = await send('POST', '/api/catalog/product-modifier-groups', {
+      productId: whisky?.id,
+      groupId,
+    });
+    expect(ok.statusCode).toBe(201);
+    // Le même groupe ne se lie pas deux fois
+    const twice = await send('POST', '/api/catalog/product-modifier-groups', {
+      productId: whisky?.id,
+      groupId,
+    });
+    expect(twice.statusCode).toBe(409);
+    // Supplément payant en CDF dans un groupe proposé sur un produit en USD : refusé
+    const cdf = await send('POST', '/api/catalog/modifiers', {
+      groupId,
+      name: 'Sirop',
+      price: 500,
+      currency: 'CDF',
+    });
+    expect(cdf.statusCode).toBe(409);
+    // Groupe encore utilisé : suppression refusée
+    expect((await send('DELETE', `/api/catalog/modifier-groups/${groupId}`)).statusCode).toBe(409);
+  });
+
+  it('refuse un groupe avec un maximum inférieur au minimum', async () => {
+    const res = await send('POST', '/api/catalog/modifier-groups', {
+      name: 'X',
+      minSelect: 3,
+      maxSelect: 1,
+    });
+    expect(res.statusCode).toBe(400);
   });
 });
 

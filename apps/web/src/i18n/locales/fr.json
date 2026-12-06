@@ -36,10 +36,11 @@
     "forbidden": "Vous n'avez pas le droit de faire cette action.",
     "permissionRequired": "Vous n'avez pas le droit de faire cette action.",
     "invalidReference": "Un élément choisi n'existe plus. Rechargez la page.",
-    "duplicateBarcode": "Ce code-barres est déjà utilisé par un autre produit.",
     "inUse": "Impossible de supprimer : cet élément est encore utilisé.",
     "priceRuleOverlap": "Un autre prix spécial existe déjà sur cette plage. Modifiez-le ou changez l'horaire.",
-    "invalidPriceRule": "Ce prix spécial est incomplet : choisissez une zone, un horaire ou des jours."
+    "invalidPriceRule": "Ce prix spécial est incomplet : choisissez une zone, un horaire ou des jours.",
+    "duplicate": "Cet élément existe déjà (code-barres ou groupe déjà proposé).",
+    "currencyMismatch": "Un supplément payant doit être dans la même devise que le produit."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -182,6 +183,24 @@
     "prepStations": "Postes de préparation",
     "prepStationLine": "{{name}} (orange {{warn}} min, rouge {{late}} min)",
     "warnMinutes": "Orange après (min)",
-    "lateMinutes": "Rouge après (min)"
+    "lateMinutes": "Rouge après (min)",
+    "variant": "Variante",
+    "withoutVariant": "Produit (sans variante)",
+    "variants": "Variantes",
+    "variantsHelp": "Par exemple verre et bouteille. Chaque variante a son propre prix complet.",
+    "noVariant": "Aucune variante.",
+    "variantName": "Nom de la variante",
+    "variantHint": "Bouteille",
+    "addVariant": "Ajouter la variante",
+    "modifiers": "Suppléments proposés",
+    "modifiersHelp": "Touchez un groupe pour le proposer avec ce produit.",
+    "modifierGroups": "Groupes de suppléments",
+    "selectRange": "(choix : {{min}} à {{max}})",
+    "free": "Gratuit",
+    "choiceName": "Nouveau choix",
+    "groupName": "Nom du groupe",
+    "minSelect": "Choix minimum",
+    "maxSelect": "Choix maximum",
+    "addGroup": "Ajouter le groupe"
   }
 }

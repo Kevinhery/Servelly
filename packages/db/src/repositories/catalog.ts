@@ -5,7 +5,18 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../connection';
-import { priceRule, prepStation, product, productFamily, taxRate, zone } from '../schema';
+import {
+  modifier,
+  modifierGroup,
+  priceRule,
+  prepStation,
+  product,
+  productFamily,
+  productModifierGroup,
+  productVariant,
+  taxRate,
+  zone,
+} from '../schema';
 
 export type TaxRateRow = typeof taxRate.$inferSelect;
 export type PrepStationRow = typeof prepStation.$inferSelect;
@@ -13,6 +24,10 @@ export type ZoneRow = typeof zone.$inferSelect;
 export type FamilyRow = typeof productFamily.$inferSelect;
 export type ProductRow = typeof product.$inferSelect;
 export type PriceRuleDbRow = typeof priceRule.$inferSelect;
+export type VariantRow = typeof productVariant.$inferSelect;
+export type ModifierGroupRow = typeof modifierGroup.$inferSelect;
+export type ModifierRow = typeof modifier.$inferSelect;
+export type ProductModifierGroupRow = typeof productModifierGroup.$inferSelect;
 
 interface Live {
   id: SQLiteColumn;
@@ -64,6 +79,24 @@ export interface CatalogRows {
   families: FamilyRow[];
   products: ProductRow[];
   priceRules: PriceRuleDbRow[];
+  variants: VariantRow[];
+  modifierGroups: ModifierGroupRow[];
+  modifiers: ModifierRow[];
+  productModifierGroups: ProductModifierGroupRow[];
+}
+
+/** Enregistrements actifs dont `column` vaut `value` */
+export function listLiveBy<T extends SQLiteTable & Live>(
+  db: Db,
+  table: T,
+  column: SQLiteColumn,
+  value: string,
+): T['$inferSelect'][] {
+  return db
+    .select()
+    .from(table as SQLiteTable)
+    .where(and(eq(column, value), isNull(table.deletedAt)))
+    .all() as T['$inferSelect'][];
 }
 
 /** Catalogue complet actif, trié pour l'affichage. */
@@ -100,5 +133,29 @@ export function listCatalog(db: Db): CatalogRows {
       .orderBy(asc(product.sortOrder), asc(product.name))
       .all(),
     priceRules: db.select().from(priceRule).where(isNull(priceRule.deletedAt)).all(),
+    variants: db
+      .select()
+      .from(productVariant)
+      .where(isNull(productVariant.deletedAt))
+      .orderBy(asc(productVariant.sortOrder), asc(productVariant.name))
+      .all(),
+    modifierGroups: db
+      .select()
+      .from(modifierGroup)
+      .where(isNull(modifierGroup.deletedAt))
+      .orderBy(asc(modifierGroup.name))
+      .all(),
+    modifiers: db
+      .select()
+      .from(modifier)
+      .where(isNull(modifier.deletedAt))
+      .orderBy(asc(modifier.sortOrder), asc(modifier.name))
+      .all(),
+    productModifierGroups: db
+      .select()
+      .from(productModifierGroup)
+      .where(isNull(productModifierGroup.deletedAt))
+      .orderBy(asc(productModifierGroup.sortOrder))
+      .all(),
   };
 }

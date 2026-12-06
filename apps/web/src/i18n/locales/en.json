@@ -36,10 +36,11 @@
     "forbidden": "You are not allowed to do this.",
     "permissionRequired": "You are not allowed to do this.",
     "invalidReference": "A selected item no longer exists. Reload the page.",
-    "duplicateBarcode": "This barcode is already used by another product.",
     "inUse": "Cannot delete: this item is still in use.",
     "priceRuleOverlap": "Another special price already covers this time. Edit it or change the time.",
-    "invalidPriceRule": "This special price is incomplete: choose a zone, a time range or days."
+    "invalidPriceRule": "This special price is incomplete: choose a zone, a time range or days.",
+    "duplicate": "This already exists (barcode or group already offered).",
+    "currencyMismatch": "A paid extra must use the same currency as the product."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -182,6 +183,24 @@
     "prepStations": "Preparation stations",
     "prepStationLine": "{{name}} (orange {{warn}} min, red {{late}} min)",
     "warnMinutes": "Orange after (min)",
-    "lateMinutes": "Red after (min)"
+    "lateMinutes": "Red after (min)",
+    "variant": "Variant",
+    "withoutVariant": "Product (no variant)",
+    "variants": "Variants",
+    "variantsHelp": "For example glass and bottle. Each variant has its own full price.",
+    "noVariant": "No variant.",
+    "variantName": "Variant name",
+    "variantHint": "Bottle",
+    "addVariant": "Add variant",
+    "modifiers": "Offered extras",
+    "modifiersHelp": "Tap a group to offer it with this product.",
+    "modifierGroups": "Extra groups",
+    "selectRange": "(choices: {{min}} to {{max}})",
+    "free": "Free",
+    "choiceName": "New choice",
+    "groupName": "Group name",
+    "minSelect": "Minimum choices",
+    "maxSelect": "Maximum choices",
+    "addGroup": "Add group"
   }
 }
