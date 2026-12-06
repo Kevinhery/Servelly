@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ROLES as CORE_ROLES } from '@restokasa/core/permissions-public';
 
-export const APP_NAME = 'Restokasa POS';
+export const APP_NAME = 'Servelly';
 
 /** Port par défaut du serveur local (réseau de l'établissement). */
 export const DEFAULT_SERVER_PORT = 4310;

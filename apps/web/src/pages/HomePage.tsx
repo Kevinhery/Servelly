@@ -16,7 +16,7 @@ export const HOME_TILES: ReadonlyArray<{
   /** Écran déjà disponible (chemin relatif au profil) */
   to?: string;
 }> = [
-  { id: 'sale', permission: 'pos.sell', color: 'bg-orange-600', to: 'floor' },
+  { id: 'sale', permission: 'pos.sell', color: 'bg-primary', to: 'floor' },
   { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600', to: 'floor' },
   { id: 'kitchen', permission: 'kitchen.view', color: 'bg-rose-600' },
   { id: 'cashClose', permission: 'cash.close', color: 'bg-teal-700' },
@@ -30,7 +30,7 @@ export const HOME_TILES: ReadonlyArray<{
   },
   { id: 'stock', permission: 'stock.manage', color: 'bg-lime-700' },
   { id: 'users', permission: 'users.manage', color: 'bg-violet-600' },
-  { id: 'settings', permission: 'settings.manage', color: 'bg-stone-600' },
+  { id: 'settings', permission: 'settings.manage', color: 'bg-brand-slate' },
 ];
 
 /**
@@ -91,7 +91,7 @@ export function HomePage() {
         <button
           type="button"
           data-testid="verify-audit"
-          className="min-h-12 rounded-xl border-2 border-stone-400 px-5 text-lg font-medium dark:border-stone-500"
+          className="min-h-12 rounded-xl border-2 border-line-strong px-5 text-lg font-medium"
           disabled={verify.isPending}
           onClick={() => {
             setNotice(null);

@@ -82,7 +82,7 @@ export function ExcelPanel() {
 
   return (
     <section
-      className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm dark:bg-stone-800"
+      className="flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-sm"
       data-testid="excel-panel"
     >
       <h3 className="text-xl font-semibold">{t('import.title')}</h3>

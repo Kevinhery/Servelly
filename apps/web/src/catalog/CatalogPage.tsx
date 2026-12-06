@@ -40,7 +40,7 @@ export function CatalogPage() {
             type="button"
             aria-selected={tab === value}
             data-testid={`catalog-tab-${value}`}
-            className="min-h-12 rounded-xl border-2 border-stone-300 px-5 text-lg font-medium aria-selected:border-orange-700 aria-selected:bg-orange-700 aria-selected:text-white dark:border-stone-600"
+            className="min-h-12 rounded-xl border-2 border-line px-5 text-lg font-medium aria-selected:border-primary aria-selected:bg-primary aria-selected:text-on-primary"
             onClick={() => setParams({ tab: value }, { replace: true })}
           >
             {t(`catalog.tabs.${value}`)}
@@ -60,7 +60,7 @@ export function CatalogPage() {
 }
 
 function productColor(catalog: CatalogResponse, p: Product): string {
-  return p.color ?? catalog.families.find((f) => f.id === p.familyId)?.color ?? '#57534e';
+  return p.color ?? catalog.families.find((f) => f.id === p.familyId)?.color ?? '#5B6B70';
 }
 
 function ProductsTab({ catalog }: { catalog: CatalogResponse }) {
@@ -97,7 +97,7 @@ function ProductsTab({ catalog }: { catalog: CatalogResponse }) {
               type="button"
               data-testid={`product-row-${p.name}`}
               data-available={p.available}
-              className="flex min-h-16 w-full items-center gap-3 rounded-xl bg-white px-3 py-2 text-left shadow-sm dark:bg-stone-800"
+              className="flex min-h-16 w-full items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left shadow-sm"
               onClick={() => setEditing(p)}
             >
               {p.photo ? (
@@ -220,7 +220,7 @@ function FamiliesTab({ catalog }: { catalog: CatalogResponse }) {
         toBody={(v) => ({
           name: v['name'],
           parentId: v['parentId'] || null,
-          color: v['color'] || '#c2410c',
+          color: v['color'] || '#0F3D4C',
         })}
       />
     </div>
@@ -332,7 +332,7 @@ function SimpleEditor<R extends { id: string }>({
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm dark:bg-stone-800"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-sm"
       data-testid={`editor-${entity}`}
     >
       <h3 className="text-xl font-semibold">{title}</h3>
@@ -366,10 +366,7 @@ function SimpleEditor<R extends { id: string }>({
           </li>
         ))}
       </ul>
-      <form
-        className="flex flex-col gap-2 border-t border-stone-200 pt-3 dark:border-stone-700"
-        onSubmit={add}
-      >
+      <form className="flex flex-col gap-2 border-t border-line pt-3" onSubmit={add}>
         {fields.map((f) => (
           <Field key={f.key} label={f.label}>
             {f.type === 'select' ? (
@@ -389,7 +386,7 @@ function SimpleEditor<R extends { id: string }>({
                 type={f.type}
                 className={f.type === 'color' ? 'h-12 w-16 rounded-lg' : inputCls}
                 required={f.type === 'text' && f.key === fields[0]?.key}
-                value={values[f.key] ?? (f.type === 'color' ? '#c2410c' : '')}
+                value={values[f.key] ?? (f.type === 'color' ? '#0F3D4C' : '')}
                 onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
               />
             )}

@@ -8,7 +8,7 @@ export function isLocal(url: string): boolean {
 }
 
 test.describe('E0 — coquille de l’application', () => {
-  test('la caisse affiche « Restokasa POS » en français et le serveur est connecté', async ({
+  test('la caisse affiche « Servelly » en français et le serveur est connecté', async ({
     page,
   }) => {
     const external: string[] = [];
@@ -18,7 +18,7 @@ test.describe('E0 — coquille de l’application', () => {
 
     await page.goto('/');
     await expect(page).toHaveURL(/\/pos$/);
-    await expect(page.getByTestId('app-title')).toHaveText('Restokasa POS');
+    await expect(page.getByTestId('app-title')).toHaveText('Servelly');
     await expect(page.getByTestId('server-status')).toHaveAttribute('data-state', 'online');
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 
@@ -27,9 +27,9 @@ test.describe('E0 — coquille de l’application', () => {
 
   test('changement de langue et de thème', async ({ page }) => {
     await page.goto('/pos');
-    await page.getByRole('button', { name: 'EN' }).click();
+    await page.getByRole('switch', { name: 'Anglais' }).click();
     await expect(page.getByText('Who are you?')).toBeVisible();
-    await page.getByRole('button', { name: 'Dark' }).click();
+    await page.getByRole('switch', { name: 'Dark mode' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
     // La préférence est retenue après rechargement
     await page.reload();

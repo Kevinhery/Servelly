@@ -7,7 +7,7 @@ import { formatTotals } from '../sales/OrderScreen';
 import { useCheckout, useCreditNote } from './api';
 
 const choiceBtn =
-  'min-h-14 rounded-xl border-2 border-stone-300 px-4 text-lg font-semibold aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white dark:border-stone-600';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 /**
  * Ticket payé = verrouillé (lecture seule). Toute correction passe par un
@@ -32,7 +32,7 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
           {ticket.status === 'paid' ? t('pay.paid') : t('pay.closed')}
         </span>
       </div>
-      <ul className="flex flex-col gap-1 rounded-2xl bg-white p-4 dark:bg-stone-800">
+      <ul className="flex flex-col gap-1 rounded-2xl bg-surface p-4">
         {lines.map((l) => (
           <li key={l.id} className="flex justify-between text-lg">
             <span>
@@ -41,7 +41,7 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
             <span>{formatMoney(l.net, l.currency, locale)}</span>
           </li>
         ))}
-        <li className="mt-2 flex justify-between border-t border-stone-300 pt-2 text-xl font-bold dark:border-stone-600">
+        <li className="mt-2 flex justify-between border-t border-line pt-2 text-xl font-bold">
           <span>{t('order.total')}</span>
           <span data-testid="paid-total">{formatTotals(ticket.net, locale)}</span>
         </li>

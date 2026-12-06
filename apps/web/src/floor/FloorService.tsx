@@ -11,9 +11,9 @@ import { usePaidToday } from '../payments/api';
 
 /** F2.2 — couleur selon l'état : libre, occupée, addition demandée */
 const STATE_CLASS = {
-  free: 'bg-emerald-600 border-emerald-800',
-  open: 'bg-orange-600 border-orange-800',
-  bill_requested: 'bg-sky-600 border-sky-800',
+  free: 'bg-emerald-700 border-emerald-900 text-white',
+  open: 'bg-primary border-primary text-on-primary',
+  bill_requested: 'bg-accent border-accent-ink text-on-accent',
 } as const;
 
 /** Temps écoulé depuis l'ouverture, en minutes ou heures */
@@ -65,7 +65,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
     <div className="flex flex-col gap-4">
       <div
         data-testid="floor-service"
-        className="relative w-full rounded-2xl bg-stone-100 dark:bg-stone-800"
+        className="relative w-full rounded-2xl bg-sunken"
         style={{ aspectRatio: '1000 / 600' }}
       >
         {floor.tables
@@ -83,7 +83,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
                 type="button"
                 data-testid={`table-${tb.name}`}
                 data-state={state}
-                className={`absolute flex flex-col items-center justify-center overflow-hidden border-2 text-white shadow active:scale-95 ${STATE_CLASS[state]} ${
+                className={`absolute flex flex-col items-center justify-center overflow-hidden border-2 shadow active:scale-95 ${STATE_CLASS[state]} ${
                   tb.shape === 'round' ? 'rounded-full' : 'rounded-xl'
                 }`}
                 style={tableStyle(tb)}
@@ -134,7 +134,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
           <button
             key={x.id}
             type="button"
-            className="min-h-12 rounded-xl bg-orange-600 px-4 text-lg font-semibold text-white"
+            className="min-h-12 rounded-xl bg-primary px-4 text-lg font-semibold text-white"
             data-testid={`open-ticket-${x.tabName ?? x.number}`}
             onClick={() => goTo(x.id)}
           >
@@ -211,7 +211,7 @@ function CoversDialog({
           <button
             key={n}
             type="button"
-            className="min-h-16 rounded-2xl bg-orange-700 text-2xl font-bold text-white active:scale-95"
+            className="min-h-16 rounded-2xl bg-primary text-2xl font-bold text-white active:scale-95"
             data-testid={`covers-${n}`}
             onClick={() => onOpen(n)}
           >
@@ -248,7 +248,7 @@ function PaidTodayDialog({
           <li key={x.id}>
             <button
               type="button"
-              className="flex min-h-14 w-full items-center justify-between rounded-xl border-2 border-stone-300 px-4 text-lg dark:border-stone-600"
+              className="flex min-h-14 w-full items-center justify-between rounded-xl border-2 border-line px-4 text-lg"
               onClick={() => onPick(x.id)}
               data-testid={`paid-${x.number}`}
             >

@@ -185,7 +185,7 @@ export function ProductForm({
             <input
               type="color"
               className="h-12 w-16 rounded-lg"
-              value={form.color || '#c2410c'}
+              value={form.color || '#0F3D4C'}
               onChange={(e) => set({ color: e.target.value })}
             />
             {form.color && (
@@ -309,7 +309,7 @@ function PriceRules({
   };
 
   return (
-    <section className="mt-8 border-t border-stone-300 pt-6 dark:border-stone-700">
+    <section className="mt-8 border-t border-line pt-6">
       <h4 className="mb-1 text-xl font-semibold">{t('catalog.priceRules')}</h4>
       <p className="mb-4 text-base opacity-70">
         {t('catalog.priceRulesHelp', {
@@ -320,7 +320,7 @@ function PriceRules({
         {rules.map((r) => (
           <li
             key={r.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-200 px-4 py-2 dark:bg-stone-800"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sunken px-4 py-2"
           >
             <span className="text-lg">
               <strong>{r.label ?? t('catalog.specialPrice')}</strong>
@@ -428,7 +428,7 @@ function PriceRules({
                   key={d}
                   type="button"
                   aria-pressed={on}
-                  className="min-h-12 min-w-12 rounded-lg border border-stone-400 px-2 aria-pressed:bg-orange-700 aria-pressed:text-white"
+                  className="min-h-12 min-w-12 rounded-lg border border-line-strong px-2 aria-pressed:bg-primary aria-pressed:text-on-primary"
                   onClick={() => setForm({ ...form, days: form.days ^ (1 << i) })}
                 >
                   {t(`catalog.days.${d}`)}

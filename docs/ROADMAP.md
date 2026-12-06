@@ -102,11 +102,11 @@ Réf. F3.1–F3.6, F3.8, F1.2
 
 Réf. F16.1–F16.3, F16.7, NF3.1
 
-- [ ] Renommage visible en « Servelly » (titre, i18n, fenêtre Electron, documents) ; noms internes `@restokasa/*` inchangés
-- [ ] Palette en jetons Tailwind (`@theme`) pour le clair et le sombre ; plus de `orange-*` codé en dur
-- [ ] Police Manrope embarquée (`@fontsource/manrope`) ; composant `Logo` SVG et ses variantes ; icône Electron et favicon
-- [ ] Composants de base revus : boutons, champs, modales, cartes, badges, interrupteur
-- [ ] Icônes embarquées (`lucide-react`)
+- [x] Renommage visible en « Servelly » (titre, i18n, fenêtre Electron, documents) ; noms internes `@restokasa/*` inchangés
+- [x] Palette en jetons Tailwind (`@theme`) pour le clair et le sombre ; plus de `orange-*` codé en dur
+- [x] Police Manrope embarquée (`@fontsource-variable/manrope`) ; composant `Logo` SVG et ses variantes ; icône Electron et favicon
+- [x] Composants de base revus : boutons, champs, modales, cartes, badges, interrupteur
+- [x] Icônes embarquées (`lucide-react`)
 
 **Terminé quand :** toutes les pages existantes ont la palette et le logo Servelly, en clair et en sombre, sans aucune requête vers Internet, et les 27 tests Playwright passent.
 

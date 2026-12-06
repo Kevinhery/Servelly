@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Restokasa POS",
-    "tagline": "Caisse et gestion pour restaurant et bar"
+    "name": "Servelly",
+    "tagline": "Servez mieux, gérez simplement"
   },
   "profiles": {
     "pos": "Caisse",
@@ -21,7 +21,9 @@
     "theme": "Thème",
     "light": "Clair",
     "dark": "Sombre",
-    "language": "Langue"
+    "language": "Langue",
+    "darkMode": "Mode sombre",
+    "english": "Anglais"
   },
   "placeholder": {
     "comingSoon": "Cet écran sera disponible dans une prochaine étape.",

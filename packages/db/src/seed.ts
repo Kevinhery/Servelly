@@ -67,7 +67,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
 
   withTransaction(db, ctx, (tx) => {
     const est = tx.insert(establishment, {
-      name: 'Restokasa Démo — Bar-Restaurant',
+      name: 'Servelly Démo — Bar-Restaurant',
       address: 'Avenue Mama Yemo, Lubumbashi',
       mainCurrency: 'CDF',
       cashRoundingCdf: 50,

@@ -4,13 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api';
 
 export const inputCls =
-  'min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-lg text-stone-900 ' +
-  'dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100';
+  'min-h-12 w-full rounded-xl border border-line bg-surface px-3 text-lg text-ink ' +
+  'placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30';
 export const btnCls =
-  'min-h-12 rounded-xl px-5 text-lg font-medium disabled:opacity-50 active:scale-95';
-export const primaryBtn = `${btnCls} bg-orange-700 text-white`;
-export const secondaryBtn = `${btnCls} border-2 border-stone-400 dark:border-stone-500`;
-export const dangerBtn = `${btnCls} bg-red-700 text-white`;
+  'min-h-12 rounded-xl px-5 text-lg font-semibold transition-colors disabled:opacity-50 active:scale-95 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+export const primaryBtn = `${btnCls} bg-primary text-on-primary hover:bg-primary-hover`;
+export const secondaryBtn = `${btnCls} border-2 border-line-strong bg-surface text-ink hover:bg-sunken`;
+export const dangerBtn = `${btnCls} bg-red-700 text-white hover:bg-red-800`;
+/** Carte : surface claire, bordure fine, coins arrondis (maquette Servelly) */
+export const cardCls = 'rounded-2xl border border-line bg-surface shadow-sm';
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -45,9 +48,9 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/50 p-4"
+      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-brand-blue/60 p-4"
     >
-      <div className="w-full max-w-2xl rounded-2xl bg-stone-50 p-6 text-left shadow-xl dark:bg-stone-900">
+      <div className="w-full max-w-2xl rounded-3xl border border-line bg-page p-6 text-left shadow-xl">
         <div className="mb-4 flex items-center justify-between gap-4">
           <h3 className="text-2xl font-semibold">{title}</h3>
           <button type="button" className={secondaryBtn} onClick={onClose}>

@@ -85,7 +85,7 @@ export function ApprovalDialog() {
       aria-labelledby="approval-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
-      <div className="flex max-h-full w-full max-w-xl flex-col items-center gap-5 overflow-auto rounded-3xl bg-stone-50 p-6 text-stone-900 shadow-xl dark:bg-stone-900 dark:text-stone-100">
+      <div className="flex max-h-full w-full max-w-xl flex-col items-center gap-5 overflow-auto rounded-3xl bg-page p-6 text-ink shadow-xl">
         <h2 id="approval-title" className="text-2xl font-bold">
           {t('approval.title')}
         </h2>
@@ -126,7 +126,7 @@ export function ApprovalDialog() {
 
         <button
           type="button"
-          className="min-h-12 rounded-xl border border-stone-300 px-6 text-lg dark:border-stone-600"
+          className="min-h-12 rounded-xl border border-line px-6 text-lg"
           onClick={() => close(null)}
         >
           {t('approval.cancel')}

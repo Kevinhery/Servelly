@@ -84,7 +84,7 @@ function minorToSheet(amount: number, currency: CurrencyCode): number {
 /** Catalogue → classeur Excel. */
 export async function buildCatalogWorkbook(rows: CatalogRows): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Restokasa POS';
+  wb.creator = 'Servelly';
   const families = new Map(rows.families.map((f) => [f.id, f]));
   const taxes = new Map(rows.taxRates.map((t) => [t.id, t]));
   const posts = new Map(rows.prepStations.map((s) => [s.id, s]));

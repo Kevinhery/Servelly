@@ -16,10 +16,7 @@ export function DashboardPage() {
   const { data: d } = useDashboard();
   if (!d) return <p className="text-lg">{t('catalog.loading')}</p>;
   const card = (id: string, label: string, value: string, sub?: string) => (
-    <div
-      className="flex flex-col gap-1 rounded-2xl bg-white p-5 text-left shadow dark:bg-stone-800"
-      id={id}
-    >
+    <div className="flex flex-col gap-1 rounded-2xl bg-surface p-5 text-left shadow" id={id}>
       <span className="text-base opacity-70">{label}</span>
       <strong className="text-3xl" data-testid={`dash-${id}`}>
         {value}
@@ -53,7 +50,7 @@ export function DashboardPage() {
         {card('open', t('dash.open', { count: d.openTickets }), formatTotals(d.openAmount, locale))}
       </div>
       {d.byMethod.length > 0 && (
-        <div className="rounded-2xl bg-white p-5 text-left shadow dark:bg-stone-800">
+        <div className="rounded-2xl bg-surface p-5 text-left shadow">
           <h3 className="mb-2 text-xl font-semibold">{t('dash.byMethod')}</h3>
           <ul className="flex flex-col gap-1 text-lg" data-testid="dash-methods">
             {d.byMethod.map((m) => (

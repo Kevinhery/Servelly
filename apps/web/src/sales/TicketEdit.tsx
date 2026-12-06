@@ -10,7 +10,7 @@ import { Modal, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } fr
 import { useSalesMutations } from './api';
 
 const chooseBtn =
-  'min-h-14 rounded-xl border-2 border-stone-300 px-4 text-lg font-semibold aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white dark:border-stone-600';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 function useGuarded(ticketId: string, onDone: () => void) {
   const { guarded } = useSalesMutations();

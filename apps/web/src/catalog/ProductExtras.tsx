@@ -9,9 +9,8 @@ import {
 import { useCatalogMutation } from './api';
 import { Field, inputCls, primaryBtn, secondaryBtn, useErrorText } from './ui';
 
-const sectionCls = 'mt-8 border-t border-stone-300 pt-6 dark:border-stone-700';
-const rowCls =
-  'flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-200 px-4 py-2 dark:bg-stone-800';
+const sectionCls = 'mt-8 border-t border-line pt-6';
+const rowCls = 'flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sunken px-4 py-2';
 
 /** F7.2 — variantes (verre / bouteille, taille) : chacune a son prix complet. */
 export function Variants({
@@ -137,7 +136,7 @@ export function ModifierLinks({
               type="button"
               aria-pressed={Boolean(link)}
               data-testid={`modifier-link-${g.name}`}
-              className="min-h-12 rounded-xl border-2 border-stone-400 px-4 text-lg aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white"
+              className="min-h-12 rounded-xl border-2 border-line-strong px-4 text-lg aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
               onClick={async () => {
                 setError(null);
                 try {
@@ -206,7 +205,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
 
   return (
     <section
-      className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm lg:col-span-3 dark:bg-stone-800"
+      className="flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-sm lg:col-span-3"
       data-testid="editor-modifier-groups"
     >
       <h3 className="text-xl font-semibold">{t('catalog.modifierGroups')}</h3>
@@ -221,10 +220,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
           const setDraft = (patch: Partial<typeof draft>) =>
             setChoice({ ...choice, [g.id]: { ...draft, ...patch } });
           return (
-            <div
-              key={g.id}
-              className="flex flex-col gap-2 rounded-xl border border-stone-300 p-3 dark:border-stone-600"
-            >
+            <div key={g.id} className="flex flex-col gap-2 rounded-xl border border-line p-3">
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-lg">
                   {g.name}{' '}
@@ -255,7 +251,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
                       </span>
                       <button
                         type="button"
-                        className="min-h-12 min-w-12 rounded-lg border border-stone-400"
+                        className="min-h-12 min-w-12 rounded-lg border border-line-strong"
                         aria-label={t('catalog.delete')}
                         onClick={() =>
                           run(() => remove.mutateAsync({ entity: 'modifiers', id: m.id }))
@@ -312,10 +308,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
           );
         })}
       </div>
-      <form
-        className="grid gap-2 border-t border-stone-200 pt-3 sm:grid-cols-4 dark:border-stone-700"
-        onSubmit={addGroup}
-      >
+      <form className="grid gap-2 border-t border-line pt-3 sm:grid-cols-4" onSubmit={addGroup}>
         <Field label={t('catalog.groupName')}>
           <input
             className={inputCls}

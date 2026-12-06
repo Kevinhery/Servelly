@@ -53,7 +53,7 @@ export function CombosTab({ catalog }: { catalog: CatalogResponse }) {
         <ComboCard key={c.id} catalog={catalog} combo={c} locale={i18n.language} />
       ))}
       <form
-        className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm sm:grid-cols-4 dark:bg-stone-800"
+        className="grid gap-3 rounded-2xl bg-surface p-4 shadow-sm sm:grid-cols-4"
         onSubmit={add}
         data-testid="combo-new"
       >
@@ -142,7 +142,7 @@ function ComboCard({
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-2xl bg-white p-4 text-left shadow-sm dark:bg-stone-800"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 text-left shadow-sm"
       data-testid={`combo-${combo.name}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,10 +169,7 @@ function ComboCard({
           const draft = choice[slot.id] ?? { productId: '', supplement: '' };
           const choices = catalog.comboChoices.filter((ch) => ch.slotId === slot.id);
           return (
-            <div
-              key={slot.id}
-              className="flex flex-col gap-2 rounded-xl border border-stone-300 p-3 dark:border-stone-600"
-            >
+            <div key={slot.id} className="flex flex-col gap-2 rounded-xl border border-line p-3">
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-lg">
                   {slot.name}{' '}
@@ -201,7 +198,7 @@ function ComboCard({
                     </span>
                     <button
                       type="button"
-                      className="min-h-12 min-w-12 rounded-lg border border-stone-400"
+                      className="min-h-12 min-w-12 rounded-lg border border-line-strong"
                       aria-label={t('catalog.delete')}
                       onClick={() =>
                         run(() => remove.mutateAsync({ entity: 'combo-choices', id: ch.id }))
@@ -270,7 +267,7 @@ function ComboCard({
         })}
       </div>
       <form
-        className="flex flex-wrap items-end gap-2 border-t border-stone-200 pt-3 dark:border-stone-700"
+        className="flex flex-wrap items-end gap-2 border-t border-line pt-3"
         onSubmit={async (e) => {
           e.preventDefault();
           const result = await run(() =>

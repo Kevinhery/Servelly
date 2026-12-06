@@ -9,7 +9,7 @@ import { formatTotals } from './OrderScreen';
 type Dialog = 'move' | 'transfer' | 'merge' | 'split' | null;
 
 const chooseBtn =
-  'min-h-14 rounded-xl border-2 border-stone-300 px-4 text-lg font-semibold aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white dark:border-stone-600';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 /** Actions sur l'addition : changer de table, transférer, fusionner (F2.8, F2.9), partager. */
 export function TicketActions({ ticket }: { ticket: TicketDetail }) {
@@ -94,7 +94,7 @@ function TablePicker({
                   key={tb.id}
                   type="button"
                   className={`min-h-14 rounded-xl text-lg font-bold text-white ${
-                    busy.has(tb.id) ? 'bg-orange-600' : 'bg-emerald-600'
+                    busy.has(tb.id) ? 'bg-primary' : 'bg-emerald-600'
                   }`}
                   onClick={() => onPick(tb.id)}
                   data-testid={`pick-table-${tb.name}`}
@@ -373,10 +373,7 @@ function SplitDialog({ ticket, onClose }: { ticket: TicketDetail; onClose: () =>
         {result && (
           <ol className="flex flex-col gap-1 text-xl" data-testid="split-result">
             {result.map((p, i) => (
-              <li
-                key={i}
-                className="flex justify-between border-b border-stone-200 py-1 dark:border-stone-700"
-              >
+              <li key={i} className="flex justify-between border-b border-line py-1">
                 <span>{t('order.split.person', { n: i + 1 })}</span>
                 <strong>{formatTotals(p, i18n.language)}</strong>
               </li>

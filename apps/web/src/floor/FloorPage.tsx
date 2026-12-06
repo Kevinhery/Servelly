@@ -51,10 +51,10 @@ export function FloorPage() {
                 type="button"
                 aria-selected={z.id === zone.id}
                 data-testid={`zone-${z.name}`}
-                className="min-h-12 rounded-xl border-2 px-5 text-lg font-medium aria-selected:text-white"
+                className="min-h-12 rounded-xl border-2 px-5 text-lg font-medium aria-selected:text-on-primary"
                 style={{
-                  borderColor: z.color ?? '#57534e',
-                  backgroundColor: z.id === zone.id ? (z.color ?? '#57534e') : undefined,
+                  borderColor: z.color ?? '#5B6B70',
+                  backgroundColor: z.id === zone.id ? (z.color ?? '#5B6B70') : undefined,
                 }}
                 onClick={() => setZoneId(z.id)}
               >

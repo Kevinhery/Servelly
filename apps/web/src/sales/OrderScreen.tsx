@@ -197,7 +197,7 @@ function ProductGrid({
   const combos = catalog.combos.filter(
     (c) => c.available && (query ? c.name.toLowerCase().includes(query) : inFamily(c.familyId)),
   );
-  const colorOf = (fid: string) => catalog.families.find((f) => f.id === fid)?.color ?? '#57534e';
+  const colorOf = (fid: string) => catalog.families.find((f) => f.id === fid)?.color ?? '#5B6B70';
 
   const chip = (id: string | null, label: string, color: string, selected: boolean) => (
     <button
@@ -205,7 +205,7 @@ function ProductGrid({
       type="button"
       aria-pressed={selected}
       data-testid={`family-${label}`}
-      className="min-h-12 rounded-xl border-2 px-4 text-lg font-semibold aria-pressed:text-white"
+      className="min-h-12 rounded-xl border-2 px-4 text-lg font-semibold aria-pressed:text-on-primary"
       style={{ borderColor: color, backgroundColor: selected ? color : undefined }}
       onClick={() => setFamilyId(id)}
     >
@@ -216,7 +216,7 @@ function ProductGrid({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {chip(null, t('order.all'), '#57534e', familyId === null)}
+        {chip(null, t('order.all'), '#5B6B70', familyId === null)}
         {tops.map((f) => chip(f.id, f.name, f.color, topId === f.id && current?.id === f.id))}
       </div>
       {subs.length > 0 && (
@@ -303,7 +303,7 @@ function TicketPanel({
 
   return (
     <aside
-      className="flex w-full flex-col gap-3 rounded-2xl bg-white p-4 shadow dark:bg-stone-800 lg:w-96"
+      className="flex w-full flex-col gap-3 rounded-2xl bg-surface p-4 shadow lg:w-96"
       data-testid="ticket-panel"
     >
       <div className="flex items-start justify-between gap-2">
@@ -322,7 +322,7 @@ function TicketPanel({
         {lines.map((l) => (
           <li
             key={l.id}
-            className="cursor-pointer rounded-lg px-2 py-1 odd:bg-stone-100 active:bg-orange-100 dark:odd:bg-stone-700"
+            className="cursor-pointer rounded-lg px-2 py-1 odd:bg-sunken active:bg-accent-soft"
             data-status={l.kitchenStatus}
             data-testid={`line-${l.name}`}
             onClick={() => setEditLine(l)}
@@ -331,7 +331,7 @@ function TicketPanel({
               <span>
                 <strong>{l.quantity}×</strong> {l.name}
                 {l.kitchenStatus === 'pending' && (
-                  <span className="ml-2 rounded bg-amber-500 px-1 text-xs font-semibold text-white">
+                  <span className="ml-2 rounded bg-accent px-1 text-xs font-semibold text-on-accent">
                     {t('order.notSent')}
                   </span>
                 )}
@@ -374,7 +374,7 @@ function TicketPanel({
           <span>− {formatTotals(billOff, locale)}</span>
         </button>
       )}
-      <div className="flex items-baseline justify-between border-t border-stone-300 pt-3 dark:border-stone-600">
+      <div className="flex items-baseline justify-between border-t border-line pt-3">
         <span className="text-xl font-semibold">{t('order.total')}</span>
         <span className="text-2xl font-bold" data-testid="ticket-total">
           {formatTotals(ticket.net, locale)}
@@ -436,7 +436,7 @@ function TicketPanel({
       {/* F3.1 — encaisser l'addition (les articles non envoyés restent à envoyer) */}
       <button
         type="button"
-        className="min-h-16 rounded-xl bg-emerald-700 px-5 text-xl font-semibold text-white active:scale-95"
+        className="min-h-16 rounded-xl bg-primary px-5 text-xl font-semibold text-on-primary hover:bg-primary-hover active:scale-95"
         onClick={onPay}
         data-testid="ticket-pay"
       >

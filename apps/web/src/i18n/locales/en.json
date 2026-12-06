@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Restokasa POS",
-    "tagline": "Point of sale and management for restaurants and bars"
+    "name": "Servelly",
+    "tagline": "Serve better, manage simply"
   },
   "profiles": {
     "pos": "Till",
@@ -21,7 +21,9 @@
     "theme": "Theme",
     "light": "Light",
     "dark": "Dark",
-    "language": "Language"
+    "language": "Language",
+    "darkMode": "Dark mode",
+    "english": "English"
   },
   "placeholder": {
     "comingSoon": "This screen will be available in a later step.",

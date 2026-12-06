@@ -18,7 +18,7 @@ type Method = (typeof PAYMENT_METHOD_VALUES)[number];
 type Cur = 'CDF' | 'USD';
 
 const choiceBtn =
-  'min-h-14 rounded-xl border-2 border-stone-300 px-4 text-lg font-semibold aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white dark:border-stone-600';
+  'min-h-14 rounded-xl border-2 border-line px-4 text-lg font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
 
 /** Coupures proposées en un toucher (s'ajoutent au montant saisi) */
 const NOTES: Record<Cur, number[]> = {
@@ -63,7 +63,7 @@ export function CheckoutDialog({
 function Summary({ c, locale }: { c: Checkout; locale: string }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-white p-4 dark:bg-stone-800">
+    <div className="flex flex-col gap-1 rounded-2xl bg-surface p-4">
       <div className="flex justify-between text-lg">
         <span>{t('order.total')}</span>
         <strong data-testid="pay-due">{formatTotals(c.due, locale)}</strong>
@@ -221,7 +221,7 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
             <button
               key={n}
               type="button"
-              className="min-h-12 rounded-xl bg-emerald-700 px-4 text-lg font-semibold text-white active:scale-95"
+              className="min-h-12 rounded-xl bg-primary px-4 text-lg font-semibold text-on-primary hover:bg-primary-hover active:scale-95"
               onClick={() => setMinor((minor ?? 0) + n)}
               data-testid={`pay-note-${currency}-${n}`}
             >
@@ -327,7 +327,7 @@ function CustomerPicker({
         </button>
       )}
       {adding && (
-        <div className="flex flex-col gap-2 rounded-xl border border-stone-300 p-3 dark:border-stone-600">
+        <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
           <input
             className={inputCls}
             placeholder={t('pay.customerName')}
@@ -409,7 +409,7 @@ function Settled({ c, locale, onDone }: { c: Checkout; locale: string; onDone: (
       )}
       <button
         type="button"
-        className="min-h-16 rounded-2xl bg-white px-8 text-xl font-bold text-emerald-800"
+        className="min-h-16 rounded-2xl bg-surface px-8 text-xl font-bold text-emerald-800"
         onClick={onDone}
         data-testid="pay-done"
       >
@@ -425,10 +425,7 @@ function PaymentList({ c, locale }: { c: Checkout; locale: string }) {
   return (
     <ul className="flex flex-col gap-1 text-lg" data-testid="pay-list">
       {c.payments.map((p) => (
-        <li
-          key={p.id}
-          className="flex justify-between border-b border-stone-200 py-1 dark:border-stone-700"
-        >
+        <li key={p.id} className="flex justify-between border-b border-line py-1">
           <span>
             {p.creditNoteId ? t('pay.refund') : t(`pay.methods.${p.method}`)}
             {p.operator && ` · ${t(`pay.operators.${p.operator}`)}`}

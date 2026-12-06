@@ -291,4 +291,8 @@ interface FiscalDevice {
 | 2026-12-06 | Servelly Stay intégré à la v1 (E18–E20), après E10 ; « porter sur la chambre » = nouveau mode de paiement vers un folio en ajout seul | Réutilise encaissement, clients, stock et rapports |
 | 2026-12-06 | Hébergement de `apps/cloud` géré et payé par le propriétaire de Servelly | Décision du propriétaire |
 
+| 2026-12-06 | E4b : jetons de couleur sémantiques (`bg-page`, `bg-surface`, `bg-sunken`, `text-ink`, `text-muted`, `bg-primary`, `bg-accent`…) définis par variables CSS qui changent en mode sombre ; en sombre, le bleu service devient `#2A7488` (contraste 5:1 avec le blanc) | Les composants n'écrivent plus de `dark:` pour les couleurs de base ; une seule source pour la palette |
+| 2026-12-06 | Dépendances `@fontsource-variable/manrope` (police, licence OFL, embarquée) et `lucide-react` (icônes SVG, licence ISC, seules les icônes importées sont incluses) | F16.3 ; aucune ressource chargée depuis Internet |
+| 2026-12-06 | Interrupteurs clair/sombre et FR/EN = vrais `role="switch"` ; icône Electron `apps/desktop/build/icon.png` (512 px) tirée du favicon SVG | F16.4, accessibilité au clavier |
+
 _Ajouter une ligne à chaque nouvelle décision structurante._

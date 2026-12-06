@@ -1,7 +1,80 @@
 @import 'tailwindcss';
+/* Police Manrope embarquée dans l'appli (aucun téléchargement : hors ligne) */
+@import '@fontsource-variable/manrope';
 
 /* Mode sombre piloté par la classe .dark sur <html> (choix de l'utilisateur) */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Identité Servelly (SPEC F16.3). Les jetons sémantiques changent de valeur en
+ * mode sombre : les composants écrivent `bg-surface`, `text-ink`… sans `dark:`.
+ * Couleurs de marque : bleu service #0F3D4C, ambre #F2A33A, crème #FBF9F4,
+ * sable #ECE7DB, ardoise #5B6B70, lin #CFC8B8, brume #B9CBD0.
+ */
+:root {
+  --sv-page: #fbf9f4;
+  --sv-surface: #ffffff;
+  --sv-sunken: #ece7db;
+  --sv-line: #cfc8b8;
+  --sv-line-strong: #a69f8f;
+  --sv-ink: #0f2a33;
+  --sv-muted: #5b6b70;
+  --sv-primary: #0f3d4c;
+  --sv-primary-hover: #0b2f3b;
+  --sv-on-primary: #ffffff;
+  --sv-accent: #f2a33a;
+  --sv-on-accent: #0f3d4c;
+  /* Ambre lisible en texte sur fond clair (contraste ≥ 4,5:1) */
+  --sv-accent-ink: #9a5b00;
+  --sv-accent-soft: #fbe7c8;
+  /* Logo : cloche bleu service sur fond clair */
+  --sv-logo-bell: #0f3d4c;
+  --sv-logo-mark: #fbf9f4;
+}
+
+.dark {
+  --sv-page: #0a222b;
+  --sv-surface: #103340;
+  --sv-sunken: #0d2b36;
+  --sv-line: #2a5666;
+  --sv-line-strong: #4a7684;
+  --sv-ink: #fbf9f4;
+  --sv-muted: #b9cbd0;
+  /* Le bleu service se confond avec le fond sombre : bleu éclairci */
+  --sv-primary: #2a7488;
+  --sv-primary-hover: #33859b;
+  --sv-on-primary: #ffffff;
+  --sv-accent: #f2a33a;
+  --sv-on-accent: #0f3d4c;
+  --sv-accent-ink: #f2a33a;
+  --sv-accent-soft: #4a3412;
+  /* Logo : cloche crème sur fond sombre */
+  --sv-logo-bell: #fbf9f4;
+  --sv-logo-mark: #0f3d4c;
+}
+
+@theme inline {
+  --font-sans: 'Manrope Variable', system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  --color-page: var(--sv-page);
+  --color-surface: var(--sv-surface);
+  --color-sunken: var(--sv-sunken);
+  --color-line: var(--sv-line);
+  --color-line-strong: var(--sv-line-strong);
+  --color-ink: var(--sv-ink);
+  --color-muted: var(--sv-muted);
+  --color-primary: var(--sv-primary);
+  --color-primary-hover: var(--sv-primary-hover);
+  --color-on-primary: var(--sv-on-primary);
+  --color-accent: var(--sv-accent);
+  --color-on-accent: var(--sv-on-accent);
+  --color-accent-ink: var(--sv-accent-ink);
+  --color-accent-soft: var(--sv-accent-soft);
+  /* Couleurs fixes de la marque (logo, illustrations) */
+  --color-brand-blue: #0f3d4c;
+  --color-brand-amber: #f2a33a;
+  --color-brand-cream: #fbf9f4;
+  --color-brand-slate: #5b6b70;
+}
 
 html,
 body,
@@ -10,7 +83,8 @@ body,
 }
 
 body {
-  /* Polices système uniquement : aucune police téléchargée (100 % hors ligne) */
-  font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-family: var(--font-sans);
+  background: var(--sv-page);
+  color: var(--sv-ink);
   -webkit-tap-highlight-color: transparent;
 }

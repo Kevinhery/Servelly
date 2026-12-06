@@ -101,10 +101,7 @@ function RateDialog({ onClose }: { onClose: () => void }) {
         <h4 className="text-lg font-semibold">{t('rate.history')}</h4>
         <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto" data-testid="rate-history">
           {history.map((r) => (
-            <li
-              key={r.id}
-              className="flex justify-between border-b border-stone-200 py-1 dark:border-stone-700"
-            >
+            <li key={r.id} className="flex justify-between border-b border-line py-1">
               <span>
                 {new Date(r.validFrom).getTime() === 0
                   ? t('rate.initial')

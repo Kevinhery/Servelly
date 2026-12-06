@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 const key =
-  'h-20 rounded-2xl text-3xl font-semibold bg-white shadow-sm border border-stone-200 ' +
-  'active:scale-95 active:bg-stone-100 dark:bg-stone-800 dark:border-stone-700 dark:active:bg-stone-700 ' +
+  'h-20 rounded-2xl text-3xl font-semibold bg-surface shadow-sm border border-line ' +
+  'active:scale-95 active:bg-sunken ' +
   'disabled:opacity-40';
 
 /**
@@ -57,7 +57,7 @@ export function PinPad({
         {Array.from({ length: Math.max(4, value.length) }, (_, i) => (
           <span
             key={i}
-            className={`h-4 w-4 rounded-full ${i < value.length ? 'bg-orange-700 dark:bg-orange-400' : 'bg-stone-300 dark:bg-stone-600'}`}
+            className={`h-4 w-4 rounded-full ${i < value.length ? 'bg-primary' : 'bg-line'}`}
           />
         ))}
       </div>
@@ -86,7 +86,7 @@ export function PinPad({
         </button>
         <button
           type="button"
-          className={`${key} bg-orange-700 text-lg text-white dark:bg-orange-600`}
+          className={`${key} bg-primary text-lg text-on-primary`}
           disabled={disabled || value.length < 4}
           onClick={onSubmit}
         >

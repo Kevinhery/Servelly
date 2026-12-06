@@ -110,7 +110,7 @@ export function FloorEditor({ floor, zoneId }: { floor: FloorResponse; zoneId: s
         <div
           ref={board}
           data-testid="floor-board"
-          className="relative w-full touch-none select-none rounded-2xl border-2 border-dashed border-stone-400 bg-stone-100 dark:bg-stone-800"
+          className="relative w-full touch-none select-none rounded-2xl border-2 border-dashed border-line-strong bg-sunken"
           style={{ aspectRatio: `${PLAN_WIDTH} / ${PLAN_HEIGHT}` }}
         >
           {tables.map((tb) => {
@@ -121,7 +121,7 @@ export function FloorEditor({ floor, zoneId }: { floor: FloorResponse; zoneId: s
                 type="button"
                 data-testid={`edit-table-${tb.name}`}
                 aria-pressed={selected === tb.id}
-                className={`absolute flex cursor-grab flex-col items-center justify-center border-2 border-stone-600 bg-white text-lg font-bold shadow active:cursor-grabbing aria-pressed:border-orange-600 aria-pressed:ring-4 aria-pressed:ring-orange-300 dark:bg-stone-700 ${
+                className={`absolute flex cursor-grab flex-col items-center justify-center border-2 border-line-strong bg-surface text-lg font-bold shadow active:cursor-grabbing aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-accent ${
                   tb.shape === 'round' ? 'rounded-full' : 'rounded-xl'
                 }`}
                 style={tableStyle(pos)}
@@ -183,7 +183,7 @@ function TablePanel({
   });
   return (
     <form
-      className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm dark:bg-stone-800"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-sm"
       data-testid="table-panel"
       onSubmit={(e) => {
         e.preventDefault();
@@ -216,7 +216,7 @@ function TablePanel({
               key={s}
               type="button"
               aria-pressed={form.shape === s}
-              className="min-h-12 flex-1 rounded-lg border-2 border-stone-400 aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white"
+              className="min-h-12 flex-1 rounded-lg border-2 border-line-strong aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
               onClick={() => setForm({ ...form, shape: s })}
             >
               {t(`floor.shapes.${s}`)}

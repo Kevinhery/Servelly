@@ -44,7 +44,7 @@ describe('serveur local', () => {
     const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.statusCode).toBe(200);
     const body = healthResponseSchema.parse(res.json());
-    expect(body).toMatchObject({ app: 'Restokasa POS', stationId: 'P1', database: 'ok' });
+    expect(body).toMatchObject({ app: 'Servelly', stationId: 'P1', database: 'ok' });
   });
 
   it('route inconnue → 404 au format standard', async () => {

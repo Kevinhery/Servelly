@@ -13,12 +13,12 @@ import { useAuthStore } from './store';
 
 /** Couleur de la tuile selon le rôle, pour se repérer d'un coup d'œil. */
 export const ROLE_COLORS: Record<LoginUser['role'], string> = {
-  owner: 'bg-orange-700',
+  owner: 'bg-primary',
   cashier: 'bg-emerald-700',
   waiter: 'bg-sky-700',
   kitchen: 'bg-rose-700',
   storekeeper: 'bg-violet-700',
-  kiosk: 'bg-stone-600',
+  kiosk: 'bg-brand-slate',
 };
 
 export function useLoginUsers() {

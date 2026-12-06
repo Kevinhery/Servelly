@@ -37,7 +37,8 @@ function createWindow(): void {
     width: 1280,
     height: 800,
     title: APP_NAME,
-    backgroundColor: '#1c1917',
+    backgroundColor: '#FBF9F4',
+    icon: join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -71,7 +72,7 @@ if (!app.requestSingleInstanceLock()) {
       await startServer();
     } catch (err) {
       dialog.showErrorBox(
-        'Restokasa POS',
+        'Servelly',
         `Le serveur local n'a pas pu démarrer (port ${PORT}).\n\n${String(err)}`,
       );
       app.quit();

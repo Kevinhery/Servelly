@@ -82,3 +82,6 @@ mkdirSync(join(out, 'native'), { recursive: true });
 cpSync(binary, join(out, 'native', 'better_sqlite3.node'));
 
 console.warn(`dist-electron prêt (Electron ${electronVersion}).`);
+
+// Icône de la fenêtre (logo Servelly)
+cpSync(join(here, 'build/icon.png'), join(out, 'icon.png'));
