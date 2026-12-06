@@ -83,6 +83,8 @@ export const productInputSchema = z.object({
   color: color.nullable().default(null),
   barcode: barcode.nullable().default(null),
   prepStationId: id.nullable().default(null),
+  /** F16.6 — plat du jour, mis en avant sur l'accueil */
+  featured: z.boolean().default(false),
   sortOrder,
 });
 

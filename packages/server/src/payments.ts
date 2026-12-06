@@ -23,6 +23,7 @@ import {
   creditNote,
   creditNoteLine,
   creditNotesBetween,
+  featuredProductIds,
   currentExchangeRate,
   customer,
   customerDebt,
@@ -42,6 +43,7 @@ import {
   paidTicketsBetween,
   payment,
   paymentsBetween,
+  productSalesBetween,
   stationSeries,
   ticket,
   user,
@@ -61,6 +63,8 @@ import {
   type Dashboard,
   type ExchangeRate,
   type PaidTicket,
+  type PaymentsToday,
+  type Suggestions,
   type PaymentView,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
@@ -552,6 +556,24 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
     },
   );
 
+  /** Encaissé par mode : espèces nettes du rendu, remboursements compris */
+  const byMethodBetween = (from: string, to: string) => {
+    const byMethod = new Map<PaymentRow['method'], PerCurrency>();
+    for (const p of paymentsBetween(db, from, to)) {
+      const m = byMethod.get(p.method) ?? { CDF: 0, USD: 0 };
+      m[p.currency] += p.amount;
+      m.CDF -= p.changeCdf;
+      m.USD -= p.changeUsd;
+      byMethod.set(p.method, m);
+    }
+    const rate = currentExchangeRate(db, now())?.rateScaled ?? null;
+    return [...byMethod].map(([method, amount]) => ({
+      method,
+      amount,
+      inCdf: rate ? totalInCdf(amount, rate) : amount.CDF,
+    }));
+  };
+
   const today = () => {
     const n = now();
     return {
@@ -606,17 +628,28 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         openAmount.CDF += net.CDF;
         openAmount.USD += net.USD;
       }
-      // Encaissé par mode : espèces nettes du rendu, remboursements compris
-      const byMethod = new Map<PaymentRow['method'], PerCurrency>();
-      for (const p of paymentsBetween(db, from, to)) {
-        const m = byMethod.get(p.method) ?? { CDF: 0, USD: 0 };
-        m[p.currency] += p.amount;
-        m.CDF -= p.changeCdf;
-        m.USD -= p.changeUsd;
-        byMethod.set(p.method, m);
-      }
       const rate = currentExchangeRate(db, n)?.rateScaled ?? null;
       const revenueInCdf = rate ? totalInCdf(revenue, rate) : revenue.CDF;
+      const inCdf = (v: PerCurrency) => (rate ? totalInCdf(v, rate) : v.CDF);
+      // F16.6 — ventes par heure (heure locale du paiement), avoirs déduits à leur heure
+      const hourlyCdf = Array.from({ length: 24 }, () => 0);
+      const addAt = (iso: string, amount: number) => {
+        const h = new Date(iso).getHours();
+        hourlyCdf[h] = (hourlyCdf[h] ?? 0) + amount;
+      };
+      for (const t of paid) addAt(t.closedAt ?? from, inCdf(totalsOf(db, t.id).net));
+      for (const cn of creditNotesBetween(db, from, to)) {
+        addAt(cn.createdAt, -inCdf({ CDF: cn.amountCdf, USD: cn.amountUsd }));
+      }
+      const tables = paid.filter((t) => t.type === 'table' && t.closedAt);
+      const averageTableMinutes = tables.length
+        ? Math.round(
+            tables.reduce(
+              (s, t) => s + (Date.parse(t.closedAt ?? '') - Date.parse(t.openedAt)) / 60_000,
+              0,
+            ) / tables.length,
+          )
+        : null;
       return {
         from,
         to,
@@ -627,8 +660,42 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         averageTicketCdf: paid.length ? Math.round(revenueInCdf / paid.length) : 0,
         openTickets: open.length,
         openAmount,
-        byMethod: [...byMethod].map(([method, amount]) => ({ method, amount })),
+        byMethod: byMethodBetween(from, to),
         rateScaled: rate,
+        hourlyCdf,
+        topProducts: productSalesBetween(db, from, to, 5),
+        averageTableMinutes,
+      };
+    },
+  );
+
+  // ——— F16.6 — blocs de l'accueil ———
+
+  app.get(
+    '/api/home/payments',
+    { preHandler: auth.requirePermission('payment.take') },
+    async (): Promise<PaymentsToday> => {
+      const { from, to } = today();
+      return {
+        byMethod: byMethodBetween(from, to),
+        payments: paymentsBetween(db, from, to).length,
+        rateScaled: currentExchangeRate(db, now())?.rateScaled ?? null,
+      };
+    },
+  );
+
+  app.get(
+    '/api/home/suggestions',
+    { preHandler: auth.requireAuth },
+    async (): Promise<Suggestions> => {
+      const featured = featuredProductIds(db);
+      if (featured.length > 0) return { source: 'featured', productIds: featured.slice(0, 8) };
+      const n = now();
+      const from = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 6).toISOString();
+      const { to } = today();
+      return {
+        source: 'bestsellers',
+        productIds: productSalesBetween(db, from, to, 8).map((p) => p.productId),
       };
     },
   );

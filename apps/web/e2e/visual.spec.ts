@@ -15,7 +15,7 @@ async function loginAsManager(page: Page) {
   await expect(page.getByTestId('current-user')).toHaveText('Gérant');
 }
 
-test.describe('E4e — captures de référence', () => {
+test.describe('E4e / E4f — captures de référence', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('connexion en clair, en sombre et sur téléphone', async ({ page }) => {
@@ -37,9 +37,22 @@ test.describe('E4e — captures de référence', () => {
     await page.goto('/pos');
     await loginAsManager(page);
     await expect(page.getByTestId('tile-sale')).toBeVisible();
+    await expect(page.getByTestId('home-secure')).toBeVisible();
+    // Masqués : la date, le taux et les chiffres du jour (ils changent avec les autres parcours)
     await expect(page).toHaveScreenshot('home.png', {
       ...opts,
-      mask: [page.getByTestId('rate-widget'), page.getByTestId('rate-chip')],
+      mask: [
+        page.getByTestId('home-categories'),
+        page.locator('main h2').first().locator('xpath=following-sibling::p'),
+        page.getByTestId('rate-widget'),
+        page.getByTestId('rate-chip'),
+        page.getByTestId('notif-bell'),
+        page.getByTestId('home-suggestions'),
+        page.getByTestId('home-live'),
+        page.getByTestId('home-best'),
+        page.getByTestId('home-experience'),
+        page.getByTestId('home-secure'),
+      ],
     });
   });
 });

@@ -56,6 +56,7 @@ export function ProductForm({
     color: product?.color ?? '',
     barcode: product?.barcode ?? '',
     photo: product?.photo ?? null,
+    featured: product?.featured ?? false,
   });
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -79,6 +80,7 @@ export function ProductForm({
           color: form.color || null,
           barcode: form.barcode.trim() || null,
           photo: form.photo,
+          featured: form.featured,
           sortOrder: product?.sortOrder ?? 0,
         },
       });
@@ -180,6 +182,17 @@ export function ProductForm({
             onChange={(e) => set({ barcode: e.target.value })}
           />
         </Field>
+        {/* F16.6 — plat du jour mis en avant sur l'accueil */}
+        <label className="flex min-h-12 items-center gap-3 self-end text-base font-medium">
+          <input
+            type="checkbox"
+            className="h-6 w-6 accent-[var(--sv-primary)]"
+            checked={form.featured}
+            onChange={(e) => set({ featured: e.target.checked })}
+            data-testid="product-featured"
+          />
+          {t('catalog.featured')}
+        </label>
         <Field label={t('catalog.buttonColor')}>
           <div className="flex items-center gap-2">
             <input

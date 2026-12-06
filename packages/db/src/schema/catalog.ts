@@ -79,6 +79,8 @@ export const product = sqliteTable(
     prepStationId: text('prep_station_id').references(() => prepStation.id),
     /** F7.7 — faux = rupture, masqué sur tous les postes */
     available: integer('available', { mode: 'boolean' }).notNull().default(true),
+    /** F16.6 — « plat du jour » mis en avant dans les suggestions de l'accueil */
+    featured: integer('featured', { mode: 'boolean' }).notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (t) => [

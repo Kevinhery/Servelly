@@ -83,7 +83,7 @@ export function ApprovalDialog() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="approval-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-blue/60 p-4"
     >
       <div className="flex max-h-full w-full max-w-xl flex-col items-center gap-5 overflow-auto rounded-3xl bg-page p-6 text-ink shadow-xl">
         <h2 id="approval-title" className="text-2xl font-bold">

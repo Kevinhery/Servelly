@@ -4,7 +4,9 @@ import { useHealth } from '../api';
 import { useAuthStore } from '../auth/store';
 import { Logo } from '../brand/Logo';
 import { RateChip } from '../payments/RateWidget';
+import { GlobalSearch } from './GlobalSearch';
 import { HeaderSlotContext } from './HeaderSlot';
+import { NotificationBell } from './NotificationBell';
 import { BottomNav, Sidebar } from './Sidebar';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
 
@@ -55,7 +57,7 @@ export function Layout({
       <div className="flex min-h-screen bg-page text-ink">
         {withNav && <Sidebar />}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 lg:px-6">
+          <header className="glass-bar sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 lg:px-6 [&:has([data-header-slot]:not(:empty))_[data-global-search]]:hidden">
             {/* Le logo est dans le menu latéral quand il est affiché */}
             <div className={withNav ? 'md:hidden' : ''}>
               <Logo size={withNav ? 32 : 36} />
@@ -65,11 +67,22 @@ export function Layout({
             </span>
             <div
               ref={setSlot}
+              data-header-slot
               className="order-last flex w-full justify-center empty:hidden md:order-none md:w-auto md:min-w-48 md:flex-1"
             />
+            {/* Recherche générale (F16.6), remplacée par celle de l'écran courant s'il en a une */}
+            {withNav && (
+              <div
+                data-global-search
+                className="order-last flex w-full justify-center md:order-none md:w-auto md:min-w-48 md:flex-1"
+              >
+                <GlobalSearch />
+              </div>
+            )}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
               <ServerStatus />
               {withNav && <RateChip />}
+              {withNav && <NotificationBell />}
               {session && (
                 <span className="flex flex-col text-right leading-tight">
                   <span className="text-base font-bold" data-testid="current-user">

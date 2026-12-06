@@ -113,9 +113,13 @@ test.describe('E4 — encaissement', () => {
     await other.getByTestId('counter-sale').click();
     await other.getByTestId('product-tile-Coca-Cola 33 cl').click();
     await other.getByTestId('ticket-pay').click();
-    await other.getByTestId('pay-exact').click();
-    await other.getByTestId('pay-submit').click();
-    await expect(other.getByTestId('pay-settled')).toBeVisible();
+    // Un autre parcours peut changer le taux en même temps : le montant se recalcule, on réessaie
+    await expect(async () => {
+      await other.getByTestId('pay-exact').click();
+      await expect(other.getByTestId('pay-amount')).not.toHaveValue('');
+      await other.getByTestId('pay-submit').click();
+      await expect(other.getByTestId('pay-settled')).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
 
     await expect(page.getByTestId('dash-tickets')).toHaveText(String(before + 1));
     await other.close();

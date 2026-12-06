@@ -114,24 +114,29 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
 }
 
 /** Ouvre une addition puis l'affiche ; table prise entre-temps : on rejoint celle du collègue. */
-function useOpenTicket() {
+export function useOpenTicket() {
   const navigate = useNavigate();
   const base = useProfileBase();
   const errorText = useErrorText();
   const { open } = useSalesMutations();
   const [error, setError] = useState<string | null>(null);
-  const goTo = (id: string) => navigate(`${base}/ticket/${id}`);
-  const openTicket = async (input: Parameters<typeof open.mutateAsync>[0]) => {
+  /** `addProductId` : produit à ajouter dès l'ouverture (recherche, suggestions de l'accueil) */
+  const goTo = (id: string, addProductId?: string) =>
+    navigate(`${base}/ticket/${id}`, addProductId ? { state: { addProductId } } : undefined);
+  const openTicket = async (
+    input: Parameters<typeof open.mutateAsync>[0],
+    addProductId?: string,
+  ) => {
     setError(null);
     try {
       const created = await open.mutateAsync(input);
-      goTo(created.id);
+      goTo(created.id, addProductId);
     } catch (err) {
       const busy = err instanceof ApiError && err.code === 'TABLE_BUSY';
       const existing = busy
         ? (err.details as { ticketId?: string } | undefined)?.ticketId
         : undefined;
-      if (existing) return goTo(existing);
+      if (existing) return goTo(existing, addProductId);
       setError(errorText(err));
     }
   };
@@ -231,7 +236,7 @@ export function QuickSales({ floor }: { floor: FloorResponse }) {
 }
 
 /** F2.3 — nombre de couverts : gros boutons, un seul toucher. */
-function CoversDialog({
+export function CoversDialog({
   table,
   onOpen,
   onClose,

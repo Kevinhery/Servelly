@@ -231,7 +231,8 @@
     "maxSelect": "Maximum choices",
     "addGroup": "Add group",
     "icon": "Icon",
-    "iconOf": "Icon for {{name}}"
+    "iconOf": "Icon for {{name}}",
+    "featured": "Dish of the day (shown on the home screen)"
   },
   "import": {
     "title": "Excel import / export",
@@ -378,10 +379,28 @@
         "amount": "Amount",
         "free": "Free"
       },
-      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
-      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
-      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
-      "cancelReasons": ["Mistake", "Changed mind"]
+      "discountReasons": [
+        "Loyal customer",
+        "Slow service",
+        "Goodwill",
+        "Staff"
+      ],
+      "freeReasons": [
+        "On the house",
+        "Order mistake",
+        "Failed dish",
+        "Loyal customer"
+      ],
+      "voidReasons": [
+        "Entry mistake",
+        "Customer left",
+        "Failed dish",
+        "Out of stock"
+      ],
+      "cancelReasons": [
+        "Mistake",
+        "Changed mind"
+      ]
     },
     "backToBar": "Counter",
     "current": "Current order",
@@ -465,7 +484,12 @@
     "submit": "Create credit note",
     "done": "Credit note saved.",
     "giveBack": "Give back to customer: {{amount}}",
-    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"]
+    "reasons": [
+      "Till mistake",
+      "Unhappy customer",
+      "Failed dish",
+      "Item not served"
+    ]
   },
   "dash": {
     "title": "Today",
@@ -532,6 +556,70 @@
       "table": "Restaurant",
       "bar": "Bar and lounge",
       "stay": "Hotel"
+    }
+  },
+  "newOrder": {
+    "title": "New order",
+    "counter": "Counter",
+    "table": "Table",
+    "tab": "Tab"
+  },
+  "search": {
+    "label": "Global search",
+    "placeholder": "Search a dish, a table, a screen…",
+    "none": "No results.",
+    "kinds": {
+      "product": "Product",
+      "table": "Table",
+      "ticket": "Open bill",
+      "screen": "Screen"
+    }
+  },
+  "notifications": {
+    "title_one": "Notifications: {{count}}",
+    "title_other": "Notifications: {{count}}",
+    "heading": "Notifications",
+    "none": "Nothing to report right now.",
+    "rate": "Today's exchange rate has not been entered yet.",
+    "bill": "{{name}} is asking for the bill.",
+    "longOpen": "{{name}} has been open for {{time}}."
+  },
+  "homeV2": {
+    "categories": "Categories",
+    "subcategories": "Subcategories",
+    "suggestions": "Our suggestions for you",
+    "source": {
+      "featured": "Dishes of the day",
+      "bestsellers": "Best sellers this week",
+      "menu": "On the menu"
+    },
+    "dayDish": "Dish of the day",
+    "add": "Add",
+    "live": "Real-time reports",
+    "liveBadge": "Live",
+    "hourly": "Today's sales, hour by hour",
+    "experience": "Customer experience",
+    "exp": {
+      "average": "Average ticket",
+      "tableTime": "Average time at table",
+      "covers": "Covers served"
+    },
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "reviewsLater": "Customer reviews will come with the QR menu.",
+    "best": "Today's best sellers",
+    "sold_one": "{{count}} sold",
+    "sold_other": "{{count}} sold",
+    "noSales": "No sales yet today.",
+    "secure": "Secure payment",
+    "noPayments": "No payments today.",
+    "rateUsed": "Rate used: $1 = {{rate}} FC",
+    "sealed": "Every sale is sealed in the journal.",
+    "effects": "Visual effects",
+    "fx": {
+      "auto": "Automatic",
+      "full": "Full",
+      "light": "Light"
     }
   }
 }

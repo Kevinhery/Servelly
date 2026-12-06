@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startSection, useUiStore } from '../store';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   formatMoney,
   type CatalogResponse,
@@ -54,6 +54,18 @@ export function OrderScreen() {
   const title = useTicketTitle(ticket);
   const navigate = useNavigate();
   const start = startSection(useUiStore((s) => s.module));
+
+  // Produit choisi avant l'ouverture (recherche générale, suggestions de l'accueil)
+  const location = useLocation();
+  const pendingAdd = (location.state as { addProductId?: string } | null)?.addProductId;
+  const consumed = useRef(false);
+  useEffect(() => {
+    if (!pendingAdd || consumed.current || !catalog || !ticket) return;
+    consumed.current = true;
+    void navigate(location.pathname, { replace: true, state: null });
+    const p = catalog.products.find((x) => x.id === pendingAdd && x.available);
+    if (p) tapProduct(p);
+  }, [pendingAdd, catalog, ticket]);
 
   const add = async (item: ProductItemInput | ComboItemInput) => {
     setError(null);

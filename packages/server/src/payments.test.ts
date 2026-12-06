@@ -63,6 +63,22 @@ afterEach(async () => {
   h.close();
 });
 
+/** Reconnexion après un saut d'horloge (la session expire après inactivité) */
+async function relogin() {
+  for (const [name, pin] of [
+    ['Gérant', '1111'],
+    ['Caissier', '2222'],
+    ['Serveur', '3333'],
+  ] as const) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { userId: users.find((u) => u.name === name)?.id, pin },
+    });
+    tokens[name] = (res.json() as LoginResponse).token;
+  }
+}
+
 const as = (name = 'Caissier') => ({ authorization: `Bearer ${tokens[name]}` });
 const productId = (name: string) => catalog.products.find((p) => p.name === name)?.id as string;
 const tableId = (name: string) => floor.tables.find((t) => t.name === name)?.id as string;
@@ -429,5 +445,80 @@ describe('F1.2 tableau de bord du jour', () => {
     expect(actions).toEqual(
       expect.arrayContaining(['payment.add', 'ticket.paid', 'credit_note.create']),
     );
+  });
+});
+
+describe('F16.6 blocs de l’accueil', () => {
+  it('ventes par heure, meilleures ventes et temps moyen à table', async () => {
+    const a = await ticketWith(
+      [
+        { productId: productId('Frites'), quantity: 3 },
+        { productId: productId('Coca-Cola 33 cl'), quantity: 1 },
+      ],
+      { type: 'table', tableId: tableId('2'), covers: 2 },
+    );
+    clock = new Date(2026, 11, 7, 12, 45);
+    await relogin();
+    await pay(a.id, { method: 'cash', currency: 'CDF', amount: 14_000 });
+    clock = new Date(2026, 11, 7, 14, 10);
+    await relogin();
+    const b = await ticketWith([{ productId: productId('Whisky (verre)') }]);
+    await pay(b.id, { method: 'card', currency: 'USD', amount: 500 });
+    const d = (
+      await app.inject({ url: '/api/dashboard/today', headers: as('Gérant') })
+    ).json() as Dashboard;
+    expect(d.hourlyCdf).toHaveLength(24);
+    expect(d.hourlyCdf[12]).toBe(14_000);
+    // 5,00 $ au taux de 2 850 FC
+    expect(d.hourlyCdf[14]).toBe(14_250);
+    expect(d.topProducts[0]).toMatchObject({ name: 'Frites', quantity: 3 });
+    expect(d.topProducts).toHaveLength(3);
+    expect(d.averageTableMinutes).toBe(45);
+  });
+
+  it('encaissements du jour par moyen pour la caisse, pas pour le serveur', async () => {
+    const t = await ticketWith([{ productId: productId('Frites') }]);
+    await pay(t.id, { method: 'cash', currency: 'CDF', amount: 4000 });
+    const denied = await app.inject({ url: '/api/home/payments', headers: as('Serveur') });
+    expect(denied.statusCode).toBe(403);
+    const res = await app.inject({ url: '/api/home/payments', headers: as('Caissier') });
+    expect(res.json()).toMatchObject({
+      payments: 1,
+      rateScaled: 28_500_000,
+      byMethod: [{ method: 'cash', amount: { CDF: 4000, USD: 0 } }],
+    });
+  });
+
+  it('suggestions : meilleures ventes sur 7 jours, sinon plats du jour cochés', async () => {
+    const t = await ticketWith([
+      { productId: productId('Primus 72 cl'), quantity: 4 },
+      { productId: productId('Frites'), quantity: 1 },
+    ]);
+    await pay(t.id, { method: 'cash', currency: 'CDF', amount: 20_000 });
+    clock = new Date(2026, 11, 10, 12, 0);
+    await relogin();
+    let s = (await app.inject({ url: '/api/home/suggestions', headers: as('Serveur') })).json();
+    expect(s).toEqual({
+      source: 'bestsellers',
+      productIds: [productId('Primus 72 cl'), productId('Frites')],
+    });
+    // Le gérant coche « Poulet braisé » comme plat du jour
+    const poulet = catalog.products.find((p) => p.name === 'Poulet braisé');
+    const { id, createdAt, updatedAt, available, ...input } = poulet as typeof poulet & {
+      createdAt?: string;
+      updatedAt?: string;
+    };
+    void createdAt;
+    void updatedAt;
+    void available;
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/catalog/products/${id}`,
+      headers: as('Gérant'),
+      payload: { ...input, featured: true },
+    });
+    expect(put.statusCode).toBe(200);
+    s = (await app.inject({ url: '/api/home/suggestions', headers: as('Serveur') })).json();
+    expect(s).toEqual({ source: 'featured', productIds: [id] });
   });
 });

@@ -8,6 +8,8 @@ import {
   dashboardSchema,
   exchangeRateSchema,
   paidTicketListSchema,
+  paymentsTodaySchema,
+  suggestionsSchema,
   rateHistorySchema,
   type AddPaymentInput,
   type CreateCreditNoteInput,
@@ -155,5 +157,25 @@ export function useDashboard() {
     queryFn: async () => dashboardSchema.parse(await api('/api/dashboard/today')),
     // Filet de sécurité : le temps réel recharge déjà à chaque vente
     refetchInterval: 60_000,
+  });
+}
+
+/** F16.6 — bloc « Paiement sécurisé » de l'accueil (droit payment.take) */
+export function useHomePayments(enabled: boolean) {
+  return useQuery({
+    queryKey: [...DASHBOARD_KEY, 'payments'],
+    queryFn: async () => paymentsTodaySchema.parse(await api('/api/home/payments')),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+/** F16.6 — « Nos suggestions pour vous » : plats du jour ou meilleures ventes */
+export function useSuggestions(enabled: boolean) {
+  return useQuery({
+    queryKey: [...DASHBOARD_KEY, 'suggestions'],
+    queryFn: async () => suggestionsSchema.parse(await api('/api/home/suggestions')),
+    enabled,
+    staleTime: 5 * 60_000,
   });
 }

@@ -1,5 +1,6 @@
 /** Petits éléments d'interface du catalogue (tactile : ≥ 48 px). */
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api';
 
@@ -43,12 +44,13 @@ export function Modal({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  return (
+  // Rendue dans <body> : un parent flouté (style « verre ») piégerait position: fixed
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-brand-blue/60 p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-brand-blue/50 p-4 backdrop-blur-sm"
     >
       <div className="w-full max-w-2xl rounded-3xl border border-line bg-page p-6 text-left shadow-xl">
         <div className="mb-4 flex items-center justify-between gap-4">
@@ -59,7 +61,8 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

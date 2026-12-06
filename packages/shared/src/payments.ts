@@ -159,10 +159,45 @@ export const dashboardSchema = z.object({
   averageTicketCdf: z.number(),
   openTickets: z.number(),
   openAmount: perCurrency,
-  byMethod: z.array(z.object({ method: z.enum(PAYMENT_METHOD_VALUES), amount: perCurrency })),
+  byMethod: z.array(
+    z.object({
+      method: z.enum(PAYMENT_METHOD_VALUES),
+      amount: perCurrency,
+      /** Équivalent FC au taux du jour (parts du graphique) */
+      inCdf: z.number(),
+    }),
+  ),
   rateScaled: z.number().nullable(),
+  /** F16.6 — ventes de chaque heure (0 à 23), en équivalent FC au taux du jour */
+  hourlyCdf: z.array(z.number()).length(24),
+  /** F16.6 — produits les plus vendus du jour */
+  topProducts: z.array(z.object({ productId: z.string(), name: z.string(), quantity: z.number() })),
+  /** F16.6 — temps moyen d'une table, de l'ouverture au paiement (minutes) */
+  averageTableMinutes: z.number().nullable(),
 });
 export type Dashboard = z.infer<typeof dashboardSchema>;
+
+/** F16.6 — encaissements du jour par moyen (bloc « Paiement sécurisé » de l'accueil) */
+export const paymentsTodaySchema = z.object({
+  byMethod: z.array(
+    z.object({
+      method: z.enum(PAYMENT_METHOD_VALUES),
+      amount: perCurrency,
+      /** Équivalent FC au taux du jour (parts du graphique) */
+      inCdf: z.number(),
+    }),
+  ),
+  payments: z.number(),
+  rateScaled: z.number().nullable(),
+});
+export type PaymentsToday = z.infer<typeof paymentsTodaySchema>;
+
+/** F16.6 — suggestions de l'accueil : plats du jour, sinon meilleures ventes sur 7 jours */
+export const suggestionsSchema = z.object({
+  source: z.enum(['featured', 'bestsellers']),
+  productIds: z.array(z.string()),
+});
+export type Suggestions = z.infer<typeof suggestionsSchema>;
 
 /** Tickets payés du jour (consultation, avoir) */
 export const paidTicketSchema = z.object({

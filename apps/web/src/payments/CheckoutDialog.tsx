@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   formatMoney,
@@ -43,8 +43,13 @@ export function CheckoutDialog({
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
-  const { data: c } = useCheckout(ticket.id);
-  if (!c) return null;
+  // Toujours des montants frais : le cache peut dater d'avant le dernier article ajouté
+  const [openedAt] = useState(() => Date.now());
+  const { data: c, dataUpdatedAt, refetch } = useCheckout(ticket.id);
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
+  if (!c || dataUpdatedAt < openedAt) return null;
   return (
     <Modal title={t('pay.title', { name: title })} onClose={c.settled ? onDone : onClose}>
       <div className="flex flex-col gap-4" data-testid="checkout">

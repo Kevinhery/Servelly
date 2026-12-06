@@ -231,7 +231,8 @@
     "maxSelect": "Choix maximum",
     "addGroup": "Ajouter le groupe",
     "icon": "Icône",
-    "iconOf": "Icône de {{name}}"
+    "iconOf": "Icône de {{name}}",
+    "featured": "Plat du jour (mis en avant sur l'accueil)"
   },
   "import": {
     "title": "Import / export Excel",
@@ -378,10 +379,28 @@
         "amount": "Montant",
         "free": "Offert"
       },
-      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
-      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
-      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
-      "cancelReasons": ["Erreur", "Changement d'avis"]
+      "discountReasons": [
+        "Client fidèle",
+        "Retard du service",
+        "Geste commercial",
+        "Personnel"
+      ],
+      "freeReasons": [
+        "Offert maison",
+        "Erreur de commande",
+        "Plat raté",
+        "Client fidèle"
+      ],
+      "voidReasons": [
+        "Erreur de saisie",
+        "Client parti",
+        "Plat raté",
+        "Rupture"
+      ],
+      "cancelReasons": [
+        "Erreur",
+        "Changement d'avis"
+      ]
     },
     "backToBar": "Comptoir",
     "current": "Commande en cours",
@@ -465,7 +484,12 @@
     "submit": "Créer l'avoir",
     "done": "Avoir enregistré.",
     "giveBack": "Rendre au client : {{amount}}",
-    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"]
+    "reasons": [
+      "Erreur de caisse",
+      "Client mécontent",
+      "Plat raté",
+      "Article non servi"
+    ]
   },
   "dash": {
     "title": "Aujourd'hui",
@@ -532,6 +556,70 @@
       "table": "Restaurant",
       "bar": "Bar et lounge",
       "stay": "Hôtel"
+    }
+  },
+  "newOrder": {
+    "title": "Nouvelle commande",
+    "counter": "Comptoir",
+    "table": "Table",
+    "tab": "Onglet"
+  },
+  "search": {
+    "label": "Recherche générale",
+    "placeholder": "Rechercher un plat, une table, un écran…",
+    "none": "Aucun résultat.",
+    "kinds": {
+      "product": "Produit",
+      "table": "Table",
+      "ticket": "Addition ouverte",
+      "screen": "Écran"
+    }
+  },
+  "notifications": {
+    "title_one": "Notifications : {{count}}",
+    "title_other": "Notifications : {{count}}",
+    "heading": "Notifications",
+    "none": "Rien à signaler pour le moment.",
+    "rate": "Le taux du jour n'est pas encore saisi.",
+    "bill": "{{name}} demande l'addition.",
+    "longOpen": "{{name}} est ouverte depuis {{time}}."
+  },
+  "homeV2": {
+    "categories": "Catégories",
+    "subcategories": "Sous-catégories",
+    "suggestions": "Nos suggestions pour vous",
+    "source": {
+      "featured": "Plats du jour",
+      "bestsellers": "Les plus vendus cette semaine",
+      "menu": "À la carte"
+    },
+    "dayDish": "Plat du jour",
+    "add": "Ajouter",
+    "live": "Rapports en temps réel",
+    "liveBadge": "En direct",
+    "hourly": "Ventes de la journée, heure par heure",
+    "experience": "Expérience client",
+    "exp": {
+      "average": "Ticket moyen",
+      "tableTime": "Temps moyen à table",
+      "covers": "Couverts servis"
+    },
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "reviewsLater": "Les avis des clients arriveront avec le menu QR.",
+    "best": "Meilleures ventes du jour",
+    "sold_one": "{{count}} vendu",
+    "sold_other": "{{count}} vendus",
+    "noSales": "Pas encore de vente aujourd'hui.",
+    "secure": "Paiement sécurisé",
+    "noPayments": "Aucun encaissement aujourd'hui.",
+    "rateUsed": "Taux utilisé : 1 $ = {{rate}} FC",
+    "sealed": "Chaque vente est scellée dans le journal.",
+    "effects": "Effets visuels",
+    "fx": {
+      "auto": "Automatiques",
+      "full": "Complets",
+      "light": "Légers"
     }
   }
 }
