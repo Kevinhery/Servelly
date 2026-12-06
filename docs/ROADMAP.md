@@ -30,11 +30,11 @@ Légende : `[ ]` à faire · `[x]` fait · réf. = exigences de `docs/SPEC.md`.
 
 Réf. F12.1, F12.2, F12.3, F1.1, NF2.3
 
-- [ ] Écran de connexion par PIN (pavé numérique tactile), badge = saisie clavier
-- [~] Hachage argon2id, blocage après 5 échecs, verrouillage après inactivité
+- [x] Écran de connexion par PIN (pavé numérique tactile), badge = saisie clavier
+- [x] Hachage argon2id, blocage après 5 échecs, verrouillage après inactivité
 - [x] Rôles modèles + droits individuels ; middleware serveur `requirePermission`
-- [~] Fenêtre « Validation responsable » réutilisable (PIN d'un utilisateur ayant le droit)
-- [ ] Écran d'accueil en tuiles filtrées par droits
+- [x] Fenêtre « Validation responsable » réutilisable (PIN d'un utilisateur ayant le droit)
+- [x] Écran d'accueil en tuiles filtrées par droits
 - [x] Audit : connexion, échec, validation responsable
 
 **Terminé quand :** un serveur ne voit ni les rapports ni les paramètres ; une action protégée déclenche la validation responsable ; tests des droits côté serveur.

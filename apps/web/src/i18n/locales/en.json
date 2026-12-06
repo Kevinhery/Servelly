@@ -33,6 +33,82 @@
     "notFound": "Page not found.",
     "badRequest": "Invalid request.",
     "validation": "Some information is not valid.",
-    "forbidden": "You are not allowed to do this."
+    "forbidden": "You are not allowed to do this.",
+    "permissionRequired": "You are not allowed to do this."
+  },
+  "auth": {
+    "whoAreYou": "Who are you?",
+    "enterPin": "{{name}}, enter your PIN",
+    "pinDigits": "{{count}} digits entered",
+    "clear": "Clear",
+    "ok": "OK",
+    "back": "Back",
+    "lock": "Lock",
+    "badgeHint": "You can also swipe your badge.",
+    "invalidPin": "Wrong PIN.",
+    "invalidPinRemaining_one": "Wrong PIN. {{count}} attempt left.",
+    "invalidPinRemaining_other": "Wrong PIN. {{count}} attempts left.",
+    "locked": "Too many attempts. Account locked for a few minutes.",
+    "lockedUntil": "Too many attempts. Account locked until {{time}}.",
+    "unknownBadge": "Unknown badge.",
+    "required": "Please sign in.",
+    "sessionExpired": "Session ended. Please sign in again.",
+    "approverLacksPermission": "This person is not allowed to authorise this action.",
+    "lockReason": {
+      "idle": "Screen locked after a period of inactivity.",
+      "expired": "Session ended. Please sign in again.",
+      "manual": "Screen locked."
+    }
+  },
+  "roles": {
+    "owner": "Manager",
+    "cashier": "Cashier",
+    "waiter": "Waiter",
+    "kitchen": "Kitchen",
+    "storekeeper": "Storekeeper",
+    "kiosk": "Kiosk"
+  },
+  "approval": {
+    "title": "Manager approval",
+    "explain": "Protected action: “{{action}}”. A manager must enter their PIN.",
+    "cancel": "Cancel",
+    "cancelled": "Action cancelled."
+  },
+  "permissions": {
+    "pos_sell": "Sell",
+    "payment_take": "Take payments",
+    "discount_apply": "Give a discount or a free item",
+    "line_void_after_send": "Cancel an item already sent",
+    "ticket_reopen": "Reopen a ticket",
+    "drawer_open": "Open the cash drawer",
+    "cash_close": "Close own till",
+    "cash_close_all": "End-of-day closing",
+    "report_view": "View reports",
+    "catalog_manage": "Edit products and prices",
+    "stock_manage": "Manage stock",
+    "users_manage": "Manage users",
+    "settings_manage": "Change settings",
+    "audit_verify": "Check the log",
+    "kitchen_view": "Kitchen display"
+  },
+  "home": {
+    "hello": "Hello {{name}}",
+    "menu": "Main menu",
+    "tiles": {
+      "sale": "Sale",
+      "payment": "Payment",
+      "kitchen": "Kitchen",
+      "cashClose": "Till closing",
+      "reports": "Reports",
+      "catalog": "Products",
+      "stock": "Stock",
+      "users": "Users",
+      "settings": "Settings"
+    }
+  },
+  "audit": {
+    "verify": "Check the log",
+    "ok": "Log intact ({{count}} entries checked).",
+    "broken": "Log tampered: station {{station}}, entry #{{seq}}."
   }
 }

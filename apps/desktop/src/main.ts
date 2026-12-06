@@ -4,7 +4,7 @@
  */
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, session } from 'electron';
-import { openDatabase, type DatabaseHandle } from '@restokasa/db';
+import { openDatabase, seedDemo, type DatabaseHandle } from '@restokasa/db';
 import { buildServer } from '@restokasa/server';
 import { APP_NAME, DEFAULT_SERVER_PORT } from '@restokasa/shared';
 import { isAllowedUrl } from './network-guard';
@@ -21,6 +21,8 @@ async function startServer(): Promise<void> {
     migrationsFolder: join(__dirname, 'drizzle'),
     nativeBinding: join(__dirname, 'native', 'better_sqlite3.node'),
   });
+  // En développement, base vide → données de démo (l'assistant de démarrage arrive en E12)
+  if (!app.isPackaged) await seedDemo(database.db);
   server = await buildServer({
     db: database.db,
     stationId: STATION_ID,

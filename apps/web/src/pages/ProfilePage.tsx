@@ -1,7 +1,13 @@
 import type { Profile } from '@restokasa/shared';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
+import { RequireAuth } from '../auth/session';
 import { Layout } from '../components/Layout';
+import { HomePage } from './HomePage';
+
+/** Profils réservés au personnel connecté (les écrans cuisine, borne et menu QR
+ * seront liés à l'appareil en E6/E11). */
+const STAFF_PROFILES: readonly Profile[] = ['pos', 'waiter', 'admin'];
 
 /** Écran provisoire d'un profil (rempli dans les étapes E1 à E11). */
 export function ProfilePage({ profile }: { profile: Profile }) {
@@ -9,13 +15,18 @@ export function ProfilePage({ profile }: { profile: Profile }) {
   const { station, tableToken } = useParams();
   return (
     <Layout title={t(`profiles.${profile}`)}>
-      <p className="text-5xl font-bold" data-testid="app-title">
-        {t('app.name')}
-      </p>
-      <p className="text-xl opacity-80">{t('app.tagline')}</p>
+      {STAFF_PROFILES.includes(profile) ? (
+        <RequireAuth>
+          <HomePage />
+        </RequireAuth>
+      ) : (
+        <p className="text-xl opacity-80">{t('app.tagline')}</p>
+      )}
       {station && <p className="text-lg">{t('placeholder.kdsStation', { station })}</p>}
       {tableToken && <p className="text-lg">{t('placeholder.table', { table: tableToken })}</p>}
-      <p className="mt-6 text-base opacity-60">{t('placeholder.comingSoon')}</p>
+      {!STAFF_PROFILES.includes(profile) && (
+        <p className="mt-6 text-base opacity-60">{t('placeholder.comingSoon')}</p>
+      )}
     </Layout>
   );
 }

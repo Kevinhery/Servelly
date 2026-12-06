@@ -84,7 +84,7 @@ pnpm test               # tous les tests Vitest
 pnpm test:e2e           # Playwright
 pnpm lint && pnpm typecheck
 pnpm db:generate        # générer une migration après modification du schéma
-pnpm db:seed            # données de démo (établissement, produits, tables, utilisateurs)
+pnpm db:seed            # données de démo (PIN : Gérant 1111, Caissier 2222, Serveur 3333, Serveuse 4444)
 pnpm build:win          # installateur Windows
 pnpm build:apk          # APK Android
 ```

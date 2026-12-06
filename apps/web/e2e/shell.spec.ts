@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 /** Hôte local ou réseau privé (aucune requête vers Internet, NF1.1). */
-function isLocal(url: string): boolean {
+export function isLocal(url: string): boolean {
   const u = new URL(url);
   if (u.protocol === 'data:' || u.protocol === 'blob:') return true;
   return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
@@ -19,7 +19,6 @@ test.describe('E0 — coquille de l’application', () => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/pos$/);
     await expect(page.getByTestId('app-title')).toHaveText('Restokasa POS');
-    await expect(page.getByText('Caisse et gestion pour restaurant et bar')).toBeVisible();
     await expect(page.getByTestId('server-status')).toHaveAttribute('data-state', 'online');
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 
@@ -29,16 +28,17 @@ test.describe('E0 — coquille de l’application', () => {
   test('changement de langue et de thème', async ({ page }) => {
     await page.goto('/pos');
     await page.getByRole('button', { name: 'EN' }).click();
-    await expect(page.getByText('Till', { exact: true })).toBeVisible();
+    await expect(page.getByText('Who are you?')).toBeVisible();
     await page.getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
     // La préférence est retenue après rechargement
     await page.reload();
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await expect(page.getByText('Till', { exact: true })).toBeVisible();
+    await expect(page.getByText('Who are you?')).toBeVisible();
   });
 
   test('chaque profil a sa route', async ({ page }) => {
+    const header = page.locator('header');
     for (const [path, label] of [
       ['/waiter', 'Serveur'],
       ['/kds/bar', 'Écran cuisine'],
@@ -47,7 +47,7 @@ test.describe('E0 — coquille de l’application', () => {
       ['/admin', 'Gestion'],
     ] as const) {
       await page.goto(path);
-      await expect(page.getByText(label, { exact: true })).toBeVisible();
+      await expect(header.getByText(label, { exact: true })).toBeVisible();
     }
     await page.goto('/kds/bar');
     await expect(page.getByText('Poste de préparation : bar')).toBeVisible();

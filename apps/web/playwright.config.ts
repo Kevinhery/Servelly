@@ -19,6 +19,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       PORT: String(PORT),
+      RESTOKASA_SEED_DEMO: '1',
       RESTOKASA_DB: join(tmpdir(), `restokasa-e2e-${Date.now()}.db`),
       RESTOKASA_WEB_DIR: join(here, 'dist'),
     },

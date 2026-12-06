@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import './i18n';
 import './index.css';
+import { ApprovalDialog } from './auth/approval';
 import { NotFoundPage, ProfilePage } from './pages/ProfilePage';
 import { initUi } from './store';
 
@@ -27,6 +28,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <ApprovalDialog />
     </QueryClientProvider>
   </StrictMode>,
 );

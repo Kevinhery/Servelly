@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '../api';
+import { lock } from '../auth/session';
+import { useAuthStore } from '../auth/store';
 import { LANGUAGES } from '../i18n';
 import { useUiStore } from '../store';
 
@@ -27,12 +29,16 @@ const toggleBtn =
 export function Layout({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useTranslation();
   const { theme, setTheme, language, setLanguage } = useUiStore();
+  const session = useAuthStore((s) => s.session);
 
   return (
     <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900 dark:bg-stone-900 dark:text-stone-100">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 px-6 py-3 dark:border-stone-700">
         <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold text-orange-700 dark:text-orange-400">
+          <h1
+            className="text-2xl font-bold text-orange-700 dark:text-orange-400"
+            data-testid="app-title"
+          >
             {t('app.name')}
           </h1>
           <span className="rounded-lg bg-stone-200 px-3 py-1 text-sm font-medium dark:bg-stone-700">
@@ -40,7 +46,21 @@ export function Layout({ title, children }: { title: string; children: ReactNode
           </span>
         </div>
         <ServerStatus />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {session && (
+            <>
+              <span className="text-base font-medium" data-testid="current-user">
+                {session.user.name}
+              </span>
+              <button
+                type="button"
+                className={`${toggleBtn} bg-stone-800 text-white dark:bg-stone-200 dark:text-stone-900`}
+                onClick={() => lock('manual')}
+              >
+                {t('auth.lock')}
+              </button>
+            </>
+          )}
           <div role="group" aria-label={t('settings.theme')} className="flex gap-1">
             {(['light', 'dark'] as const).map((value) => (
               <button

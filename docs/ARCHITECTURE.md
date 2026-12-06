@@ -218,5 +218,12 @@ interface FiscalDevice {
 | 2026-11-28 | Les paquets exposent leur source TS (`exports` → `src/`) ; tsx (dev), Vite (web) et esbuild (Electron) compilent | Pas d'étape de build par paquet |
 | 2026-11-28 | Electron bloque toute requête hors réseau local (`webRequest`) et toute navigation externe | NF1.1 vérifié à l'exécution, pas seulement par convention |
 | 2026-11-28 | Router : `react-router` 7 | La version 8 exige React 19 ; React 18 est imposé par CLAUDE.md |
+| 2026-12-06 | Connexion : on touche son nom puis on tape son PIN (pas de PIN seul) ; badge = empreinte SHA-256 du code | Blocage par utilisateur (F12.1) et un seul calcul argon2 par essai ; le code du badge n'est pas stocké |
+| 2026-12-06 | Catalogue des droits et rôles modèles dans `core/permissions` ; `shared` le réexporte (seule dépendance `shared` → `core`, logique pure) | Une seule source de vérité pour serveur et interface |
+| 2026-12-06 | Droits individuels = table `user_permission` (ajout **ou** retrait par rapport au modèle du rôle) | F12.2 : droits configurables utilisateur par utilisateur |
+| 2026-12-06 | Sessions locales au poste (`auth_session`, jeton stocké haché, non synchronisé), fermées après `auto_lock_seconds` d'inactivité (120 s par défaut) | Le verrouillage est aussi appliqué côté serveur |
+| 2026-12-06 | Validation responsable = jeton à usage unique, lié au droit et au demandeur, valable 2 min, envoyé dans l'en-tête `x-approval` | F12.3 générique pour toutes les actions protégées ; le refus et l'accord sont tracés |
+| 2026-12-06 | Un droit manquant renvoie 403 `PERMISSION_REQUIRED` + le droit ; l'interface ouvre alors la fenêtre de validation (`withApproval`) | Même mécanisme pour toutes les futures actions (remises, annulations, tiroir…) |
+| 2026-12-06 | Électron en dev : base vide → données de démo | En attendant l'assistant de premier démarrage (E12) |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._
