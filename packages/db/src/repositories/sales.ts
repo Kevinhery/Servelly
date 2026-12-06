@@ -1,9 +1,17 @@
 /**
  * Lectures des tickets (E3). Les écritures passent par `withTransaction`.
  */
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
 import type { Db } from '../connection';
-import { discount, orderLine, orderLineModifier, station, ticket, user } from '../schema';
+import {
+  discount,
+  exchangeRate,
+  orderLine,
+  orderLineModifier,
+  station,
+  ticket,
+  user,
+} from '../schema';
 
 export type TicketRow = typeof ticket.$inferSelect;
 export type OrderLineRow = typeof orderLine.$inferSelect;
@@ -111,4 +119,33 @@ export function loadTicketContents(
     .all();
   for (const d of discounts) result.get(d.ticketId)?.discounts.push(d);
   return result;
+}
+
+/** F3.2 — taux en vigueur à un instant (le plus récent saisi avant cet instant) */
+export function currentExchangeRate(db: Db, at: Date = new Date()) {
+  return db
+    .select()
+    .from(exchangeRate)
+    .where(and(isNull(exchangeRate.deletedAt), lte(exchangeRate.validFrom, at.toISOString())))
+    .orderBy(desc(exchangeRate.validFrom), desc(exchangeRate.id))
+    .limit(1)
+    .get();
+}
+
+/** Historique des taux, du plus récent au plus ancien */
+export function listExchangeRates(db: Db, limit = 60) {
+  return db
+    .select({
+      id: exchangeRate.id,
+      rateScaled: exchangeRate.rateScaled,
+      validFrom: exchangeRate.validFrom,
+      enteredBy: exchangeRate.enteredBy,
+      enteredByName: user.name,
+    })
+    .from(exchangeRate)
+    .innerJoin(user, eq(user.id, exchangeRate.enteredBy))
+    .where(isNull(exchangeRate.deletedAt))
+    .orderBy(desc(exchangeRate.validFrom), desc(exchangeRate.id))
+    .limit(limit)
+    .all();
 }

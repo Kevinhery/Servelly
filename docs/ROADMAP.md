@@ -70,13 +70,13 @@ Réf. F2.1–F2.11, F2.13 (S), F1.3
 
 Réf. F3.1–F3.6, F3.8, F1.2
 
-- [ ] Saisie du taux du jour (gérant), historique des taux
-- [ ] Écran d'encaissement : total en CDF et USD, paiements multiples, rendu dans la devise choisie
-- [ ] Mobile Money (opérateur + référence obligatoire, contrôle de doublon)
-- [ ] Carte (terminal externe), chèque, bon d'achat (S)
-- [ ] Vente à crédit sur compte client avec plafond (crée l'écriture `customer_ledger`)
-- [ ] Ticket payé = verrouillé ; avoir pour toute correction
-- [ ] Tableau de bord du jour en temps réel (CA CDF/USD, tickets, couverts, ticket moyen)
+- [x] Saisie du taux du jour (gérant), historique des taux
+- [x] Écran d'encaissement : total en CDF et USD, paiements multiples, rendu dans la devise choisie
+- [x] Mobile Money (opérateur + référence obligatoire, contrôle de doublon)
+- [x] Carte (terminal externe), chèque, bon d'achat (S)
+- [x] Vente à crédit sur compte client avec plafond (crée l'écriture `customer_ledger`)
+- [x] Ticket payé = verrouillé ; avoir pour toute correction
+- [x] Tableau de bord du jour en temps réel (CA CDF/USD, tickets, couverts, ticket moyen)
 
 **Terminé quand :** les cas de `SPEC.md` F3.1 passent en tests ; le test de recette R4 passe à la main.
 

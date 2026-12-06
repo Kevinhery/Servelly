@@ -12,6 +12,7 @@ export default defineConfig({
         'src/money/**': { lines: 100, functions: 100, branches: 100, statements: 100 },
         'src/pricing/**': { lines: 100, functions: 100, branches: 100, statements: 100 },
         'src/ticket/**': { lines: 100, functions: 100, branches: 100, statements: 100 },
+        'src/payment/**': { lines: 100, functions: 100, branches: 100, statements: 100 },
       },
     },
   },

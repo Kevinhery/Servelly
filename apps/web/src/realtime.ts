@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { realtimeEventSchema, type CatalogResponse, type RealtimeEvent } from '@restokasa/shared';
 import { CATALOG_KEY } from './catalog/api';
 import { FLOOR_KEY } from './floor/api';
+import { CUSTOMERS_KEY, DASHBOARD_KEY, PAID_KEY, RATE_KEY, checkoutKey } from './payments/api';
 import { TICKETS_KEY, ticketKey } from './sales/api';
 
 /**
@@ -34,6 +35,14 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
       break;
     case 'ticket.changed':
       void client.invalidateQueries({ queryKey: ticketKey(event.ticketId) });
+      void client.invalidateQueries({ queryKey: checkoutKey(event.ticketId) });
+      // F1.2 — le tableau de bord suit chaque vente en temps réel
+      void client.invalidateQueries({ queryKey: DASHBOARD_KEY });
+      void client.invalidateQueries({ queryKey: PAID_KEY });
+      void client.invalidateQueries({ queryKey: CUSTOMERS_KEY });
+      break;
+    case 'rate.changed':
+      void client.invalidateQueries({ queryKey: RATE_KEY });
       break;
     case 'hello':
       break;

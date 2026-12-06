@@ -25,7 +25,9 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 export function useErrorText() {
   const { t } = useTranslation();
   return (err: unknown): string =>
-    err instanceof ApiError ? t(err.messageKey) : t('errors.internal');
+    err instanceof ApiError
+      ? t(err.messageKey, (err.details ?? {}) as Record<string, unknown>)
+      : t('errors.internal');
 }
 
 export function Modal({

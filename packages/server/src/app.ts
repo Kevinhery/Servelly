@@ -14,6 +14,7 @@ import { registerAuth, type AuthApi } from './auth';
 import { registerCatalog } from './catalog';
 import { createWriter } from './crud';
 import { registerFloor } from './floor';
+import { registerPayments } from './payments';
 import { registerSales } from './sales';
 import { errorBody, registerErrorHandling } from './errors';
 import { createRealtimeHub, type RealtimeHub } from './realtime';
@@ -101,6 +102,14 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
   });
   registerSales(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    auth,
+    realtime,
+  });
+  registerPayments(app, {
     db: options.db,
     stationId: options.stationId,
     hlc,

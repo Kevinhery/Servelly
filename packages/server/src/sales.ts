@@ -83,7 +83,7 @@ export interface SalesOptions {
   realtime: RealtimeHub;
 }
 
-const toCoreLine = (
+export const toCoreLine = (
   l: TicketContent['lines'][number],
   mods: TicketContent['modifiers'],
 ): TicketLine => ({
@@ -96,7 +96,7 @@ const toCoreLine = (
   parentLineId: l.parentLineId,
 });
 
-const toCoreDiscount = (d: TicketContent['discounts'][number]): TicketDiscount => ({
+export const toCoreDiscount = (d: TicketContent['discounts'][number]): TicketDiscount => ({
   id: d.id,
   lineId: d.lineId,
   kind: d.kind,

@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import {
   formatMoney,
   type CatalogResponse,
@@ -11,6 +11,8 @@ import {
   type TicketDetail,
 } from '@restokasa/shared';
 import { useCatalog } from '../catalog/api';
+import { CheckoutDialog } from '../payments/CheckoutDialog';
+import { PaidView } from '../payments/PaidView';
 import { inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
 import { useFloor } from '../floor/api';
 import { ComboDialog, ProductDialog } from './ItemDialog';
@@ -42,6 +44,9 @@ export function OrderScreen() {
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<{ product?: Product; combo?: Combo } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
+  const title = useTicketTitle(ticket);
+  const navigate = useNavigate();
 
   const add = async (item: ProductItemInput | ComboItemInput) => {
     setError(null);
@@ -71,6 +76,24 @@ export function OrderScreen() {
   };
 
   if (!catalog || !ticket) return <p className="text-lg">{t('catalog.loading')}</p>;
+  // Reste ouvert après le paiement, pour annoncer la monnaie à rendre
+  const checkoutDialog = paying && (
+    <CheckoutDialog
+      ticket={ticket}
+      title={title}
+      onClose={() => setPaying(false)}
+      onDone={() => navigate('../../floor', { relative: 'path' })}
+    />
+  );
+  // Ticket payé = verrouillé : lecture seule, correction par avoir
+  if (ticket.status !== 'open' && ticket.status !== 'bill_requested') {
+    return (
+      <>
+        <PaidView ticket={ticket} title={title} />
+        {checkoutDialog}
+      </>
+    );
+  }
 
   return (
     <div className="flex w-full max-w-7xl flex-col gap-4 text-left lg:flex-row">
@@ -99,6 +122,7 @@ export function OrderScreen() {
         locale={i18n.language}
         error={error}
         sending={send.isPending}
+        onPay={() => setPaying(true)}
         onSend={async (course?: number) => {
           setError(null);
           try {
@@ -108,6 +132,7 @@ export function OrderScreen() {
           }
         }}
       />
+      {checkoutDialog}
       {dialog?.product && (
         <ProductDialog
           catalog={catalog}
@@ -251,15 +276,16 @@ function TicketPanel({
   error,
   sending,
   onSend,
+  onPay,
 }: {
   ticket: TicketDetail;
   locale: string;
   error: string | null;
   sending: boolean;
   onSend: (course?: number) => void;
+  onPay: () => void;
 }) {
   const { t } = useTranslation();
-  const { data: floor } = useFloor();
   const [editLine, setEditLine] = useState<TicketDetail['lines'][number] | null>(null);
   const [billDiscount, setBillDiscount] = useState(false);
   const billDisc = ticket.discounts.find((d) => d.lineId === null);
@@ -267,13 +293,7 @@ function TicketPanel({
   const linesNet = (c: 'CDF' | 'USD') =>
     ticket.lines.reduce((sum, l) => sum + (l.currency === c ? l.net : 0), 0);
   const billOff = { CDF: linesNet('CDF') - ticket.net.CDF, USD: linesNet('USD') - ticket.net.USD };
-  const tableName = floor?.tables.find((tb) => tb.id === ticket.tableId)?.name;
-  const title =
-    ticket.type === 'table'
-      ? t('order.tableTitle', { name: tableName ?? '' })
-      : ticket.type === 'tab'
-        ? t('order.tabTitle', { name: ticket.tabName })
-        : t('order.counterTitle');
+  const title = useTicketTitle(ticket);
   const lines = ticket.lines.filter((l) => !l.parentLineId && l.quantity > 0);
   const children = (id: string) => ticket.lines.filter((l) => l.parentLineId === id);
   // F2.7 — envoi par étapes : un bouton par étape quand plusieurs attendent
@@ -413,6 +433,30 @@ function TicketPanel({
           ? t('order.send', { count: ticket.pendingCount })
           : t('order.allSent')}
       </button>
+      {/* F3.1 — encaisser l'addition (les articles non envoyés restent à envoyer) */}
+      <button
+        type="button"
+        className="min-h-16 rounded-xl bg-emerald-700 px-5 text-xl font-semibold text-white active:scale-95"
+        onClick={onPay}
+        data-testid="ticket-pay"
+      >
+        {t('pay.open')}
+      </button>
     </aside>
   );
+}
+
+/** Titre de l'addition : « Table 4 », « Onglet Papa Jean », « Comptoir » */
+export function useTicketTitle(
+  ticket: Pick<TicketDetail, 'type' | 'tableId' | 'tabName'> | undefined,
+): string {
+  const { t } = useTranslation();
+  const { data: floor } = useFloor();
+  if (!ticket) return '';
+  const tableName = floor?.tables.find((tb) => tb.id === ticket.tableId)?.name;
+  return ticket.type === 'table'
+    ? t('order.tableTitle', { name: tableName ?? '' })
+    : ticket.type === 'tab'
+      ? t('order.tabTitle', { name: ticket.tabName })
+      : t('order.counterTitle');
 }

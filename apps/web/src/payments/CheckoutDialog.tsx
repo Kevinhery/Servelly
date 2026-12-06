@@ -1,0 +1,442 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  formatMoney,
+  MM_OPERATORS,
+  parseMoneyInput,
+  PAYMENT_METHOD_VALUES,
+  type Checkout,
+  type TicketDetail,
+} from '@restokasa/shared';
+import { useCan } from '../auth/store';
+import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import { formatTotals } from '../sales/OrderScreen';
+import { useAddPayment, useCheckout, useCreateCustomer, useCustomers } from './api';
+import { formatRate } from './format';
+
+type Method = (typeof PAYMENT_METHOD_VALUES)[number];
+type Cur = 'CDF' | 'USD';
+
+const choiceBtn =
+  'min-h-14 rounded-xl border-2 border-stone-300 px-4 text-lg font-semibold aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white dark:border-stone-600';
+
+/** Coupures proposées en un toucher (s'ajoutent au montant saisi) */
+const NOTES: Record<Cur, number[]> = {
+  CDF: [500, 1000, 5000, 10000, 20000],
+  USD: [100, 500, 1000, 2000, 5000, 10000],
+};
+
+/**
+ * Écran d'encaissement (F3.1 → F3.6) : reste à payer dans les deux devises,
+ * paiements successifs de tout mode, rendu dans la devise choisie.
+ */
+export function CheckoutDialog({
+  ticket,
+  title,
+  onClose,
+  onDone,
+}: {
+  ticket: TicketDetail;
+  title: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const { data: c } = useCheckout(ticket.id);
+  if (!c) return null;
+  return (
+    <Modal title={t('pay.title', { name: title })} onClose={c.settled ? onDone : onClose}>
+      <div className="flex flex-col gap-4" data-testid="checkout">
+        <Summary c={c} locale={locale} />
+        {c.settled ? (
+          <Settled c={c} locale={locale} onDone={onDone} />
+        ) : (
+          <PaymentForm c={c} ticketId={ticket.id} />
+        )}
+        <PaymentList c={c} locale={locale} />
+      </div>
+    </Modal>
+  );
+}
+
+function Summary({ c, locale }: { c: Checkout; locale: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl bg-white p-4 dark:bg-stone-800">
+      <div className="flex justify-between text-lg">
+        <span>{t('order.total')}</span>
+        <strong data-testid="pay-due">{formatTotals(c.due, locale)}</strong>
+      </div>
+      {c.rateScaled !== null && (
+        <p className="text-base opacity-70" data-testid="pay-rate">
+          {t('pay.rate', { rate: formatRate(c.rateScaled, locale) })}
+        </p>
+      )}
+      {!c.settled && (
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-xl font-semibold">{t('pay.remaining')}</span>
+          <span className="text-3xl font-bold" data-testid="pay-remaining">
+            {formatMoney(c.remaining.CDF, 'CDF', locale)}
+            <span className="mx-2 text-xl font-normal opacity-70">{t('pay.or')}</span>
+            {formatMoney(c.remaining.USD, 'USD', locale)}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const errorText = useErrorText();
+  const add = useAddPayment(ticketId);
+  const [method, setMethod] = useState<Method>('cash');
+  const [currency, setCurrency] = useState<Cur>('CDF');
+  const [amount, setAmount] = useState('');
+  const [operator, setOperator] = useState<(typeof MM_OPERATORS)[number] | null>(null);
+  const [reference, setReference] = useState('');
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [changeCurrency, setChangeCurrency] = useState<Cur>('CDF');
+  const [error, setError] = useState<string | null>(null);
+  const minor = parseMoneyInput(amount, currency);
+  const capped = !['cash', 'voucher'].includes(method);
+  const nothingDue = c.remaining.CDF === 0;
+  const valid =
+    minor !== null &&
+    (minor > 0 || nothingDue) &&
+    (!capped || minor <= c.remaining[currency]) &&
+    (method !== 'mobile_money' || (operator !== null && reference.trim() !== '')) &&
+    (method !== 'credit' || customerId !== null);
+
+  const setMinor = (v: number) => setAmount(formatPlain(v, currency));
+
+  const submit = async () => {
+    if (minor === null) return;
+    setError(null);
+    try {
+      const res = await add.mutateAsync({
+        method,
+        currency,
+        amount: minor,
+        changeCurrency,
+        ...(method === 'mobile_money' && operator ? { operator } : {}),
+        ...(reference.trim() && method !== 'cash' && method !== 'credit'
+          ? { reference: reference.trim() }
+          : {}),
+        ...(method === 'credit' && customerId ? { customerId } : {}),
+      });
+      if (res) {
+        setAmount('');
+        setReference('');
+      }
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-3 gap-2">
+        {PAYMENT_METHOD_VALUES.map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={method === m}
+            className={choiceBtn}
+            onClick={() => setMethod(m)}
+            data-testid={`pay-method-${m}`}
+          >
+            {t(`pay.methods.${m}`)}
+          </button>
+        ))}
+      </div>
+
+      {method === 'mobile_money' && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            {MM_OPERATORS.map((o) => (
+              <button
+                key={o}
+                type="button"
+                aria-pressed={operator === o}
+                className={choiceBtn}
+                onClick={() => setOperator(o)}
+                data-testid={`pay-operator-${o}`}
+              >
+                {t(`pay.operators.${o}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {method !== 'cash' && method !== 'credit' && (
+        <input
+          className={inputCls}
+          placeholder={t(method === 'mobile_money' ? 'pay.referenceRequired' : 'pay.reference')}
+          value={reference}
+          maxLength={60}
+          onChange={(e) => setReference(e.target.value)}
+          data-testid="pay-reference"
+        />
+      )}
+      {method === 'credit' && <CustomerPicker value={customerId} onChange={setCustomerId} />}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {(['CDF', 'USD'] as const).map((cur) => (
+          <button
+            key={cur}
+            type="button"
+            aria-pressed={currency === cur}
+            className={choiceBtn}
+            onClick={() => {
+              setCurrency(cur);
+              setAmount('');
+            }}
+            data-testid={`pay-currency-${cur}`}
+          >
+            {cur === 'CDF' ? 'FC' : '$'}
+          </button>
+        ))}
+        <input
+          className={`${inputCls} w-44 text-2xl`}
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          data-testid="pay-amount"
+        />
+        <button
+          type="button"
+          className={secondaryBtn}
+          onClick={() => setMinor(c.remaining[currency])}
+          data-testid="pay-exact"
+        >
+          {t('pay.exact')}
+        </button>
+      </div>
+      {method === 'cash' && (
+        <div className="flex flex-wrap gap-2">
+          {NOTES[currency].map((n) => (
+            <button
+              key={n}
+              type="button"
+              className="min-h-12 rounded-xl bg-emerald-700 px-4 text-lg font-semibold text-white active:scale-95"
+              onClick={() => setMinor((minor ?? 0) + n)}
+              data-testid={`pay-note-${currency}-${n}`}
+            >
+              + {formatMoney(n, currency, locale)}
+            </button>
+          ))}
+        </div>
+      )}
+      {method === 'cash' && (
+        <div className="flex items-center gap-2 text-lg">
+          <span>{t('pay.changeIn')}</span>
+          {(['CDF', 'USD'] as const).map((cur) => (
+            <button
+              key={cur}
+              type="button"
+              aria-pressed={changeCurrency === cur}
+              className={choiceBtn}
+              onClick={() => setChangeCurrency(cur)}
+              data-testid={`pay-change-${cur}`}
+            >
+              {cur === 'CDF' ? 'FC' : '$'}
+            </button>
+          ))}
+        </div>
+      )}
+      {capped && minor !== null && minor > c.remaining[currency] && (
+        <p className="text-base text-amber-700 dark:text-amber-400">{t('pay.noChangeHint')}</p>
+      )}
+      {error && (
+        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        className={`${primaryBtn} min-h-16 text-xl`}
+        disabled={!valid || add.isPending}
+        onClick={() => void submit()}
+        data-testid="pay-submit"
+      >
+        {minor !== null && minor > 0
+          ? t('pay.submit', { amount: formatMoney(minor, currency, locale) })
+          : t('pay.submitZero')}
+      </button>
+    </div>
+  );
+}
+
+/** Montant saisi sans séparateur de milliers (« 26500 » ou « 9,30 ») */
+function formatPlain(minor: number, currency: Cur): string {
+  if (currency === 'CDF') return String(minor);
+  return `${Math.floor(minor / 100)},${String(minor % 100).padStart(2, '0')}`;
+}
+
+function CustomerPicker({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const can = useCan();
+  const { data: customers = [] } = useCustomers();
+  const create = useCreateCustomer();
+  const errorText = useErrorText();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [limit, setLimit] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {customers.map((cu) => (
+          <button
+            key={cu.id}
+            type="button"
+            aria-pressed={value === cu.id}
+            className={`${choiceBtn} text-left`}
+            onClick={() => onChange(cu.id)}
+            data-testid={`pay-customer-${cu.name}`}
+          >
+            {cu.name}
+            <span className="block text-sm font-normal">
+              {t('pay.debt', {
+                debt: formatTotals(cu.debt, i18n.language),
+                limit: formatMoney(cu.creditLimitCdf, 'CDF', i18n.language),
+              })}
+            </span>
+          </button>
+        ))}
+        {customers.length === 0 && <p className="opacity-70">{t('pay.noCustomer')}</p>}
+      </div>
+      {can('customer.manage') && !adding && (
+        <button
+          type="button"
+          className={secondaryBtn}
+          onClick={() => setAdding(true)}
+          data-testid="customer-new"
+        >
+          + {t('pay.newCustomer')}
+        </button>
+      )}
+      {adding && (
+        <div className="flex flex-col gap-2 rounded-xl border border-stone-300 p-3 dark:border-stone-600">
+          <input
+            className={inputCls}
+            placeholder={t('pay.customerName')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            data-testid="customer-name"
+          />
+          <input
+            className={inputCls}
+            placeholder={t('pay.customerPhone')}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <input
+            className={inputCls}
+            inputMode="numeric"
+            placeholder={t('pay.customerLimit')}
+            value={limit}
+            onChange={(e) => setLimit(e.target.value)}
+            data-testid="customer-limit"
+          />
+          {error && (
+            <p role="alert" className="text-red-700 dark:text-red-400">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            className={primaryBtn}
+            disabled={!name.trim()}
+            data-testid="customer-save"
+            onClick={() =>
+              create.mutate(
+                {
+                  name: name.trim(),
+                  phone: phone.trim() || null,
+                  creditLimitCdf: parseMoneyInput(limit || '0', 'CDF') ?? 0,
+                },
+                {
+                  onSuccess: (cu) => {
+                    if (!cu) return;
+                    onChange(cu.id);
+                    setAdding(false);
+                  },
+                  onError: (err) => setError(errorText(err)),
+                },
+              )
+            }
+          >
+            {t('pay.saveCustomer')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Settled({ c, locale, onDone }: { c: Checkout; locale: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const change = c.lastChange.CDF > 0 || c.lastChange.USD > 0;
+  const excess = c.payments.at(-1)?.voucherExcess ?? 0;
+  return (
+    <div
+      className="flex flex-col items-center gap-3 rounded-2xl bg-emerald-600 p-6 text-white"
+      data-testid="pay-settled"
+    >
+      <p className="text-3xl font-bold">{t('pay.paid')}</p>
+      {change && (
+        <p className="text-4xl font-bold" data-testid="pay-change">
+          {t('pay.giveBack', { amount: formatTotals(c.lastChange, locale) })}
+        </p>
+      )}
+      {excess > 0 && (
+        <p className="text-lg">
+          {t('pay.voucherExcess', {
+            amount: formatMoney(excess, c.payments.at(-1)?.currency ?? 'CDF', locale),
+          })}
+        </p>
+      )}
+      <button
+        type="button"
+        className="min-h-16 rounded-2xl bg-white px-8 text-xl font-bold text-emerald-800"
+        onClick={onDone}
+        data-testid="pay-done"
+      >
+        {t('pay.done')}
+      </button>
+    </div>
+  );
+}
+
+function PaymentList({ c, locale }: { c: Checkout; locale: string }) {
+  const { t } = useTranslation();
+  if (c.payments.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-1 text-lg" data-testid="pay-list">
+      {c.payments.map((p) => (
+        <li
+          key={p.id}
+          className="flex justify-between border-b border-stone-200 py-1 dark:border-stone-700"
+        >
+          <span>
+            {p.creditNoteId ? t('pay.refund') : t(`pay.methods.${p.method}`)}
+            {p.operator && ` · ${t(`pay.operators.${p.operator}`)}`}
+            {p.reference && ` · ${p.reference}`}
+          </span>
+          <span>{formatMoney(p.amount, p.currency, locale)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

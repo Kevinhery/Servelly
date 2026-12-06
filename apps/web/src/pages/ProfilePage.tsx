@@ -6,6 +6,7 @@ import { Layout } from '../components/Layout';
 import { CatalogPage } from '../catalog/CatalogPage';
 import { FloorPage } from '../floor/FloorPage';
 import { OrderScreen } from '../sales/OrderScreen';
+import { DashboardPage } from '../payments/DashboardPage';
 import { HomePage } from './HomePage';
 
 /** Profils réservés au personnel connecté (les écrans cuisine, borne et menu QR
@@ -18,7 +19,7 @@ export function ProfilePage({
   section,
 }: {
   profile: Profile;
-  section?: 'catalog' | 'floor' | 'ticket';
+  section?: 'catalog' | 'floor' | 'ticket' | 'dashboard';
 }) {
   const { t } = useTranslation();
   const { station, tableToken } = useParams();
@@ -32,6 +33,8 @@ export function ProfilePage({
             <FloorPage />
           ) : section === 'ticket' ? (
             <OrderScreen />
+          ) : section === 'dashboard' ? (
+            <DashboardPage />
           ) : (
             <HomePage />
           )}

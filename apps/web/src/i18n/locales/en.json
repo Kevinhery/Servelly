@@ -52,7 +52,15 @@
     "quantityTooHigh": "Quantity too high for “{{name}}”.",
     "splitInvalid": "All items must be assigned.",
     "reasonRequired": "Please give a reason.",
-    "discountExists": "A discount is already applied here: remove it first."
+    "discountExists": "A discount is already applied here: remove it first.",
+    "invalidRate": "Unreadable rate: type for example 2850 or 2850.5.",
+    "noExchangeRate": "No exchange rate: the manager must enter it.",
+    "ticketSettled": "This bill is already paid.",
+    "exceedsRemaining": "Amount higher than what is left to pay.",
+    "mobileMoneyDuplicate": "Reference “{{reference}}” was already used with this operator.",
+    "ticketNotPaid": "Only a paid bill can get a credit note.",
+    "nothingToCredit": "This whole bill has already been credited.",
+    "notACreditSale": "This bill was not sold on credit: cash refund only."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -108,7 +116,11 @@
     "users_manage": "Manage users",
     "settings_manage": "Change settings",
     "audit_verify": "Check the log",
-    "kitchen_view": "Kitchen display"
+    "kitchen_view": "Kitchen display",
+    "exchange_rate_set": "Enter today's rate",
+    "credit_over_limit": "Exceed a customer's credit limit",
+    "credit_note_create": "Issue a credit note",
+    "customer_manage": "Manage customers and credit limits"
   },
   "home": {
     "hello": "Hello {{name}}",
@@ -362,5 +374,80 @@
       "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
       "cancelReasons": ["Mistake", "Changed mind"]
     }
+  },
+  "rate": {
+    "current": "Today's rate: $1 = {{rate}} FC",
+    "none": "No exchange rate entered.",
+    "notToday": "Rate not updated today.",
+    "set": "Enter today's rate",
+    "save": "Save rate",
+    "history": "Rate history",
+    "initial": "Starting rate"
+  },
+  "pay": {
+    "open": "Take payment",
+    "title": "Payment — {{name}}",
+    "rate": "Rate used: $1 = {{rate}} FC",
+    "remaining": "Left to pay",
+    "or": "or",
+    "methods": {
+      "cash": "Cash",
+      "mobile_money": "Mobile Money",
+      "card": "Card",
+      "cheque": "Cheque",
+      "voucher": "Voucher",
+      "credit": "Customer credit"
+    },
+    "operators": {
+      "mpesa": "M-Pesa",
+      "airtel": "Airtel Money",
+      "orange": "Orange Money"
+    },
+    "reference": "Reference (optional)",
+    "referenceRequired": "Transaction reference (required)",
+    "exact": "Exact amount",
+    "changeIn": "Give change in:",
+    "noChangeHint": "No change with this method: the amount cannot exceed what is left to pay.",
+    "submit": "Confirm {{amount}}",
+    "submitZero": "Close the bill",
+    "debt": "Owes {{debt}} · limit {{limit}}",
+    "noCustomer": "No customer yet.",
+    "newCustomer": "New customer",
+    "customerName": "Customer name",
+    "customerPhone": "Phone",
+    "customerLimit": "Credit limit (FC)",
+    "saveCustomer": "Save customer",
+    "paid": "Paid",
+    "closed": "Closed",
+    "giveBack": "Give back: {{amount}}",
+    "voucherExcess": "Voucher excess not returned: {{amount}}",
+    "done": "Done",
+    "refund": "Refund",
+    "paidToday": "Paid bills",
+    "credited": "credit note",
+    "noPaid": "No bill paid today."
+  },
+  "credit": {
+    "create": "Issue a credit note",
+    "all": "Whole bill",
+    "some": "Some items",
+    "refund": "Refund",
+    "cashIn": "Cash in {{currency}}",
+    "toAccount": "To the customer's account",
+    "submit": "Create credit note",
+    "done": "Credit note saved.",
+    "giveBack": "Give back to customer: {{amount}}",
+    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"]
+  },
+  "dash": {
+    "title": "Today",
+    "revenue": "Revenue",
+    "inCdf": "i.e. {{amount}} at {{rate}} FC",
+    "tickets": "Paid bills",
+    "covers": "Guests",
+    "average": "Average bill",
+    "open_one": "{{count}} open bill",
+    "open_other": "{{count}} open bills",
+    "byMethod": "Taken by method"
   }
 }

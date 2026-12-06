@@ -6,6 +6,7 @@ import { auditVerifyResponseSchema, type PermissionKey } from '@restokasa/shared
 import { api, ApiError } from '../api';
 import { withApproval } from '../auth/approval';
 import { useAuthStore, useCan } from '../auth/store';
+import { RateWidget } from '../payments/RateWidget';
 
 /** Tuiles de l'écran d'accueil (F1.1), chacune liée au droit qui l'affiche. */
 export const HOME_TILES: ReadonlyArray<{
@@ -16,10 +17,10 @@ export const HOME_TILES: ReadonlyArray<{
   to?: string;
 }> = [
   { id: 'sale', permission: 'pos.sell', color: 'bg-orange-600', to: 'floor' },
-  { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600' },
+  { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600', to: 'floor' },
   { id: 'kitchen', permission: 'kitchen.view', color: 'bg-rose-600' },
   { id: 'cashClose', permission: 'cash.close', color: 'bg-teal-700' },
-  { id: 'reports', permission: 'report.view', color: 'bg-indigo-600' },
+  { id: 'reports', permission: 'report.view', color: 'bg-indigo-600', to: 'dashboard' },
   { id: 'catalog', permission: 'catalog.manage', color: 'bg-amber-600', to: 'catalog' },
   {
     id: 'availability',
@@ -68,6 +69,7 @@ export function HomePage() {
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
       <h2 className="text-left text-2xl font-semibold">{t('home.hello', { name })}</h2>
+      <RateWidget />
       <nav
         aria-label={t('home.menu')}
         className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"

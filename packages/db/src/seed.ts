@@ -24,6 +24,7 @@ import {
   comboChoice,
   comboSlot,
   establishment,
+  exchangeRate,
   prepStation,
   priceRule,
   product,
@@ -58,6 +59,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
     const added = seedDemoCatalog(db, ctx);
     seedDemoCombo(db, ctx);
     seedDemoFloor(db, ctx);
+    seedDemoRate(db, ctx);
     return { created: added };
   }
 
@@ -102,6 +104,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
   seedDemoCatalog(db, ctx);
   seedDemoCombo(db, ctx);
   seedDemoFloor(db, ctx);
+  seedDemoRate(db, ctx);
   return { created: true };
 }
 
@@ -335,5 +338,29 @@ function seedDemoFloor(db: Db, ctx: Parameters<typeof withTransaction>[1]): void
       count++;
     }
     tx.audit({ action: 'floor.seed', entity: 'dining_table', after: { tables: count } });
+  });
+}
+
+/** Taux de démo : 1 USD = 2 850 CDF (exemple de SPEC F3.1), saisi par le gérant (E4). */
+function seedDemoRate(db: Db, ctx: Parameters<typeof withTransaction>[1]): void {
+  if (db.select().from(exchangeRate).all().length > 0) return;
+  const owner = db
+    .select()
+    .from(user)
+    .all()
+    .find((u) => u.role === 'owner');
+  if (!owner) return;
+  withTransaction(db, ctx, (tx) => {
+    const row = tx.insert(exchangeRate, {
+      rateScaled: 28_500_000,
+      validFrom: new Date(0).toISOString(),
+      enteredBy: owner.id,
+    });
+    tx.audit({
+      action: 'exchange_rate.set',
+      entity: 'exchange_rate',
+      entityId: row.id,
+      after: row,
+    });
   });
 }

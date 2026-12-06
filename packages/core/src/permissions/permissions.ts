@@ -11,6 +11,14 @@ export const PERMISSION_KEYS = [
   'pos.sell',
   /** Encaisser une addition */
   'payment.take',
+  /** Saisir le taux de change du jour (F3.2) */
+  'exchange_rate.set',
+  /** Vendre à crédit au-delà du plafond du client (F3.6) */
+  'credit.over_limit',
+  /** Créer un avoir sur un ticket payé */
+  'credit_note.create',
+  /** Fiches clients et plafonds de crédit */
+  'customer.manage',
   /** Remises et offerts (F2.10) */
   'discount.apply',
   /** Annuler un article déjà envoyé en cuisine (F2.11) */

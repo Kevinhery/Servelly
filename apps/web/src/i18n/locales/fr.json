@@ -52,7 +52,15 @@
     "quantityTooHigh": "Quantité trop grande pour « {{name}} ».",
     "splitInvalid": "Tous les articles doivent être répartis.",
     "reasonRequired": "Indiquez un motif.",
-    "discountExists": "Une remise est déjà posée ici : retirez-la d'abord."
+    "discountExists": "Une remise est déjà posée ici : retirez-la d'abord.",
+    "invalidRate": "Taux illisible : tapez par exemple 2850 ou 2850,5.",
+    "noExchangeRate": "Aucun taux de change : le gérant doit le saisir.",
+    "ticketSettled": "Cette addition est déjà payée.",
+    "exceedsRemaining": "Montant supérieur au reste à payer.",
+    "mobileMoneyDuplicate": "La référence « {{reference}} » a déjà été utilisée chez cet opérateur.",
+    "ticketNotPaid": "Seul un ticket payé peut recevoir un avoir.",
+    "nothingToCredit": "Tout ce ticket a déjà été crédité.",
+    "notACreditSale": "Ce ticket n'a pas été vendu à crédit : remboursement en espèces seulement."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -108,7 +116,11 @@
     "users_manage": "Gérer les utilisateurs",
     "settings_manage": "Modifier les paramètres",
     "audit_verify": "Vérifier le journal",
-    "kitchen_view": "Écran cuisine"
+    "kitchen_view": "Écran cuisine",
+    "exchange_rate_set": "Saisir le taux du jour",
+    "credit_over_limit": "Dépasser le plafond de crédit d'un client",
+    "credit_note_create": "Faire un avoir",
+    "customer_manage": "Gérer les clients et leurs plafonds"
   },
   "home": {
     "hello": "Bonjour {{name}}",
@@ -362,5 +374,80 @@
       "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
       "cancelReasons": ["Erreur", "Changement d'avis"]
     }
+  },
+  "rate": {
+    "current": "Taux du jour : 1 $ = {{rate}} FC",
+    "none": "Aucun taux de change saisi.",
+    "notToday": "Taux non mis à jour aujourd'hui.",
+    "set": "Saisir le taux du jour",
+    "save": "Enregistrer le taux",
+    "history": "Historique des taux",
+    "initial": "Taux de départ"
+  },
+  "pay": {
+    "open": "Encaisser",
+    "title": "Encaisser — {{name}}",
+    "rate": "Taux utilisé : 1 $ = {{rate}} FC",
+    "remaining": "Reste à payer",
+    "or": "ou",
+    "methods": {
+      "cash": "Espèces",
+      "mobile_money": "Mobile Money",
+      "card": "Carte",
+      "cheque": "Chèque",
+      "voucher": "Bon d'achat",
+      "credit": "Crédit client"
+    },
+    "operators": {
+      "mpesa": "M-Pesa",
+      "airtel": "Airtel Money",
+      "orange": "Orange Money"
+    },
+    "reference": "Référence (facultatif)",
+    "referenceRequired": "Référence de la transaction (obligatoire)",
+    "exact": "Montant exact",
+    "changeIn": "Rendre la monnaie en :",
+    "noChangeHint": "Pas de rendu avec ce mode : le montant ne peut pas dépasser le reste à payer.",
+    "submit": "Valider {{amount}}",
+    "submitZero": "Clôturer l'addition",
+    "debt": "Doit {{debt}} · plafond {{limit}}",
+    "noCustomer": "Aucun client enregistré.",
+    "newCustomer": "Nouveau client",
+    "customerName": "Nom du client",
+    "customerPhone": "Téléphone",
+    "customerLimit": "Plafond de crédit (FC)",
+    "saveCustomer": "Enregistrer le client",
+    "paid": "Payé",
+    "closed": "Fermé",
+    "giveBack": "Rendre : {{amount}}",
+    "voucherExcess": "Excédent du bon non rendu : {{amount}}",
+    "done": "Terminé",
+    "refund": "Remboursement",
+    "paidToday": "Tickets payés",
+    "credited": "avoir",
+    "noPaid": "Aucun ticket payé aujourd'hui."
+  },
+  "credit": {
+    "create": "Faire un avoir",
+    "all": "Tout le ticket",
+    "some": "Certains articles",
+    "refund": "Remboursement",
+    "cashIn": "Espèces en {{currency}}",
+    "toAccount": "Sur le compte du client",
+    "submit": "Créer l'avoir",
+    "done": "Avoir enregistré.",
+    "giveBack": "Rendre au client : {{amount}}",
+    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"]
+  },
+  "dash": {
+    "title": "Aujourd'hui",
+    "revenue": "Chiffre d'affaires",
+    "inCdf": "soit {{amount}} au taux de {{rate}} FC",
+    "tickets": "Tickets payés",
+    "covers": "Couverts",
+    "average": "Ticket moyen",
+    "open_one": "{{count}} addition ouverte",
+    "open_other": "{{count}} additions ouvertes",
+    "byMethod": "Encaissé par mode"
   }
 }

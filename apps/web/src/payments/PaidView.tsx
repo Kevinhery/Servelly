@@ -1,0 +1,282 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { formatMoney, type TicketDetail } from '@restokasa/shared';
+import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import { formatTotals } from '../sales/OrderScreen';
+import { useCheckout, useCreditNote } from './api';
+
+const choiceBtn =
+  'min-h-14 rounded-xl border-2 border-stone-300 px-4 text-lg font-semibold aria-pressed:border-orange-700 aria-pressed:bg-orange-700 aria-pressed:text-white dark:border-stone-600';
+
+/**
+ * Ticket payé = verrouillé (lecture seule). Toute correction passe par un
+ * avoir (document négatif lié au ticket d'origine).
+ */
+export function PaidView({ ticket, title }: { ticket: TicketDetail; title: string }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const { data: c } = useCheckout(ticket.id);
+  const [credit, setCredit] = useState(false);
+  const lines = ticket.lines.filter((l) => l.quantity > 0 && !l.parentLineId);
+  return (
+    <div className="flex w-full max-w-3xl flex-col gap-4 text-left" data-testid="paid-view">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-2xl font-bold">{title}</h2>
+          <p className="text-base opacity-70">
+            {ticket.number} · {ticket.waiterName}
+          </p>
+        </div>
+        <span className="rounded-xl bg-emerald-600 px-4 py-2 text-lg font-bold text-white">
+          {ticket.status === 'paid' ? t('pay.paid') : t('pay.closed')}
+        </span>
+      </div>
+      <ul className="flex flex-col gap-1 rounded-2xl bg-white p-4 dark:bg-stone-800">
+        {lines.map((l) => (
+          <li key={l.id} className="flex justify-between text-lg">
+            <span>
+              <strong>{l.quantity}×</strong> {l.name}
+            </span>
+            <span>{formatMoney(l.net, l.currency, locale)}</span>
+          </li>
+        ))}
+        <li className="mt-2 flex justify-between border-t border-stone-300 pt-2 text-xl font-bold dark:border-stone-600">
+          <span>{t('order.total')}</span>
+          <span data-testid="paid-total">{formatTotals(ticket.net, locale)}</span>
+        </li>
+      </ul>
+      {c && (
+        <>
+          <ul className="flex flex-col gap-1 text-lg">
+            {c.payments.map((p) => (
+              <li key={p.id} className="flex justify-between">
+                <span>
+                  {p.creditNoteId ? t('pay.refund') : t(`pay.methods.${p.method}`)}
+                  {p.reference && ` · ${p.reference}`}
+                </span>
+                <span>{formatMoney(p.amount, p.currency, locale)}</span>
+              </li>
+            ))}
+          </ul>
+          {c.creditNotes.length > 0 && (
+            <ul
+              className="flex flex-col gap-1 rounded-xl bg-red-50 p-3 text-lg dark:bg-red-950"
+              data-testid="credit-notes"
+            >
+              {c.creditNotes.map((n) => (
+                <li key={n.id} className="flex justify-between">
+                  <span>
+                    {n.number} · {n.reason}
+                  </span>
+                  <span>− {formatTotals(n.amount, locale)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <Link to="../../floor" relative="path" className={`${secondaryBtn} flex items-center`}>
+          {t('order.backToFloor')}
+        </Link>
+        {ticket.status === 'paid' && (
+          <button
+            type="button"
+            className={secondaryBtn}
+            onClick={() => setCredit(true)}
+            data-testid="credit-note-open"
+          >
+            {t('credit.create')}
+          </button>
+        )}
+      </div>
+      {credit && c && (
+        <CreditNoteDialog
+          ticket={ticket}
+          hasCredit={c.hasCredit}
+          onClose={() => setCredit(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function CreditNoteDialog({
+  ticket,
+  hasCredit,
+  onClose,
+}: {
+  ticket: TicketDetail;
+  hasCredit: boolean;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const errorText = useErrorText();
+  const create = useCreditNote(ticket.id);
+  const [all, setAll] = useState(true);
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [reason, setReason] = useState('');
+  const [refundMethod, setRefundMethod] = useState<'cash' | 'account'>(
+    hasCredit ? 'account' : 'cash',
+  );
+  const [refundCurrency, setRefundCurrency] = useState<'CDF' | 'USD'>('CDF');
+  const [error, setError] = useState<string | null>(null);
+  const [refund, setRefund] = useState<{ CDF: number; USD: number } | null>(null);
+  const lines = ticket.lines.filter((l) => l.quantity > 0 && !l.parentLineId);
+  const items = Object.entries(qty)
+    .filter(([, q]) => q > 0)
+    .map(([lineId, quantity]) => ({ lineId, quantity }));
+  const presets = t('credit.reasons', { returnObjects: true }) as string[];
+  const valid = reason.trim().length >= 2 && (all || items.length > 0);
+
+  if (refund) {
+    return (
+      <Modal title={t('credit.create')} onClose={onClose}>
+        <div className="flex flex-col items-center gap-4" data-testid="credit-done">
+          <p className="text-2xl font-bold">{t('credit.done')}</p>
+          {(refund.CDF > 0 || refund.USD > 0) && (
+            <p className="text-3xl font-bold" data-testid="credit-refund">
+              {t('credit.giveBack', { amount: formatTotals(refund, i18n.language) })}
+            </p>
+          )}
+          <button type="button" className={primaryBtn} onClick={onClose}>
+            {t('pay.done')}
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal title={t('credit.create')} onClose={onClose}>
+      <div className="flex flex-col gap-4" data-testid="credit-dialog">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            aria-pressed={all}
+            className={`${choiceBtn} flex-1`}
+            onClick={() => setAll(true)}
+            data-testid="credit-all"
+          >
+            {t('credit.all')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={!all}
+            className={`${choiceBtn} flex-1`}
+            onClick={() => setAll(false)}
+            data-testid="credit-items"
+          >
+            {t('credit.some')}
+          </button>
+        </div>
+        {!all && (
+          <ul className="flex flex-col gap-2">
+            {lines.map((l) => (
+              <li key={l.id}>
+                <button
+                  type="button"
+                  aria-pressed={(qty[l.id] ?? 0) > 0}
+                  className={`${choiceBtn} flex w-full justify-between`}
+                  onClick={() =>
+                    setQty((q) => ({ ...q, [l.id]: ((q[l.id] ?? 0) + 1) % (l.quantity + 1) }))
+                  }
+                  data-testid={`credit-line-${l.name}`}
+                >
+                  <span>
+                    {qty[l.id] ?? 0} / {l.quantity} × {l.name}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-lg font-semibold">{t('order.edit.reason')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {presets.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={reason === p}
+                className={choiceBtn}
+                onClick={() => setReason(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <input
+            className={inputCls}
+            value={reason}
+            maxLength={200}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t('order.edit.reasonHint')}
+            data-testid="credit-reason"
+          />
+        </fieldset>
+        <fieldset className="flex flex-wrap items-center gap-2">
+          <legend className="mb-1 text-lg font-semibold">{t('credit.refund')}</legend>
+          <button
+            type="button"
+            aria-pressed={refundMethod === 'cash' && refundCurrency === 'CDF'}
+            className={choiceBtn}
+            onClick={() => {
+              setRefundMethod('cash');
+              setRefundCurrency('CDF');
+            }}
+            data-testid="credit-refund-CDF"
+          >
+            {t('credit.cashIn', { currency: 'FC' })}
+          </button>
+          <button
+            type="button"
+            aria-pressed={refundMethod === 'cash' && refundCurrency === 'USD'}
+            className={choiceBtn}
+            onClick={() => {
+              setRefundMethod('cash');
+              setRefundCurrency('USD');
+            }}
+            data-testid="credit-refund-USD"
+          >
+            {t('credit.cashIn', { currency: '$' })}
+          </button>
+          {hasCredit && (
+            <button
+              type="button"
+              aria-pressed={refundMethod === 'account'}
+              className={choiceBtn}
+              onClick={() => setRefundMethod('account')}
+              data-testid="credit-refund-account"
+            >
+              {t('credit.toAccount')}
+            </button>
+          )}
+        </fieldset>
+        {error && (
+          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          className={primaryBtn}
+          disabled={!valid || create.isPending}
+          data-testid="credit-submit"
+          onClick={() =>
+            create.mutate(
+              { items: all ? [] : items, reason: reason.trim(), refundMethod, refundCurrency },
+              {
+                onSuccess: (r) => r && setRefund(r.refund),
+                onError: (err) => setError(errorText(err)),
+              },
+            )
+          }
+        >
+          {t('credit.submit')}
+        </button>
+      </div>
+    </Modal>
+  );
+}

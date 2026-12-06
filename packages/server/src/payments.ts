@@ -1,0 +1,635 @@
+/**
+ * Encaissement (E4 : F3.1 → F3.6, F1.2).
+ *
+ * F3.2 — taux du jour : saisi par le gérant (droit `exchange_rate.set`),
+ * historisé en ajout seul ; chaque paiement enregistre le taux utilisé.
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  applyPayment,
+  changeBreakdown,
+  creditNoteAmount,
+  PaymentError,
+  rateFromDecimalString,
+  settleTicket,
+  ticketTotals,
+  totalInCdf,
+  totalMicro,
+  type HybridLogicalClock,
+  type PerCurrency,
+} from '@restokasa/core';
+import {
+  creditedQuantities,
+  creditNote,
+  creditNoteLine,
+  creditNotesBetween,
+  currentExchangeRate,
+  customer,
+  customerDebt,
+  customerLedger,
+  establishment,
+  exchangeRate,
+  findLive,
+  findMobileMoneyPayment,
+  findTicket,
+  listCreditNotes,
+  listCustomers,
+  listExchangeRates,
+  listOpenTickets,
+  listPayments,
+  loadTicketContents,
+  nextCreditNoteSeq,
+  paidTicketsBetween,
+  payment,
+  paymentsBetween,
+  stationSeries,
+  ticket,
+  user,
+  type Db,
+  type PaymentRow,
+  type TicketContent,
+} from '@restokasa/db';
+import {
+  addPaymentSchema,
+  createCreditNoteSchema,
+  customerInputSchema,
+  setExchangeRateSchema,
+  type Checkout,
+  type CreditNoteView,
+  type CurrentRateResponse,
+  type Customer,
+  type Dashboard,
+  type ExchangeRate,
+  type PaidTicket,
+  type PaymentView,
+} from '@restokasa/shared';
+import type { AuthApi } from './auth';
+import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
+import { toCoreDiscount, toCoreLine } from './sales';
+import { AppError } from './errors';
+import type { RealtimeHub } from './realtime';
+
+export interface PaymentsOptions {
+  db: Db;
+  stationId: string;
+  hlc: HybridLogicalClock;
+  now?: () => Date;
+  auth: AuthApi;
+  realtime: RealtimeHub;
+}
+
+/** Même jour calendaire, heure locale du poste */
+const sameLocalDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+export function registerPayments(app: FastifyInstance, options: PaymentsOptions): void {
+  const { db, auth, realtime } = options;
+  const now = options.now ?? (() => new Date());
+  const write = createWriter(options);
+
+  const withName = (r: NonNullable<ReturnType<typeof currentExchangeRate>>): ExchangeRate => ({
+    id: r.id,
+    rateScaled: r.rateScaled,
+    validFrom: r.validFrom,
+    enteredBy: r.enteredBy,
+    enteredByName: findLive(db, user, r.enteredBy)?.name ?? '',
+  });
+
+  app.get(
+    '/api/exchange-rates/current',
+    { preHandler: auth.requireAuth },
+    async (): Promise<CurrentRateResponse> => {
+      const r = currentExchangeRate(db, now());
+      return {
+        rate: r ? withName(r) : null,
+        isToday: r ? sameLocalDay(new Date(r.validFrom), now()) : false,
+      };
+    },
+  );
+
+  app.get(
+    '/api/exchange-rates',
+    { preHandler: auth.requireAuth },
+    async (): Promise<ExchangeRate[]> => listExchangeRates(db),
+  );
+
+  app.post(
+    '/api/exchange-rates',
+    { preHandler: auth.requirePermission('exchange_rate.set') },
+    async (request, reply) => {
+      const { rate } = setExchangeRateSchema.parse(request.body);
+      let rateScaled: number;
+      try {
+        rateScaled = rateFromDecimalString(rate);
+      } catch {
+        throw new AppError(400, 'INVALID_RATE', 'errors.invalidRate');
+      }
+      const userId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+      const previous = currentExchangeRate(db, now());
+      const row = write(request, (tx) => {
+        const created = tx.insert(exchangeRate, {
+          rateScaled,
+          validFrom: now().toISOString(),
+          enteredBy: userId,
+        });
+        tx.audit({
+          action: 'exchange_rate.set',
+          entity: 'exchange_rate',
+          entityId: created.id,
+          before: previous ? { rateScaled: previous.rateScaled } : null,
+          after: { rateScaled },
+        });
+        return created;
+      });
+      realtime.broadcast({ type: 'rate.changed' });
+      return reply.status(201).send(withName(row));
+    },
+  );
+
+  // ——— Encaissement ———
+
+  const authUser = (request: FastifyRequest) =>
+    (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+
+  const steps = () => {
+    const est = db.select().from(establishment).get();
+    return { CDF: est?.cashRoundingCdf ?? 50, USD: est?.cashRoundingUsd ?? 100 };
+  };
+
+  const totalsOf = (db2: Db, id: string) => {
+    const content = loadTicketContents(db2, [id]).get(id) as TicketContent;
+    return ticketTotals(
+      content.lines.map((l) => toCoreLine(l, content.modifiers)),
+      content.discounts.map(toCoreDiscount),
+    );
+  };
+
+  const salePayments = (rows: PaymentRow[]) => rows.filter((p) => !p.creditNoteId);
+
+  /** Taux de l'addition : figé au premier paiement, sinon le taux du jour */
+  const ticketRate = (rows: PaymentRow[]): number | null =>
+    salePayments(rows)[0]?.rateScaled ?? currentExchangeRate(db, now())?.rateScaled ?? null;
+
+  const toPaymentView = (p: PaymentRow): PaymentView => ({
+    id: p.id,
+    method: p.method,
+    operator: p.operator,
+    currency: p.currency,
+    amount: p.amount,
+    rateScaled: p.rateScaled,
+    reference: p.reference,
+    changeCdf: p.changeCdf,
+    changeUsd: p.changeUsd,
+    voucherExcess: p.voucherExcess,
+    customerId: p.customerId,
+    creditNoteId: p.creditNoteId,
+    createdAt: p.createdAt,
+  });
+
+  const creditNoteViews = (ticketId: string): CreditNoteView[] => {
+    const lines = creditedQuantities(db, ticketId);
+    return listCreditNotes(db, ticketId).map((n) => ({
+      id: n.id,
+      number: n.number,
+      reason: n.reason,
+      amount: { CDF: n.amountCdf, USD: n.amountUsd },
+      refundMethod: n.refundMethod,
+      rateScaled: n.rateScaled,
+      createdAt: n.createdAt,
+      lines: lines
+        .filter((l) => l.creditNoteId === n.id)
+        .map((l) => ({ lineId: l.lineId, quantity: l.quantity })),
+    }));
+  };
+
+  const checkout = (id: string): Checkout => {
+    const t = findTicket(db, id);
+    if (!t) throw notFound();
+    const due = totalsOf(db, id).net;
+    const rows = listPayments(db, [id]);
+    const rate = ticketRate(rows);
+    const sale = salePayments(rows);
+    const s =
+      rate === null
+        ? null
+        : settleTicket(
+            due,
+            sale.map((p) => ({ amount: p.amount, currency: p.currency })),
+            rate,
+          );
+    const last = sale.at(-1);
+    return {
+      ticketId: id,
+      status: t.status,
+      rateScaled: rate,
+      due,
+      remaining: s ? { CDF: s.remaining.CDF.amount, USD: s.remaining.USD.amount } : due,
+      settled: t.status === 'paid',
+      payments: rows.map(toPaymentView),
+      creditNotes: creditNoteViews(id),
+      hasCredit: sale.some((p) => p.method === 'credit'),
+      lastChange: { CDF: last?.changeCdf ?? 0, USD: last?.changeUsd ?? 0 },
+    };
+  };
+
+  const changed = (ticketId: string) => {
+    realtime.broadcast({ type: 'ticket.changed', ticketId });
+    realtime.broadcast({ type: 'floor.changed' });
+  };
+
+  const paymentError = (err: unknown): never => {
+    if (err instanceof PaymentError) {
+      throw err.code === 'ALREADY_SETTLED'
+        ? new AppError(409, 'TICKET_SETTLED', 'errors.ticketSettled')
+        : new AppError(409, 'EXCEEDS_REMAINING', 'errors.exceedsRemaining');
+    }
+    throw err;
+  };
+
+  /** Dette client (FC + $) convertie en FC au taux donné */
+  const debtInCdf = (customerId: string, rate: number, extra: PerCurrency) => {
+    const d = customerDebt(db, customerId);
+    return totalInCdf({ CDF: d.CDF + extra.CDF, USD: d.USD + extra.USD }, rate);
+  };
+
+  app.get('/api/tickets/:id/checkout', { preHandler: auth.requireAuth }, async (request) =>
+    checkout(idParams.parse(request.params).id),
+  );
+
+  // F3.1 → F3.6 — ajouter un paiement ; l'addition passe à « payée » quand elle est soldée
+  app.post(
+    '/api/tickets/:id/payments',
+    { preHandler: auth.requirePermission('payment.take') },
+    async (request) => {
+      const { id } = idParams.parse(request.params);
+      const input = addPaymentSchema.parse(request.body);
+      const userId = authUser(request);
+      const t0 = findTicket(db, id);
+      if (!t0) throw notFound();
+      const rate0 = ticketRate(listPayments(db, [id]));
+      if (rate0 === null) throw new AppError(409, 'NO_EXCHANGE_RATE', 'errors.noExchangeRate');
+
+      // F3.6 — plafond : contrôlé avant l'écriture pour pouvoir demander le PIN du gérant
+      if (input.method === 'credit') {
+        const c = findLive(db, customer, input.customerId as string);
+        if (!c) throw invalidReference('customerId');
+        const extra = { CDF: 0, USD: 0, [input.currency]: input.amount } as PerCurrency;
+        if (debtInCdf(c.id, rate0, extra) > c.creditLimitCdf) {
+          auth.ensurePermission(request, 'credit.over_limit');
+        }
+      }
+
+      write(request, (tx) => {
+        const t = findTicket(tx.db, id);
+        if (!t) throw notFound();
+        if (t.status !== 'open' && t.status !== 'bill_requested') {
+          throw new AppError(409, 'TICKET_SETTLED', 'errors.ticketSettled');
+        }
+        if (t.ownerStationId !== options.stationId) {
+          throw new AppError(409, 'TICKET_READ_ONLY', 'errors.ticketReadOnly');
+        }
+        const rows = listPayments(tx.db, [id]);
+        const rate = ticketRate(rows) as number;
+        const due = totalsOf(tx.db, id).net;
+        let outcome;
+        try {
+          outcome = applyPayment(
+            due,
+            salePayments(rows).map((p) => ({ amount: p.amount, currency: p.currency })),
+            { method: input.method, amount: { amount: input.amount, currency: input.currency } },
+            rate,
+            steps(),
+            input.changeCurrency,
+          );
+        } catch (err) {
+          paymentError(err);
+        }
+        if (input.method === 'mobile_money') {
+          // F3.3 — une référence n'est acceptée qu'une fois par opérateur
+          const existing = findMobileMoneyPayment(
+            tx.db,
+            input.operator as string,
+            input.reference as string,
+          );
+          if (existing) {
+            throw new AppError(409, 'MOBILE_MONEY_DUPLICATE', 'errors.mobileMoneyDuplicate', {
+              reference: input.reference,
+            });
+          }
+        }
+        const o = outcome as NonNullable<typeof outcome>;
+        const row = tx.insert(payment, {
+          ticketId: id,
+          method: input.method,
+          operator: input.method === 'mobile_money' ? (input.operator ?? null) : null,
+          currency: input.currency,
+          amount: input.amount,
+          rateScaled: rate,
+          reference: input.reference ?? null,
+          changeCdf: o.change.CDF,
+          changeUsd: o.change.USD,
+          voucherExcess: o.voucherExcess,
+          customerId: input.method === 'credit' ? (input.customerId ?? null) : null,
+          creditNoteId: null,
+          userId,
+        });
+        if (input.method === 'credit') {
+          tx.insert(customerLedger, {
+            customerId: input.customerId as string,
+            kind: 'credit_sale',
+            currency: input.currency,
+            amount: input.amount,
+            ticketId: id,
+            paymentId: row.id,
+            creditNoteId: null,
+          });
+        }
+        tx.audit({
+          action: 'payment.add',
+          entity: 'payment',
+          entityId: row.id,
+          after: {
+            ticketId: id,
+            number: t.number,
+            method: row.method,
+            operator: row.operator,
+            currency: row.currency,
+            amount: row.amount,
+            rateScaled: rate,
+            reference: row.reference,
+            change: o.change,
+            voucherExcess: o.voucherExcess,
+            customerId: row.customerId,
+            approvedBy: approvedBy(request),
+          },
+        });
+        if (o.settlement.settled) {
+          // Ticket payé = verrouillé : plus aucune modification, correction par avoir
+          tx.update(ticket, id, { status: 'paid', closedAt: now().toISOString() });
+          tx.audit({
+            action: 'ticket.paid',
+            entity: 'ticket',
+            entityId: id,
+            after: { number: t.number, due, rateScaled: rate },
+          });
+        }
+      });
+      changed(id);
+      return checkout(id);
+    },
+  );
+
+  // ——— Clients (F3.6) ———
+
+  const customerView = (c: ReturnType<typeof listCustomers>[number]): Customer => ({
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    creditLimitCdf: c.creditLimitCdf,
+    note: c.note,
+    debt: customerDebt(db, c.id),
+  });
+
+  app.get('/api/customers', { preHandler: auth.requireAuth }, async (): Promise<Customer[]> =>
+    listCustomers(db).map(customerView),
+  );
+
+  const manageCustomers = { preHandler: auth.requirePermission('customer.manage') };
+  app.post('/api/customers', manageCustomers, async (request, reply) => {
+    const values = customerInputSchema.parse(request.body);
+    const row = write(request, (tx) => {
+      const created = tx.insert(customer, values);
+      tx.audit({
+        action: 'customer.create',
+        entity: 'customer',
+        entityId: created.id,
+        after: created,
+      });
+      return created;
+    });
+    return reply.status(201).send(customerView(row));
+  });
+
+  app.put('/api/customers/:id', manageCustomers, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const values = customerInputSchema.parse(request.body);
+    const row = write(request, (tx) => {
+      const before = findLive(tx.db, customer, id);
+      if (!before) throw notFound();
+      const updated = tx.update(customer, id, values);
+      tx.audit({
+        action:
+          before.creditLimitCdf !== values.creditLimitCdf
+            ? 'customer.credit_limit_change'
+            : 'customer.update',
+        entity: 'customer',
+        entityId: id,
+        before,
+        after: { ...updated, approvedBy: approvedBy(request) },
+      });
+      return updated;
+    });
+    return customerView(row);
+  });
+
+  // ——— Avoir (F4 : ticket payé verrouillé, correction par document négatif) ———
+
+  app.post(
+    '/api/tickets/:id/credit-notes',
+    { preHandler: auth.requirePermission('credit_note.create') },
+    async (request, reply) => {
+      const { id } = idParams.parse(request.params);
+      const input = createCreditNoteSchema.parse(request.body);
+      const userId = authUser(request);
+      const result = write(request, (tx) => {
+        const t = findTicket(tx.db, id);
+        if (!t) throw notFound();
+        if (t.status !== 'paid') throw new AppError(409, 'TICKET_NOT_PAID', 'errors.ticketNotPaid');
+        const totals = totalsOf(tx.db, id);
+        const before = creditedQuantities(tx.db, id);
+        const already = (lineId: string) =>
+          before.filter((b) => b.lineId === lineId).reduce((s, b) => s + b.quantity, 0);
+        const items =
+          input.items.length > 0
+            ? input.items
+            : totals.lines
+                .map((l) => ({ lineId: l.lineId, quantity: l.quantity - already(l.lineId) }))
+                .filter((i) => i.quantity > 0);
+        if (items.length === 0) {
+          throw new AppError(409, 'NOTHING_TO_CREDIT', 'errors.nothingToCredit');
+        }
+        let amount: PerCurrency;
+        try {
+          amount = creditNoteAmount(totals, before, items);
+        } catch (err) {
+          return paymentError(err);
+        }
+        const rows = salePayments(listPayments(tx.db, [id]));
+        const rate =
+          rows[0]?.rateScaled ?? (currentExchangeRate(tx.db, now())?.rateScaled as number);
+        const creditPayment = rows.find((p) => p.method === 'credit');
+        if (input.refundMethod === 'account' && !creditPayment) {
+          throw new AppError(409, 'NOT_A_CREDIT_SALE', 'errors.notACreditSale');
+        }
+        const series = `AV-${stationSeries(tx.db, options.stationId)}`;
+        const seq = nextCreditNoteSeq(tx.db, series);
+        const note = tx.insert(creditNote, {
+          number: `${series}-${String(seq).padStart(6, '0')}`,
+          series,
+          seq,
+          ticketId: id,
+          reason: input.reason,
+          amountCdf: amount.CDF,
+          amountUsd: amount.USD,
+          refundMethod: input.refundMethod,
+          rateScaled: rate,
+          userId,
+          approvedBy: approvedBy(request),
+        });
+        for (const i of items) {
+          tx.insert(creditNoteLine, {
+            creditNoteId: note.id,
+            orderLineId: i.lineId,
+            quantity: i.quantity,
+          });
+        }
+        let refund: PerCurrency = { CDF: 0, USD: 0 };
+        if (input.refundMethod === 'cash') {
+          // Remboursement au taux du paiement d'origine, arrondi vers le bas au pas
+          refund = changeBreakdown(totalMicro(amount, rate), input.refundCurrency, rate, steps());
+          for (const c of ['CDF', 'USD'] as const) {
+            if (refund[c] === 0) continue;
+            tx.insert(payment, {
+              ticketId: id,
+              method: 'cash',
+              operator: null,
+              currency: c,
+              amount: -refund[c],
+              rateScaled: rate,
+              reference: note.number,
+              customerId: null,
+              creditNoteId: note.id,
+              userId,
+            });
+          }
+        } else {
+          for (const c of ['CDF', 'USD'] as const) {
+            if (amount[c] === 0) continue;
+            tx.insert(customerLedger, {
+              customerId: creditPayment?.customerId as string,
+              kind: 'credit_note',
+              currency: c,
+              amount: -amount[c],
+              ticketId: id,
+              paymentId: null,
+              creditNoteId: note.id,
+            });
+          }
+        }
+        tx.audit({
+          action: 'credit_note.create',
+          entity: 'credit_note',
+          entityId: note.id,
+          after: {
+            number: note.number,
+            ticketId: id,
+            ticketNumber: t.number,
+            items,
+            amount,
+            refundMethod: input.refundMethod,
+            refund,
+            reason: input.reason,
+            approvedBy: approvedBy(request),
+          },
+        });
+        return { noteId: note.id, refund };
+      });
+      changed(id);
+      const view = creditNoteViews(id).find((n) => n.id === result.noteId) as CreditNoteView;
+      return reply.status(201).send({ creditNote: view, refund: result.refund });
+    },
+  );
+
+  const today = () => {
+    const n = now();
+    return {
+      from: new Date(n.getFullYear(), n.getMonth(), n.getDate()).toISOString(),
+      to: new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).toISOString(),
+    };
+  };
+
+  app.get(
+    '/api/tickets/paid-today',
+    { preHandler: auth.requireAuth },
+    async (): Promise<PaidTicket[]> => {
+      const { from, to } = today();
+      return paidTicketsBetween(db, from, to)
+        .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))
+        .map((t) => ({
+          id: t.id,
+          number: t.number,
+          type: t.type,
+          tableId: t.tableId,
+          tabName: t.tabName,
+          closedAt: t.closedAt ?? '',
+          net: totalsOf(db, t.id).net,
+          credited: listCreditNotes(db, t.id).length > 0,
+        }));
+    },
+  );
+
+  // ——— F1.2 — tableau de bord du jour (minuit → minuit, heure locale) ———
+
+  app.get(
+    '/api/dashboard/today',
+    { preHandler: auth.requirePermission('report.view') },
+    async (): Promise<Dashboard> => {
+      const n = now();
+      const { from, to } = today();
+      const paid = paidTicketsBetween(db, from, to);
+      const revenue = { CDF: 0, USD: 0 };
+      for (const t of paid) {
+        const net = totalsOf(db, t.id).net;
+        revenue.CDF += net.CDF;
+        revenue.USD += net.USD;
+      }
+      for (const cn of creditNotesBetween(db, from, to)) {
+        revenue.CDF -= cn.amountCdf;
+        revenue.USD -= cn.amountUsd;
+      }
+      const open = listOpenTickets(db);
+      const openAmount = { CDF: 0, USD: 0 };
+      for (const t of open) {
+        const net = totalsOf(db, t.id).net;
+        openAmount.CDF += net.CDF;
+        openAmount.USD += net.USD;
+      }
+      // Encaissé par mode : espèces nettes du rendu, remboursements compris
+      const byMethod = new Map<PaymentRow['method'], PerCurrency>();
+      for (const p of paymentsBetween(db, from, to)) {
+        const m = byMethod.get(p.method) ?? { CDF: 0, USD: 0 };
+        m[p.currency] += p.amount;
+        m.CDF -= p.changeCdf;
+        m.USD -= p.changeUsd;
+        byMethod.set(p.method, m);
+      }
+      const rate = currentExchangeRate(db, n)?.rateScaled ?? null;
+      const revenueInCdf = rate ? totalInCdf(revenue, rate) : revenue.CDF;
+      return {
+        from,
+        to,
+        revenue,
+        revenueInCdf,
+        tickets: paid.length,
+        covers: paid.reduce((s, t) => s + t.covers, 0),
+        averageTicketCdf: paid.length ? Math.round(revenueInCdf / paid.length) : 0,
+        openTickets: open.length,
+        openAmount,
+        byMethod: [...byMethod].map(([method, amount]) => ({ method, amount })),
+        rateScaled: rate,
+      };
+    },
+  );
+}

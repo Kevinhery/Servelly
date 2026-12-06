@@ -7,6 +7,7 @@ import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../cata
 import { useOpenTickets, useSalesMutations } from '../sales/api';
 import { formatTotals } from '../sales/OrderScreen';
 import { tableStyle } from './FloorEditor';
+import { usePaidToday } from '../payments/api';
 
 /** F2.2 — couleur selon l'état : libre, occupée, addition demandée */
 const STATE_CLASS = {
@@ -35,6 +36,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
   const [opening, setOpening] = useState<DiningTable | null>(null);
   const [tabName, setTabName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [paidOpen, setPaidOpen] = useState(false);
   const now = new Date();
   const byTable = new Map(tickets.filter((x) => x.tableId).map((x) => [x.tableId, x]));
   const others = tickets.filter((x) => !x.tableId);
@@ -115,6 +117,14 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
         <button
           type="button"
           className={secondaryBtn}
+          onClick={() => setPaidOpen(true)}
+          data-testid="paid-tickets"
+        >
+          {t('pay.paidToday')}
+        </button>
+        <button
+          type="button"
+          className={secondaryBtn}
           onClick={() => setTabName('')}
           data-testid="new-tab"
         >
@@ -138,6 +148,9 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
         </p>
       )}
 
+      {paidOpen && (
+        <PaidTodayDialog floor={floor} onPick={goTo} onClose={() => setPaidOpen(false)} />
+      )}
       {opening && (
         <CoversDialog
           table={opening}
@@ -206,6 +219,53 @@ function CoversDialog({
           </button>
         ))}
       </div>
+    </Modal>
+  );
+}
+
+/** Tickets payés du jour : consultation et avoir */
+function PaidTodayDialog({
+  floor,
+  onPick,
+  onClose,
+}: {
+  floor: FloorResponse;
+  onPick: (id: string) => void;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { data = [] } = usePaidToday(true);
+  const label = (x: (typeof data)[number]) =>
+    x.type === 'table'
+      ? t('order.tableTitle', { name: floor.tables.find((tb) => tb.id === x.tableId)?.name ?? '' })
+      : x.type === 'tab'
+        ? t('order.tabTitle', { name: x.tabName })
+        : t('order.counterTitle');
+  return (
+    <Modal title={t('pay.paidToday')} onClose={onClose}>
+      <ul className="flex flex-col gap-2" data-testid="paid-list">
+        {data.map((x) => (
+          <li key={x.id}>
+            <button
+              type="button"
+              className="flex min-h-14 w-full items-center justify-between rounded-xl border-2 border-stone-300 px-4 text-lg dark:border-stone-600"
+              onClick={() => onPick(x.id)}
+              data-testid={`paid-${x.number}`}
+            >
+              <span>
+                {x.number} · {label(x)} ·{' '}
+                {new Date(x.closedAt).toLocaleTimeString(i18n.language, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                {x.credited && ` · ${t('pay.credited')}`}
+              </span>
+              <strong>{formatTotals(x.net, i18n.language)}</strong>
+            </button>
+          </li>
+        ))}
+        {data.length === 0 && <li className="opacity-60">{t('pay.noPaid')}</li>}
+      </ul>
     </Modal>
   );
 }

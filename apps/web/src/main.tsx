@@ -25,6 +25,8 @@ const router = createBrowserRouter([
   { path: '/m/:tableToken', element: <ProfilePage profile="menu" /> },
   { path: '/admin', element: <ProfilePage profile="admin" /> },
   { path: '/admin/catalog', element: <ProfilePage profile="admin" section="catalog" /> },
+  { path: '/pos/dashboard', element: <ProfilePage profile="pos" section="dashboard" /> },
+  { path: '/admin/dashboard', element: <ProfilePage profile="admin" section="dashboard" /> },
   { path: '*', element: <NotFoundPage /> },
 ]);
 
