@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ROLES as CORE_ROLES } from '@restokasa/core/permissions-public';
 
 export const APP_NAME = 'Restokasa POS';
 
@@ -33,3 +34,63 @@ export const apiErrorSchema = z.object({
   }),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+// ——— Connexion et droits (E1 : F12.1, F12.2, F12.3) ———
+// Le catalogue des droits vit dans `@restokasa/core` (logique pure) ; il est
+// réexporté ici pour que l'interface n'ait besoin que de `shared`.
+export {
+  PERMISSION_KEYS,
+  ROLES,
+  MAX_PIN_ATTEMPTS,
+  type PermissionKey,
+  type Role,
+} from '@restokasa/core/permissions-public';
+
+const roleSchema = z.enum(CORE_ROLES);
+const pinSchema = z.string().regex(/^\d{4,8}$/);
+
+export const loginUserSchema = z.object({ id: z.string(), name: z.string(), role: roleSchema });
+export type LoginUser = z.infer<typeof loginUserSchema>;
+
+export const loginRequestSchema = z.union([
+  z.object({ userId: z.string().min(1), pin: pinSchema }),
+  z.object({ badge: z.string().min(4).max(64) }),
+]);
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const sessionInfoSchema = z.object({
+  user: loginUserSchema,
+  permissions: z.array(z.string()),
+  /** Verrouillage automatique après inactivité (secondes) */
+  autoLockSeconds: z.number().int().positive(),
+});
+export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+
+export const loginResponseSchema = sessionInfoSchema.extend({ token: z.string() });
+export type LoginResponse = z.infer<typeof loginResponseSchema>;
+
+/** F12.3 — demande de validation par un responsable */
+export const approveRequestSchema = z.object({
+  userId: z.string().min(1),
+  pin: pinSchema,
+  permission: z.string().min(1),
+});
+export type ApproveRequest = z.infer<typeof approveRequestSchema>;
+export const approveResponseSchema = z.object({
+  approvalToken: z.string(),
+  approver: loginUserSchema,
+});
+export type ApproveResponse = z.infer<typeof approveResponseSchema>;
+
+/** En-têtes HTTP utilisés par l'interface */
+export const APPROVAL_HEADER = 'x-approval';
+
+/** Code d'erreur renvoyé quand un droit manque : l'interface propose la validation responsable */
+export const PERMISSION_REQUIRED = 'PERMISSION_REQUIRED';
+
+export const auditVerifyResponseSchema = z.object({
+  ok: z.boolean(),
+  checked: z.number(),
+  brokenAt: z.object({ stationId: z.string(), seq: z.number(), reason: z.string() }).optional(),
+});
+export type AuditVerifyResponse = z.infer<typeof auditVerifyResponseSchema>;

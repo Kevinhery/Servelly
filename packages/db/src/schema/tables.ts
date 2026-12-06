@@ -1,16 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { ROLES } from '@restokasa/core';
 import { commonColumns } from './common';
 
 export const STATION_TYPES = ['main', 'secondary', 'mobile', 'kds', 'kiosk'] as const;
-export const USER_ROLES = [
-  'owner',
-  'cashier',
-  'waiter',
-  'kitchen',
-  'storekeeper',
-  'kiosk',
-] as const;
+/** Rôles = modèles de droits définis dans `@restokasa/core` (F12.2) */
+export const USER_ROLES = ROLES;
 
 /** Établissement (une seule ligne en v1 : pas de multi-établissements). */
 export const establishment = sqliteTable('establishment', {
@@ -29,6 +24,10 @@ export const establishment = sqliteTable('establishment', {
   cashRoundingCdf: integer('cash_rounding_cdf').notNull().default(50),
   /** Pas d'arrondi du rendu de monnaie en USD (cents), ex. 100 = au dollar */
   cashRoundingUsd: integer('cash_rounding_usd').notNull().default(100),
+  /** F12.1 — verrouillage de l'écran après inactivité (secondes) */
+  autoLockSeconds: integer('auto_lock_seconds').notNull().default(120),
+  /** F12.1 — durée du blocage après 5 PIN faux (secondes) */
+  pinLockoutSeconds: integer('pin_lockout_seconds').notNull().default(300),
 });
 
 /** Poste (PC caisse, téléphone, écran cuisine, borne). */
@@ -49,14 +48,56 @@ export const user = sqliteTable(
     role: text('role', { enum: USER_ROLES }).notNull(),
     /** PIN haché en argon2id — jamais en clair */
     pinHash: text('pin_hash').notNull(),
+    /** Empreinte SHA-256 du code du badge (le code lui-même n'est pas stocké) */
     badgeCode: text('badge_code'),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    /** F12.1 — PIN faux consécutifs depuis le dernier succès */
+    failedPinCount: integer('failed_pin_count').notNull().default(0),
+    /** F12.1 — bloqué jusqu'à (ISO 8601) */
+    lockedUntil: text('locked_until'),
   },
   (t) => [
     uniqueIndex('user_badge_code_unique')
       .on(t.badgeCode)
       .where(sql`badge_code IS NOT NULL`),
   ],
+);
+
+/** F12.2 — droits individuels : ajout ou retrait par rapport au modèle du rôle. */
+export const userPermission = sqliteTable(
+  'user_permission',
+  {
+    ...commonColumns,
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    permissionKey: text('permission_key').notNull(),
+    granted: integer('granted', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('user_permission_unique')
+      .on(t.userId, t.permissionKey)
+      .where(sql`deleted_at IS NULL`),
+  ],
+);
+
+/**
+ * Sessions de connexion, PROPRES AU POSTE (non synchronisées).
+ * Le jeton n'est stocké que sous forme d'empreinte SHA-256.
+ */
+export const authSession = sqliteTable(
+  'auth_session',
+  {
+    id: text('id').primaryKey(),
+    tokenHash: text('token_hash').notNull().unique(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    createdAt: text('created_at').notNull(),
+    lastActivityAt: text('last_activity_at').notNull(),
+    endedAt: text('ended_at'),
+  },
+  (t) => [index('auth_session_user_idx').on(t.userId)],
 );
 
 /**

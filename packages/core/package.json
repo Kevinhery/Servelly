@@ -6,7 +6,9 @@
   "description": "Logique métier pure (aucune I/O) : argent, devises, identifiants, horloge logique",
   "exports": {
     ".": "./src/index.ts",
-    "./money": "./src/money/index.ts"
+    "./money": "./src/money/index.ts",
+    "./permissions": "./src/permissions/permissions.ts",
+    "./permissions-public": "./src/permissions/public.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",

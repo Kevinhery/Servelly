@@ -2,9 +2,18 @@ import { existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
-import { isDatabaseHealthy, type Db } from '@restokasa/db';
-import { APP_NAME, type HealthResponse } from '@restokasa/shared';
+import { HybridLogicalClock } from '@restokasa/core';
+import { isDatabaseHealthy, verifyAuditChain, type Db } from '@restokasa/db';
+import { APP_NAME, type AuditVerifyResponse, type HealthResponse } from '@restokasa/shared';
+import { registerAuth, type AuthApi } from './auth';
 import { errorBody, registerErrorHandling } from './errors';
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Contrôle des droits, utilisable par toutes les routes (`requirePermission`) */
+    auth: AuthApi;
+  }
+}
 
 export interface ServerOptions {
   db: Db;
@@ -13,6 +22,10 @@ export interface ServerOptions {
   /** Dossier de l'app web compilée à servir (Electron, poste principal). */
   webDir?: string;
   logger?: FastifyServerOptions['logger'];
+  /** Horloge logique du poste (créée si absente) */
+  hlc?: HybridLogicalClock;
+  /** Horloge injectable (tests) */
+  now?: () => Date;
 }
 
 /** Champs jamais écrits dans les journaux (CLAUDE.md §5). */
@@ -48,6 +61,29 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       time: new Date().toISOString(),
     };
   });
+
+  const auth = registerAuth(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc: options.hlc ?? new HybridLogicalClock(options.stationId),
+    ...(options.now ? { now: options.now } : {}),
+  });
+  app.decorate('auth', auth);
+
+  // « Vérifier le journal » (ARCHITECTURE §5) — action protégée
+  app.get(
+    '/api/admin/audit/verify',
+    { preHandler: auth.requirePermission('audit.verify') },
+    async (request): Promise<AuditVerifyResponse> => {
+      const result = verifyAuditChain(options.db);
+      auth.audit(request, {
+        action: 'audit.verify',
+        entity: 'audit_log',
+        after: { ok: result.ok, checked: result.checked, approvedBy: request.auth?.approvedBy?.id },
+      });
+      return result;
+    },
+  );
 
   // Canal temps réel (ruptures, commandes, tableau de bord) — utilisé à partir de E2
   app.get('/ws', { websocket: true }, (socket) => {

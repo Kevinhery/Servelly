@@ -1,0 +1,109 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { effectivePermissions, uuidv7, type PermissionKey } from '@restokasa/core';
+import type { Db } from '../connection';
+import { authSession, establishment, user, userPermission } from '../schema';
+
+export type UserRow = typeof user.$inferSelect;
+
+export function sha256(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+/** Empreinte du code de badge (le code n'est jamais stocké en clair). */
+export const hashBadge = (code: string): string => sha256(`badge:${code.trim()}`);
+
+export interface EstablishmentSettings {
+  autoLockSeconds: number;
+  pinLockoutSeconds: number;
+}
+
+const DEFAULT_SETTINGS: EstablishmentSettings = { autoLockSeconds: 120, pinLockoutSeconds: 300 };
+
+export function getEstablishmentSettings(db: Db): EstablishmentSettings {
+  const row = db
+    .select({
+      autoLockSeconds: establishment.autoLockSeconds,
+      pinLockoutSeconds: establishment.pinLockoutSeconds,
+    })
+    .from(establishment)
+    .where(isNull(establishment.deletedAt))
+    .limit(1)
+    .get();
+  return row ?? DEFAULT_SETTINGS;
+}
+
+/** Utilisateurs actifs, pour les tuiles de l'écran de connexion. */
+export function listActiveUsers(db: Db): Pick<UserRow, 'id' | 'name' | 'role'>[] {
+  return db
+    .select({ id: user.id, name: user.name, role: user.role })
+    .from(user)
+    .where(and(eq(user.active, true), isNull(user.deletedAt)))
+    .orderBy(asc(user.name))
+    .all();
+}
+
+export function findActiveUser(db: Db, id: string): UserRow | undefined {
+  return db
+    .select()
+    .from(user)
+    .where(and(eq(user.id, id), eq(user.active, true), isNull(user.deletedAt)))
+    .get();
+}
+
+export function findActiveUserByBadge(db: Db, badgeCode: string): UserRow | undefined {
+  return db
+    .select()
+    .from(user)
+    .where(
+      and(eq(user.badgeCode, hashBadge(badgeCode)), eq(user.active, true), isNull(user.deletedAt)),
+    )
+    .get();
+}
+
+/** Droits effectifs d'un utilisateur : modèle du rôle + droits individuels. */
+export function getUserPermissions(db: Db, u: Pick<UserRow, 'id' | 'role'>): PermissionKey[] {
+  const overrides = db
+    .select({ key: userPermission.permissionKey, granted: userPermission.granted })
+    .from(userPermission)
+    .where(and(eq(userPermission.userId, u.id), isNull(userPermission.deletedAt)))
+    .all();
+  return effectivePermissions(u.role, overrides);
+}
+
+// ——— Sessions (propres au poste, hors synchronisation) ———
+
+export function createSession(db: Db, userId: string, now = new Date()): string {
+  const token = randomBytes(32).toString('base64url');
+  db.insert(authSession)
+    .values({
+      id: uuidv7(),
+      tokenHash: sha256(token),
+      userId,
+      createdAt: now.toISOString(),
+      lastActivityAt: now.toISOString(),
+    })
+    .run();
+  return token;
+}
+
+export type SessionRow = typeof authSession.$inferSelect;
+
+export function findOpenSession(db: Db, token: string): SessionRow | undefined {
+  return db
+    .select()
+    .from(authSession)
+    .where(and(eq(authSession.tokenHash, sha256(token)), isNull(authSession.endedAt)))
+    .get();
+}
+
+export function touchSession(db: Db, id: string, now = new Date()): void {
+  db.update(authSession)
+    .set({ lastActivityAt: now.toISOString() })
+    .where(eq(authSession.id, id))
+    .run();
+}
+
+export function endSession(db: Db, id: string, now = new Date()): void {
+  db.update(authSession).set({ endedAt: now.toISOString() }).where(eq(authSession.id, id)).run();
+}

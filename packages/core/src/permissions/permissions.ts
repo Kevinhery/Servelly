@@ -1,0 +1,87 @@
+/**
+ * Droits des utilisateurs (F12.2, F12.3).
+ *
+ * Les rôles sont des modèles : chaque rôle donne un ensemble de droits par
+ * défaut, que le gérant peut compléter ou retirer utilisateur par utilisateur.
+ * Logique pure, sans I/O.
+ */
+
+export const PERMISSION_KEYS = [
+  /** Vendre : ouvrir des tables, saisir des commandes */
+  'pos.sell',
+  /** Encaisser une addition */
+  'payment.take',
+  /** Remises et offerts (F2.10) */
+  'discount.apply',
+  /** Annuler un article déjà envoyé en cuisine (F2.11) */
+  'line.void_after_send',
+  /** Rouvrir un ticket (F12.2) */
+  'ticket.reopen',
+  /** Ouvrir le tiroir-caisse sans vente */
+  'drawer.open',
+  /** Clôturer sa caisse (F11.5) */
+  'cash.close',
+  /** Clôture générale de la journée */
+  'cash.close_all',
+  /** Voir les rapports et le tableau de bord gérant */
+  'report.view',
+  /** Modifier le catalogue et les prix */
+  'catalog.manage',
+  /** Stock, réceptions, inventaires */
+  'stock.manage',
+  /** Utilisateurs et droits */
+  'users.manage',
+  /** Paramètres de l'établissement */
+  'settings.manage',
+  /** Vérifier l'intégrité du journal d'audit */
+  'audit.verify',
+  /** Écran cuisine / bar */
+  'kitchen.view',
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_KEYS)[number];
+
+export const ROLES = ['owner', 'cashier', 'waiter', 'kitchen', 'storekeeper', 'kiosk'] as const;
+export type Role = (typeof ROLES)[number];
+
+/** Droits par défaut de chaque rôle (modèles modifiables par utilisateur). */
+export const ROLE_TEMPLATES: Readonly<Record<Role, readonly PermissionKey[]>> = {
+  owner: PERMISSION_KEYS,
+  cashier: ['pos.sell', 'payment.take', 'cash.close', 'kitchen.view'],
+  waiter: ['pos.sell'],
+  kitchen: ['kitchen.view'],
+  storekeeper: ['stock.manage'],
+  kiosk: [],
+};
+
+export interface PermissionOverride {
+  key: string;
+  /** true = droit ajouté, false = droit retiré */
+  granted: boolean;
+}
+
+export function isPermissionKey(value: string): value is PermissionKey {
+  return (PERMISSION_KEYS as readonly string[]).includes(value);
+}
+
+/**
+ * Droits effectifs = modèle du rôle + ajouts − retraits.
+ * Les clés inconnues (ex. droit supprimé d'une version) sont ignorées.
+ */
+export function effectivePermissions(
+  role: Role,
+  overrides: readonly PermissionOverride[] = [],
+): PermissionKey[] {
+  const set = new Set<PermissionKey>(ROLE_TEMPLATES[role]);
+  for (const o of overrides) {
+    if (!isPermissionKey(o.key)) continue;
+    if (o.granted) set.add(o.key);
+    else set.delete(o.key);
+  }
+  // Ordre stable, celui du catalogue
+  return PERMISSION_KEYS.filter((k) => set.has(k));
+}
+
+export function hasPermission(granted: readonly string[], key: PermissionKey): boolean {
+  return granted.includes(key);
+}

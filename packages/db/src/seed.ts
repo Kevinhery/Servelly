@@ -6,12 +6,13 @@
  * tables existeront (décision 2026-11-28).
  *
  * PIN de démo (à changer en production) :
- *   Gérant 1111 · Caissier 2222 · Serveur 3333 · Serveuse 4444
+ *   Gérant 1111 · Caissier 2222 (badge 900000000002) · Serveur 3333 · Serveuse 4444
  */
 import { fileURLToPath } from 'node:url';
 import { HybridLogicalClock } from '@restokasa/core';
 import type { Db } from './connection';
 import { hashPin } from './pin';
+import { hashBadge } from './repositories/auth';
 import type { USER_ROLES } from './schema';
 import { establishment, station, user } from './schema';
 import { withTransaction } from './transaction';
@@ -20,9 +21,10 @@ export const DEMO_USERS: ReadonlyArray<{
   name: string;
   role: (typeof USER_ROLES)[number];
   pin: string;
+  badge?: string;
 }> = [
   { name: 'Gérant', role: 'owner', pin: '1111' },
-  { name: 'Caissier', role: 'cashier', pin: '2222' },
+  { name: 'Caissier', role: 'cashier', pin: '2222', badge: '900000000002' },
   { name: 'Serveur', role: 'waiter', pin: '3333' },
   { name: 'Serveuse', role: 'waiter', pin: '4444' },
 ];
@@ -60,10 +62,12 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
         name: u.name,
         role: u.role,
         pinHash: pinHashes[i] as string,
+        badgeCode: u.badge ? hashBadge(u.badge) : null,
       });
       // Le hachage du PIN n'est jamais copié dans le journal
-      const { pinHash: _omit, ...safe } = created;
+      const { pinHash: _omit, badgeCode: _badge, ...safe } = created;
       void _omit;
+      void _badge;
       tx.audit({ action: 'user.create', entity: 'user', entityId: created.id, after: safe });
     });
   });
