@@ -62,7 +62,10 @@
     "mobileMoneyDuplicate": "La référence « {{reference}} » a déjà été utilisée chez cet opérateur.",
     "ticketNotPaid": "Seul un ticket payé peut recevoir un avoir.",
     "nothingToCredit": "Tout ce ticket a déjà été crédité.",
-    "notACreditSale": "Ce ticket n'a pas été vendu à crédit : remboursement en espèces seulement."
+    "notACreditSale": "Ce ticket n'a pas été vendu à crédit : remboursement en espèces seulement.",
+    "printNeedsOpen": "La note ne s'imprime que pour une addition ouverte.",
+    "printNeedsPaid": "Le ticket et la facture s'impriment une fois l'addition payée.",
+    "noPrinter": "Aucune imprimante n'est réglée pour ce poste."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",

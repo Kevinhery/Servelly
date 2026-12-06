@@ -78,6 +78,13 @@
       "when": 1796576850278,
       "tag": "0010_product_featured",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796585178030,
+      "tag": "0011_printing",
+      "breakpoints": true
     }
   ]
 }

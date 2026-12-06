@@ -71,6 +71,7 @@ import {
   type TicketSummary,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
+import type { PrintService } from './print';
 import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
 import { AppError } from './errors';
 import type { RealtimeHub } from './realtime';
@@ -82,6 +83,9 @@ export interface SalesOptions {
   now?: () => Date;
   auth: AuthApi;
   realtime: RealtimeHub;
+  /** E5 — bons de préparation imprimés à l'envoi */
+  print?: PrintService;
+  onPrintQueued?: () => void;
 }
 
 export const toCoreLine = (
@@ -444,6 +448,7 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
   app.post('/api/tickets/:id/send', sell, async (request) => {
     const { id } = idParams.parse(request.params);
     const { course } = sendSchema.parse(request.body ?? {});
+    let sent: TicketContent['lines'] = [];
     write(request, (tx) => {
       const t = editable(tx, id);
       const content = loadTicketContents(tx.db, [t.id]).get(t.id) as TicketContent;
@@ -455,6 +460,7 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
       );
       const sentAt = now().toISOString();
       for (const l of pending) tx.update(orderLine, l.id, { kitchenStatus: 'sent', sentAt });
+      sent = pending;
       tx.audit({
         action: 'ticket.send',
         entity: 'ticket',
@@ -462,6 +468,8 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
         after: { lines: pending.length, course: course ?? null },
       });
     });
+    // F4.2 — un bon par poste de préparation qui a une imprimante (après validation de l'envoi)
+    if (options.print && options.print.printKitchen(id, sent) > 0) options.onPrintQueued?.();
     changed(id);
     return detail(id);
   });

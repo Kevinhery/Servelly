@@ -17,6 +17,7 @@
     "@fastify/websocket": "^11.3.7",
     "@restokasa/core": "workspace:*",
     "@restokasa/db": "workspace:*",
+    "@restokasa/printing": "workspace:*",
     "@restokasa/shared": "workspace:*",
     "exceljs": "^4.4.0",
     "fastify": "^5.12.8",

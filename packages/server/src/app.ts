@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import type { PrinterTransport } from '@restokasa/printing';
 import { HybridLogicalClock } from '@restokasa/core';
 import { isDatabaseHealthy, verifyAuditChain, type Db } from '@restokasa/db';
 import {
@@ -15,6 +16,7 @@ import { registerCatalog } from './catalog';
 import { createWriter } from './crud';
 import { registerFloor } from './floor';
 import { registerPayments } from './payments';
+import { createPrintService, registerPrinting, startPrintQueue, type PrintService } from './print';
 import { registerSales } from './sales';
 import { errorBody, registerErrorHandling } from './errors';
 import { createRealtimeHub, type RealtimeHub } from './realtime';
@@ -25,6 +27,8 @@ declare module 'fastify' {
     auth: AuthApi;
     /** Diffusion temps réel vers tous les écrans connectés (/ws) */
     realtime: RealtimeHub;
+    /** E5 — impression et file persistante */
+    print: PrintService;
   }
 }
 
@@ -39,6 +43,10 @@ export interface ServerOptions {
   hlc?: HybridLogicalClock;
   /** Horloge injectable (tests) */
   now?: () => Date;
+  /** Transport d'impression injectable (tests) */
+  printTransport?: (target: string) => PrinterTransport;
+  /** Relance automatique de la file d'impression (ms) ; `false` pour la couper (tests) */
+  printQueueIntervalMs?: number | false;
 }
 
 /** Champs jamais écrits dans les journaux (CLAUDE.md §5). */
@@ -101,7 +109,28 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     realtime,
     write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
   });
+  // E5 — impression : file persistante relancée en continu
+  const print = createPrintService({
+    db: options.db,
+    stationId: options.stationId,
+    ...nowOption,
+    ...(options.printTransport ? { transportFor: options.printTransport } : {}),
+    log: (message) => app.log.warn(message),
+  });
+  app.decorate('print', print);
+  // Impression immédiate après une demande (sauf file coupée : les tests la pilotent)
+  const kickQueue = () => {
+    if (options.printQueueIntervalMs !== false) void print.processQueue().catch(() => undefined);
+  };
+  if (options.printQueueIntervalMs !== false) {
+    const stop = startPrintQueue(print, options.printQueueIntervalMs ?? 5000);
+    app.addHook('onClose', async () => stop());
+  }
+  registerPrinting(app, { db: options.db, auth, print, onQueued: kickQueue });
+
   registerSales(app, {
+    print,
+    onPrintQueued: kickQueue,
     db: options.db,
     stationId: options.stationId,
     hlc,

@@ -28,6 +28,12 @@ export const establishment = sqliteTable('establishment', {
   autoLockSeconds: integer('auto_lock_seconds').notNull().default(120),
   /** F12.1 — durée du blocage après 5 PIN faux (secondes) */
   pinLockoutSeconds: integer('pin_lockout_seconds').notNull().default(300),
+  /** F14.3 — lignes ajoutées sous l'en-tête du ticket (téléphone, mentions…), une par ligne */
+  receiptHeader: text('receipt_header'),
+  /** F14.3 — pied de page du ticket, une ligne par ligne */
+  receiptFooter: text('receipt_footer'),
+  /** Largeur du papier : 58 ou 80 mm */
+  paperWidth: integer('paper_width').notNull().default(80),
 });
 
 /** Poste (PC caisse, téléphone, écran cuisine, borne). */
@@ -37,6 +43,11 @@ export const station = sqliteTable('station', {
   type: text('type', { enum: STATION_TYPES }).notNull(),
   /** Préfixe de la série de numérotation des tickets, ex. « P1 » (ARCHITECTURE §3) */
   numberSeries: text('number_series').notNull(),
+  /**
+   * Imprimante des tickets de ce poste (le tiroir-caisse y est branché) :
+   * `tcp:192.168.1.50:9100`, `win:NOM_DU_PARTAGE` ou `file:C:\chemin\sortie.bin`
+   */
+  receiptPrinter: text('receipt_printer'),
   lastSeenAt: text('last_seen_at'),
 });
 

@@ -62,7 +62,10 @@
     "mobileMoneyDuplicate": "Reference “{{reference}}” was already used with this operator.",
     "ticketNotPaid": "Only a paid bill can get a credit note.",
     "nothingToCredit": "This whole bill has already been credited.",
-    "notACreditSale": "This bill was not sold on credit: cash refund only."
+    "notACreditSale": "This bill was not sold on credit: cash refund only.",
+    "printNeedsOpen": "The bill can only be printed for an open order.",
+    "printNeedsPaid": "The receipt and invoice are printed once the order is paid.",
+    "noPrinter": "No printer is set up for this station."
   },
   "auth": {
     "whoAreYou": "Who are you?",

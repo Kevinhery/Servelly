@@ -8,3 +8,4 @@ export * from './repositories/auth';
 export * from './repositories/catalog';
 export * from './repositories/sales';
 export * from './repositories/payments';
+export * from './repositories/printing';
