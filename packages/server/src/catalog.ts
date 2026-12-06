@@ -50,6 +50,13 @@ import {
   type CatalogResponse,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
+import {
+  applyCatalogImport,
+  buildCatalogWorkbook,
+  parseCatalogWorkbook,
+  type ImportIssue,
+  type ImportSummary,
+} from './catalog-excel';
 import { AppError } from './errors';
 import type { RealtimeHub } from './realtime';
 
@@ -395,6 +402,47 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     });
   }
 
+  // F7.6 — export Excel du catalogue
+  app.get('/api/catalog/export', manage, async (request, reply) => {
+    const file = await buildCatalogWorkbook(listCatalog(db));
+    auth.audit(request, { action: 'catalog.export', entity: 'product' });
+    return reply
+      .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header('content-disposition', 'attachment; filename="catalogue-restokasa.xlsx"')
+      .send(file);
+  });
+
+  // F7.6 — import Excel : d'abord à blanc (aperçu), puis pour de vrai.
+  // Tout ou rien : la moindre erreur dans le fichier et rien n'est enregistré.
+  app.post(
+    '/api/catalog/import',
+    { ...manage, bodyLimit: 15 * 1024 * 1024 },
+    async (
+      request,
+    ): Promise<{ applied: boolean; summary: ImportSummary | null; issues: ImportIssue[] }> => {
+      const body = importBodySchema.parse(request.body);
+      const parsed = await parseCatalogWorkbook(Buffer.from(body.file, 'base64'));
+      if (parsed.issues.length > 0) return { applied: false, summary: null, issues: parsed.issues };
+      try {
+        const result = write(request, (tx) => {
+          const applied = applyCatalogImport(tx, parsed);
+          if (body.dryRun || applied.issues.length > 0) throw new DryRun(applied);
+          tx.audit({
+            action: 'catalog.import',
+            entity: 'product',
+            after: { ...applied.summary, approvedBy: approvedBy(request) },
+          });
+          return applied;
+        });
+        realtime.broadcast({ type: 'catalog.changed' });
+        return { applied: true, ...result };
+      } catch (err) {
+        if (err instanceof DryRun) return { applied: false, ...err.result };
+        throw err;
+      }
+    },
+  );
+
   // F7.7 — rupture / retour en stock, diffusé à tous les écrans
   app.put(
     '/api/catalog/products/:id/availability',
@@ -421,6 +469,20 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
   );
 }
+
+/** Annule la transaction d'un import « à blanc » en gardant son résultat */
+class DryRun extends Error {
+  constructor(readonly result: { summary: ImportSummary; issues: ImportIssue[] }) {
+    super('dry-run');
+  }
+}
+
+const importBodySchema = z.object({
+  /** Fichier .xlsx encodé en base64 */
+  file: z.string().min(1).max(14_000_000),
+  /** true = vérifier et compter sans rien enregistrer */
+  dryRun: z.boolean().default(true),
+});
 
 function pick(row: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(keys.filter((k) => k in row).map((k) => [k, row[k]]));

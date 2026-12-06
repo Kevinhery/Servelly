@@ -4,11 +4,12 @@ import { Link, useSearchParams } from 'react-router';
 import { formatMoney, type CatalogResponse, type Product } from '@restokasa/shared';
 import { useCan } from '../auth/store';
 import { useCatalog, useCatalogMutation, type CatalogEntity } from './api';
+import { ExcelPanel } from './ExcelPanel';
 import { ModifierGroupsEditor } from './ProductExtras';
 import { familyLabel, ProductForm } from './ProductForm';
 import { Field, inputCls, primaryBtn, secondaryBtn, useErrorText } from './ui';
 
-const TABS = ['products', 'availability', 'families', 'settings'] as const;
+const TABS = ['products', 'availability', 'families', 'settings', 'excel'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Gestion du catalogue (E2 : F7.1, F7.4, F7.5, F7.7). */
@@ -51,6 +52,7 @@ export function CatalogPage() {
       {catalog && tab === 'availability' && <AvailabilityTab catalog={catalog} />}
       {catalog && tab === 'families' && <FamiliesTab catalog={catalog} />}
       {catalog && tab === 'settings' && <SettingsTab catalog={catalog} />}
+      {catalog && tab === 'excel' && <ExcelPanel />}
     </div>
   );
 }

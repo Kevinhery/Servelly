@@ -18,6 +18,7 @@
     "@restokasa/core": "workspace:*",
     "@restokasa/db": "workspace:*",
     "@restokasa/shared": "workspace:*",
+    "exceljs": "^4.4.0",
     "fastify": "^5.12.8",
     "zod": "^4.6.7"
   },

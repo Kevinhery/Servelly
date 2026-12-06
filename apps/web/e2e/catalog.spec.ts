@@ -80,4 +80,17 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
       'true',
     );
   });
+
+  test('F7.6 : export Excel puis réimport avec aperçu', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.goto('/pos/catalog?tab=excel');
+    const download = page.waitForEvent('download');
+    await page.getByTestId('excel-export').click();
+    const file = await (await download).path();
+    await page.getByTestId('excel-file').setInputFiles(file);
+    await expect(page.getByTestId('import-result')).toContainText('Aperçu');
+    await expect(page.getByTestId('import-result')).toContainText('0 produit ajouté');
+    await page.getByTestId('excel-confirm').click();
+    await expect(page.getByTestId('import-result')).toContainText('Import terminé');
+  });
 });

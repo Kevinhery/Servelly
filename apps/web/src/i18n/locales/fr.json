@@ -128,7 +128,8 @@
       "products": "Produits",
       "availability": "Disponibilité",
       "families": "Familles",
-      "settings": "Zones, TVA, postes"
+      "settings": "Zones, TVA, postes",
+      "excel": "Excel"
     },
     "search": "Rechercher un produit ou un code-barres",
     "newProduct": "Nouveau produit",
@@ -202,5 +203,42 @@
     "minSelect": "Choix minimum",
     "maxSelect": "Choix maximum",
     "addGroup": "Ajouter le groupe"
+  },
+  "import": {
+    "title": "Import / export Excel",
+    "help": "Exportez le catalogue, modifiez-le dans Excel, puis importez le fichier. Vous verrez d'abord ce qui va changer. Rien n'est supprimé : un produit absent du fichier reste dans le catalogue.",
+    "export": "Exporter le catalogue (Excel)",
+    "choose": "Importer un fichier Excel",
+    "hasIssues": "Le fichier contient des erreurs. Rien n'a été enregistré. Corrigez ces lignes puis recommencez :",
+    "issueLine": "Feuille « {{sheet}} », ligne {{row}}, colonne « {{column}} » :",
+    "preview": "Aperçu : voici ce qui va changer.",
+    "applied": "Import terminé.",
+    "confirm": "Confirmer l'import",
+    "summary": {
+      "productsCreated_one": "{{count}} produit ajouté",
+      "productsCreated_other": "{{count}} produits ajoutés",
+      "productsUpdated_one": "{{count}} produit modifié",
+      "productsUpdated_other": "{{count}} produits modifiés",
+      "productsUnchanged_one": "{{count}} produit inchangé",
+      "productsUnchanged_other": "{{count}} produits inchangés",
+      "variantsCreated_one": "{{count}} variante ajoutée",
+      "variantsCreated_other": "{{count}} variantes ajoutées",
+      "variantsUpdated_one": "{{count}} variante modifiée",
+      "variantsUpdated_other": "{{count}} variantes modifiées",
+      "familiesCreated_one": "{{count}} famille ajoutée",
+      "familiesCreated_other": "{{count}} familles ajoutées"
+    },
+    "unreadable": "le fichier n'est pas un fichier Excel lisible.",
+    "missingSheet": "la feuille « Produits » est absente.",
+    "missingColumn": "cette colonne est obligatoire.",
+    "invalidName": "nom manquant ou trop long.",
+    "invalidCurrency": "la devise doit être CDF ou USD.",
+    "invalidPrice": "prix invalide (CDF sans centimes, USD avec 2 décimales au plus).",
+    "invalidRate": "taux de TVA invalide.",
+    "invalidColor": "couleur invalide (format #RRVVBB).",
+    "invalidBarcode": "code-barres invalide.",
+    "duplicateName": "ce produit apparaît deux fois.",
+    "unknownProduct": "produit introuvable.",
+    "currencyChangeWithVariants": "impossible de changer la devise d'un produit qui a des variantes."
   }
 }

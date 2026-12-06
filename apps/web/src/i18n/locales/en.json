@@ -128,7 +128,8 @@
       "products": "Products",
       "availability": "Availability",
       "families": "Families",
-      "settings": "Zones, VAT, stations"
+      "settings": "Zones, VAT, stations",
+      "excel": "Excel"
     },
     "search": "Search a product or barcode",
     "newProduct": "New product",
@@ -202,5 +203,42 @@
     "minSelect": "Minimum choices",
     "maxSelect": "Maximum choices",
     "addGroup": "Add group"
+  },
+  "import": {
+    "title": "Excel import / export",
+    "help": "Export the catalogue, edit it in Excel, then import the file. You will first see what will change. Nothing is deleted: a product missing from the file stays in the catalogue.",
+    "export": "Export catalogue (Excel)",
+    "choose": "Import an Excel file",
+    "hasIssues": "The file contains errors. Nothing was saved. Fix these rows and try again:",
+    "issueLine": "Sheet “{{sheet}}”, row {{row}}, column “{{column}}”:",
+    "preview": "Preview: here is what will change.",
+    "applied": "Import complete.",
+    "confirm": "Confirm import",
+    "summary": {
+      "productsCreated_one": "{{count}} product added",
+      "productsCreated_other": "{{count}} products added",
+      "productsUpdated_one": "{{count}} product changed",
+      "productsUpdated_other": "{{count}} products changed",
+      "productsUnchanged_one": "{{count}} product unchanged",
+      "productsUnchanged_other": "{{count}} products unchanged",
+      "variantsCreated_one": "{{count}} variant added",
+      "variantsCreated_other": "{{count}} variants added",
+      "variantsUpdated_one": "{{count}} variant changed",
+      "variantsUpdated_other": "{{count}} variants changed",
+      "familiesCreated_one": "{{count}} family added",
+      "familiesCreated_other": "{{count}} families added"
+    },
+    "unreadable": "the file is not a readable Excel file.",
+    "missingSheet": "the “Produits” sheet is missing.",
+    "missingColumn": "this column is required.",
+    "invalidName": "name missing or too long.",
+    "invalidCurrency": "currency must be CDF or USD.",
+    "invalidPrice": "invalid price (CDF without cents, USD with at most 2 decimals).",
+    "invalidRate": "invalid VAT rate.",
+    "invalidColor": "invalid colour (#RRGGBB format).",
+    "invalidBarcode": "invalid barcode.",
+    "duplicateName": "this product appears twice.",
+    "unknownProduct": "product not found.",
+    "currencyChangeWithVariants": "cannot change the currency of a product that has variants."
   }
 }
