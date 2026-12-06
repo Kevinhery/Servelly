@@ -1,7 +1,24 @@
-# Spécifications fonctionnelles — Restokasa POS
+# Spécifications fonctionnelles — Servelly
+
+> **Servelly — Servez mieux, gérez simplement.**
+> Anciennement « Restokasa POS ». Révision 2 du 6 décembre 2026 (voir ci-dessous).
 
 Source : _Cahier des charges RestoCaisse v1.0 (8 novembre 2026)_, adapté pour
-le développement avec Claude Code.
+le développement avec Claude Code, puis révisé le 6 décembre 2026.
+
+### Révision 2 (6 décembre 2026) — ce qui change
+
+| # | Changement demandé par le propriétaire du projet                                     | Où            |
+| - | ------------------------------------------------------------------------------------ | ------------- |
+| 1 | Le produit s'appelle **Servelly**, slogan « Servez mieux, gérez simplement »         | Partout, F16  |
+| 2 | Nouvelle identité visuelle (logo, palette, police) et refonte des écrans             | F16, NF3      |
+| 3 | Interrupteurs clair/sombre et français/anglais toujours à portée de main             | F16.4         |
+| 4 | Nouvel écran de connexion d'après la maquette fournie                                | F16.5         |
+| 5 | Le produit devient un **SaaS** : compte établissement en ligne, abonnement par module | F17           |
+| 6 | Trois modules : **Servelly Table** (restaurant), **Servelly Bar**, **Servelly Stay** (hôtel), avec bascule | F17.4, F19 |
+| 7 | Fonctionnement **en ligne et hors ligne** : la vente reste possible sans Internet, mais chaque clôture est envoyée en ligne et une nouvelle journée ne s'ouvre pas sans cet envoi | F18, NF1 |
+
+Les exigences F1 à F15 restent valables sauf mention contraire.
 
 **Priorités :** **M** = indispensable · **S** = important pour la v1 · **C** = plus tard.
 Chaque exigence a un identifiant stable (`F2.9`) à citer dans le code, les tests
@@ -19,6 +36,7 @@ et les commits. Les lignes « ✔ » donnent le critère de vérification attend
 | `kitchen`     | Cuisine / bar         | Écran cuisine ou bon imprimé                         |
 | `storekeeper` | Magasinier            | Réceptions, inventaires, fournisseurs                |
 | `kiosk`       | Client (kiosque)      | Borne ou menu QR code (réseau local), sans connexion |
+| _compte_      | Titulaire du compte Servelly | Compte en ligne (e-mail + mot de passe) : abonnement, modules, établissements, consultation à distance. Ce n'est pas un rôle de caisse : sur place, chacun se connecte par PIN |
 
 Les rôles sont des modèles de droits ; les droits sont configurables
 individuellement (voir F12.2).
@@ -29,7 +47,7 @@ individuellement (voir F12.2).
 
 | Réf. | Exigence                                                                            | Prio |
 | ---- | ----------------------------------------------------------------------------------- | ---- |
-| F1.1 | Écran d'accueil en tuiles, filtrées selon les droits de l'utilisateur connecté      | M    |
+| F1.1 | Navigation par menu latéral (accueil en tuiles en repli), filtrée selon les droits  | M    |
 | F1.2 | Chiffre d'affaires du jour en CDF et USD, nombre de tickets, couverts, ticket moyen | M    |
 | F1.3 | Tables ouvertes, réservations du jour, commandes en attente en cuisine              | M    |
 | F1.4 | Alertes : stock bas, caisse non clôturée, sauvegarde en retard                      | S    |
@@ -230,7 +248,7 @@ un logiciel homologué par la DGI (généralisation commencée en 2025).
 
 ### Hors ligne et continuité (NF1)
 
-- NF1.1 Aucune fonction ne dépend d'Internet.
+- NF1.1 Toutes les fonctions de service (vente, encaissement, cuisine, stock, clôture) marchent **sans Internet**. Internet sert uniquement à la création du compte, à l'activation des postes, à l'envoi des clôtures (F18) et à la consultation à distance. Seul le module d'envoi en ligne a le droit d'appeler Internet.
 - NF1.2 Si le réseau local tombe, chaque poste de caisse continue à vendre ; fusion automatique sans doublons au retour.
 - NF1.3 Une coupure de courant ne fait perdre aucune vente validée.
 - NF1.4 Redémarrage complet en moins de 30 secondes.
@@ -243,7 +261,7 @@ un logiciel homologué par la DGI (généralisation commencée en 2025).
 
 ### Ergonomie (NF3)
 
-- NF3.1 Interface tactile, gros boutons, couleurs par famille, mode clair/sombre.
+- NF3.1 Interface tactile, gros boutons, couleurs par famille, mode clair/sombre, identité Servelly (F16).
 - NF3.2 Commande simple saisie en moins de 15 secondes.
 - NF3.3 Serveur débutant opérationnel après 30 minutes de formation.
 - NF3.4 Langues : français, anglais ; swahili et lingala en option.
@@ -268,4 +286,79 @@ afficheur client (second écran ou afficheur USB), onduleur.
 Installation d'un établissement de 3 postes en moins de 30 minutes, sans ligne
 de commande : installateur unique avec choix « Poste principal » / « Poste
 secondaire », découverte automatique du poste principal, appairage des
-téléphones par QR code.
+téléphones par QR code. Le poste principal est activé une fois avec le compte
+Servelly (Internet requis à l'activation seulement, F17.3).
+
+---
+
+## F16 — Identité et interface Servelly (révision 2)
+
+| Réf.  | Exigence                                                                                                  | Prio |
+| ----- | --------------------------------------------------------------------------------------------------------- | ---- |
+| F16.1 | Nom « Servelly » et slogan « Servez mieux, gérez simplement » sur l'écran de connexion, l'installateur, les tickets et les documents | M |
+| F16.2 | Logo (cloche de service avec un S) en SVG embarqué : fond clair, fond sombre, icône d'appli               | M    |
+| F16.3 | Palette : bleu service `#0F3D4C` (actions principales), ambre `#F2A33A` (mise en avant), crème `#FBF9F4`, sable `#ECE7DB`, ardoise `#5B6B70` ; vert réservé aux états « libre » et « réussi » ; police Manrope embarquée | M |
+| F16.4 | Deux interrupteurs visibles dans la barre du haut et sur l'écran de connexion : clair/sombre et FR/EN ; le choix est gardé par poste | M |
+| F16.5 | Écran de connexion d'après la maquette : à gauche logo, slogan et tuiles des modules ; à droite la carte de connexion du personnel (nom puis PIN, ou badge). La carte « Créer votre compte » (nom, e-mail, mot de passe, activité) sert une seule fois, à l'ouverture du compte (F17.1) | M |
+| F16.6 | Mise en page des écrans de travail d'après la maquette : menu latéral, recherche, catégories en cartes, produits en cartes (photo ou couleur), panneau « Commande en cours » à droite | M |
+| F16.7 | Toutes les règles d'ergonomie restent (boutons ≥ 48 px, textes lisibles, contraste 4,5:1, FC et $ affichés) | M |
+
+✔ F16.4 : basculer le thème ou la langue ne recharge pas l'écran et ne perd pas la commande en cours.
+✔ F16.5 : sans Internet, la connexion du personnel par PIN fonctionne ; seule la création de compte demande Internet.
+
+## F17 — Plateforme SaaS et modules (révision 2)
+
+| Réf.  | Exigence                                                                                                  | Prio |
+| ----- | --------------------------------------------------------------------------------------------------------- | ---- |
+| F17.1 | Création d'un compte Servelly en ligne : nom, e-mail professionnel, mot de passe, activité (restaurant, bar, hôtel) | M |
+| F17.2 | Un compte possède un ou plusieurs établissements ; chaque établissement a ses modules activés           | S    |
+| F17.3 | Activation d'un poste principal avec le compte (Internet requis une fois) ; les postes secondaires et téléphones s'appairent ensuite sur le réseau local comme avant | M |
+| F17.4 | Bascule entre les modules activés (Table, Bar, Stay) depuis le menu ; chaque module a son écran de départ et ses menus | M |
+| F17.5 | Abonnement par module ; si l'abonnement expire, la vente continue pendant une période de grâce et le gérant est prévenu (jamais de blocage en plein service) | S |
+| F17.6 | Portail en ligne du titulaire : établissements, postes activés, état des envois, rapports Z et tableau de bord à distance | S |
+| F17.7 | Données de chaque compte isolées (aucun compte ne voit les données d'un autre) ; échanges chiffrés (HTTPS) | M |
+
+**Modules :**
+
+| Module          | Pour         | Écran de départ           | Ce qui le distingue                                             |
+| --------------- | ------------ | ------------------------- | --------------------------------------------------------------- |
+| Servelly Table  | Restaurant   | Plan de salle             | Tables, couverts, étapes de service, écran cuisine              |
+| Servelly Bar    | Bar, lounge  | Onglets et vente comptoir | Onglets par nom, vente rapide, stock bouteille ↔ verre         |
+| Servelly Stay   | Hôtel        | Planning des chambres     | Voir F19 (à spécifier)                                          |
+
+Table et Bar partagent le même cœur (catalogue, encaissement, clôtures) : un
+établissement qui a les deux bascule sans se reconnecter.
+
+## F18 — Envoi en ligne et ouverture de journée (révision 2)
+
+| Réf.  | Exigence                                                                                                  | Prio |
+| ----- | --------------------------------------------------------------------------------------------------------- | ---- |
+| F18.1 | À chaque clôture générale (Z), le poste principal envoie en ligne toutes les données de la journée : tickets, paiements, avoirs, mouvements de stock, journal d'audit, rapport Z | M |
+| F18.2 | L'envoi est chiffré, signé par le poste, idempotent (renvoyer deux fois ne crée pas de doublon) et repris là où il s'est arrêté | M |
+| F18.3 | Le serveur en ligne renvoie un accusé de réception (empreinte du Z) ; le poste le garde                   | M    |
+| F18.4 | **Une nouvelle journée ne peut pas être ouverte tant que l'accusé de la clôture précédente n'est pas reçu** | M |
+| F18.5 | Écran clair « Envoi en cours / en attente d'Internet » avec bouton « Réessayer » ; envoi automatique dès que la connexion revient | M |
+| F18.6 | Cas d'une coupure Internet prolongée : voir la question ouverte Q1 ci-dessous                            | M    |
+| F18.7 | Tout envoi, échec et ouverture de journée est tracé au journal d'audit                                  | M    |
+
+✔ F18.4 : clôture faite, Internet coupé → « Ouvrir la journée » est refusé avec un message simple ; Internet revenu → envoi, accusé, ouverture possible (test R9).
+
+**Questions ouvertes (à trancher avant E15–E16) :**
+
+- **Q1 — Pas d'Internet le matin.** En RDC une coupure peut durer plusieurs jours. Faut-il bloquer
+  l'ouverture sans exception, ou permettre une « ouverture de secours » avec le PIN du gérant,
+  tracée, limitée (par ex. 1 journée), l'envoi restant obligatoire ensuite ?
+- **Q2 — Hébergement.** Où héberger la partie en ligne (serveur loué, fournisseur cloud, en RDC ou à l'étranger) et qui la paie ?
+- **Q3 — Abonnements.** Paiement des abonnements en ligne (Mobile Money, carte) dès la v1, ou activation manuelle par code pour commencer ?
+
+## F19 — Servelly Stay, gestion hôtelière (révision 2, à spécifier)
+
+Module annoncé, **non encore spécifié**. Contenu pressenti, à valider dans un
+cahier des charges dédié avant tout développement :
+
+- chambres et types de chambres, tarifs par saison ;
+- planning des réservations, arrivées et départs (check-in / check-out) ;
+- fiche client et pièce d'identité (données personnelles protégées) ;
+- note de chambre (folio) ; consommations du restaurant et du bar portées sur la chambre ;
+- ménage et état des chambres ;
+- facture de séjour en CDF/USD, encaissement avec les modes de F3.

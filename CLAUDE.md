@@ -1,4 +1,4 @@
-# CLAUDE.md — Restokasa POS
+# CLAUDE.md — Servelly (anciennement Restokasa POS)
 
 > Ce fichier est lu automatiquement par Claude Code à chaque session.
 > Il contient le contexte du projet, les décisions techniques déjà prises et
@@ -6,13 +6,18 @@
 
 ## 1. Le projet en bref
 
-**Restokasa POS** est un logiciel de caisse et de gestion pour restaurant, bar,
-lounge et terrasse, destiné en premier lieu à la RDC.
+**Servelly** (« Servez mieux, gérez simplement ») est un logiciel de caisse et
+de gestion en SaaS pour restaurant (Servelly Table), bar et lounge (Servelly Bar)
+et hôtel (Servelly Stay, à spécifier), destiné en premier lieu à la RDC.
+Révision 2 du 6 décembre 2026 : voir l'en-tête de `docs/SPEC.md`.
 
 Trois principes structurent tout le projet :
 
-1. **100 % hors ligne.** Aucune fonction ne dépend d'Internet. Le réseau local
-   (Wi-Fi ou câble) suffit pour le multiposte.
+1. **Hors ligne d'abord, en ligne pour les clôtures.** Le service (vente,
+   encaissement, cuisine, stock, clôture) ne dépend jamais d'Internet ; le réseau
+   local suffit pour le multiposte. Internet sert à la création du compte, à
+   l'activation du poste principal et à l'envoi des données à chaque clôture Z ;
+   une nouvelle journée ne s'ouvre pas sans l'accusé de cet envoi (F18).
 2. **Multiposte résilient.** Un poste principal + des postes secondaires qui
    gardent une copie locale et continuent de vendre si le réseau tombe.
    Téléphones/tablettes des serveurs, écran cuisine et kiosque via le Wi-Fi local.
@@ -47,6 +52,7 @@ Documents de référence (à lire avant toute tâche importante) :
 | Tests            | Vitest (unitaires/intégration), Playwright (parcours UI)                            |
 | Paquetage        | electron-builder (installateur NSIS `.exe`), Gradle via Capacitor (`.apk` signé)    |
 | PDF / Excel      | `pdfkit` (ou `@react-pdf/renderer`) et `exceljs`                                    |
+| En ligne (E15)   | Fastify + PostgreSQL pour `apps/cloud` (proposé, hébergement à décider — SPEC Q2)   |
 
 ## 3. Structure du dépôt
 
@@ -56,6 +62,7 @@ restokasa-pos/
 │   ├── desktop/      # Electron : démarre le serveur local + fenêtre caisse
 │   ├── web/          # React : caisse, admin, serveur mobile, KDS, kiosque, menu QR
 │   └── mobile/       # Capacitor : enveloppe Android de apps/web (profil "serveur")
+│   └── cloud/        # (E15) serveur en ligne Servelly : comptes, réception des clôtures, portail
 ├── packages/
 │   ├── core/         # Logique métier PURE (aucune I/O) : argent, devises, TVA,
 │   │                 # additions, partage, stock, clôtures, droits
@@ -64,6 +71,7 @@ restokasa-pos/
 │   ├── sync/         # Moteur de synchronisation (outbox, HLC, fusion)
 │   ├── printing/     # Encodeur ESC/POS + transports (TCP 9100, spooler Windows, fichier)
 │   ├── fiscal/       # Mentions légales, numérotation, interface DEF + file d'attente
+│   ├── cloud-link/   # (E15) SEUL code autorisé à appeler Internet : activation, envoi des clôtures
 │   └── shared/       # Types, schémas Zod, constantes, clés i18n
 ├── docs/
 └── CLAUDE.md
@@ -138,6 +146,8 @@ Ces règles priment sur toute autre considération. En cas de doute, demander.
 
 - Aucun appel réseau vers Internet dans le code applicatif (pas de CDN, pas de
   polices Google, pas de télémétrie). Toutes les ressources sont embarquées.
+  **Seule exception :** `packages/cloud-link` (E15–E16), vers le seul serveur
+  Servelly, pour l'activation et l'envoi des clôtures.
 - Un poste secondaire déconnecté peut : faire des ventes au comptoir, ouvrir de
   nouvelles tables, poursuivre les tickets qu'il a ouverts. Les tickets ouverts
   par un autre poste sont en **lecture seule** tant que la connexion n'est pas
@@ -187,6 +197,7 @@ Ces règles priment sur toute autre considération. En cas de doute, demander.
 
 ## 9. Hors périmètre de la version 1
 
-Commande en ligne et livraison, tableau de bord à distance par Internet,
-comptabilité générale, paie, multi-établissements, module hôtel. Ne pas les
-implémenter ; on peut préparer des points d'extension.
+Commande en ligne et livraison, comptabilité générale, paie. Ne pas les
+implémenter ; on peut préparer des points d'extension. Depuis la révision 2,
+le tableau de bord à distance, le multi-établissements (E15–E17) et le module
+hôtel Servelly Stay (E18, après son cahier des charges) entrent dans le périmètre.

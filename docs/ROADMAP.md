@@ -1,4 +1,4 @@
-# Feuille de route — Restokasa POS
+# Feuille de route — Servelly (anciennement Restokasa POS)
 
 Chaque étape est dimensionnée pour **une à trois sessions Claude Code**.
 Ordre recommandé : de E0 à E14. Ne pas commencer une étape tant que la
@@ -8,7 +8,22 @@ Correspondance avec le planning du cahier des charges :
 lot 1 = E1–E5 · lot 2 = E6–E7 · lot 3 = E8–E10 · compléments = E11–E13 ·
 recette et déploiement = E14.
 
-Légende : `[ ]` à faire · `[x]` fait · réf. = exigences de `docs/SPEC.md`.
+Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · `[!]` bloqué · réf. = exigences de `docs/SPEC.md`.
+
+### Révision 2 (6 décembre 2026) — ordre de travail
+
+Le produit devient **Servelly** (SaaS, modules Table, Bar et Stay, en ligne et
+hors ligne). Les étapes E0 à E14 gardent leur numéro ; on ajoute :
+
+- **E4b à E4e** : refonte visuelle (plan détaillé dans `docs/REFONTE.md`), faite **avant E5** ;
+- **E15 à E18** : compte en ligne, envoi des clôtures, portail, puis Servelly Stay.
+
+Ordre recommandé :
+E4b → E4c → E4d → E4e → E5 → E6 → E7 → **E15 → E16** → E8 → E9 → E10 → E11 → E12 → E13 → **E17** → E14 → **E18**.
+
+E15 et E16 viennent juste après E7 parce qu'ils réutilisent le moteur de
+synchronisation (outbox) et les clôtures Z de E5. E18 (hôtel) attend son propre
+cahier des charges.
 
 ---
 
@@ -80,6 +95,51 @@ Réf. F3.1–F3.6, F3.8, F1.2
 
 **Terminé quand :** les cas de `SPEC.md` F3.1 passent en tests ; le test de recette R4 passe à la main.
 
+## E4b — Refonte : fondations visuelles Servelly
+
+Réf. F16.1–F16.3, F16.7, NF3.1
+
+- [ ] Renommage visible en « Servelly » (titre, i18n, fenêtre Electron, documents) ; noms internes `@restokasa/*` inchangés
+- [ ] Palette en jetons Tailwind (`@theme`) pour le clair et le sombre ; plus de `orange-*` codé en dur
+- [ ] Police Manrope embarquée (`@fontsource/manrope`) ; composant `Logo` SVG et ses variantes ; icône Electron et favicon
+- [ ] Composants de base revus : boutons, champs, modales, cartes, badges, interrupteur
+- [ ] Icônes embarquées (`lucide-react`)
+
+**Terminé quand :** toutes les pages existantes ont la palette et le logo Servelly, en clair et en sombre, sans aucune requête vers Internet, et les 27 tests Playwright passent.
+
+## E4c — Refonte : coquille, menu latéral et interrupteurs
+
+Réf. F1.1, F16.4, F16.6, F17.4
+
+- [ ] Menu latéral filtré par les droits (accueil, plan de salle, commandes, catalogue, clients, rapports, paramètres, verrouiller)
+- [ ] Barre du haut : recherche, utilisateur et rôle, état du serveur, taux du jour
+- [ ] Interrupteurs clair/sombre et FR/EN (barre du haut et écran de connexion)
+- [ ] Sélecteur de module Table / Bar (Stay affiché « bientôt ») et écran de départ propre à chaque module
+- [ ] Adaptation tablette (icônes seules) et téléphone (barre en bas)
+
+**Terminé quand :** on navigue partout depuis le menu, un serveur ne voit aucun lien interdit, et basculer thème, langue ou module ne perd pas la commande en cours (test).
+
+## E4d — Refonte : écran de prise de commande
+
+Réf. F16.6, F2.5, NF3.2
+
+- [ ] Catégories en cartes avec icône (colonne facultative `icon` sur les familles, migration, choix dans le catalogue)
+- [ ] Produits en cartes : photo ou tuile couleur avec initiales, nom, prix, quantité déjà commandée
+- [ ] Recherche par nom ou code-barres dans la barre du haut
+- [ ] Panneau « Commande en cours » : table, couverts, type de vente, lignes, note, résumé FC et $, boutons « Envoyer » et « Encaisser »
+
+**Terminé quand :** la commande simple (table + 3 articles + envoi) reste sous 15 secondes dans un test Playwright, en clair et en sombre.
+
+## E4e — Refonte : connexion et autres écrans
+
+Réf. F16.5, F16.6
+
+- [ ] Écran de connexion d'après la maquette : logo, slogan, tuiles des modules, carte de connexion du personnel (nom puis PIN, badge)
+- [ ] Plan de salle, encaissement, ticket payé et avoir, tableau de bord du jour, catalogue au nouveau style
+- [ ] Captures de référence Playwright des écrans principaux
+
+**Terminé quand :** plus aucune couleur codée en dur hors des jetons, et tous les tests passent.
+
 ## E5 — Impression, tiroir, caisse et clôtures
 
 Réf. F3.7, F3.8, F4.2, F11.1–F11.6, F14.3, NF2.1, NF2.2
@@ -89,7 +149,7 @@ Réf. F3.7, F3.8, F4.2, F11.1–F11.6, F14.3, NF2.1, NF2.2
 - [ ] Personnalisation du ticket (logo, mentions, pied de page)
 - [ ] Ouverture du tiroir à l'encaissement espèces (tracée)
 - [ ] File d'impression persistante avec relance
-- [ ] Ouverture de caisse (fonds CDF + USD), sorties de caisse (S)
+- [ ] Ouverture de caisse (fonds CDF + USD), sorties de caisse (S) ; ouverture de journée avec un point de contrôle prévu pour F18.4
 - [ ] Comptage guidé par coupures, écarts par mode de paiement
 - [ ] Rapport X ; rapport Z numéroté, haché, chaîné, non modifiable ; clôture par caissier + générale
 - [ ] Vérification d'intégrité du journal d'audit et des Z dans l'admin
@@ -199,6 +259,51 @@ Réf. NF6, livrables L2, L3, L5, L7 ; tests R1–R8
 - [ ] Guide d'installation et guide utilisateur (Markdown → PDF), en français simple
 - [ ] Documentation technique à jour (`docs/`)
 
+## E15 — Compte Servelly en ligne et activation des postes
+
+Réf. F17.1–F17.4, F17.7, F16.5, NF1.1, NF6
+
+- [ ] `apps/cloud` : serveur en ligne (Fastify + PostgreSQL), comptes isolés, HTTPS
+- [ ] Création de compte (nom, e-mail, mot de passe argon2id, activité) et connexion du titulaire
+- [ ] Établissements et modules activés par compte
+- [ ] Activation du poste principal avec le compte (jeton de poste signé, Internet une seule fois)
+- [ ] Module `packages/cloud-link` : seul code autorisé à appeler Internet ; Electron n'ouvre Internet que pour lui
+- [ ] Tests : isolation entre comptes, activation, refus d'un jeton invalide
+
+**Terminé quand :** on crée un compte, on active un poste principal, puis tout le service marche Internet coupé.
+
+## E16 — Envoi des clôtures et ouverture de journée
+
+Réf. F18.1–F18.7
+
+- [ ] Paquet de journée à la clôture Z : tickets, paiements, avoirs, stock, audit, Z (depuis l'outbox)
+- [ ] Envoi chiffré, signé, idempotent, repris après coupure ; accusé de réception (empreinte du Z) gardé
+- [ ] Blocage de l'ouverture de journée sans accusé de la clôture précédente
+- [ ] Écran « Envoi en attente d'Internet » + bouton « Réessayer » + envoi automatique au retour
+- [ ] Règle de coupure prolongée selon la réponse à Q1 (SPEC F18.6)
+- [ ] Tests : coupure pendant l'envoi, double envoi, ouverture refusée puis acceptée (R9)
+
+**Terminé quand :** le test R9 passe en automatique.
+
+## E17 — Portail en ligne et abonnements
+
+Réf. F17.2, F17.5, F17.6
+
+- [ ] Portail du titulaire : établissements, postes, état des envois
+- [ ] Rapports Z et tableau de bord à distance (données envoyées en F18)
+- [ ] Abonnement par module, période de grâce, alerte au gérant (selon Q3)
+
+**Terminé quand :** le titulaire voit en ligne le Z de la veille de chacun de ses établissements.
+
+## E18 — Servelly Stay (gestion hôtelière)
+
+Réf. F19 (à spécifier)
+
+- [ ] Rédiger et faire valider le cahier des charges Stay (chambres, réservations, arrivées et départs, folio, ménage)
+- [ ] Découper Stay en étapes de développement dans cette feuille de route
+
+**Terminé quand :** le cahier des charges Stay est validé et ses étapes sont ajoutées ici.
+
 ---
 
 ## Après la v1 — exigences « C » (souhaitables plus tard)
@@ -214,6 +319,6 @@ Ne pas les développer avant la fin de E14, sauf demande explicite.
 
 ## Version 2 (hors périmètre v1)
 
-Tableau de bord à distance (synchronisation Internet facultative),
-multi-établissements, commande en ligne et livraison, lecture automatique des
-confirmations Mobile Money, module hôtel.
+Commande en ligne et livraison, lecture automatique des confirmations Mobile
+Money. (Le tableau de bord à distance, le multi-établissements et le module
+hôtel entrent dans le périmètre avec la révision 2 : E15 à E18.)

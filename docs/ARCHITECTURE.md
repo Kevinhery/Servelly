@@ -1,4 +1,4 @@
-# Architecture — Restokasa POS
+# Architecture — Servelly (anciennement Restokasa POS)
 
 ## 1. Vue d'ensemble
 
@@ -198,6 +198,41 @@ interface FiscalDevice {
 - Aucune hypothèse sur le protocole réel du DEF tant que la spécification DGI
   n'est pas fournie.
 
+## 9. Plateforme en ligne (révision 2, à construire en E15–E17)
+
+```
+   ÉTABLISSEMENT (réseau local, inchangé)                 EN LIGNE (nouveau)
+ ┌────────────────────────────────────┐          ┌──────────────────────────────┐
+ │ Poste principal Electron           │  HTTPS   │ apps/cloud                   │
+ │ ├ Fastify + SQLite (référence)     │ ───────► │ ├ Fastify + PostgreSQL       │
+ │ ├ outbox de sync (E7)              │  envoi   │ ├ comptes, établissements,   │
+ │ └ packages/cloud-link              │  à la    │ │ modules, postes activés    │
+ │   (seul code qui sort sur Internet)│  clôture │ ├ réception des journées     │
+ └────────────────────────────────────┘ ◄─────── │ └ portail du titulaire (web) │
+        postes secondaires, téléphones,  accusé  └──────────────────────────────┘
+        KDS : réseau local uniquement
+```
+
+- **Le cœur reste local.** Vente, encaissement, cuisine, stock et clôtures
+  tournent sur le poste principal comme avant ; aucune de ces fonctions
+  n'attend Internet.
+- **`packages/cloud-link`** est le seul module autorisé à appeler Internet.
+  Electron garde son blocage réseau et ouvre une exception pour l'adresse du
+  serveur Servelly uniquement.
+- **Activation (F17.3).** Le poste principal échange une fois le compte du
+  titulaire contre un jeton de poste signé ; ce jeton signe ensuite chaque envoi.
+- **Envoi de journée (F18).** À la clôture Z, le poste prend dans l'outbox tout
+  ce qui n'est pas encore envoyé (curseur), découpe en lots, envoie. Les
+  enregistrements ont déjà un UUID v7 : le serveur ignore ceux qu'il a déjà,
+  donc renvoyer est sans danger. Le dernier lot porte le Z ; le serveur répond
+  avec l'empreinte du Z (accusé), stockée localement.
+- **Ouverture de journée (F18.4).** Elle exige l'accusé du Z précédent. Le
+  contrôle est fait par le serveur local (pas seulement par l'écran) et tracé.
+- **Isolation (F17.7).** Côté en ligne, chaque ligne porte l'identifiant du
+  compte ; toutes les requêtes sont filtrées par ce compte.
+- **Modules (F17.4).** Table et Bar partagent la même base et le même serveur ;
+  le module choisit l'écran de départ et les menus. Stay aura ses propres tables.
+
 ## 8. Journal des décisions
 
 | Date    | Décision                                                               | Raison                                                                      |
@@ -243,5 +278,11 @@ interface FiscalDevice {
 | 2026-12-06 | Crédit client (validé par le gérant) : plafond en FC, dette FC + $ convertie au taux du jour ; au-delà, droit `credit.over_limit` ou PIN ; compte `customer_ledger` en ajout seul ; règlements en E9 | F3.6 |
 | 2026-12-06 | Avoir (validé par le gérant) : droit `credit_note.create` ou PIN, motif ; série par poste `AV-P1-000001` ; montant = part cumulée des unités créditées moins les avoirs précédents (la somme des avoirs = le total exact) ; remboursement espèces au taux du paiement d'origine (paiement négatif lié à l'avoir) ou au compte client si vente à crédit | Ticket payé jamais modifié (CLAUDE.md §5) |
 | 2026-12-06 | Tableau de bord du jour : minuit → minuit heure locale (en attendant les clôtures E5) ; CA = tickets payés − avoirs, par devise + total en FC ; ticket moyen en FC ; encaissé par mode net du rendu et des remboursements ; mis à jour par l'événement `ticket.changed` | F1.2 |
+
+| 2026-12-06 | **Révision 2** (décidée par le propriétaire) : produit renommé Servelly, SaaS avec modules Table, Bar et Stay, en ligne et hors ligne | Nouvelle orientation commerciale |
+| 2026-12-06 | Renommage visible uniquement ; les paquets internes gardent le nom `@restokasa/*` | Évite un grand changement sans effet pour l'utilisateur |
+| 2026-12-06 | Refonte visuelle (E4b–E4e) avant E5 ; boutons principaux bleu service, ambre pour la mise en avant, vert pour « libre / réussi » ; Manrope et icônes embarquées | Les écrans d'impression et de clôture seront faits directement dans le nouveau style |
+| 2026-12-06 | Envoi en ligne à la clôture Z, en réutilisant l'outbox ; ouverture de journée bloquée sans accusé du Z précédent ; seul `packages/cloud-link` sort sur Internet | F18 ; garder le cœur hors ligne et un seul point de sortie contrôlé |
+| 2026-12-06 | Connexion : compte Servelly (e-mail + mot de passe) pour le titulaire et l'activation ; PIN inchangé pour le personnel sur place | La maquette « Créer votre compte » ne remplace pas la connexion rapide par PIN |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._
