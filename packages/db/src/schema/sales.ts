@@ -54,7 +54,9 @@ export const ticket = sqliteTable(
     // Une seule addition ouverte par table
     uniqueIndex('ticket_open_table_unique')
       .on(t.tableId)
-      .where(sql`table_id IS NOT NULL AND status IN ('open', 'bill_requested') AND deleted_at IS NULL`),
+      .where(
+        sql`table_id IS NOT NULL AND status IN ('open', 'bill_requested') AND deleted_at IS NULL`,
+      ),
   ],
 );
 

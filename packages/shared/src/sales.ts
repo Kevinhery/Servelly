@@ -109,3 +109,41 @@ export const ticketDetailSchema = ticketSummarySchema.extend({
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
 
 export const ticketListSchema = z.array(ticketSummarySchema);
+
+/** F2.8 — déplacer toute l'addition vers une table libre */
+export const moveTicketSchema = z.object({ tableId: z.string() });
+export type MoveTicketInput = z.infer<typeof moveTicketSchema>;
+
+/** F2.8 — transférer des articles vers une autre addition ou une table */
+export const transferItemsSchema = z.object({
+  items: z
+    .array(z.object({ lineId: z.string(), quantity: z.number().int().min(1).max(999) }))
+    .min(1)
+    .max(100),
+  target: z.union([z.object({ ticketId: z.string() }), z.object({ tableId: z.string() })]),
+});
+export type TransferItemsInput = z.infer<typeof transferItemsSchema>;
+
+/** F2.9 — fusionner une autre addition dans celle-ci */
+export const mergeTicketSchema = z.object({ sourceTicketId: z.string() });
+
+/** F2.9 — calcul du partage (l'encaissement des parts vient en E4) */
+export const splitPreviewSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('equal'), parts: z.number().int().min(2).max(50) }),
+  z.object({
+    mode: z.literal('items'),
+    parts: z.number().int().min(2).max(50),
+    assignment: z
+      .array(
+        z.object({
+          lineId: z.string(),
+          quantity: z.number().int().min(1).max(999),
+          part: z.number().int().min(0).max(49),
+        }),
+      )
+      .max(500),
+  }),
+]);
+export type SplitPreviewInput = z.infer<typeof splitPreviewSchema>;
+export const splitPreviewResponseSchema = z.object({ parts: z.array(perCurrency) });
+export type SplitPreviewResponse = z.infer<typeof splitPreviewResponseSchema>;

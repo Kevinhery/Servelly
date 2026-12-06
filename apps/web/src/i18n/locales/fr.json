@@ -46,7 +46,11 @@
     "ticketClosed": "Cette addition est fermée.",
     "ticketReadOnly": "Cette addition a été ouverte sur un autre poste : lecture seule tant que le réseau n'est pas revenu.",
     "comboIncomplete": "Formule incomplète : choisissez « {{slot}} ».",
-    "modifiersRequired": "Choisissez « {{group}} »."
+    "modifiersRequired": "Choisissez « {{group}} ».",
+    "discountPresent": "Retirez d'abord la remise, puis transférez et remettez-la.",
+    "sameTicket": "C'est la même addition.",
+    "quantityTooHigh": "Quantité trop grande pour « {{name}} ».",
+    "splitInvalid": "Tous les articles doivent être répartis."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -309,6 +313,27 @@
     "tabHint": "Nom du client",
     "openTab": "Ouvrir l'onglet",
     "howMany": "Table {{name}} : combien de personnes ?",
-    "sendCourse": "Envoyer : {{course}}"
+    "sendCourse": "Envoyer : {{course}}",
+    "actions": {
+      "move": "Changer de table",
+      "transfer": "Transférer",
+      "merge": "Fusionner",
+      "split": "Partager"
+    },
+    "moveHint": "Choisissez une table libre. Les prix déjà saisis ne changent pas.",
+    "transferHint": "Touchez un article pour choisir combien d'unités transférer.",
+    "transferTo": "Vers quelle table ?",
+    "mergeHint": "Choisissez l'addition à regrouper dans celle-ci.",
+    "noOtherTicket": "Aucune autre addition ouverte.",
+    "split": {
+      "equal": "Parts égales",
+      "items": "Par personne",
+      "parts": "Nombre de parts",
+      "person": "Part {{n}}",
+      "tapHint": "Choisissez une part, puis touchez les articles qu'elle paie.",
+      "reset": "Recommencer",
+      "paymentLater": "Chaque part sera encaissée séparément.",
+      "done": "Fermer"
+    }
   }
 }

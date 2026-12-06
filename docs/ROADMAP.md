@@ -60,7 +60,7 @@ Réf. F2.1–F2.11, F2.13 (S), F1.3
 - [x] Ouverture de table, vente comptoir, onglets bar par nom
 - [x] Grille produits tactile (familles colorées, recherche, code-barres)
 - [x] Suppléments, cuisson, commentaires ; étapes de service (S)
-- [ ] Transfert d'articles / de table, fusion, partage d'addition (par personne, par article, parts égales) — logique dans `core`, testée
+- [x] Transfert d'articles / de table, fusion, partage d'addition (par personne, par article, parts égales) — logique dans `core`, testée
 - [ ] Remises/offerts avec motif + droit ; annulation après envoi avec validation responsable
 - [ ] Toutes ces actions tracées au journal
 

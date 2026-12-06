@@ -46,7 +46,11 @@
     "ticketClosed": "This bill is closed.",
     "ticketReadOnly": "This bill was opened on another station: read-only until the network is back.",
     "comboIncomplete": "Incomplete combo: choose “{{slot}}”.",
-    "modifiersRequired": "Choose “{{group}}”."
+    "modifiersRequired": "Choose “{{group}}”.",
+    "discountPresent": "Remove the discount first, then transfer and add it again.",
+    "sameTicket": "This is the same bill.",
+    "quantityTooHigh": "Quantity too high for “{{name}}”.",
+    "splitInvalid": "All items must be assigned."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -309,6 +313,27 @@
     "tabHint": "Customer name",
     "openTab": "Open tab",
     "howMany": "Table {{name}}: how many guests?",
-    "sendCourse": "Send: {{course}}"
+    "sendCourse": "Send: {{course}}",
+    "actions": {
+      "move": "Change table",
+      "transfer": "Transfer",
+      "merge": "Merge",
+      "split": "Split"
+    },
+    "moveHint": "Pick a free table. Prices already entered do not change.",
+    "transferHint": "Tap an item to choose how many units to transfer.",
+    "transferTo": "To which table?",
+    "mergeHint": "Pick the bill to merge into this one.",
+    "noOtherTicket": "No other open bill.",
+    "split": {
+      "equal": "Equal parts",
+      "items": "By person",
+      "parts": "Number of parts",
+      "person": "Part {{n}}",
+      "tapHint": "Pick a part, then tap the items it pays for.",
+      "reset": "Start over",
+      "paymentLater": "Each part will be paid separately.",
+      "done": "Close"
+    }
   }
 }

@@ -268,3 +268,133 @@ describe('F2.5 / F2.6 prise de commande, prix figés', () => {
     expect(res.statusCode).toBe(401);
   });
 });
+
+describe('F2.8 / F2.9 transferts, fusion, partage', () => {
+  const post = (url: string, payload: object) =>
+    app.inject({ method: 'POST', url, headers: as(), payload });
+
+  async function tableWith(name: string, items: object[], covers = 2) {
+    const t = (
+      await open({ type: 'table', tableId: tableId(name), covers })
+    ).json() as TicketDetail;
+    return (await addItems(t.id, items)).json() as TicketDetail;
+  }
+
+  it('F2.8 : déplacer l’addition vers une table libre, refus si occupée', async () => {
+    const a = await tableWith('1', [{ productId: productId('Frites') }]);
+    await tableWith('2', [{ productId: productId('Frites') }]);
+    const busy = await post(`/api/tickets/${a.id}/move`, { tableId: tableId('2') });
+    expect(busy.json()).toMatchObject({ error: { code: 'TABLE_BUSY' } });
+    const moved = (
+      await post(`/api/tickets/${a.id}/move`, { tableId: tableId('VIP 1') })
+    ).json() as TicketDetail;
+    expect(moved.tableId).toBe(tableId('VIP 1'));
+    // Prix figé : l'article déjà saisi ne change pas en VIP
+    expect(moved.net.CDF).toBe(4000);
+    const free = (
+      await app.inject({ url: '/api/tickets', headers: as() })
+    ).json() as TicketSummary[];
+    expect(free.some((t) => t.tableId === tableId('1'))).toBe(false);
+  });
+
+  it('F2.8 : transfert partiel d’articles (avec formule) vers une table libre', async () => {
+    const lunch = catalog.combos.find((c) => c.name === 'Menu midi');
+    const choice = (name: string) =>
+      catalog.comboChoices.find((ch) => ch.productId === productId(name))?.id as string;
+    const a = await tableWith('3', [
+      { productId: productId('Coca-Cola 33 cl'), quantity: 3 },
+      {
+        comboId: lunch?.id,
+        choiceIds: [choice('Poisson braisé (tilapia)'), choice('Coca-Cola 33 cl')],
+      },
+    ]);
+    expect(a.net.CDF).toBe(6000 + 18000);
+    const coca = a.lines.find((l) => l.name === 'Coca-Cola 33 cl' && !l.parentLineId);
+    const menu = a.lines.find((l) => l.comboId);
+    const res = await post(`/api/tickets/${a.id}/transfer`, {
+      items: [
+        { lineId: coca?.id, quantity: 2 },
+        { lineId: menu?.id, quantity: 1 },
+      ],
+      target: { tableId: tableId('4') },
+    });
+    expect(res.statusCode).toBe(200);
+    const after = res.json() as TicketDetail;
+    expect(after.net.CDF).toBe(2000);
+    const list = (
+      await app.inject({ url: '/api/tickets', headers: as() })
+    ).json() as TicketSummary[];
+    const b = list.find((t) => t.tableId === tableId('4'));
+    expect(b?.net.CDF).toBe(4000 + 18000);
+    // Total conservé au franc près
+    expect((b?.net.CDF ?? 0) + after.net.CDF).toBe(a.net.CDF);
+    const tooMany = await post(`/api/tickets/${a.id}/transfer`, {
+      items: [{ lineId: coca?.id, quantity: 2 }],
+      target: { tableId: tableId('4') },
+    });
+    expect(tooMany.json()).toMatchObject({ error: { code: 'QUANTITY_TOO_HIGH' } });
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+    const actions = h.db
+      .select()
+      .from(auditLog)
+      .all()
+      .map((e) => e.action);
+    expect(actions).toContain('ticket.transfer');
+  });
+
+  it('F2.9 : fusion de deux tables, couverts additionnés', async () => {
+    const a = await tableWith('5', [{ productId: productId('Frites') }], 2);
+    const b = await tableWith('6', [{ productId: productId('Whisky (verre)'), quantity: 2 }], 3);
+    const merged = (
+      await post(`/api/tickets/${a.id}/merge`, { sourceTicketId: b.id })
+    ).json() as TicketDetail;
+    expect(merged.net).toEqual({ CDF: 4000, USD: 1000 });
+    expect(merged.covers).toBe(5);
+    const list = (
+      await app.inject({ url: '/api/tickets', headers: as() })
+    ).json() as TicketSummary[];
+    expect(list.some((t) => t.id === b.id)).toBe(false);
+    const closed = await addItems(b.id, [{ productId: productId('Frites') }]);
+    expect(closed.json()).toMatchObject({ error: { code: 'TICKET_CLOSED' } });
+    const rows = h.db.select().from(syncOutbox).all();
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it('F2.9 : partage en parts égales et par article, exact au franc et au cent', async () => {
+    const a = await tableWith('7', [
+      { productId: productId('Coca-Cola 33 cl'), quantity: 5 },
+      { productId: productId('Whisky (verre)') },
+    ]);
+    const equal = (
+      await post(`/api/tickets/${a.id}/split-preview`, { mode: 'equal', parts: 3 })
+    ).json() as { parts: { CDF: number; USD: number }[] };
+    expect(equal.parts).toEqual([
+      { CDF: 3333, USD: 166 },
+      { CDF: 3333, USD: 166 },
+      { CDF: 3334, USD: 168 },
+    ]);
+    const coca = a.lines.find((l) => l.name === 'Coca-Cola 33 cl');
+    const whisky = a.lines.find((l) => l.name === 'Whisky (verre)');
+    const items = (
+      await post(`/api/tickets/${a.id}/split-preview`, {
+        mode: 'items',
+        parts: 2,
+        assignment: [
+          { lineId: coca?.id, quantity: 2, part: 0 },
+          { lineId: coca?.id, quantity: 3, part: 1 },
+          { lineId: whisky?.id, quantity: 1, part: 1 },
+        ],
+      })
+    ).json() as { parts: { CDF: number; USD: number }[] };
+    expect(items.parts).toEqual([
+      { CDF: 4000, USD: 0 },
+      { CDF: 6000, USD: 500 },
+    ]);
+    const missing = await post(`/api/tickets/${a.id}/split-preview`, {
+      mode: 'items',
+      parts: 2,
+      assignment: [{ lineId: coca?.id, quantity: 2, part: 0 }],
+    });
+    expect(missing.json()).toMatchObject({ error: { code: 'SPLIT_INVALID' } });
+  });
+});

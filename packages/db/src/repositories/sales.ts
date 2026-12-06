@@ -76,7 +76,10 @@ export interface TicketContent {
 }
 
 /** Lignes, suppléments et remises de plusieurs tickets d'un coup. */
-export function loadTicketContents(db: Db, ticketIds: readonly string[]): Map<string, TicketContent> {
+export function loadTicketContents(
+  db: Db,
+  ticketIds: readonly string[],
+): Map<string, TicketContent> {
   const result = new Map<string, TicketContent>(
     ticketIds.map((id) => [id, { lines: [], modifiers: [], discounts: [] }]),
   );

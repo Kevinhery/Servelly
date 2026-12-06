@@ -92,4 +92,54 @@ test.describe('E3 — prise de commande', () => {
     await page.getByTestId('ticket-send').click();
     await expect(page.getByTestId('ticket-send')).toHaveText('Tout est envoyé');
   });
+
+  test('F2.8 / F2.9 : transfert, fusion et partage depuis l’écran de commande', async ({
+    page,
+  }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('table-5').click();
+    await page.getByTestId('covers-2').click();
+    await page.getByTestId('product-tile-Coca-Cola 33 cl').click();
+    await page.getByTestId('product-tile-Coca-Cola 33 cl').click();
+    await page.getByTestId('product-tile-Coca-Cola 33 cl').click();
+    await page.getByTestId('product-tile-Frites').click();
+
+    // Partage en 3 parts égales : 10 000 FC → 3 333 + 3 333 + 3 334
+    await page.getByTestId('ticket-split').click();
+    await page.getByTestId('split-parts').getByText('2').waitFor();
+    await page.getByTestId('split-dialog').getByRole('button', { name: '+' }).click();
+    await expect(page.getByTestId('split-result')).toContainText(/3\s334\sFC/);
+    // Par personne : part 1 = 1 Coca, part 2 = le reste
+    await page.getByTestId('split-mode-items').click();
+    await page.getByTestId('split-dialog').getByRole('button', { name: '−' }).click();
+    await page.getByTestId('split-line-Coca-Cola 33 cl').nth(0).click();
+    await page.getByTestId('split-part-2').click();
+    await page.getByTestId('split-line-Coca-Cola 33 cl').nth(1).click();
+    await page.getByTestId('split-line-Coca-Cola 33 cl').nth(2).click();
+    await page.getByTestId('split-line-Frites').click();
+    await expect(page.getByTestId('split-result')).toContainText(/2\s000\sFC/);
+    await expect(page.getByTestId('split-result')).toContainText(/8\s000\sFC/);
+    await page.getByTestId('split-dialog').getByRole('button', { name: 'Fermer' }).click();
+
+    // Transfert d'une frite vers la table 6 (libre : nouvelle addition)
+    await page.getByTestId('ticket-transfer').click();
+    await page.getByTestId('transfer-line-Frites').click();
+    await page.getByTestId('pick-table-6').click();
+    await expect(page.getByTestId('ticket-total')).toHaveText(/6\s000\sFC/);
+
+    // Fusion : la table 6 revient dans la table 5
+    await page.getByTestId('ticket-merge').click();
+    await page.getByTestId('merge-Table 6').click();
+    await expect(page.getByTestId('ticket-total')).toHaveText(/10\s000\sFC/);
+
+    // Changement de table : 5 → 8
+    await page.getByTestId('ticket-move').click();
+    await page.getByTestId('pick-table-8').click();
+    await expect(page.getByTestId('ticket-panel')).toContainText('Table 8');
+    await page.getByRole('link', { name: 'Plan' }).click();
+    await expect(page.getByTestId('table-5')).toHaveAttribute('data-state', 'free');
+    await expect(page.getByTestId('table-6')).toHaveAttribute('data-state', 'free');
+    await expect(page.getByTestId('table-8')).toHaveAttribute('data-state', 'open');
+  });
 });

@@ -15,6 +15,7 @@ import { inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui'
 import { useFloor } from '../floor/api';
 import { ComboDialog, ProductDialog } from './ItemDialog';
 import { useSalesMutations, useTicket } from './api';
+import { TicketActions } from './TicketActions';
 
 /** Total par devise : « 25 000 FC + 12,00 $ » (règle validée : pas de conversion avant l'encaissement) */
 export function formatTotals(net: { CDF: number; USD: number }, locale: string): string {
@@ -334,6 +335,7 @@ function TicketPanel({
           {error}
         </p>
       )}
+      <TicketActions ticket={ticket} />
       {pendingCourses.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {pendingCourses.map((c) => (

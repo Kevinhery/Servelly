@@ -2,8 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ticketDetailSchema,
   ticketListSchema,
+  splitPreviewResponseSchema,
   type AddItemsInput,
   type OpenTicketInput,
+  type SplitPreviewInput,
+  type TransferItemsInput,
   type TicketDetail,
   type TicketSummary,
 } from '@restokasa/shared';
@@ -56,5 +59,26 @@ export function useSalesMutations() {
       ),
     onSuccess: store,
   });
-  return { open, addItems, send };
+  // F2.8 / F2.9
+  const move = useTicketAction('move', store);
+  const transfer = useTicketAction('transfer', store);
+  const merge = useTicketAction('merge', store);
+  return { open, addItems, send, move, transfer, merge };
+}
+
+function useTicketAction(path: string, store: (d: TicketDetail) => void) {
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: unknown }) =>
+      ticketDetailSchema.parse(await api(`/api/tickets/${id}/${path}`, { method: 'POST', body })),
+    onSuccess: store,
+  });
+}
+
+export type TransferBody = TransferItemsInput;
+
+/** F2.9 — calcul des parts (lecture seule) */
+export async function previewSplit(id: string, body: SplitPreviewInput) {
+  return splitPreviewResponseSchema.parse(
+    await api(`/api/tickets/${id}/split-preview`, { method: 'POST', body }),
+  ).parts;
 }

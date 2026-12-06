@@ -4,12 +4,21 @@
  * Prix figés côté serveur à l'ajout (`resolvePrice` : zone du ticket + heure),
  * jamais envoyés par l'interface. Chaque écriture : une transaction avec
  * audit + outbox, puis diffusion aux écrans.
+ *
+ * Transferts et fusions (F2.8, F2.9) : l'article garde son prix figé ; la
+ * ligne d'origine est compensée par une ligne négative et recopiée sur
+ * l'addition d'arrivée (ajout seul, jamais de modification des montants).
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  activeDiscounts,
   localMoment,
+  remainingQuantities,
   resolvePrice,
+  splitByItems,
+  splitEqual,
+  TicketError,
   ticketTotals,
   type HybridLogicalClock,
   type TicketDiscount,
@@ -47,7 +56,12 @@ import {
 } from '@restokasa/db';
 import {
   addItemsSchema,
+  mergeTicketSchema,
+  moveTicketSchema,
   openTicketSchema,
+  splitPreviewSchema,
+  transferItemsSchema,
+  type SplitPreviewResponse,
   type TicketDetail,
   type TicketSummary,
 } from '@restokasa/shared';
@@ -439,4 +453,263 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
     changed(id);
     return detail(id);
   });
+
+  const contentOf = (tx: BusinessTx, id: string) =>
+    loadTicketContents(tx.db, [id]).get(id) as TicketContent;
+
+  /** Refus tant qu'une remise est posée (règle : retirer, transférer, remettre) */
+  const assertNoDiscount = (content: TicketContent, lineIds?: Set<string>) => {
+    const active = activeDiscounts(content.discounts.map(toCoreDiscount));
+    if (active.some((d) => !lineIds || d.lineId === null || lineIds.has(d.lineId))) {
+      throw new AppError(409, 'DISCOUNT_PRESENT', 'errors.discountPresent');
+    }
+  };
+
+  /** Ouvre (ou retrouve) l'addition d'une table pour y recevoir des articles */
+  const ticketForTable = (tx: BusinessTx, tableId: string, waiterId: string): TicketRow => {
+    const table = findLive(tx.db, diningTable, tableId);
+    if (!table) throw invalidReference('tableId');
+    const busy = findOpenTicketForTable(tx.db, table.id);
+    if (busy) return editable(tx, busy.id);
+    const series = stationSeries(tx.db, options.stationId);
+    const seq = nextTicketSeq(tx.db, series);
+    const row = tx.insert(ticket, {
+      number: formatTicketNumber(series, seq),
+      series,
+      seq,
+      type: 'table',
+      tableId: table.id,
+      zoneId: table.zoneId,
+      tabName: null,
+      waiterId,
+      covers: 1,
+      status: 'open',
+      openedAt: now().toISOString(),
+      ownerStationId: options.stationId,
+    });
+    tx.audit({
+      action: 'ticket.open',
+      entity: 'ticket',
+      entityId: row.id,
+      after: { number: row.number, type: row.type, tableId: row.tableId, covers: 1 },
+    });
+    return row;
+  };
+
+  /**
+   * Déplace `quantity` unités d'une ligne (et des articles de sa formule) :
+   * ligne négative sur la source, copie au même prix sur la destination.
+   */
+  const moveLine = (
+    tx: BusinessTx,
+    content: TicketContent,
+    line: TicketContent['lines'][number],
+    quantity: number,
+    targetId: string,
+    reason: string,
+    parentLineId: string | null,
+    userId: string,
+  ): TicketContent['lines'][number] => {
+    const fields = {
+      ticketId: line.ticketId,
+      productId: line.productId,
+      variantId: line.variantId,
+      comboId: line.comboId,
+      parentLineId: line.parentLineId,
+      name: line.name,
+      unitPrice: line.unitPrice,
+      currency: line.currency,
+      taxRateBp: line.taxRateBp,
+      course: line.course,
+      comment: line.comment,
+      prepStationId: line.prepStationId,
+      kitchenStatus: line.kitchenStatus,
+      sentAt: line.sentAt,
+      seat: line.seat,
+    };
+    tx.insert(orderLine, {
+      ...fields,
+      quantity: -quantity,
+      reversesLineId: line.id,
+      reason,
+      userId,
+    });
+    const copy = tx.insert(orderLine, {
+      ...fields,
+      ticketId: targetId,
+      parentLineId,
+      quantity,
+      reversesLineId: null,
+      reason,
+      userId,
+    });
+    for (const m of content.modifiers.filter((x) => x.lineId === line.id)) {
+      tx.insert(orderLineModifier, {
+        lineId: copy.id,
+        modifierId: m.modifierId,
+        name: m.name,
+        price: m.price,
+      });
+    }
+    for (const child of content.lines.filter(
+      (c) => c.parentLineId === line.id && !c.reversesLineId,
+    )) {
+      moveLine(tx, content, child, quantity, targetId, reason, copy.id, userId);
+    }
+    return copy;
+  };
+
+  /** Transfère des unités de lignes de `source` vers `target` (même poste, ouvertes) */
+  const transferLines = (
+    tx: BusinessTx,
+    source: TicketRow,
+    target: TicketRow,
+    items: { lineId: string; quantity: number }[],
+    reason: string,
+    userId: string,
+  ) => {
+    if (source.id === target.id) throw new AppError(400, 'SAME_TICKET', 'errors.sameTicket');
+    const content = contentOf(tx, source.id);
+    const remaining = remainingQuantities(
+      content.lines.map((l) => toCoreLine(l, content.modifiers)),
+    );
+    assertNoDiscount(content, new Set(items.map((i) => i.lineId)));
+    assertNoDiscount(contentOf(tx, target.id));
+    const moved: { name: string; quantity: number }[] = [];
+    for (const item of items) {
+      const line = content.lines.find((l) => l.id === item.lineId);
+      if (!line || line.reversesLineId || line.parentLineId) throw invalidReference('lineId');
+      if (item.quantity > (remaining.get(line.id) ?? 0)) {
+        throw new AppError(400, 'QUANTITY_TOO_HIGH', 'errors.quantityTooHigh', { name: line.name });
+      }
+      remaining.set(line.id, (remaining.get(line.id) ?? 0) - item.quantity);
+      moveLine(tx, content, line, item.quantity, target.id, reason, null, userId);
+      moved.push({ name: line.name, quantity: item.quantity });
+    }
+    return moved;
+  };
+
+  // F2.8 — déplacer toute l'addition vers une table libre
+  app.post('/api/tickets/:id/move', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { tableId } = moveTicketSchema.parse(request.body);
+    const before = findTicket(db, id)?.tableId ?? null;
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      const table = findLive(tx.db, diningTable, tableId);
+      if (!table) throw invalidReference('tableId');
+      const busy = findOpenTicketForTable(tx.db, table.id);
+      if (busy) throw new AppError(409, 'TABLE_BUSY', 'errors.tableBusy', { ticketId: busy.id });
+      // Les articles déjà saisis gardent leur prix ; la nouvelle zone vaut pour la suite
+      tx.update(ticket, t.id, {
+        tableId: table.id,
+        zoneId: table.zoneId,
+        type: 'table',
+        tabName: null,
+      });
+      tx.audit({
+        action: 'ticket.move',
+        entity: 'ticket',
+        entityId: t.id,
+        before: { tableId: t.tableId },
+        after: { tableId: table.id },
+      });
+    });
+    changed(id);
+    if (before) realtime.broadcast({ type: 'floor.changed' });
+    return detail(id);
+  });
+
+  // F2.8 — transférer des articles vers une autre addition ou une table
+  app.post('/api/tickets/:id/transfer', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const input = transferItemsSchema.parse(request.body);
+    const userId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+    const targetId = write(request, (tx) => {
+      const source = editable(tx, id);
+      const target =
+        'ticketId' in input.target
+          ? editable(tx, input.target.ticketId)
+          : ticketForTable(tx, input.target.tableId, userId);
+      const moved = transferLines(tx, source, target, input.items, 'transfer', userId);
+      tx.audit({
+        action: 'ticket.transfer',
+        entity: 'ticket',
+        entityId: source.id,
+        after: { to: target.id, toNumber: target.number, items: moved },
+      });
+      return target.id;
+    });
+    changed(id);
+    changed(targetId);
+    return detail(id);
+  });
+
+  // F2.9 — fusionner une autre addition dans celle-ci
+  app.post('/api/tickets/:id/merge', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { sourceTicketId } = mergeTicketSchema.parse(request.body);
+    const userId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+    write(request, (tx) => {
+      const target = editable(tx, id);
+      const source = editable(tx, sourceTicketId);
+      const content = contentOf(tx, source.id);
+      const remaining = remainingQuantities(
+        content.lines.map((l) => toCoreLine(l, content.modifiers)),
+      );
+      assertNoDiscount(content);
+      const items = content.lines
+        .filter((l) => !l.reversesLineId && !l.parentLineId && (remaining.get(l.id) ?? 0) > 0)
+        .map((l) => ({ lineId: l.id, quantity: remaining.get(l.id) ?? 0 }));
+      const moved = transferLines(tx, source, target, items, 'merge', userId);
+      tx.update(ticket, source.id, {
+        status: 'void',
+        mergedIntoId: target.id,
+        closedAt: now().toISOString(),
+      });
+      tx.update(ticket, target.id, { covers: target.covers + source.covers });
+      tx.audit({
+        action: 'ticket.merge',
+        entity: 'ticket',
+        entityId: target.id,
+        after: { from: source.id, fromNumber: source.number, items: moved },
+      });
+    });
+    changed(sourceTicketId);
+    changed(id);
+    return detail(id);
+  });
+
+  // F2.9 — calcul des parts (lecture seule ; encaissement en E4)
+  app.post(
+    '/api/tickets/:id/split-preview',
+    { preHandler: auth.requireAuth },
+    async (request): Promise<SplitPreviewResponse> => {
+      const { id } = idParams.parse(request.params);
+      const input = splitPreviewSchema.parse(request.body);
+      const t = findTicket(db, id);
+      if (!t) throw notFound();
+      const content = loadTicketContents(db, [id]).get(id) as TicketContent;
+      const totals = ticketTotals(
+        content.lines.map((l) => toCoreLine(l, content.modifiers)),
+        content.discounts.map(toCoreDiscount),
+      );
+      try {
+        if (input.mode === 'equal') return { parts: splitEqual(totals.net, input.parts) };
+        // Les articles d'une formule suivent la formule
+        const assignment = input.assignment.flatMap((a) => [
+          { lineId: a.lineId, quantity: a.quantity, seat: a.part },
+          ...content.lines
+            .filter((c) => c.parentLineId === a.lineId && !c.reversesLineId)
+            .map((c) => ({ lineId: c.id, quantity: a.quantity, seat: a.part })),
+        ]);
+        return { parts: splitByItems(totals, assignment, input.parts) };
+      } catch (err) {
+        if (err instanceof TicketError) {
+          throw new AppError(400, 'SPLIT_INVALID', 'errors.splitInvalid');
+        }
+        throw err;
+      }
+    },
+  );
 }
