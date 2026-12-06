@@ -1,19 +1,32 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { auditVerifyResponseSchema, type PermissionKey } from '@restokasa/shared';
 import { api, ApiError } from '../api';
 import { withApproval } from '../auth/approval';
 import { useAuthStore, useCan } from '../auth/store';
 
 /** Tuiles de l'écran d'accueil (F1.1), chacune liée au droit qui l'affiche. */
-export const HOME_TILES: ReadonlyArray<{ id: string; permission: PermissionKey; color: string }> = [
+export const HOME_TILES: ReadonlyArray<{
+  id: string;
+  permission: PermissionKey;
+  color: string;
+  /** Écran déjà disponible (chemin relatif au profil) */
+  to?: string;
+}> = [
   { id: 'sale', permission: 'pos.sell', color: 'bg-orange-600' },
   { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600' },
   { id: 'kitchen', permission: 'kitchen.view', color: 'bg-rose-600' },
   { id: 'cashClose', permission: 'cash.close', color: 'bg-teal-700' },
   { id: 'reports', permission: 'report.view', color: 'bg-indigo-600' },
-  { id: 'catalog', permission: 'catalog.manage', color: 'bg-amber-600' },
+  { id: 'catalog', permission: 'catalog.manage', color: 'bg-amber-600', to: 'catalog' },
+  {
+    id: 'availability',
+    permission: 'product.availability',
+    color: 'bg-red-700',
+    to: 'catalog?tab=availability',
+  },
   { id: 'stock', permission: 'stock.manage', color: 'bg-lime-700' },
   { id: 'users', permission: 'users.manage', color: 'bg-violet-600' },
   { id: 'settings', permission: 'settings.manage', color: 'bg-stone-600' },
@@ -26,6 +39,7 @@ export const HOME_TILES: ReadonlyArray<{ id: string; permission: PermissionKey; 
 export function HomePage() {
   const { t } = useTranslation();
   const can = useCan();
+  const navigate = useNavigate();
   const name = useAuthStore((s) => s.session?.user.name ?? '');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -64,7 +78,7 @@ export function HomePage() {
             type="button"
             data-testid={`tile-${tile.id}`}
             className={`${tile.color} flex min-h-32 items-center justify-center rounded-2xl p-4 text-2xl font-semibold text-white shadow active:scale-95`}
-            onClick={() => setNotice(t('placeholder.comingSoon'))}
+            onClick={() => (tile.to ? navigate(tile.to) : setNotice(t('placeholder.comingSoon')))}
           >
             {t(`home.tiles.${tile.id}`)}
           </button>

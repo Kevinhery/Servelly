@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { api } from '../api';
+import { useRealtime } from '../realtime';
 import { LoginScreen } from './LoginScreen';
 import { useAuthStore, type LockReason } from './store';
 
@@ -35,5 +36,6 @@ export function useIdleLock(): void {
 export function RequireAuth({ children }: { children: ReactNode }) {
   const session = useAuthStore((s) => s.session);
   useIdleLock();
+  useRealtime(Boolean(session));
   return session ? <>{children}</> : <LoginScreen />;
 }

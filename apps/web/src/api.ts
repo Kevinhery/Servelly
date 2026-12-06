@@ -34,7 +34,7 @@ export class PermissionRequiredError extends ApiError {
 }
 
 export interface ApiOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Jeton de validation responsable (F12.3) */
   approvalToken?: string;
@@ -57,6 +57,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   } catch {
     throw new ApiError(0, 'NETWORK', 'status.offline');
   }
+  if (res.status === 204) return undefined as T;
   if (res.ok) return (await res.json()) as T;
 
   const parsed = apiErrorSchema.safeParse(await res.json().catch(() => null));

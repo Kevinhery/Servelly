@@ -1,0 +1,67 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function loginAs(page: Page, name: string, pin: string) {
+  await page.goto('/pos');
+  await page.getByTestId(`user-tile-${name}`).click();
+  for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
+  await page.getByRole('button', { name: 'Valider' }).click();
+  await expect(page.getByTestId('current-user')).toHaveText(name);
+}
+
+test.describe('E2 — catalogue et rupture en temps réel', () => {
+  test('F7.7 : une rupture déclarée en caisse apparaît aussitôt sur l’écran du gérant', async ({
+    browser,
+  }) => {
+    // Deux écrans ouverts en même temps, comme deux postes
+    const manager = await (await browser.newContext()).newPage();
+    const cashier = await (await browser.newContext()).newPage();
+    await loginAs(manager, 'Gérant', '1111');
+    await manager.getByTestId('tile-catalog').click();
+    const row = manager.getByTestId('product-row-Tembo 72 cl');
+    await expect(row).toHaveAttribute('data-available', 'true');
+
+    await loginAs(cashier, 'Caissier', '2222');
+    // Le caissier n'a pas la tuile « Catalogue » mais a « Ruptures »
+    await expect(cashier.getByTestId('tile-catalog')).toHaveCount(0);
+    await cashier.getByTestId('tile-availability').click();
+    await cashier.getByTestId('availability-Tembo 72 cl').click();
+    await expect(cashier.getByTestId('availability-Tembo 72 cl')).toHaveAttribute(
+      'data-available',
+      'false',
+    );
+
+    // Sans recharger : l'écran du gérant reçoit l'événement en moins de 2 s
+    await expect(row).toHaveAttribute('data-available', 'false', { timeout: 2_000 });
+    await expect(row).toContainText('Rupture');
+
+    // Retour en vente
+    await cashier.getByTestId('availability-Tembo 72 cl').click();
+    await expect(row).toHaveAttribute('data-available', 'true', { timeout: 2_000 });
+  });
+
+  test('F7.1 : le gérant crée un produit en USD', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('tile-catalog').click();
+    await page.getByTestId('new-product').click();
+    await page.getByTestId('product-name').fill('Gin tonic');
+    await page.getByTestId('product-price').fill('6,50');
+    await page.getByTestId('product-currency').selectOption('USD');
+    await page.getByTestId('product-save').click();
+    await expect(page.getByTestId('product-row-Gin tonic')).toContainText('6,50 $');
+  });
+
+  test('F7.4 : deux happy hours qui se chevauchent sont refusés avec un message clair', async ({
+    page,
+  }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('tile-catalog').click();
+    await page.getByTestId('product-row-Primus 72 cl').click();
+    await expect(page.getByTestId('price-rules')).toContainText('Happy hour');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Prix (CDF)').fill('2000');
+    await dialog.getByLabel('De', { exact: true }).fill('18:00');
+    await dialog.getByLabel('À', { exact: true }).fill('20:00');
+    await dialog.getByRole('button', { name: 'Ajouter le prix spécial' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Un autre prix spécial existe déjà');
+  });
+});

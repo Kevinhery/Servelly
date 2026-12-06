@@ -1,0 +1,425 @@
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  formatMoney,
+  minuteToTime,
+  moneyToInput,
+  parseMoneyInput,
+  timeToMinute,
+  type CatalogResponse,
+  type Product,
+} from '@restokasa/shared';
+import { useCatalogMutation } from './api';
+import {
+  dangerBtn,
+  Field,
+  inputCls,
+  Modal,
+  primaryBtn,
+  resizePhoto,
+  secondaryBtn,
+  useErrorText,
+} from './ui';
+
+const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+
+/** Nom de famille avec son parent : « Boissons › Bières » */
+export function familyLabel(catalog: CatalogResponse, familyId: string): string {
+  const family = catalog.families.find((f) => f.id === familyId);
+  if (!family) return '';
+  const parent = family.parentId ? catalog.families.find((f) => f.id === family.parentId) : null;
+  return parent ? `${parent.name} › ${family.name}` : family.name;
+}
+
+/** F7.1 — fiche produit : nom, famille, prix TTC, TVA, poste, couleur, code-barres, photo. */
+export function ProductForm({
+  catalog,
+  product,
+  onClose,
+}: {
+  catalog: CatalogResponse;
+  product: Product | null;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const errorText = useErrorText();
+  const { save, remove } = useCatalogMutation();
+  const defaultTax = catalog.taxRates.find((r) => r.rateBp === 1600) ?? catalog.taxRates[0];
+  const [form, setForm] = useState({
+    name: product?.name ?? '',
+    familyId: product?.familyId ?? catalog.families.find((f) => f.parentId)?.id ?? '',
+    currency: product?.currency ?? ('CDF' as 'CDF' | 'USD'),
+    price: product ? moneyToInput(product.basePrice, product.currency) : '',
+    taxRateId: product?.taxRateId ?? defaultTax?.id ?? '',
+    prepStationId: product?.prepStationId ?? '',
+    color: product?.color ?? '',
+    barcode: product?.barcode ?? '',
+    photo: product?.photo ?? null,
+  });
+  const [error, setError] = useState<string | null>(null);
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const basePrice = parseMoneyInput(form.price, form.currency);
+    if (basePrice === null) return setError(t('catalog.invalidPrice'));
+    try {
+      const result = await save.mutateAsync({
+        entity: 'products',
+        id: product?.id ?? null,
+        body: {
+          name: form.name,
+          familyId: form.familyId,
+          basePrice,
+          currency: form.currency,
+          taxRateId: form.taxRateId,
+          prepStationId: form.prepStationId || null,
+          color: form.color || null,
+          barcode: form.barcode.trim() || null,
+          photo: form.photo,
+          sortOrder: product?.sortOrder ?? 0,
+        },
+      });
+      if (result) onClose();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  const del = async () => {
+    if (!product || !window.confirm(t('catalog.confirmDelete', { name: product.name }))) return;
+    try {
+      if ((await remove.mutateAsync({ entity: 'products', id: product.id })) !== null) onClose();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  return (
+    <Modal title={product ? product.name : t('catalog.newProduct')} onClose={onClose}>
+      <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit} data-testid="product-form">
+        <Field label={t('catalog.name')}>
+          <input
+            className={inputCls}
+            required
+            maxLength={80}
+            value={form.name}
+            onChange={(e) => set({ name: e.target.value })}
+            data-testid="product-name"
+          />
+        </Field>
+        <Field label={t('catalog.family')}>
+          <select
+            className={inputCls}
+            required
+            value={form.familyId}
+            onChange={(e) => set({ familyId: e.target.value })}
+          >
+            {catalog.families.map((f) => (
+              <option key={f.id} value={f.id}>
+                {familyLabel(catalog, f.id)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('catalog.priceTtc')}>
+          <div className="flex gap-2">
+            <input
+              className={inputCls}
+              inputMode="decimal"
+              required
+              value={form.price}
+              onChange={(e) => set({ price: e.target.value })}
+              data-testid="product-price"
+            />
+            <select
+              className={`${inputCls} w-28`}
+              value={form.currency}
+              onChange={(e) => set({ currency: e.target.value as 'CDF' | 'USD' })}
+              aria-label={t('catalog.currency')}
+              data-testid="product-currency"
+            >
+              <option value="CDF">CDF</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+        </Field>
+        <Field label={t('catalog.tax')}>
+          <select
+            className={inputCls}
+            value={form.taxRateId}
+            onChange={(e) => set({ taxRateId: e.target.value })}
+          >
+            {catalog.taxRates.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('catalog.prepStation')}>
+          <select
+            className={inputCls}
+            value={form.prepStationId}
+            onChange={(e) => set({ prepStationId: e.target.value })}
+          >
+            <option value="">{t('catalog.none')}</option>
+            {catalog.prepStations.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('catalog.barcode')}>
+          <input
+            className={inputCls}
+            value={form.barcode}
+            onChange={(e) => set({ barcode: e.target.value })}
+          />
+        </Field>
+        <Field label={t('catalog.buttonColor')}>
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              className="h-12 w-16 rounded-lg"
+              value={form.color || '#c2410c'}
+              onChange={(e) => set({ color: e.target.value })}
+            />
+            {form.color && (
+              <button type="button" className={secondaryBtn} onClick={() => set({ color: '' })}>
+                {t('catalog.familyColor')}
+              </button>
+            )}
+          </div>
+        </Field>
+        <Field label={t('catalog.photo')}>
+          <div className="flex items-center gap-3">
+            {form.photo && (
+              <img src={form.photo} alt="" className="h-14 w-14 rounded-lg object-cover" />
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              className="text-base"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (file) set({ photo: await resizePhoto(file) });
+              }}
+            />
+            {form.photo && (
+              <button type="button" className={secondaryBtn} onClick={() => set({ photo: null })}>
+                {t('catalog.removePhoto')}
+              </button>
+            )}
+          </div>
+        </Field>
+
+        {error && (
+          <p role="alert" className="text-lg text-red-700 sm:col-span-2 dark:text-red-400">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-between gap-3 sm:col-span-2">
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={save.isPending}
+            data-testid="product-save"
+          >
+            {t('catalog.save')}
+          </button>
+          {product && (
+            <button type="button" className={dangerBtn} onClick={del}>
+              {t('catalog.delete')}
+            </button>
+          )}
+        </div>
+      </form>
+
+      {product && <PriceRules catalog={catalog} product={product} locale={i18n.language} />}
+    </Modal>
+  );
+}
+
+/** F7.4 — prix spéciaux du produit : par zone, par horaire, ou les deux. */
+function PriceRules({
+  catalog,
+  product,
+  locale,
+}: {
+  catalog: CatalogResponse;
+  product: Product;
+  locale: string;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const { save, remove } = useCatalogMutation();
+  const rules = catalog.priceRules.filter((r) => r.productId === product.id && !r.variantId);
+  const [form, setForm] = useState({
+    label: '',
+    zoneId: '',
+    start: '',
+    end: '',
+    days: 0,
+    price: '',
+  });
+  const [error, setError] = useState<string | null>(null);
+  const zoneName = (id: string | null) =>
+    id ? (catalog.zones.find((z) => z.id === id)?.name ?? '?') : t('catalog.allZones');
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const price = parseMoneyInput(form.price, product.currency);
+    if (price === null) return setError(t('catalog.invalidPrice'));
+    const startMinute = form.start ? timeToMinute(form.start) : null;
+    const endMinute = form.end ? timeToMinute(form.end) : null;
+    if ((form.start && startMinute === null) || (form.end && endMinute === null)) {
+      return setError(t('catalog.invalidTime'));
+    }
+    try {
+      const result = await save.mutateAsync({
+        entity: 'price-rules',
+        body: {
+          productId: product.id,
+          zoneId: form.zoneId || null,
+          startMinute,
+          endMinute,
+          daysMask: form.days || null,
+          price,
+          label: form.label.trim() || null,
+        },
+      });
+      if (result) setForm({ label: '', zoneId: '', start: '', end: '', days: 0, price: '' });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  return (
+    <section className="mt-8 border-t border-stone-300 pt-6 dark:border-stone-700">
+      <h4 className="mb-1 text-xl font-semibold">{t('catalog.priceRules')}</h4>
+      <p className="mb-4 text-base opacity-70">
+        {t('catalog.priceRulesHelp', {
+          price: formatMoney(product.basePrice, product.currency, locale),
+        })}
+      </p>
+      <ul className="mb-4 flex flex-col gap-2" data-testid="price-rules">
+        {rules.map((r) => (
+          <li
+            key={r.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-200 px-4 py-2 dark:bg-stone-800"
+          >
+            <span className="text-lg">
+              <strong>{r.label ?? t('catalog.specialPrice')}</strong> · {zoneName(r.zoneId)}
+              {r.startMinute !== null && r.endMinute !== null && (
+                <>
+                  {' '}
+                  · {minuteToTime(r.startMinute)}–{minuteToTime(r.endMinute)}
+                </>
+              )}
+              {r.daysMask !== null && (
+                <>
+                  {' '}
+                  ·{' '}
+                  {DAY_KEYS.filter((_, i) => (r.daysMask ?? 0) & (1 << i))
+                    .map((d) => t(`catalog.days.${d}`))
+                    .join(', ')}
+                </>
+              )}{' '}
+              → <strong>{formatMoney(r.price, product.currency, locale)}</strong>
+            </span>
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={() => remove.mutate({ entity: 'price-rules', id: r.id })}
+            >
+              {t('catalog.delete')}
+            </button>
+          </li>
+        ))}
+        {rules.length === 0 && <li className="opacity-60">{t('catalog.noPriceRule')}</li>}
+      </ul>
+      <form className="grid gap-3 sm:grid-cols-3" onSubmit={add}>
+        <Field label={t('catalog.ruleLabel')}>
+          <input
+            className={inputCls}
+            placeholder={t('catalog.ruleLabelHint')}
+            value={form.label}
+            onChange={(e) => setForm({ ...form, label: e.target.value })}
+          />
+        </Field>
+        <Field label={t('catalog.zone')}>
+          <select
+            className={inputCls}
+            value={form.zoneId}
+            onChange={(e) => setForm({ ...form, zoneId: e.target.value })}
+          >
+            <option value="">{t('catalog.allZones')}</option>
+            {catalog.zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={`${t('catalog.price')} (${product.currency})`}>
+          <input
+            className={inputCls}
+            inputMode="decimal"
+            required
+            value={form.price}
+            onChange={(e) => setForm({ ...form, price: e.target.value })}
+          />
+        </Field>
+        <Field label={t('catalog.from')}>
+          <input
+            type="time"
+            className={inputCls}
+            value={form.start}
+            onChange={(e) => setForm({ ...form, start: e.target.value })}
+          />
+        </Field>
+        <Field label={t('catalog.to')}>
+          <input
+            type="time"
+            className={inputCls}
+            value={form.end}
+            onChange={(e) => setForm({ ...form, end: e.target.value })}
+          />
+        </Field>
+        <fieldset className="flex flex-col gap-1 text-left">
+          <legend className="text-base font-medium">{t('catalog.daysLabel')}</legend>
+          <div className="flex flex-wrap gap-1">
+            {DAY_KEYS.map((d, i) => {
+              const on = (form.days & (1 << i)) !== 0;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  className="min-h-12 min-w-12 rounded-lg border border-stone-400 px-2 aria-pressed:bg-orange-700 aria-pressed:text-white"
+                  onClick={() => setForm({ ...form, days: form.days ^ (1 << i) })}
+                >
+                  {t(`catalog.days.${d}`)}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        {error && (
+          <p role="alert" className="text-lg text-red-700 sm:col-span-3 dark:text-red-400">
+            {error}
+          </p>
+        )}
+        <div className="sm:col-span-3">
+          <button type="submit" className={primaryBtn} disabled={save.isPending}>
+            {t('catalog.addRule')}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

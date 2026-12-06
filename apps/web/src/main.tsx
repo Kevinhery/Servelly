@@ -14,11 +14,13 @@ initUi();
 const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/pos" replace /> },
   { path: '/pos', element: <ProfilePage profile="pos" /> },
+  { path: '/pos/catalog', element: <ProfilePage profile="pos" section="catalog" /> },
   { path: '/waiter', element: <ProfilePage profile="waiter" /> },
   { path: '/kds/:station', element: <ProfilePage profile="kds" /> },
   { path: '/kiosk', element: <ProfilePage profile="kiosk" /> },
   { path: '/m/:tableToken', element: <ProfilePage profile="menu" /> },
   { path: '/admin', element: <ProfilePage profile="admin" /> },
+  { path: '/admin/catalog', element: <ProfilePage profile="admin" section="catalog" /> },
   { path: '*', element: <NotFoundPage /> },
 ]);
 

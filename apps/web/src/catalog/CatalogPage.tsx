@@ -1,0 +1,403 @@
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router';
+import { formatMoney, type CatalogResponse, type Product } from '@restokasa/shared';
+import { useCan } from '../auth/store';
+import { useCatalog, useCatalogMutation, type CatalogEntity } from './api';
+import { familyLabel, ProductForm } from './ProductForm';
+import { Field, inputCls, primaryBtn, secondaryBtn, useErrorText } from './ui';
+
+const TABS = ['products', 'availability', 'families', 'settings'] as const;
+type Tab = (typeof TABS)[number];
+
+/** Gestion du catalogue (E2 : F7.1, F7.4, F7.5, F7.7). */
+export function CatalogPage() {
+  const { t } = useTranslation();
+  const can = useCan();
+  const { data: catalog, isPending, isError } = useCatalog();
+  const [params, setParams] = useSearchParams();
+  // Sans droit de gestion (caisse, cuisine) : seulement l'onglet Disponibilité
+  const tabs = TABS.filter((tab) => can('catalog.manage') || tab === 'availability');
+  const requested = params.get('tab') as Tab | null;
+  const tab: Tab = requested && tabs.includes(requested) ? requested : (tabs[0] ?? 'availability');
+
+  return (
+    <div className="flex w-full max-w-6xl flex-col gap-4 text-left">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-semibold">{t('catalog.title')}</h2>
+        <Link to=".." relative="path" className={secondaryBtn + ' flex items-center'}>
+          {t('catalog.backHome')}
+        </Link>
+      </div>
+      <div role="tablist" className="flex flex-wrap gap-2">
+        {tabs.map((value) => (
+          <button
+            key={value}
+            role="tab"
+            type="button"
+            aria-selected={tab === value}
+            data-testid={`catalog-tab-${value}`}
+            className="min-h-12 rounded-xl border-2 border-stone-300 px-5 text-lg font-medium aria-selected:border-orange-700 aria-selected:bg-orange-700 aria-selected:text-white dark:border-stone-600"
+            onClick={() => setParams({ tab: value }, { replace: true })}
+          >
+            {t(`catalog.tabs.${value}`)}
+          </button>
+        ))}
+      </div>
+      {isPending && <p className="text-lg">{t('catalog.loading')}</p>}
+      {isError && <p className="text-lg text-red-700">{t('errors.internal')}</p>}
+      {catalog && tab === 'products' && <ProductsTab catalog={catalog} />}
+      {catalog && tab === 'availability' && <AvailabilityTab catalog={catalog} />}
+      {catalog && tab === 'families' && <FamiliesTab catalog={catalog} />}
+      {catalog && tab === 'settings' && <SettingsTab catalog={catalog} />}
+    </div>
+  );
+}
+
+function productColor(catalog: CatalogResponse, p: Product): string {
+  return p.color ?? catalog.families.find((f) => f.id === p.familyId)?.color ?? '#57534e';
+}
+
+function ProductsTab({ catalog }: { catalog: CatalogResponse }) {
+  const { t, i18n } = useTranslation();
+  const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const products = catalog.products.filter(
+    (p) => !query || p.name.toLowerCase().includes(query) || p.barcode === query,
+  );
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        <input
+          className={`${inputCls} max-w-sm`}
+          placeholder={t('catalog.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <button
+          type="button"
+          className={primaryBtn}
+          onClick={() => setEditing('new')}
+          data-testid="new-product"
+        >
+          + {t('catalog.newProduct')}
+        </button>
+      </div>
+      <ul className="grid gap-2 sm:grid-cols-2" data-testid="product-list">
+        {products.map((p) => (
+          <li key={p.id}>
+            <button
+              type="button"
+              data-testid={`product-row-${p.name}`}
+              data-available={p.available}
+              className="flex min-h-16 w-full items-center gap-3 rounded-xl bg-white px-3 py-2 text-left shadow-sm dark:bg-stone-800"
+              onClick={() => setEditing(p)}
+            >
+              {p.photo ? (
+                <img src={p.photo} alt="" className="h-12 w-12 rounded-lg object-cover" />
+              ) : (
+                <span
+                  className="h-12 w-12 rounded-lg"
+                  style={{ backgroundColor: productColor(catalog, p) }}
+                />
+              )}
+              <span className="flex flex-1 flex-col">
+                <span className="text-lg font-semibold">{p.name}</span>
+                <span className="text-sm opacity-70">{familyLabel(catalog, p.familyId)}</span>
+              </span>
+              {!p.available && (
+                <span className="rounded-lg bg-red-700 px-2 py-1 text-sm font-semibold text-white">
+                  {t('catalog.outOfStock')}
+                </span>
+              )}
+              <span className="text-lg font-semibold">
+                {formatMoney(p.basePrice, p.currency, i18n.language)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {editing && (
+        <ProductForm
+          catalog={catalog}
+          product={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** F7.7 — un toucher met l'article en rupture (ou le remet en vente) sur tous les postes. */
+function AvailabilityTab({ catalog }: { catalog: CatalogResponse }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const { availability } = useCatalogMutation();
+  const [error, setError] = useState<string | null>(null);
+  const leafFamilies = catalog.families.filter((f) =>
+    catalog.products.some((p) => p.familyId === f.id),
+  );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-lg opacity-80">{t('catalog.availabilityHelp')}</p>
+      {error && (
+        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      {leafFamilies.map((family) => (
+        <section key={family.id}>
+          <h3 className="mb-2 text-xl font-semibold">{familyLabel(catalog, family.id)}</h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {catalog.products
+              .filter((p) => p.familyId === family.id)
+              .map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={!p.available}
+                  data-testid={`availability-${p.name}`}
+                  data-available={p.available}
+                  className={`flex min-h-24 flex-col items-center justify-center rounded-2xl p-3 text-lg font-semibold text-white shadow active:scale-95 ${
+                    p.available ? '' : 'opacity-60 line-through grayscale'
+                  }`}
+                  style={{ backgroundColor: productColor(catalog, p) }}
+                  onClick={async () => {
+                    setError(null);
+                    try {
+                      await availability.mutateAsync({ id: p.id, available: !p.available });
+                    } catch (err) {
+                      setError(errorText(err));
+                    }
+                  }}
+                >
+                  <span>{p.name}</span>
+                  {!p.available && (
+                    <span className="text-sm no-underline">{t('catalog.outOfStock')}</span>
+                  )}
+                </button>
+              ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function FamiliesTab({ catalog }: { catalog: CatalogResponse }) {
+  const { t } = useTranslation();
+  const tops = catalog.families.filter((f) => !f.parentId);
+  return (
+    <div className="flex flex-col gap-4">
+      <SimpleEditor
+        catalog={catalog}
+        entity="families"
+        title={t('catalog.families')}
+        rows={tops.flatMap((f) => [f, ...catalog.families.filter((c) => c.parentId === f.id)])}
+        label={(f) => familyLabel(catalog, f.id)}
+        swatch={(f) => f.color}
+        fields={[
+          { key: 'name', label: t('catalog.name'), type: 'text' },
+          {
+            key: 'parentId',
+            label: t('catalog.parentFamily'),
+            type: 'select',
+            options: [
+              { value: '', label: t('catalog.none') },
+              ...tops.map((f) => ({ value: f.id, label: f.name })),
+            ],
+          },
+          { key: 'color', label: t('catalog.buttonColor'), type: 'color' },
+        ]}
+        toBody={(v) => ({
+          name: v['name'],
+          parentId: v['parentId'] || null,
+          color: v['color'] || '#c2410c',
+        })}
+      />
+    </div>
+  );
+}
+
+function SettingsTab({ catalog }: { catalog: CatalogResponse }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <SimpleEditor
+        catalog={catalog}
+        entity="zones"
+        title={t('catalog.zones')}
+        rows={catalog.zones}
+        label={(z) => z.name}
+        swatch={(z) => z.color}
+        fields={[
+          { key: 'name', label: t('catalog.name'), type: 'text' },
+          { key: 'color', label: t('catalog.color'), type: 'color' },
+        ]}
+        toBody={(v) => ({ name: v['name'], color: v['color'] || null })}
+      />
+      <SimpleEditor
+        catalog={catalog}
+        entity="tax-rates"
+        title={t('catalog.taxRates')}
+        rows={catalog.taxRates}
+        label={(r) => `${r.label} (${r.rateBp / 100} %)`}
+        fields={[
+          { key: 'label', label: t('catalog.name'), type: 'text' },
+          { key: 'rateBp', label: t('catalog.ratePercent'), type: 'text' },
+        ]}
+        // « 16 » ou « 16,5 » % → points de base entiers (1 600, 1 650)
+        toBody={(v) => {
+          const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(v['rateBp']?.trim() ?? '');
+          const rateBp = match
+            ? Number(match[1]) * 100 + Number((match[2] ?? '0').padEnd(2, '0'))
+            : -1;
+          return { label: v['label'], rateBp };
+        }}
+      />
+      <SimpleEditor
+        catalog={catalog}
+        entity="prep-stations"
+        title={t('catalog.prepStations')}
+        rows={catalog.prepStations}
+        label={(s) =>
+          t('catalog.prepStationLine', { name: s.name, warn: s.warnMinutes, late: s.lateMinutes })
+        }
+        fields={[
+          { key: 'name', label: t('catalog.name'), type: 'text' },
+          { key: 'warnMinutes', label: t('catalog.warnMinutes'), type: 'text' },
+          { key: 'lateMinutes', label: t('catalog.lateMinutes'), type: 'text' },
+        ]}
+        toBody={(v) => ({
+          name: v['name'],
+          warnMinutes: Number(v['warnMinutes'] || 10),
+          lateMinutes: Number(v['lateMinutes'] || 20),
+        })}
+      />
+    </div>
+  );
+}
+
+interface FieldDef {
+  key: string;
+  label: string;
+  type: 'text' | 'color' | 'select';
+  options?: { value: string; label: string }[];
+}
+
+/** Liste + petit formulaire d'ajout pour les éléments simples du catalogue. */
+function SimpleEditor<R extends { id: string }>({
+  entity,
+  title,
+  rows,
+  label,
+  swatch,
+  fields,
+  toBody,
+}: {
+  catalog: CatalogResponse;
+  entity: CatalogEntity;
+  title: string;
+  rows: R[];
+  label: (row: R) => string;
+  swatch?: (row: R) => string | null;
+  fields: FieldDef[];
+  toBody: (values: Record<string, string>) => Record<string, unknown>;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const { save, remove } = useCatalogMutation();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      const result = await save.mutateAsync({ entity, body: toBody(values) });
+      if (result) setValues({});
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm dark:bg-stone-800"
+      data-testid={`editor-${entity}`}
+    >
+      <h3 className="text-xl font-semibold">{title}</h3>
+      <ul className="flex flex-col gap-2">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-lg">
+              {swatch && (
+                <span
+                  className="inline-block h-5 w-5 rounded"
+                  style={{ backgroundColor: swatch(row) ?? 'transparent' }}
+                  aria-hidden
+                />
+              )}
+              {label(row)}
+            </span>
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={async () => {
+                setError(null);
+                try {
+                  await remove.mutateAsync({ entity, id: row.id });
+                } catch (err) {
+                  setError(errorText(err));
+                }
+              }}
+            >
+              {t('catalog.delete')}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex flex-col gap-2 border-t border-stone-200 pt-3 dark:border-stone-700"
+        onSubmit={add}
+      >
+        {fields.map((f) => (
+          <Field key={f.key} label={f.label}>
+            {f.type === 'select' ? (
+              <select
+                className={inputCls}
+                value={values[f.key] ?? ''}
+                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+              >
+                {f.options?.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type={f.type}
+                className={f.type === 'color' ? 'h-12 w-16 rounded-lg' : inputCls}
+                required={f.type === 'text' && f.key === fields[0]?.key}
+                value={values[f.key] ?? (f.type === 'color' ? '#c2410c' : '')}
+                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+              />
+            )}
+          </Field>
+        ))}
+        {error && (
+          <p role="alert" className="text-base text-red-700 dark:text-red-400">
+            {error}
+          </p>
+        )}
+        <button type="submit" className={primaryBtn} disabled={save.isPending}>
+          + {t('catalog.add')}
+        </button>
+      </form>
+    </section>
+  );
+}
