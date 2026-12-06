@@ -29,6 +29,7 @@ import {
   comboChoice,
   comboSlot,
   diningTable,
+  discount,
   findLive,
   findOpenTicketForTable,
   findTicket,
@@ -55,7 +56,10 @@ import {
   type TicketRow,
 } from '@restokasa/db';
 import {
+  addDiscountSchema,
   addItemsSchema,
+  cancelDiscountSchema,
+  voidLineSchema,
   mergeTicketSchema,
   moveTicketSchema,
   openTicketSchema,
@@ -66,7 +70,7 @@ import {
   type TicketSummary,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
-import { createWriter, idParams, invalidReference, notFound } from './crud';
+import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
 import { AppError } from './errors';
 import type { RealtimeHub } from './realtime';
 
@@ -112,6 +116,9 @@ export function buildTicketDetail(
     content.discounts.map(toCoreDiscount),
   );
   const byId = new Map(totals.lines.map((l) => [l.lineId, l]));
+  const activeIds = new Set(
+    activeDiscounts(content.discounts.map(toCoreDiscount)).map((d) => d.id),
+  );
   const lines = content.lines
     .filter((l) => !l.reversesLineId)
     .map((l) => {
@@ -145,15 +152,18 @@ export function buildTicketDetail(
     discount: totals.discount,
     pendingCount: lines.filter((l) => l.kitchenStatus === 'pending' && l.quantity > 0).length,
     lines,
-    discounts: content.discounts.map((d) => ({
-      id: d.id,
-      lineId: d.lineId,
-      kind: d.kind,
-      rateBp: d.rateBp,
-      amount: d.amount,
-      currency: d.currency,
-      reason: d.reason,
-    })),
+    // Remises encore actives seulement (les annulations restent au journal)
+    discounts: content.discounts
+      .filter((d) => activeIds.has(d.id))
+      .map((d) => ({
+        id: d.id,
+        lineId: d.lineId,
+        kind: d.kind,
+        rateBp: d.rateBp,
+        amount: d.amount,
+        currency: d.currency,
+        reason: d.reason,
+      })),
   };
 }
 
@@ -712,4 +722,164 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
       }
     },
   );
+
+  /** Unités restantes d'une ligne principale du ticket (ni compensation, ni article de formule) */
+  const liveLine = (content: TicketContent, lineId: string) => {
+    const line = content.lines.find((l) => l.id === lineId);
+    if (!line || line.reversesLineId || line.parentLineId) throw invalidReference('lineId');
+    const remaining = remainingQuantities(
+      content.lines.map((l) => toCoreLine(l, content.modifiers)),
+    ).get(line.id) as number;
+    return { line, remaining };
+  };
+
+  // F2.11 — annulation : libre avant l'envoi ; après, motif + droit (ou PIN responsable)
+  app.post('/api/tickets/:id/void', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const input = voidLineSchema.parse(request.body);
+    const userId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+    const current = loadTicketContents(db, [id]).get(id);
+    if (!current || !findTicket(db, id)) throw notFound();
+    const sent = liveLine(current, input.lineId).line.kitchenStatus !== 'pending';
+    if (sent) {
+      if (!input.reason) throw new AppError(400, 'REASON_REQUIRED', 'errors.reasonRequired');
+      auth.ensurePermission(request, 'line.void_after_send');
+    }
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      const content = contentOf(tx, t.id);
+      const { line, remaining } = liveLine(content, input.lineId);
+      if (input.quantity > remaining) {
+        throw new AppError(400, 'QUANTITY_TOO_HIGH', 'errors.quantityTooHigh', { name: line.name });
+      }
+      const reverse = (l: TicketContent['lines'][number]) => {
+        tx.insert(orderLine, {
+          ticketId: t.id,
+          productId: l.productId,
+          variantId: l.variantId,
+          comboId: l.comboId,
+          parentLineId: l.parentLineId,
+          name: l.name,
+          quantity: -input.quantity,
+          unitPrice: l.unitPrice,
+          currency: l.currency,
+          taxRateBp: l.taxRateBp,
+          course: l.course,
+          comment: null,
+          prepStationId: l.prepStationId,
+          kitchenStatus: l.kitchenStatus,
+          sentAt: l.sentAt,
+          reversesLineId: l.id,
+          reason: input.reason ?? 'removed_before_send',
+          userId,
+        });
+        for (const c of content.lines.filter((x) => x.parentLineId === l.id && !x.reversesLineId)) {
+          reverse(c);
+        }
+      };
+      reverse(line);
+      tx.audit({
+        action: sent ? 'line.void_after_send' : 'line.remove',
+        entity: 'order_line',
+        entityId: line.id,
+        before: { quantity: remaining },
+        after: {
+          ticketId: t.id,
+          name: line.name,
+          quantity: input.quantity,
+          reason: input.reason ?? null,
+          approvedBy: approvedBy(request),
+        },
+      });
+    });
+    changed(id);
+    return detail(id);
+  });
+
+  // F2.10 — remise ou offert (droit discount.apply, sinon PIN responsable), motif obligatoire
+  const discountGuard = { preHandler: auth.requirePermission('discount.apply') };
+  app.post('/api/tickets/:id/discounts', discountGuard, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const input = addDiscountSchema.parse(request.body);
+    const userId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      const content = contentOf(tx, t.id);
+      let name: string | null = null;
+      if (input.lineId) {
+        const { line, remaining } = liveLine(content, input.lineId);
+        if (remaining <= 0) throw invalidReference('lineId');
+        if (input.kind === 'amount' && input.currency !== line.currency) {
+          throw new AppError(409, 'CURRENCY_MISMATCH', 'errors.currencyMismatch');
+        }
+        name = line.name;
+      }
+      // Une seule remise active par cible (ligne ou addition) : pas de cumul
+      const active = activeDiscounts(content.discounts.map(toCoreDiscount));
+      if (active.some((d) => d.lineId === input.lineId)) {
+        throw new AppError(409, 'DISCOUNT_EXISTS', 'errors.discountExists');
+      }
+      const row = tx.insert(discount, {
+        ticketId: t.id,
+        lineId: input.lineId,
+        kind: input.kind,
+        rateBp: input.kind === 'percent' ? input.rateBp : input.kind === 'free' ? 10_000 : null,
+        amount: input.kind === 'amount' ? input.amount : null,
+        currency: input.kind === 'amount' ? input.currency : null,
+        reason: input.reason,
+        grantedBy: approvedBy(request) ?? userId,
+        cancelsDiscountId: null,
+      });
+      tx.audit({
+        action: input.kind === 'free' ? 'discount.free' : 'discount.apply',
+        entity: 'discount',
+        entityId: row.id,
+        after: {
+          ticketId: t.id,
+          line: name,
+          kind: row.kind,
+          rateBp: row.rateBp,
+          amount: row.amount,
+          currency: row.currency,
+          reason: row.reason,
+          approvedBy: approvedBy(request),
+        },
+      });
+    });
+    changed(id);
+    return detail(id);
+  });
+
+  const discountParams = z.object({ id: z.string(), discountId: z.string() });
+  app.post('/api/tickets/:id/discounts/:discountId/cancel', discountGuard, async (request) => {
+    const { id, discountId } = discountParams.parse(request.params);
+    const { reason } = cancelDiscountSchema.parse(request.body);
+    const userId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      const content = contentOf(tx, t.id);
+      const active = activeDiscounts(content.discounts.map(toCoreDiscount));
+      const target = active.find((d) => d.id === discountId);
+      if (!target) throw notFound();
+      const row = tx.insert(discount, {
+        ticketId: t.id,
+        lineId: target.lineId,
+        kind: target.kind,
+        rateBp: null,
+        amount: null,
+        currency: null,
+        reason,
+        grantedBy: approvedBy(request) ?? userId,
+        cancelsDiscountId: target.id,
+      });
+      tx.audit({
+        action: 'discount.cancel',
+        entity: 'discount',
+        entityId: row.id,
+        after: { ticketId: t.id, cancels: target.id, reason, approvedBy: approvedBy(request) },
+      });
+    });
+    changed(id);
+    return detail(id);
+  });
 }

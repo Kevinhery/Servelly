@@ -398,3 +398,205 @@ describe('F2.8 / F2.9 transferts, fusion, partage', () => {
     expect(missing.json()).toMatchObject({ error: { code: 'SPLIT_INVALID' } });
   });
 });
+
+describe('F2.10 / F2.11 remises, offerts, annulations', () => {
+  const post = (url: string, payload: object, headers: Record<string, string> = as()) =>
+    app.inject({ method: 'POST', url, headers, payload });
+
+  async function approval(permission: string) {
+    const users = (await app.inject('/api/auth/users')).json() as LoginUser[];
+    const res = await post('/api/auth/approve', {
+      userId: users.find((u) => u.name === 'Gérant')?.id,
+      pin: '1111',
+      permission,
+    });
+    return (res.json() as { approvalToken: string }).approvalToken;
+  }
+
+  async function counterWith(items: object[]) {
+    const t = (await open({ type: 'counter' })).json() as TicketDetail;
+    return (await addItems(t.id, items)).json() as TicketDetail;
+  }
+
+  it('F2.11 : retrait libre avant envoi, tracé au journal', async () => {
+    const t = await counterWith([{ productId: productId('Coca-Cola 33 cl'), quantity: 3 }]);
+    const line = t.lines[0];
+    const res = await post(`/api/tickets/${t.id}/void`, { lineId: line?.id, quantity: 1 });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as TicketDetail).net.CDF).toBe(4000);
+    const actions = h.db
+      .select()
+      .from(auditLog)
+      .all()
+      .map((e) => e.action);
+    expect(actions).toContain('line.remove');
+  });
+
+  it('F2.11 : après envoi, motif + PIN responsable ; refus tracé', async () => {
+    const t = await counterWith([{ productId: productId('Frites'), quantity: 2 }]);
+    await post(`/api/tickets/${t.id}/send`, {});
+    const lineId = t.lines[0]?.id;
+    const noReason = await post(`/api/tickets/${t.id}/void`, { lineId, quantity: 1 });
+    expect(noReason.json()).toMatchObject({ error: { code: 'REASON_REQUIRED' } });
+    const denied = await post(`/api/tickets/${t.id}/void`, {
+      lineId,
+      quantity: 1,
+      reason: 'Client parti',
+    });
+    expect(denied.statusCode).toBe(403);
+    expect(denied.json()).toMatchObject({ error: { code: 'PERMISSION_REQUIRED' } });
+    const token = await approval('line.void_after_send');
+    const ok = await post(
+      `/api/tickets/${t.id}/void`,
+      { lineId, quantity: 1, reason: 'Client parti' },
+      { ...as(), 'x-approval': token },
+    );
+    expect(ok.statusCode).toBe(200);
+    expect((ok.json() as TicketDetail).net.CDF).toBe(4000);
+    const entries = h.db.select().from(auditLog).all();
+    expect(entries.map((e) => e.action)).toEqual(
+      expect.arrayContaining(['permission.denied', 'approval.granted', 'line.void_after_send']),
+    );
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+  });
+
+  it('F2.10 : remise en % sur une ligne, offert, remise sur l’addition, annulation', async () => {
+    const t = await counterWith([
+      { productId: productId('Fufu + sombe') },
+      { productId: productId('Coca-Cola 33 cl'), quantity: 3 },
+      { productId: productId('Whisky (verre)') },
+    ]);
+    const poulet = t.lines.find((l) => l.name === 'Fufu + sombe');
+    const coca = t.lines.find((l) => l.name === 'Coca-Cola 33 cl');
+    // Serveur sans droit : refusé ; motif obligatoire
+    const denied = await post(`/api/tickets/${t.id}/discounts`, {
+      kind: 'free',
+      lineId: coca?.id,
+      reason: 'Client fidèle',
+    });
+    expect(denied.statusCode).toBe(403);
+    const g = as('Gérant');
+    const noReason = await post(
+      `/api/tickets/${t.id}/discounts`,
+      { kind: 'free', lineId: coca?.id },
+      g,
+    );
+    expect(noReason.statusCode).toBe(400);
+
+    let d = (
+      await post(
+        `/api/tickets/${t.id}/discounts`,
+        { kind: 'percent', lineId: poulet?.id, rateBp: 1500, reason: 'Retard' },
+        g,
+      )
+    ).json() as TicketDetail;
+    expect(d.net.CDF).toBe(7000 - 1050 + 6000);
+    const twice = await post(
+      `/api/tickets/${t.id}/discounts`,
+      { kind: 'percent', lineId: poulet?.id, rateBp: 1000, reason: 'Retard' },
+      g,
+    );
+    expect(twice.json()).toMatchObject({ error: { code: 'DISCOUNT_EXISTS' } });
+    d = (
+      await post(
+        `/api/tickets/${t.id}/discounts`,
+        { kind: 'free', lineId: coca?.id, reason: 'Offert maison' },
+        g,
+      )
+    ).json() as TicketDetail;
+    expect(d.net.CDF).toBe(5950);
+    // Montant fixe sur l'addition : ne touche que sa devise
+    d = (
+      await post(
+        `/api/tickets/${t.id}/discounts`,
+        { kind: 'amount', amount: 100, currency: 'USD', reason: 'Geste commercial' },
+        g,
+      )
+    ).json() as TicketDetail;
+    expect(d.net).toEqual({ CDF: 5950, USD: 400 });
+    // Transfert refusé tant qu'une remise est posée (règle validée)
+    const blocked = await post(
+      `/api/tickets/${t.id}/transfer`,
+      { items: [{ lineId: poulet?.id, quantity: 1 }], target: { tableId: tableId('1') } },
+      g,
+    );
+    expect(blocked.json()).toMatchObject({ error: { code: 'DISCOUNT_PRESENT' } });
+    const offered = d.discounts.find((x) => x.kind === 'free');
+    d = (
+      await post(`/api/tickets/${t.id}/discounts/${offered?.id}/cancel`, { reason: 'Erreur' }, g)
+    ).json() as TicketDetail;
+    expect(d.net.CDF).toBe(11950);
+    const actions = h.db
+      .select()
+      .from(auditLog)
+      .all()
+      .map((e) => e.action);
+    expect(actions).toEqual(
+      expect.arrayContaining(['discount.apply', 'discount.free', 'discount.cancel']),
+    );
+  });
+
+  it('F2.10 : un serveur obtient la remise avec le PIN du gérant', async () => {
+    const t = await counterWith([{ productId: productId('Frites') }]);
+    const token = await approval('discount.apply');
+    const res = await post(
+      `/api/tickets/${t.id}/discounts`,
+      { kind: 'percent', rateBp: 5000, reason: 'Anniversaire' },
+      { ...as(), 'x-approval': token },
+    );
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as TicketDetail).net.CDF).toBe(2000);
+  });
+});
+
+describe('E3-8 traçabilité', () => {
+  it('chaque action de prise de commande laisse une entrée chaînée au journal', async () => {
+    const post = (url: string, payload: object, who = 'Gérant') =>
+      app.inject({ method: 'POST', url, headers: as(who), payload });
+    const a = (
+      await open({ type: 'table', tableId: tableId('1'), covers: 2 })
+    ).json() as TicketDetail;
+    const b = (
+      await open({ type: 'table', tableId: tableId('2'), covers: 1 })
+    ).json() as TicketDetail;
+    const withItems = (
+      await addItems(a.id, [{ productId: productId('Frites'), quantity: 2 }])
+    ).json() as TicketDetail;
+    await addItems(b.id, [{ productId: productId('Fanta 33 cl') }]);
+    const frites = withItems.lines[0]?.id;
+    await post(`/api/tickets/${a.id}/send`, {}, 'Serveur');
+    await post(
+      `/api/tickets/${a.id}/transfer`,
+      {
+        items: [{ lineId: frites, quantity: 1 }],
+        target: { ticketId: b.id },
+      },
+      'Serveur',
+    );
+    await post(`/api/tickets/${a.id}/merge`, { sourceTicketId: b.id }, 'Serveur');
+    await post(`/api/tickets/${a.id}/move`, { tableId: tableId('3') }, 'Serveur');
+    await post(`/api/tickets/${a.id}/void`, { lineId: frites, quantity: 1, reason: 'Plat raté' });
+    const d = (
+      await post(`/api/tickets/${a.id}/discounts`, { kind: 'free', reason: 'Offert maison' })
+    ).json() as TicketDetail;
+    await post(`/api/tickets/${a.id}/discounts/${d.discounts[0]?.id}/cancel`, { reason: 'Erreur' });
+
+    const entries = h.db.select().from(auditLog).all();
+    for (const action of [
+      'ticket.open',
+      'ticket.add_items',
+      'ticket.send',
+      'ticket.transfer',
+      'ticket.merge',
+      'ticket.move',
+      'line.void_after_send',
+      'discount.free',
+      'discount.cancel',
+    ]) {
+      expect(entries.map((e) => e.action)).toContain(action);
+    }
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+    // Chaque écriture métier part aussi dans l'outbox de synchronisation
+    expect(h.db.select().from(syncOutbox).all().length).toBeGreaterThan(entries.length);
+  });
+});

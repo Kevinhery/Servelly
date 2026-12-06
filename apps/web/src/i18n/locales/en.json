@@ -50,7 +50,9 @@
     "discountPresent": "Remove the discount first, then transfer and add it again.",
     "sameTicket": "This is the same bill.",
     "quantityTooHigh": "Quantity too high for “{{name}}”.",
-    "splitInvalid": "All items must be assigned."
+    "splitInvalid": "All items must be assigned.",
+    "reasonRequired": "Please give a reason.",
+    "discountExists": "A discount is already applied here: remove it first."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -334,6 +336,31 @@
       "reset": "Start over",
       "paymentLater": "Each part will be paid separately.",
       "done": "Close"
+    },
+    "edit": {
+      "reason": "Reason",
+      "reasonHint": "Or type the reason…",
+      "discounted": "discount {{amount}}",
+      "void": "Remove",
+      "discount": "Discount / free",
+      "alreadySent": "Already sent to the kitchen: a reason is required, and a manager's approval if you lack the right.",
+      "voidCount_one": "Remove {{count}} item",
+      "voidCount_other": "Remove {{count}} items",
+      "hasDiscount": "A discount is already applied. Remove it first to set another one.",
+      "removeDiscount": "Remove discount",
+      "billDiscount": "Bill discount",
+      "offered": "Free",
+      "applyFree": "Make it free",
+      "applyDiscount": "Apply discount",
+      "kinds": {
+        "percent": "%",
+        "amount": "Amount",
+        "free": "Free"
+      },
+      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
+      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
+      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
+      "cancelReasons": ["Mistake", "Changed mind"]
     }
   }
 }

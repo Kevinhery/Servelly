@@ -61,8 +61,8 @@ Réf. F2.1–F2.11, F2.13 (S), F1.3
 - [x] Grille produits tactile (familles colorées, recherche, code-barres)
 - [x] Suppléments, cuisson, commentaires ; étapes de service (S)
 - [x] Transfert d'articles / de table, fusion, partage d'addition (par personne, par article, parts égales) — logique dans `core`, testée
-- [ ] Remises/offerts avec motif + droit ; annulation après envoi avec validation responsable
-- [ ] Toutes ces actions tracées au journal
+- [x] Remises/offerts avec motif + droit ; annulation après envoi avec validation responsable
+- [x] Toutes ces actions tracées au journal
 
 **Terminé quand :** une commande simple (table + 3 articles + envoi) se fait en moins de 15 s ; les tests de partage tombent juste au franc/au cent.
 

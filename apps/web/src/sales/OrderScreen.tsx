@@ -16,6 +16,7 @@ import { useFloor } from '../floor/api';
 import { ComboDialog, ProductDialog } from './ItemDialog';
 import { useSalesMutations, useTicket } from './api';
 import { TicketActions } from './TicketActions';
+import { BillDiscountDialog, LineDialog } from './TicketEdit';
 
 /** Total par devise : « 25 000 FC + 12,00 $ » (règle validée : pas de conversion avant l'encaissement) */
 export function formatTotals(net: { CDF: number; USD: number }, locale: string): string {
@@ -259,6 +260,13 @@ function TicketPanel({
 }) {
   const { t } = useTranslation();
   const { data: floor } = useFloor();
+  const [editLine, setEditLine] = useState<TicketDetail['lines'][number] | null>(null);
+  const [billDiscount, setBillDiscount] = useState(false);
+  const billDisc = ticket.discounts.find((d) => d.lineId === null);
+  // Remise sur l'addition = somme des lignes nettes − total net, par devise
+  const linesNet = (c: 'CDF' | 'USD') =>
+    ticket.lines.reduce((sum, l) => sum + (l.currency === c ? l.net : 0), 0);
+  const billOff = { CDF: linesNet('CDF') - ticket.net.CDF, USD: linesNet('USD') - ticket.net.USD };
   const tableName = floor?.tables.find((tb) => tb.id === ticket.tableId)?.name;
   const title =
     ticket.type === 'table'
@@ -294,8 +302,10 @@ function TicketPanel({
         {lines.map((l) => (
           <li
             key={l.id}
-            className="rounded-lg px-2 py-1 odd:bg-stone-100 dark:odd:bg-stone-700"
+            className="cursor-pointer rounded-lg px-2 py-1 odd:bg-stone-100 active:bg-orange-100 dark:odd:bg-stone-700"
             data-status={l.kitchenStatus}
+            data-testid={`line-${l.name}`}
+            onClick={() => setEditLine(l)}
           >
             <div className="flex justify-between gap-2 text-lg">
               <span>
@@ -317,6 +327,13 @@ function TicketPanel({
               </p>
             )}
             {l.comment && <p className="pl-6 text-sm italic opacity-75">« {l.comment} »</p>}
+            {l.discount > 0 && (
+              <p className="pl-6 text-sm text-emerald-700 dark:text-emerald-400">
+                {l.discount === l.gross
+                  ? t('order.edit.offered')
+                  : `− ${formatMoney(l.discount, l.currency, locale)}`}
+              </p>
+            )}
             {l.course > 1 && (
               <p className="pl-6 text-sm opacity-75">{t(`order.courses.${l.course}`)}</p>
             )}
@@ -324,6 +341,19 @@ function TicketPanel({
         ))}
         {lines.length === 0 && <li className="py-6 text-center opacity-60">{t('order.empty')}</li>}
       </ul>
+      {billDisc && (
+        <button
+          type="button"
+          className="flex justify-between text-lg text-emerald-700 dark:text-emerald-400"
+          onClick={() => setBillDiscount(true)}
+          data-testid="bill-discount-line"
+        >
+          <span>
+            {t('order.edit.billDiscount')} · {billDisc.reason}
+          </span>
+          <span>− {formatTotals(billOff, locale)}</span>
+        </button>
+      )}
       <div className="flex items-baseline justify-between border-t border-stone-300 pt-3 dark:border-stone-600">
         <span className="text-xl font-semibold">{t('order.total')}</span>
         <span className="text-2xl font-bold" data-testid="ticket-total">
@@ -336,6 +366,26 @@ function TicketPanel({
         </p>
       )}
       <TicketActions ticket={ticket} />
+      {!billDisc && (
+        <button
+          type="button"
+          className={`${secondaryBtn} text-base`}
+          onClick={() => setBillDiscount(true)}
+          data-testid="ticket-bill-discount"
+        >
+          {t('order.edit.billDiscount')}
+        </button>
+      )}
+      {editLine && (
+        <LineDialog
+          ticket={ticket}
+          line={ticket.lines.find((l) => l.id === editLine.id) ?? editLine}
+          onClose={() => setEditLine(null)}
+        />
+      )}
+      {billDiscount && (
+        <BillDiscountDialog ticket={ticket} onClose={() => setBillDiscount(false)} />
+      )}
       {pendingCourses.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {pendingCourses.map((c) => (

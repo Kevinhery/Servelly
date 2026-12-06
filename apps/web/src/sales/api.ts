@@ -11,6 +11,7 @@ import {
   type TicketSummary,
 } from '@restokasa/shared';
 import { api } from '../api';
+import { withApproval } from '../auth/approval';
 
 export const TICKETS_KEY = ['tickets'] as const;
 export const ticketKey = (id: string) => ['ticket', id] as const;
@@ -63,7 +64,21 @@ export function useSalesMutations() {
   const move = useTicketAction('move', store);
   const transfer = useTicketAction('transfer', store);
   const merge = useTicketAction('merge', store);
-  return { open, addItems, send, move, transfer, merge };
+  // F2.10 / F2.11 — droits vérifiés côté serveur ; sinon validation responsable
+  const guarded = useMutation({
+    mutationFn: async ({ id, path, body }: { id: string; path: string; body: unknown }) => {
+      const res = await withApproval((approvalToken) =>
+        api(`/api/tickets/${id}/${path}`, {
+          method: 'POST',
+          body,
+          ...(approvalToken ? { approvalToken } : {}),
+        }),
+      );
+      return res === null ? null : ticketDetailSchema.parse(res);
+    },
+    onSuccess: (d) => d && store(d),
+  });
+  return { open, addItems, send, move, transfer, merge, guarded };
 }
 
 function useTicketAction(path: string, store: (d: TicketDetail) => void) {

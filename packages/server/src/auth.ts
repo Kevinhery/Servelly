@@ -87,6 +87,11 @@ export interface AuthApi {
   requireAuth: preHandlerHookHandler;
   /** preHandler : exige un droit, ou une validation responsable (en-tête x-approval) */
   requirePermission(key: PermissionKey): preHandlerHookHandler;
+  /**
+   * Même contrôle, à appeler dans une route quand le droit dépend des données
+   * (ex. annulation d'un article déjà envoyé). Lève 403 PERMISSION_REQUIRED.
+   */
+  ensurePermission(request: FastifyRequest, key: PermissionKey): void;
   /** Écrit une entrée d'audit au nom de l'utilisateur de la requête */
   audit(request: FastifyRequest, input: AuditInput): void;
 }
@@ -195,37 +200,42 @@ export function registerAuth(app: FastifyInstance, options: AuthOptions): AuthAp
     request.auth = authenticate(request);
   };
 
+  function ensurePermission(request: FastifyRequest, key: PermissionKey): void {
+    const ctx = request.auth ?? authenticate(request);
+    request.auth = ctx;
+    if (ctx.permissions.includes(key)) return;
+
+    // Validation responsable : jeton à usage unique, lié au droit et au demandeur
+    const approvalToken = request.headers[APPROVAL_HEADER];
+    if (typeof approvalToken === 'string') {
+      const pending = approvals.get(approvalToken);
+      approvals.delete(approvalToken);
+      if (
+        pending &&
+        pending.permission === key &&
+        pending.requesterId === ctx.user.id &&
+        pending.expiresAt > now().getTime()
+      ) {
+        ctx.approvedBy = pending.approver;
+        return;
+      }
+    }
+
+    audit(request, {
+      action: 'permission.denied',
+      entity: 'permission',
+      entityId: key,
+      after: { route: `${request.method} ${request.routeOptions.url ?? request.url}` },
+    });
+    throw new AppError(403, PERMISSION_REQUIRED, 'errors.permissionRequired', {
+      permission: key,
+    });
+  }
+
   function requirePermission(key: PermissionKey): preHandlerHookHandler {
     return async (request: FastifyRequest) => {
-      const ctx = authenticate(request);
-      request.auth = ctx;
-      if (ctx.permissions.includes(key)) return;
-
-      // Validation responsable : jeton à usage unique, lié au droit et au demandeur
-      const approvalToken = request.headers[APPROVAL_HEADER];
-      if (typeof approvalToken === 'string') {
-        const pending = approvals.get(approvalToken);
-        approvals.delete(approvalToken);
-        if (
-          pending &&
-          pending.permission === key &&
-          pending.requesterId === ctx.user.id &&
-          pending.expiresAt > now().getTime()
-        ) {
-          ctx.approvedBy = pending.approver;
-          return;
-        }
-      }
-
-      audit(request, {
-        action: 'permission.denied',
-        entity: 'permission',
-        entityId: key,
-        after: { route: `${request.method} ${request.routeOptions.url ?? request.url}` },
-      });
-      throw new AppError(403, PERMISSION_REQUIRED, 'errors.permissionRequired', {
-        permission: key,
-      });
+      request.auth = authenticate(request);
+      ensurePermission(request, key);
     };
   }
 
@@ -318,5 +328,5 @@ export function registerAuth(app: FastifyInstance, options: AuthOptions): AuthAp
     },
   );
 
-  return { requireAuth, requirePermission, audit };
+  return { requireAuth, requirePermission, ensurePermission, audit };
 }

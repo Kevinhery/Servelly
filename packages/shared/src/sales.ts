@@ -147,3 +147,34 @@ export const splitPreviewSchema = z.discriminatedUnion('mode', [
 export type SplitPreviewInput = z.infer<typeof splitPreviewSchema>;
 export const splitPreviewResponseSchema = z.object({ parts: z.array(perCurrency) });
 export type SplitPreviewResponse = z.infer<typeof splitPreviewResponseSchema>;
+
+const reason = z.string().trim().min(2).max(200);
+
+/** F2.11 — annuler des unités d'une ligne (motif exigé après l'envoi) */
+export const voidLineSchema = z.object({
+  lineId: z.string(),
+  quantity: z.number().int().min(1).max(999),
+  reason: reason.optional(),
+});
+export type VoidLineInput = z.infer<typeof voidLineSchema>;
+
+/** F2.10 — remise ou offert, sur une ligne (lineId) ou sur toute l'addition */
+export const addDiscountSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('percent'),
+    lineId: z.string().nullable().default(null),
+    rateBp: z.number().int().min(1).max(10_000),
+    reason,
+  }),
+  z.object({
+    kind: z.literal('amount'),
+    lineId: z.string().nullable().default(null),
+    amount: z.number().int().min(1),
+    currency: CURRENCY,
+    reason,
+  }),
+  z.object({ kind: z.literal('free'), lineId: z.string().nullable().default(null), reason }),
+]);
+export type AddDiscountInput = z.input<typeof addDiscountSchema>;
+
+export const cancelDiscountSchema = z.object({ reason });

@@ -142,4 +142,43 @@ test.describe('E3 — prise de commande', () => {
     await expect(page.getByTestId('table-6')).toHaveAttribute('data-state', 'free');
     await expect(page.getByTestId('table-8')).toHaveAttribute('data-state', 'open');
   });
+
+  test('F2.10 / F2.11 : offert, remise sur l’addition, annulation après envoi avec PIN du gérant', async ({
+    page,
+  }) => {
+    await loginAs(page, 'Serveur', '3333');
+    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('table-7').click();
+    await page.getByTestId('covers-2').click();
+    await page.getByTestId('product-tile-Fufu + sombe').click();
+    await page.getByTestId('product-tile-Fanta 33 cl').click();
+    await page.getByTestId('product-tile-Eau 50 cl').click();
+
+    // Avant l'envoi : retrait libre
+    await page.getByTestId('line-Eau 50 cl').click();
+    await page.getByTestId('line-void').click();
+    await expect(page.getByTestId('ticket-total')).toHaveText(/9\s000\sFC/);
+    await page.getByTestId('ticket-send').click();
+
+    // Après l'envoi : motif + validation du gérant
+    await page.getByTestId('line-Fanta 33 cl').click();
+    await page.getByRole('button', { name: 'Client parti' }).click();
+    await page.getByTestId('line-void').click();
+    const approval = page.getByRole('dialog', { name: 'Validation responsable' });
+    await approval.getByTestId('approver-tile-Gérant').click();
+    for (const d of '1111') await approval.getByRole('button', { name: d, exact: true }).click();
+    await approval.getByRole('button', { name: 'Valider' }).click();
+    await expect(page.getByTestId('ticket-total')).toHaveText(/7\s000\sFC/);
+
+    // Remise de 10 % sur l'addition, validée par le gérant
+    await page.getByTestId('ticket-bill-discount').click();
+    await page.getByTestId('discount-percent').fill('10');
+    await page.getByRole('button', { name: 'Client fidèle' }).click();
+    await page.getByTestId('discount-apply').click();
+    await approval.getByTestId('approver-tile-Gérant').click();
+    for (const d of '1111') await approval.getByRole('button', { name: d, exact: true }).click();
+    await approval.getByRole('button', { name: 'Valider' }).click();
+    await expect(page.getByTestId('ticket-total')).toHaveText(/6\s300\sFC/);
+    await expect(page.getByTestId('bill-discount-line')).toContainText('Client fidèle');
+  });
 });

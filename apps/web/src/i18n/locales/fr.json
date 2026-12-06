@@ -50,7 +50,9 @@
     "discountPresent": "Retirez d'abord la remise, puis transférez et remettez-la.",
     "sameTicket": "C'est la même addition.",
     "quantityTooHigh": "Quantité trop grande pour « {{name}} ».",
-    "splitInvalid": "Tous les articles doivent être répartis."
+    "splitInvalid": "Tous les articles doivent être répartis.",
+    "reasonRequired": "Indiquez un motif.",
+    "discountExists": "Une remise est déjà posée ici : retirez-la d'abord."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -334,6 +336,31 @@
       "reset": "Recommencer",
       "paymentLater": "Chaque part sera encaissée séparément.",
       "done": "Fermer"
+    },
+    "edit": {
+      "reason": "Motif",
+      "reasonHint": "Ou écrivez le motif…",
+      "discounted": "remise {{amount}}",
+      "void": "Retirer",
+      "discount": "Remise / offert",
+      "alreadySent": "Déjà envoyé en cuisine : motif obligatoire, et validation d'un responsable si vous n'avez pas le droit.",
+      "voidCount_one": "Retirer {{count}} article",
+      "voidCount_other": "Retirer {{count}} articles",
+      "hasDiscount": "Une remise est déjà posée. Retirez-la d'abord pour en mettre une autre.",
+      "removeDiscount": "Retirer la remise",
+      "billDiscount": "Remise sur l'addition",
+      "offered": "Offert",
+      "applyFree": "Offrir",
+      "applyDiscount": "Appliquer la remise",
+      "kinds": {
+        "percent": "%",
+        "amount": "Montant",
+        "free": "Offert"
+      },
+      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
+      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
+      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
+      "cancelReasons": ["Erreur", "Changement d'avis"]
     }
   }
 }
