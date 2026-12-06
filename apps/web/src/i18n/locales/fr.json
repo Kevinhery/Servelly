@@ -308,6 +308,7 @@
     "newTab": "Onglet bar",
     "tabHint": "Nom du client",
     "openTab": "Ouvrir l'onglet",
-    "howMany": "Table {{name}} : combien de personnes ?"
+    "howMany": "Table {{name}} : combien de personnes ?",
+    "sendCourse": "Envoyer : {{course}}"
   }
 }

@@ -59,7 +59,7 @@ Réf. F2.1–F2.11, F2.13 (S), F1.3
 - [x] Plan en service : couleurs d'état, temps écoulé, couverts, serveur
 - [x] Ouverture de table, vente comptoir, onglets bar par nom
 - [x] Grille produits tactile (familles colorées, recherche, code-barres)
-- [~] Suppléments, cuisson, commentaires ; étapes de service (S)
+- [x] Suppléments, cuisson, commentaires ; étapes de service (S)
 - [ ] Transfert d'articles / de table, fusion, partage d'addition (par personne, par article, parts égales) — logique dans `core`, testée
 - [ ] Remises/offerts avec motif + droit ; annulation après envoi avec validation responsable
 - [ ] Toutes ces actions tracées au journal

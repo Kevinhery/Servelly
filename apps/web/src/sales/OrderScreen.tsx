@@ -97,10 +97,10 @@ export function OrderScreen() {
         locale={i18n.language}
         error={error}
         sending={send.isPending}
-        onSend={async () => {
+        onSend={async (course?: number) => {
           setError(null);
           try {
-            await send.mutateAsync({ id: ticket.id });
+            await send.mutateAsync({ id: ticket.id, course });
           } catch (err) {
             setError(errorText(err));
           }
@@ -254,7 +254,7 @@ function TicketPanel({
   locale: string;
   error: string | null;
   sending: boolean;
-  onSend: () => void;
+  onSend: (course?: number) => void;
 }) {
   const { t } = useTranslation();
   const { data: floor } = useFloor();
@@ -267,6 +267,10 @@ function TicketPanel({
         : t('order.counterTitle');
   const lines = ticket.lines.filter((l) => !l.parentLineId && l.quantity > 0);
   const children = (id: string) => ticket.lines.filter((l) => l.parentLineId === id);
+  // F2.7 — envoi par étapes : un bouton par étape quand plusieurs attendent
+  const pendingCourses = [
+    ...new Set(lines.filter((l) => l.kitchenStatus === 'pending').map((l) => l.course)),
+  ].sort();
 
   return (
     <aside
@@ -330,11 +334,27 @@ function TicketPanel({
           {error}
         </p>
       )}
+      {pendingCourses.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {pendingCourses.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`${secondaryBtn} flex-1`}
+              disabled={sending}
+              onClick={() => onSend(c)}
+              data-testid={`ticket-send-course-${c}`}
+            >
+              {t('order.sendCourse', { course: t(`order.courses.${c}`) })}
+            </button>
+          ))}
+        </div>
+      )}
       <button
         type="button"
         className={`${primaryBtn} min-h-16 text-xl`}
         disabled={ticket.pendingCount === 0 || sending}
-        onClick={onSend}
+        onClick={() => onSend()}
         data-testid="ticket-send"
       >
         {ticket.pendingCount > 0

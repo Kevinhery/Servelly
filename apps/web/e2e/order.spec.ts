@@ -73,4 +73,23 @@ test.describe('E3 — prise de commande', () => {
     await page.getByRole('link', { name: 'Plan' }).click();
     await expect(page.getByTestId('open-ticket-Papa Jean')).toContainText('9');
   });
+
+  test('F2.7 : envoi par étapes — boisson tout de suite, plat plus tard', async ({ page }) => {
+    await loginAs(page, 'Serveuse', '4444');
+    await page.getByTestId('tile-sale').click();
+    await page.getByTestId('table-3').click();
+    await page.getByTestId('covers-2').click();
+    await page.getByTestId('product-tile-Eau 50 cl').click();
+    await page.getByTestId('product-tile-Brochettes de chèvre').click();
+    await page.getByTestId('modifier-Frites').click();
+    await page.getByRole('button', { name: 'Plats', exact: true }).click();
+    await page.getByTestId('item-add').click();
+
+    await page.getByTestId('ticket-send-course-1').click();
+    await expect(page.getByTestId('ticket-send')).toContainText('1 article');
+    await expect(page.getByTestId('ticket-send-course-2')).toHaveCount(0);
+    await expect(page.getByTestId('ticket-lines')).toContainText('Plats');
+    await page.getByTestId('ticket-send').click();
+    await expect(page.getByTestId('ticket-send')).toHaveText('Tout est envoyé');
+  });
 });

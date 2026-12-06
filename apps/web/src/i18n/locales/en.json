@@ -308,6 +308,7 @@
     "newTab": "Bar tab",
     "tabHint": "Customer name",
     "openTab": "Open tab",
-    "howMany": "Table {{name}}: how many guests?"
+    "howMany": "Table {{name}}: how many guests?",
+    "sendCourse": "Send: {{course}}"
   }
 }
