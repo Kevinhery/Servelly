@@ -207,5 +207,16 @@ interface FiscalDevice {
 | 2026-11 | Montants en entiers (unité mineure), taux × 10 000                     | Exactitude des calculs multi-devises                                        |
 | 2026-11 | Données transactionnelles en ajout seul + stock = somme des mouvements | Fusion multiposte sans conflit                                              |
 | 2026-11 | Numérotation par série de poste                                        | Continuité hors ligne — à valider fiscalement                               |
+| 2026-11-28 | Audit chaîné **par poste** (`prev_hash` = entrée précédente du même poste, `seq` par poste) | Une chaîne globale est impossible quand des postes écrivent hors ligne |
+| 2026-11-28 | `audit_log` protégé par des déclencheurs SQL qui refusent UPDATE et DELETE | L'ajout seul est garanti par la base, pas seulement par le code |
+| 2026-11-28 | Arrondis en faveur de l'établissement : reste dû arrondi vers le haut, rendu arrondi vers le bas au pas réglé (`cash_rounding_cdf` = 50 F, `cash_rounding_usd` = 100 cents par défaut) | Choix du gérant ; les pièces en USD ne circulent pas en pratique |
+| 2026-11-28 | Calcul multi-devises dans une unité exacte, la micro-CDF (CDF × 10⁶ ; 1 cent = `rate_scaled` micro-CDF), en BigInt | Aucun arrondi intermédiaire, aucun dépassement |
+| 2026-11-28 | `better-sqlite3-multiple-ciphers` 12.11.1 dès E0 (alias `better-sqlite3`), sans clé jusqu'en E12 | Même API ; évite de changer de pilote ; seule version avec binaires précompilés Windows pour Node 24 et Electron |
+| 2026-11-28 | Node 24 LTS fixé par `use-node-version` dans `.npmrc` (pnpm le télécharge) | Le PC a Node 25 (non LTS) sans binaires précompilés ; aucun outil de compilation C++ requis |
+| 2026-11-28 | Electron 42 (ABI 146) | Dernière version avec binaire SQLite précompilé ; **à remonter en E14** (Electron 42 n'est plus maintenu) |
+| 2026-11-28 | Electron charge le module SQLite natif via `nativeBinding` (copié dans `dist-electron/native/`) | Les tests Vitest (Node) et Electron utilisent des binaires différents sans recompilation |
+| 2026-11-28 | Les paquets exposent leur source TS (`exports` → `src/`) ; tsx (dev), Vite (web) et esbuild (Electron) compilent | Pas d'étape de build par paquet |
+| 2026-11-28 | Electron bloque toute requête hors réseau local (`webRequest`) et toute navigation externe | NF1.1 vérifié à l'exécution, pas seulement par convention |
+| 2026-11-28 | Router : `react-router` 7 | La version 8 exige React 19 ; React 18 est imposé par CLAUDE.md |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._

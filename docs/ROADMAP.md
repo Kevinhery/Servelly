@@ -14,15 +14,15 @@ Légende : `[ ]` à faire · `[x]` fait · réf. = exigences de `docs/SPEC.md`.
 
 ## E0 — Socle du projet
 
-- [ ] Monorepo pnpm + Turborepo avec la structure de `CLAUDE.md` §3
-- [ ] TypeScript strict, ESLint, Prettier, Vitest, Playwright configurés
-- [ ] `packages/db` : connexion SQLite (WAL, `synchronous=FULL`, `foreign_keys=ON`), Drizzle, première migration (champs communs, `establishment`, `station`, `user`, `audit_log`, `sync_outbox`)
-- [ ] `packages/core/money` : type `Money`, addition, multiplication par quantité, conversion avec `rate_scaled`, arrondis — **100 % couvert par des tests**
-- [ ] Utilitaires : UUID v7, HLC, `withTransaction(fn)` qui écrit audit + outbox
-- [ ] `packages/server` : Fastify, route `/health`, gestion d'erreurs, logs (sans données sensibles)
-- [ ] `apps/web` : Vite + React + Tailwind + i18next (fr/en), thème clair/sombre, routeur avec les profils
-- [ ] `apps/desktop` : Electron qui démarre le serveur et ouvre `/pos`
-- [ ] Script `db:seed` (établissement démo, 3 zones, 15 tables, 40 produits, 4 utilisateurs)
+- [x] Monorepo pnpm + Turborepo avec la structure de `CLAUDE.md` §3
+- [x] TypeScript strict, ESLint, Prettier, Vitest, Playwright configurés
+- [x] `packages/db` : connexion SQLite (WAL, `synchronous=FULL`, `foreign_keys=ON`), Drizzle, première migration (champs communs, `establishment`, `station`, `user`, `audit_log`, `sync_outbox`)
+- [x] `packages/core/money` : type `Money`, addition, multiplication par quantité, conversion avec `rate_scaled`, arrondis — **100 % couvert par des tests**
+- [x] Utilitaires : UUID v7, HLC, `withTransaction(fn)` qui écrit audit + outbox
+- [x] `packages/server` : Fastify, route `/health`, gestion d'erreurs, logs (sans données sensibles)
+- [x] `apps/web` : Vite + React + Tailwind + i18next (fr/en), thème clair/sombre, routeur avec les profils
+- [x] `apps/desktop` : Electron qui démarre le serveur et ouvre `/pos`
+- [x] Script `db:seed` : établissement démo, poste principal, 4 utilisateurs (zones, tables et produits ajoutés au seed en E2/E3, quand leurs tables existeront — décision 2026-11-28)
 
 **Terminé quand :** `pnpm dev:desktop` ouvre une fenêtre qui affiche « Restokasa POS » en français, `pnpm test` passe, aucune requête vers Internet (vérifié dans les outils réseau).
 

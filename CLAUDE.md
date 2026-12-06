@@ -78,7 +78,8 @@ Règle de dépendances : `core` ne dépend de rien ; `db` → `core` ;
 ```bash
 pnpm install            # installer
 pnpm dev                # serveur local + web en mode dev (http://localhost:5173)
-pnpm dev:desktop        # lancer Electron en dev
+pnpm dev:desktop        # lancer Electron en dev (compile web + dist-electron)
+pnpm --filter @restokasa/desktop smoke  # test du paquet Electron sans fenêtre
 pnpm test               # tous les tests Vitest
 pnpm test:e2e           # Playwright
 pnpm lint && pnpm typecheck
@@ -87,6 +88,9 @@ pnpm db:seed            # données de démo (établissement, produits, tables, u
 pnpm build:win          # installateur Windows
 pnpm build:apk          # APK Android
 ```
+
+Node : pnpm utilise automatiquement Node 24 LTS (`use-node-version` dans `.npmrc`).
+`pnpm build:win` et `pnpm build:apk` arrivent en E14 / E6.
 
 Tenir cette section à jour si une commande change.
 
