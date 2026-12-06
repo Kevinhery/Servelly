@@ -64,6 +64,8 @@ export function useSalesMutations() {
   const move = useTicketAction('move', store);
   const transfer = useTicketAction('transfer', store);
   const merge = useTicketAction('merge', store);
+  // F16.6 — note libre de l'addition
+  const note = useTicketAction('note', store);
   // F2.10 / F2.11 — droits vérifiés côté serveur ; sinon validation responsable
   const guarded = useMutation({
     mutationFn: async ({ id, path, body }: { id: string; path: string; body: unknown }) => {
@@ -78,7 +80,7 @@ export function useSalesMutations() {
     },
     onSuccess: (d) => d && store(d),
   });
-  return { open, addItems, send, move, transfer, merge, guarded };
+  return { open, addItems, send, move, transfer, merge, note, guarded };
 }
 
 function useTicketAction(path: string, store: (d: TicketDetail) => void) {

@@ -229,7 +229,9 @@
     "groupName": "Nom du groupe",
     "minSelect": "Choix minimum",
     "maxSelect": "Choix maximum",
-    "addGroup": "Ajouter le groupe"
+    "addGroup": "Ajouter le groupe",
+    "icon": "Icône",
+    "iconOf": "Icône de {{name}}"
   },
   "import": {
     "title": "Import / export Excel",
@@ -376,7 +378,24 @@
       "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
       "cancelReasons": ["Erreur", "Changement d'avis"]
     },
-    "backToBar": "Comptoir"
+    "backToBar": "Comptoir",
+    "current": "Commande en cours",
+    "categories": "Catégories",
+    "inTicket": "{{count}} dans la commande",
+    "note": "Note pour la commande",
+    "notePlaceholder": "Ajouter une note…",
+    "summary": "Résumé",
+    "subtotal": "Sous-total",
+    "discounts": "Remises",
+    "toPay": "À payer",
+    "equivalent": "soit {{amount}}",
+    "types": {
+      "table": "Sur place",
+      "counter": "Comptoir",
+      "tab": "Onglet bar",
+      "kiosk": "Borne"
+    },
+    "moreActions": "Autres actions"
   },
   "rate": {
     "current": "Taux du jour : 1 $ = {{rate}} FC",
@@ -479,5 +498,23 @@
     "title": "Comptoir et onglets",
     "hint": "Vente rapide au comptoir ou onglet au nom du client.",
     "openTickets": "Onglets et ventes en cours"
+  },
+  "icons": {
+    "drink": "Boissons fraîches",
+    "beer": "Bières",
+    "wine": "Vins",
+    "cocktail": "Cocktails",
+    "coffee": "Café, thé",
+    "starter": "Entrées",
+    "main": "Plats",
+    "grill": "Grillades",
+    "chicken": "Volaille",
+    "fish": "Poisson",
+    "pizza": "Pizzas",
+    "soup": "Soupes",
+    "snack": "Snacks",
+    "dessert": "Desserts",
+    "icecream": "Glaces",
+    "menu": "Formules"
   }
 }

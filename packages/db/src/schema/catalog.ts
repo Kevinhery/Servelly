@@ -50,6 +50,8 @@ export const productFamily = sqliteTable(
     name: text('name').notNull(),
     parentId: text('parent_id').references((): AnySQLiteColumn => productFamily.id),
     color: text('color').notNull().default('#c2410c'),
+    /** Icône de la catégorie sur l'écran de commande (F16.6), clé de FAMILY_ICONS */
+    icon: text('icon'),
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (t) => [index('product_family_parent_idx').on(t.parentId)],

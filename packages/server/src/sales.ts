@@ -62,6 +62,7 @@ import {
   voidLineSchema,
   mergeTicketSchema,
   moveTicketSchema,
+  ticketNoteSchema,
   openTicketSchema,
   splitPreviewSchema,
   transferItemsSchema,
@@ -177,6 +178,7 @@ function summaryFields(t: TicketRow & { waiterName: string }) {
     waiterId: t.waiterId,
     waiterName: t.waiterName,
     covers: t.covers,
+    note: t.note,
     status: t.status,
     openedAt: t.openedAt,
     ownerStationId: t.ownerStationId,
@@ -598,6 +600,26 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
     }
     return moved;
   };
+
+  // F16.6 — note libre de l'addition
+  app.post('/api/tickets/:id/note', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { note } = ticketNoteSchema.parse(request.body);
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      const next = note === '' ? null : note;
+      tx.update(ticket, t.id, { note: next });
+      tx.audit({
+        action: 'ticket.note',
+        entity: 'ticket',
+        entityId: t.id,
+        before: { note: t.note },
+        after: { note: next },
+      });
+    });
+    changed(id);
+    return detail(id);
+  });
 
   // F2.8 — déplacer toute l'addition vers une table libre
   app.post('/api/tickets/:id/move', sell, async (request) => {

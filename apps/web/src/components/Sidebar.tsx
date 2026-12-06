@@ -162,7 +162,7 @@ export function BottomNav() {
             key={item.id}
             to={item.to ? `${base}/${item.to}` : base}
             end={item.to === ''}
-            className="flex min-h-14 min-w-14 flex-col items-center justify-center rounded-xl px-2 text-xs font-semibold text-muted aria-[current=page]:text-primary"
+            className="flex min-h-14 min-w-14 flex-col items-center justify-center rounded-xl px-2 text-xs font-semibold text-muted aria-[current=page]:text-primary-ink"
           >
             <Icon size={22} aria-hidden="true" />
             {t(`nav.${item.id}`)}

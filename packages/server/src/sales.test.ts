@@ -131,6 +131,32 @@ describe('F2.3 / F2.4 / F2.13 ouverture', () => {
   });
 });
 
+describe('F16.6 note de l’addition', () => {
+  it('ajoute, modifie puis retire la note ; tracé au journal', async () => {
+    const t = (await open({ type: 'table', tableId: tableId('1') })).json() as TicketDetail;
+    expect(t.note).toBeNull();
+    const post = (note: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/tickets/${t.id}/note`,
+        headers: as(),
+        payload: { note },
+      });
+    expect(((await post('  Anniversaire, bougie  ')).json() as TicketDetail).note).toBe(
+      'Anniversaire, bougie',
+    );
+    expect(((await post('')).json() as TicketDetail).note).toBeNull();
+    expect((await post('x'.repeat(201))).statusCode).toBe(400);
+    const notes = h.db
+      .select()
+      .from(auditLog)
+      .all()
+      .filter((e) => e.action === 'ticket.note');
+    expect(notes).toHaveLength(2);
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+  });
+});
+
 describe('F2.5 / F2.6 prise de commande, prix figés', () => {
   it('table + 3 articles + envoi', async () => {
     const t = (

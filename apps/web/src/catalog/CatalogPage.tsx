@@ -1,11 +1,19 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { formatMoney, type CatalogResponse, type Product } from '@restokasa/shared';
+import {
+  FAMILY_ICONS,
+  formatMoney,
+  type CatalogResponse,
+  type Family,
+  type FamilyIcon,
+  type Product,
+} from '@restokasa/shared';
 import { useCan } from '../auth/store';
 import { useCatalog, useCatalogMutation, type CatalogEntity } from './api';
 import { CombosTab } from './CombosTab';
 import { ExcelPanel } from './ExcelPanel';
+import { FamilyIconView } from './familyIcons';
 import { ModifierGroupsEditor } from './ProductExtras';
 import { familyLabel, ProductForm } from './ProductForm';
 import { Field, inputCls, primaryBtn, secondaryBtn, useErrorText } from './ui';
@@ -216,12 +224,23 @@ function FamiliesTab({ catalog }: { catalog: CatalogResponse }) {
             ],
           },
           { key: 'color', label: t('catalog.buttonColor'), type: 'color' },
+          {
+            key: 'icon',
+            label: t('catalog.icon'),
+            type: 'select',
+            options: [
+              { value: '', label: t('catalog.none') },
+              ...FAMILY_ICONS.map((k) => ({ value: k, label: t(`icons.${k}`) })),
+            ],
+          },
         ]}
         toBody={(v) => ({
           name: v['name'],
           parentId: v['parentId'] || null,
           color: v['color'] || '#0F3D4C',
+          icon: v['icon'] || null,
         })}
+        rowExtra={(f) => <FamilyIconPicker family={f} />}
       />
     </div>
   );
@@ -303,6 +322,7 @@ function SimpleEditor<R extends { id: string }>({
   swatch,
   fields,
   toBody,
+  rowExtra,
 }: {
   catalog: CatalogResponse;
   entity: CatalogEntity;
@@ -312,6 +332,8 @@ function SimpleEditor<R extends { id: string }>({
   swatch?: (row: R) => string | null;
   fields: FieldDef[];
   toBody: (values: Record<string, string>) => Record<string, unknown>;
+  /** Réglage rapide sur une ligne existante (ex. icône d'une catégorie) */
+  rowExtra?: (row: R) => ReactNode;
 }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
@@ -349,6 +371,7 @@ function SimpleEditor<R extends { id: string }>({
               )}
               {label(row)}
             </span>
+            {rowExtra?.(row)}
             <button
               type="button"
               className={secondaryBtn}
@@ -402,5 +425,42 @@ function SimpleEditor<R extends { id: string }>({
         </button>
       </form>
     </section>
+  );
+}
+
+/** F16.6 — icône d'une catégorie existante, modifiable sur place. */
+function FamilyIconPicker({ family }: { family: Family }) {
+  const { t } = useTranslation();
+  const { save } = useCatalogMutation();
+  return (
+    <span className="flex items-center gap-2">
+      <FamilyIconView icon={family.icon} size={22} />
+      <select
+        className="min-h-12 rounded-xl border border-line bg-surface px-2 text-base"
+        aria-label={t('catalog.iconOf', { name: family.name })}
+        value={family.icon ?? ''}
+        data-testid={`family-icon-${family.name}`}
+        onChange={(e) =>
+          save.mutate({
+            entity: 'families',
+            id: family.id,
+            body: {
+              name: family.name,
+              parentId: family.parentId,
+              color: family.color,
+              icon: (e.target.value || null) as FamilyIcon | null,
+              sortOrder: family.sortOrder,
+            },
+          })
+        }
+      >
+        <option value="">{t('catalog.none')}</option>
+        {FAMILY_ICONS.map((k) => (
+          <option key={k} value={k}>
+            {t(`icons.${k}`)}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }

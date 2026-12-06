@@ -38,6 +38,8 @@ export const ticket = sqliteTable(
       .notNull()
       .references(() => user.id),
     covers: integer('covers').notNull().default(1),
+    /** Note libre de l'addition, visible en salle et en cuisine (F16.6) */
+    note: text('note'),
     status: text('status', { enum: TICKET_STATUSES }).notNull().default('open'),
     openedAt: text('opened_at').notNull(),
     closedAt: text('closed_at'),

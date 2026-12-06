@@ -229,7 +229,9 @@
     "groupName": "Group name",
     "minSelect": "Minimum choices",
     "maxSelect": "Maximum choices",
-    "addGroup": "Add group"
+    "addGroup": "Add group",
+    "icon": "Icon",
+    "iconOf": "Icon for {{name}}"
   },
   "import": {
     "title": "Excel import / export",
@@ -376,7 +378,24 @@
       "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
       "cancelReasons": ["Mistake", "Changed mind"]
     },
-    "backToBar": "Counter"
+    "backToBar": "Counter",
+    "current": "Current order",
+    "categories": "Categories",
+    "inTicket": "{{count}} in this order",
+    "note": "Order note",
+    "notePlaceholder": "Add a note…",
+    "summary": "Summary",
+    "subtotal": "Subtotal",
+    "discounts": "Discounts",
+    "toPay": "To pay",
+    "equivalent": "i.e. {{amount}}",
+    "types": {
+      "table": "Dine-in",
+      "counter": "Counter",
+      "tab": "Bar tab",
+      "kiosk": "Kiosk"
+    },
+    "moreActions": "More actions"
   },
   "rate": {
     "current": "Today's rate: $1 = {{rate}} FC",
@@ -479,5 +498,23 @@
     "title": "Counter and tabs",
     "hint": "Quick counter sale or a tab in the customer's name.",
     "openTickets": "Open tabs and sales"
+  },
+  "icons": {
+    "drink": "Soft drinks",
+    "beer": "Beers",
+    "wine": "Wines",
+    "cocktail": "Cocktails",
+    "coffee": "Coffee, tea",
+    "starter": "Starters",
+    "main": "Mains",
+    "grill": "Grills",
+    "chicken": "Poultry",
+    "fish": "Fish",
+    "pizza": "Pizzas",
+    "soup": "Soups",
+    "snack": "Snacks",
+    "dessert": "Desserts",
+    "icecream": "Ice cream",
+    "menu": "Set menus"
   }
 }

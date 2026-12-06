@@ -126,10 +126,10 @@ Réf. F1.1, F16.4, F16.6, F17.4
 
 Réf. F16.6, F2.5, NF3.2
 
-- [ ] Catégories en cartes avec icône (colonne facultative `icon` sur les familles, migration, choix dans le catalogue)
-- [ ] Produits en cartes : photo ou tuile couleur avec initiales, nom, prix, quantité déjà commandée
+- [x] Catégories en cartes avec icône (colonne facultative `icon` sur les familles, migration, choix dans le catalogue)
+- [x] Produits en cartes : photo ou tuile couleur avec initiales, nom, prix, quantité déjà commandée
 - [x] Recherche par nom ou code-barres dans la barre du haut (faite en E4c)
-- [ ] Panneau « Commande en cours » : table, couverts, type de vente, lignes, note, résumé FC et $, boutons « Envoyer » et « Encaisser »
+- [x] Panneau « Commande en cours » : table, couverts, type de vente, lignes, note, résumé FC et $, boutons « Envoyer » et « Encaisser »
 
 **Terminé quand :** la commande simple (table + 3 articles + envoi) reste sous 15 secondes dans un test Playwright, en clair et en sombre.
 

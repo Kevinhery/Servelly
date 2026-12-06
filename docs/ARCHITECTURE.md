@@ -298,5 +298,9 @@ interface FiscalDevice {
 | 2026-12-06 | E4c : menu latéral (`components/nav.ts`) filtré par droits et par module ; les écrans pas encore construits sont visibles mais inactifs (« Bientôt ») ; téléphone : barre du bas avec les entrées principales | F1.1, F16.6 ; l'accueil en tuiles reste en repli |
 | 2026-12-06 | Module actif (Table / Bar) gardé par appareil dans les préférences ; Table démarre sur le plan de salle, Bar sur « Comptoir et onglets » (`/…/bar`) ; changer de module sur une addition ne quitte pas l'addition ; Stay affiché inactif jusqu'à E18, licences en E15 | F17.4 |
 | 2026-12-06 | Mêmes sections pour les profils `/pos`, `/waiter` et `/admin` ; la barre du haut a un emplacement (portail React) que l'écran courant remplit, ex. la recherche de produits de l'écran de commande | Une seule coquille ; recherche en haut comme la maquette |
+| 2026-12-06 | E4d : colonne facultative `product_family.icon` (migration 0009) ; l'icône est choisie dans une liste fermée `FAMILY_ICONS` (shared) dessinée avec `lucide-react` ; sans icône, pictogramme « couverts » | F16.6 ; pas d'images téléchargées, tout est embarqué |
+| 2026-12-06 | E4d : note libre sur l'addition (`ticket.note`, 200 caractères, route `POST /api/tickets/:id/note`, tracée dans l'audit `ticket.note`) ; vide = effacée | F16.6, maquette « Commande en cours » |
+| 2026-12-06 | E4d : le « reste à payer » du panneau (FC et $) vient de la route `checkout` du serveur ; l'interface ne fait aucun calcul d'argent | Règle « argent côté core/serveur » |
+| 2026-12-06 | E4d : jeton `primary-ink` pour le texte « bleu service » (prix, boutons à contour), éclairci en mode sombre pour rester lisible | F16.3, contraste |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._

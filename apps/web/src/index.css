@@ -22,6 +22,8 @@
   --sv-primary: #0f3d4c;
   --sv-primary-hover: #0b2f3b;
   --sv-on-primary: #ffffff;
+  /* Bleu service lisible en texte (prix, boutons à contour) */
+  --sv-primary-ink: #0f3d4c;
   --sv-accent: #f2a33a;
   --sv-on-accent: #0f3d4c;
   /* Ambre lisible en texte sur fond clair (contraste ≥ 4,5:1) */
@@ -44,6 +46,8 @@
   --sv-primary: #2a7488;
   --sv-primary-hover: #33859b;
   --sv-on-primary: #ffffff;
+  /* En sombre, le texte « bleu » passe en brume pour rester lisible */
+  --sv-primary-ink: #cfe3e8;
   --sv-accent: #f2a33a;
   --sv-on-accent: #0f3d4c;
   --sv-accent-ink: #f2a33a;
@@ -65,6 +69,7 @@
   --color-primary: var(--sv-primary);
   --color-primary-hover: var(--sv-primary-hover);
   --color-on-primary: var(--sv-on-primary);
+  --color-primary-ink: var(--sv-primary-ink);
   --color-accent: var(--sv-accent);
   --color-on-accent: var(--sv-on-accent);
   --color-accent-ink: var(--sv-accent-ink);

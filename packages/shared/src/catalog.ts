@@ -44,10 +44,32 @@ export const zoneInputSchema = z.object({
   sortOrder,
 });
 
+/** Icônes proposées pour les catégories (dessins embarqués dans l'appli) */
+export const FAMILY_ICONS = [
+  'drink',
+  'beer',
+  'wine',
+  'cocktail',
+  'coffee',
+  'starter',
+  'main',
+  'grill',
+  'chicken',
+  'fish',
+  'pizza',
+  'soup',
+  'snack',
+  'dessert',
+  'icecream',
+  'menu',
+] as const;
+export type FamilyIcon = (typeof FAMILY_ICONS)[number];
+
 export const familyInputSchema = z.object({
   name,
   parentId: id.nullable().default(null),
   color: color.default('#c2410c'),
+  icon: z.enum(FAMILY_ICONS).nullable().default(null),
   sortOrder,
 });
 

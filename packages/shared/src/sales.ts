@@ -91,6 +91,7 @@ export const ticketSummarySchema = z.object({
   waiterId: z.string(),
   waiterName: z.string(),
   covers: z.number(),
+  note: z.string().nullable(),
   status: z.enum(['open', 'bill_requested', 'paid', 'void']),
   openedAt: z.string(),
   ownerStationId: z.string(),
@@ -112,6 +113,10 @@ export const ticketListSchema = z.array(ticketSummarySchema);
 
 /** F2.8 — déplacer toute l'addition vers une table libre */
 export const moveTicketSchema = z.object({ tableId: z.string() });
+
+/** Note libre de l'addition (vide = retirée) */
+export const ticketNoteSchema = z.object({ note: z.string().trim().max(200) });
+export type TicketNoteInput = z.infer<typeof ticketNoteSchema>;
 export type MoveTicketInput = z.infer<typeof moveTicketSchema>;
 
 /** F2.8 — transférer des articles vers une autre addition ou une table */

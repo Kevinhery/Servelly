@@ -108,6 +108,15 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
   return { created: true };
 }
 
+/** Icônes des familles de démo (F16.6) */
+const DEMO_ICONS: Record<string, string> = {
+  Bières: 'beer',
+  Sucrés: 'drink',
+  Spiritueux: 'cocktail',
+  Grillades: 'grill',
+  Plats: 'main',
+};
+
 /** Familles et produits de démo : [famille, couleur, poste, produits [nom, prix, devise]] */
 const DEMO_CATALOG: ReadonlyArray<
   [string, string, 'bar' | 'kitchen', ReadonlyArray<[string, number, 'CDF' | 'USD']>]
@@ -185,8 +194,18 @@ function seedDemoCatalog(db: Db, ctx: Parameters<typeof withTransaction>[1]): bo
     tx.insert(zone, { name: 'Salle', color: '#0369a1', sortOrder: 1 });
     tx.insert(zone, { name: 'Terrasse', color: '#15803d', sortOrder: 2 });
     const vip = tx.insert(zone, { name: 'VIP', color: '#a16207', sortOrder: 3 });
-    const drinks = tx.insert(productFamily, { name: 'Boissons', color: '#0e7490', sortOrder: 1 });
-    const food = tx.insert(productFamily, { name: 'Cuisine', color: '#c2410c', sortOrder: 2 });
+    const drinks = tx.insert(productFamily, {
+      name: 'Boissons',
+      color: '#0e7490',
+      icon: 'drink',
+      sortOrder: 1,
+    });
+    const food = tx.insert(productFamily, {
+      name: 'Cuisine',
+      color: '#c2410c',
+      icon: 'main',
+      sortOrder: 2,
+    });
     // F7.2 — suppléments : accompagnement obligatoire (1 choix), sauces facultatives
     const side = tx.insert(modifierGroup, { name: 'Accompagnement', minSelect: 1, maxSelect: 1 });
     ['Frites', 'Riz', 'Plantain', 'Chikwangue'].forEach((m, i) =>
@@ -207,6 +226,7 @@ function seedDemoCatalog(db: Db, ctx: Parameters<typeof withTransaction>[1]): bo
         name,
         color,
         parentId: post === 'bar' ? drinks.id : food.id,
+        icon: DEMO_ICONS[name] ?? null,
         sortOrder: i,
       });
       items.forEach(([productName, price, currency], j) => {

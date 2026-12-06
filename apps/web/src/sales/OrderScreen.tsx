@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startSection, useUiStore } from '../store';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -11,12 +11,15 @@ import {
   type ComboItemInput,
   type TicketDetail,
 } from '@restokasa/shared';
-import { Search } from 'lucide-react';
+import { LayoutGrid, NotebookPen, Plus, Search } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { checkoutKey, useCheckout } from '../payments/api';
+import { FamilyIconView } from '../catalog/familyIcons';
 import { useCatalog } from '../catalog/api';
 import { InHeader } from '../components/HeaderSlot';
 import { CheckoutDialog } from '../payments/CheckoutDialog';
 import { PaidView } from '../payments/PaidView';
-import { inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import { inputCls, secondaryBtn, useErrorText } from '../catalog/ui';
 import { useFloor } from '../floor/api';
 import { ComboDialog, ProductDialog } from './ItemDialog';
 import { useSalesMutations, useTicket } from './api';
@@ -122,6 +125,7 @@ export function OrderScreen() {
         </InHeader>
         <ProductGrid
           catalog={catalog}
+          ticket={ticket}
           familyId={familyId}
           setFamilyId={setFamilyId}
           search={search}
@@ -168,9 +172,23 @@ export function OrderScreen() {
   );
 }
 
-/** Grille tactile : familles colorées, sous-familles, recherche ; les ruptures disparaissent (F7.7). */
+/** Initiales d'un produit sans photo : « Coca-Cola 33 cl » → « CC » */
+function initials(name: string): string {
+  const words = name.match(/\p{L}+/gu) ?? [name];
+  return words
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+/**
+ * Grille tactile (F2.5, F16.6) : catégories en cartes avec icône, produits en
+ * cartes (photo ou couleur de la famille) ; les ruptures disparaissent (F7.7).
+ * Toute la carte est le bouton (cible tactile large).
+ */
 function ProductGrid({
   catalog,
+  ticket,
   familyId,
   setFamilyId,
   search,
@@ -179,6 +197,7 @@ function ProductGrid({
   onCombo,
 }: {
   catalog: CatalogResponse;
+  ticket: TicketDetail;
   familyId: string | null;
   setFamilyId: (id: string | null) => void;
   search: string;
@@ -190,7 +209,8 @@ function ProductGrid({
   const tops = catalog.families.filter((f) => !f.parentId);
   const current = catalog.families.find((f) => f.id === familyId) ?? null;
   const topId = current?.parentId ?? current?.id ?? null;
-  const subs = catalog.families.filter((f) => f.parentId === topId);
+  // Sous-catégories seulement quand une catégorie est choisie
+  const subs = topId ? catalog.families.filter((f) => f.parentId === topId) : [];
   const query = search.trim().toLowerCase();
 
   const inFamily = useMemo(() => {
@@ -211,73 +231,150 @@ function ProductGrid({
     (c) => c.available && (query ? c.name.toLowerCase().includes(query) : inFamily(c.familyId)),
   );
   const colorOf = (fid: string) => catalog.families.find((f) => f.id === fid)?.color ?? '#5B6B70';
+  // Quantité déjà dans la commande, par produit ou formule
+  const inTicket = new Map<string, number>();
+  for (const l of ticket.lines) {
+    const key = l.parentLineId ? null : (l.comboId ?? l.productId);
+    if (key && l.quantity > 0) inTicket.set(key, (inTicket.get(key) ?? 0) + l.quantity);
+  }
 
-  const chip = (id: string | null, label: string, color: string, selected: boolean) => (
+  const categoryCard = (
+    id: string | null,
+    label: string,
+    icon: ReactNode,
+    selected: boolean,
+    testId: string,
+  ) => (
     <button
       key={id ?? 'all'}
       type="button"
       aria-pressed={selected}
-      data-testid={`family-${label}`}
-      className="min-h-12 rounded-xl border-2 px-4 text-lg font-semibold aria-pressed:text-on-primary"
-      style={{ borderColor: color, backgroundColor: selected ? color : undefined }}
+      data-testid={testId}
+      className="flex min-h-24 w-28 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface px-2 text-base font-semibold text-ink shadow-sm active:scale-95 aria-pressed:border-primary aria-pressed:bg-accent-soft"
       onClick={() => setFamilyId(id)}
     >
-      {label}
+      <span className="text-primary-ink">{icon}</span>
+      <span className="line-clamp-2 leading-tight">{label}</span>
+    </button>
+  );
+
+  const card = (opts: {
+    key: string;
+    testId: string;
+    name: string;
+    price: string;
+    color: string;
+    photo: string | null;
+    count: number;
+    onClick: () => void;
+  }) => (
+    <button
+      key={opts.key}
+      type="button"
+      data-testid={opts.testId}
+      className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-sm transition active:scale-95 hover:border-primary"
+      onClick={opts.onClick}
+    >
+      <span className="relative block aspect-[4/3] w-full" aria-hidden="true">
+        {opts.photo ? (
+          <img src={opts.photo} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span
+            className="flex h-full w-full items-center justify-center text-4xl font-extrabold text-white/90"
+            style={{ backgroundColor: opts.color }}
+          >
+            {initials(opts.name)}
+          </span>
+        )}
+        {opts.count > 0 && (
+          <span
+            className="absolute top-2 right-2 flex h-8 min-w-8 items-center justify-center rounded-full bg-accent px-2 text-base font-extrabold text-on-accent shadow"
+            title={t('order.inTicket', { count: opts.count })}
+          >
+            {opts.count}
+          </span>
+        )}
+      </span>
+      <span className="flex flex-1 flex-col gap-1 p-3">
+        <span className="line-clamp-2 text-base leading-snug font-semibold">{opts.name}</span>
+        <span className="mt-auto flex items-center justify-between gap-2">
+          <span className="text-lg font-extrabold text-primary-ink">{opts.price}</span>
+          <span
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-on-primary"
+            aria-hidden="true"
+          >
+            <Plus size={20} />
+          </span>
+        </span>
+      </span>
     </button>
   );
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        {chip(null, t('order.all'), '#5B6B70', familyId === null)}
-        {tops.map((f) => chip(f.id, f.name, f.color, topId === f.id && current?.id === f.id))}
+      <h2 className="sr-only">{t('order.categories')}</h2>
+      <div className="flex gap-3 overflow-x-auto pb-1" data-testid="category-strip">
+        {categoryCard(
+          null,
+          t('order.all'),
+          <LayoutGrid size={28} aria-hidden="true" />,
+          familyId === null,
+          `family-${t('order.all')}`,
+        )}
+        {tops.map((f) =>
+          categoryCard(
+            f.id,
+            f.name,
+            <FamilyIconView icon={f.icon} />,
+            topId === f.id,
+            `family-${f.name}`,
+          ),
+        )}
       </div>
       {subs.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {subs.map((f) => chip(f.id, f.name, f.color, familyId === f.id))}
+          {subs.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={familyId === f.id}
+              data-testid={`family-${f.name}`}
+              className="min-h-12 rounded-full border-2 border-line bg-surface px-4 text-base font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
+              onClick={() => setFamilyId(familyId === f.id ? topId : f.id)}
+            >
+              {f.name}
+            </button>
+          ))}
         </div>
       )}
       <div
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
         data-testid="product-grid"
       >
-        {combos.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            data-testid={`combo-tile-${c.name}`}
-            className="flex min-h-24 flex-col items-center justify-center rounded-2xl p-3 text-center text-lg font-semibold text-white shadow active:scale-95"
-            style={{ backgroundColor: c.color ?? colorOf(c.familyId) }}
-            onClick={() => onCombo(c)}
-          >
-            <span>{c.name}</span>
-            <span className="text-base font-normal">
-              {formatMoney(c.price, c.currency, locale)}
-            </span>
-          </button>
-        ))}
-        {products.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            data-testid={`product-tile-${p.name}`}
-            className="relative flex min-h-24 flex-col items-center justify-center overflow-hidden rounded-2xl p-3 text-center text-lg font-semibold text-white shadow active:scale-95"
-            style={{ backgroundColor: p.color ?? colorOf(p.familyId) }}
-            onClick={() => onProduct(p)}
-          >
-            {p.photo && (
-              <img
-                src={p.photo}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover opacity-40"
-              />
-            )}
-            <span className="relative">{p.name}</span>
-            <span className="relative text-base font-normal">
-              {formatMoney(p.basePrice, p.currency, locale)}
-            </span>
-          </button>
-        ))}
+        {combos.map((c) =>
+          card({
+            key: c.id,
+            testId: `combo-tile-${c.name}`,
+            name: c.name,
+            price: formatMoney(c.price, c.currency, locale),
+            color: c.color ?? colorOf(c.familyId),
+            photo: null,
+            count: inTicket.get(c.id) ?? 0,
+            onClick: () => onCombo(c),
+          }),
+        )}
+        {products.map((p) =>
+          card({
+            key: p.id,
+            testId: `product-tile-${p.name}`,
+            name: p.name,
+            price: formatMoney(p.basePrice, p.currency, locale),
+            color: p.color ?? colorOf(p.familyId),
+            photo: p.photo,
+            count: inTicket.get(p.id) ?? 0,
+            onClick: () => onProduct(p),
+          }),
+        )}
       </div>
     </>
   );
@@ -317,108 +414,122 @@ function TicketPanel({
 
   return (
     <aside
-      className="flex w-full flex-col gap-3 rounded-2xl bg-surface p-4 shadow lg:w-96"
+      className="flex w-full flex-col gap-3 self-start rounded-3xl border border-line bg-surface p-4 shadow-sm lg:sticky lg:top-24 lg:w-[26rem]"
       data-testid="ticket-panel"
     >
+      <p className="text-sm font-bold tracking-wide text-muted uppercase">{t('order.current')}</p>
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-2xl font-bold">{title}</h2>
-          <p className="text-base opacity-70">
+        <div className="min-w-0">
+          <h2 className="text-2xl font-extrabold">{title}</h2>
+          <p className="text-sm text-muted">
             {ticket.number} · {ticket.waiterName}
             {ticket.type === 'table' && ` · ${t('order.covers', { count: ticket.covers })}`}
           </p>
+          <span
+            className="mt-1 inline-block rounded-full bg-accent-soft px-3 py-0.5 text-sm font-bold text-accent-ink"
+            data-testid="ticket-type"
+          >
+            {t(`order.types.${ticket.type}`)}
+          </span>
         </div>
         <Link to={`../../${start}`} relative="path" className={`${secondaryBtn} flex items-center`}>
           {t(start === 'bar' ? 'order.backToBar' : 'order.backToFloor')}
         </Link>
       </div>
-      <ul className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto" data-testid="ticket-lines">
+      <ul
+        className="flex max-h-[40vh] flex-col gap-1 overflow-y-auto border-t border-line pt-2"
+        data-testid="ticket-lines"
+      >
         {lines.map((l) => (
           <li
             key={l.id}
-            className="cursor-pointer rounded-lg px-2 py-1 odd:bg-sunken active:bg-accent-soft"
+            className="cursor-pointer rounded-xl px-2 py-2 hover:bg-sunken active:bg-accent-soft"
             data-status={l.kitchenStatus}
             data-testid={`line-${l.name}`}
             onClick={() => setEditLine(l)}
           >
-            <div className="flex justify-between gap-2 text-lg">
-              <span>
-                <strong>{l.quantity}×</strong> {l.name}
-                {l.kitchenStatus === 'pending' && (
-                  <span className="ml-2 rounded bg-accent px-1 text-xs font-semibold text-on-accent">
-                    {t('order.notSent')}
-                  </span>
-                )}
+            <div className="flex items-start justify-between gap-2 text-base">
+              <span className="flex items-start gap-2">
+                <span className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-sunken px-1 text-sm font-extrabold">
+                  {l.quantity}
+                </span>
+                <span>
+                  <span className="font-semibold">{l.name}</span>
+                  {l.kitchenStatus === 'pending' && (
+                    <span className="ml-2 rounded bg-accent px-1 text-xs font-semibold text-on-accent">
+                      {t('order.notSent')}
+                    </span>
+                  )}
+                </span>
               </span>
-              <span className="whitespace-nowrap">{formatMoney(l.net, l.currency, locale)}</span>
+              <span className="font-semibold whitespace-nowrap">
+                {formatMoney(l.net, l.currency, locale)}
+              </span>
             </div>
             {[...l.modifiers.map((m) => m.name), ...children(l.id).map((c) => c.name)].length >
               0 && (
-              <p className="pl-6 text-sm opacity-75">
+              <p className="pl-9 text-sm text-muted">
                 {[...children(l.id).map((c) => c.name), ...l.modifiers.map((m) => m.name)].join(
                   ', ',
                 )}
               </p>
             )}
-            {l.comment && <p className="pl-6 text-sm italic opacity-75">« {l.comment} »</p>}
+            {l.comment && <p className="pl-9 text-sm text-muted italic">« {l.comment} »</p>}
             {l.discount > 0 && (
-              <p className="pl-6 text-sm text-emerald-700 dark:text-emerald-400">
+              <p className="pl-9 text-sm text-emerald-700 dark:text-emerald-400">
                 {l.discount === l.gross
                   ? t('order.edit.offered')
                   : `− ${formatMoney(l.discount, l.currency, locale)}`}
               </p>
             )}
             {l.course > 1 && (
-              <p className="pl-6 text-sm opacity-75">{t(`order.courses.${l.course}`)}</p>
+              <p className="pl-9 text-sm text-muted">{t(`order.courses.${l.course}`)}</p>
             )}
           </li>
         ))}
-        {lines.length === 0 && <li className="py-6 text-center opacity-60">{t('order.empty')}</li>}
+        {lines.length === 0 && <li className="py-6 text-center text-muted">{t('order.empty')}</li>}
       </ul>
-      {billDisc && (
-        <button
-          type="button"
-          className="flex justify-between text-lg text-emerald-700 dark:text-emerald-400"
-          onClick={() => setBillDiscount(true)}
-          data-testid="bill-discount-line"
-        >
-          <span>
-            {t('order.edit.billDiscount')} · {billDisc.reason}
+      <TicketNote ticket={ticket} />
+
+      <div className="flex flex-col gap-1 border-t border-line pt-3 text-base">
+        <p className="text-sm font-bold tracking-wide text-muted uppercase">{t('order.summary')}</p>
+        {(ticket.discount.CDF !== 0 || ticket.discount.USD !== 0) && (
+          <>
+            <div className="flex justify-between">
+              <span className="text-muted">{t('order.subtotal')}</span>
+              <span>{formatTotals(ticket.gross, locale)}</span>
+            </div>
+            <div className="flex justify-between text-red-700 dark:text-red-400">
+              <span>{t('order.discounts')}</span>
+              <span>− {formatTotals(ticket.discount, locale)}</span>
+            </div>
+          </>
+        )}
+        {billDisc && (
+          <button
+            type="button"
+            className="flex justify-between text-left text-emerald-700 dark:text-emerald-400"
+            onClick={() => setBillDiscount(true)}
+            data-testid="bill-discount-line"
+          >
+            <span>
+              {t('order.edit.billDiscount')} · {billDisc.reason}
+            </span>
+            <span>− {formatTotals(billOff, locale)}</span>
+          </button>
+        )}
+        <div className="flex items-baseline justify-between pt-1">
+          <span className="text-xl font-bold">{t('order.total')}</span>
+          <span className="text-2xl font-extrabold" data-testid="ticket-total">
+            {formatTotals(ticket.net, locale)}
           </span>
-          <span>− {formatTotals(billOff, locale)}</span>
-        </button>
-      )}
-      <div className="flex items-baseline justify-between border-t border-line pt-3">
-        <span className="text-xl font-semibold">{t('order.total')}</span>
-        <span className="text-2xl font-bold" data-testid="ticket-total">
-          {formatTotals(ticket.net, locale)}
-        </span>
+        </div>
+        <ToPay ticket={ticket} locale={locale} />
       </div>
       {error && (
         <p role="alert" className="text-lg text-red-700 dark:text-red-400">
           {error}
         </p>
-      )}
-      <TicketActions ticket={ticket} />
-      {!billDisc && (
-        <button
-          type="button"
-          className={`${secondaryBtn} text-base`}
-          onClick={() => setBillDiscount(true)}
-          data-testid="ticket-bill-discount"
-        >
-          {t('order.edit.billDiscount')}
-        </button>
-      )}
-      {editLine && (
-        <LineDialog
-          ticket={ticket}
-          line={ticket.lines.find((l) => l.id === editLine.id) ?? editLine}
-          onClose={() => setEditLine(null)}
-        />
-      )}
-      {billDiscount && (
-        <BillDiscountDialog ticket={ticket} onClose={() => setBillDiscount(false)} />
       )}
       {pendingCourses.length > 1 && (
         <div className="flex flex-wrap gap-2">
@@ -438,7 +549,7 @@ function TicketPanel({
       )}
       <button
         type="button"
-        className={`${primaryBtn} min-h-16 text-xl`}
+        className="min-h-14 rounded-2xl border-2 border-primary-ink bg-surface px-5 text-lg font-bold text-primary-ink transition-colors hover:bg-sunken disabled:border-line disabled:text-muted active:scale-95"
         disabled={ticket.pendingCount === 0 || sending}
         onClick={() => onSend()}
         data-testid="ticket-send"
@@ -450,13 +561,112 @@ function TicketPanel({
       {/* F3.1 — encaisser l'addition (les articles non envoyés restent à envoyer) */}
       <button
         type="button"
-        className="min-h-16 rounded-xl bg-primary px-5 text-xl font-semibold text-on-primary hover:bg-primary-hover active:scale-95"
+        className="min-h-16 rounded-2xl bg-primary px-5 text-xl font-bold text-on-primary hover:bg-primary-hover active:scale-95"
         onClick={onPay}
         data-testid="ticket-pay"
       >
         {t('pay.open')}
       </button>
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <p className="text-sm font-bold tracking-wide text-muted uppercase">
+          {t('order.moreActions')}
+        </p>
+        <TicketActions ticket={ticket} />
+        {!billDisc && (
+          <button
+            type="button"
+            className={`${secondaryBtn} text-base`}
+            onClick={() => setBillDiscount(true)}
+            data-testid="ticket-bill-discount"
+          >
+            {t('order.edit.billDiscount')}
+          </button>
+        )}
+      </div>
+      {editLine && (
+        <LineDialog
+          ticket={ticket}
+          line={ticket.lines.find((l) => l.id === editLine.id) ?? editLine}
+          onClose={() => setEditLine(null)}
+        />
+      )}
+      {billDiscount && (
+        <BillDiscountDialog ticket={ticket} onClose={() => setBillDiscount(false)} />
+      )}
     </aside>
+  );
+}
+
+/** F16.6 — note libre de l'addition, enregistrée en quittant le champ ou avec Entrée. */
+function TicketNote({ ticket }: { ticket: TicketDetail }) {
+  const { t } = useTranslation();
+  const { note } = useSalesMutations();
+  const errorText = useErrorText();
+  const [value, setValue] = useState(ticket.note ?? '');
+  const [error, setError] = useState<string | null>(null);
+  // Note changée depuis un autre écran : on suit la valeur du serveur
+  useEffect(() => setValue(ticket.note ?? ''), [ticket.note]);
+  const save = async () => {
+    if (value.trim() === (ticket.note ?? '')) return;
+    setError(null);
+    try {
+      await note.mutateAsync({ id: ticket.id, body: { note: value } });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="relative">
+        <span className="sr-only">{t('order.note')}</span>
+        <NotebookPen
+          size={18}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+        />
+        <input
+          className={`${inputCls} bg-sunken pr-10 text-base`}
+          placeholder={t('order.notePlaceholder')}
+          maxLength={200}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={() => void save()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          }}
+          data-testid="ticket-note"
+        />
+      </label>
+      {error && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Reste à payer dans les deux devises, calculé par le serveur au taux du jour
+ * (arrondi vers le haut, règle validée) : aucune conversion côté écran.
+ */
+function ToPay({ ticket, locale }: { ticket: TicketDetail; locale: string }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const { data } = useCheckout(ticket.id);
+  // Le total a changé : on redemande le reste à payer
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey: checkoutKey(ticket.id) });
+  }, [client, ticket.id, ticket.net.CDF, ticket.net.USD]);
+  if (!data?.rateScaled || data.settled) return null;
+  return (
+    <p className="flex justify-between text-sm text-muted" data-testid="ticket-to-pay">
+      <span>{t('order.toPay')}</span>
+      <span>
+        {formatMoney(data.remaining.CDF, 'CDF', locale)} ·{' '}
+        {t('order.equivalent', { amount: formatMoney(data.remaining.USD, 'USD', locale) })}
+      </span>
+    </p>
   );
 }
 
