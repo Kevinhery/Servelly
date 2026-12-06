@@ -126,7 +126,13 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     const stop = startPrintQueue(print, options.printQueueIntervalMs ?? 5000);
     app.addHook('onClose', async () => stop());
   }
-  registerPrinting(app, { db: options.db, auth, print, onQueued: kickQueue });
+  registerPrinting(app, {
+    db: options.db,
+    auth,
+    print,
+    write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
+    onQueued: kickQueue,
+  });
 
   registerSales(app, {
     print,

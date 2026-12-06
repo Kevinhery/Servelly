@@ -38,20 +38,16 @@ test.describe('E4e / E4f — captures de référence', () => {
     await loginAsManager(page);
     await expect(page.getByTestId('nav-floor')).toBeVisible();
     await expect(page.getByTestId('home-secure')).toBeVisible();
-    // Masqués : la date, le taux et les chiffres du jour (ils changent avec les autres parcours)
-    await expect(page).toHaveScreenshot('home.png', {
+    // Les blocs de l'accueil changent de hauteur avec les chiffres du jour (autres parcours
+    // en parallèle) : on fige le menu latéral et le haut de page, pas le contenu vivant.
+    await expect(page.getByTestId('sidebar')).toHaveScreenshot('home-sidebar.png', opts);
+    await expect(page).toHaveScreenshot('home-top.png', {
       ...opts,
+      clip: { x: 240, y: 0, width: 1040, height: 140 },
       mask: [
-        page.getByTestId('home-categories'),
         page.locator('main h2').first().locator('xpath=following-sibling::p'),
-        page.getByTestId('rate-widget'),
         page.getByTestId('rate-chip'),
         page.getByTestId('notif-bell'),
-        page.getByTestId('home-suggestions'),
-        page.getByTestId('home-live'),
-        page.getByTestId('home-best'),
-        page.getByTestId('home-experience'),
-        page.getByTestId('home-secure'),
       ],
     });
   });

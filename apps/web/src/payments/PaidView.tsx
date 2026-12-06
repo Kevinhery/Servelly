@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { formatMoney, type TicketDetail } from '@restokasa/shared';
 import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
 import { formatTotals } from '../sales/OrderScreen';
+import { PaidPrintButtons } from '../printing/PrintButtons';
 import { useCheckout, useCreditNote } from './api';
 
 const choiceBtn =
@@ -82,6 +83,7 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
         <Link to={`../../${start}`} relative="path" className={`${secondaryBtn} flex items-center`}>
           {t(start === 'bar' ? 'order.backToBar' : 'order.backToFloor')}
         </Link>
+        {ticket.status === 'paid' && <PaidPrintButtons ticketId={ticket.id} />}
         {ticket.status === 'paid' && (
           <button
             type="button"

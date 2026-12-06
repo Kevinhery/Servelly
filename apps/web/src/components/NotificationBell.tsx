@@ -1,12 +1,14 @@
-import { Bell, BellRing, Clock, HandCoins, Percent } from './icons';
+import { Bell, BellRing, Clock, HandCoins, Percent, Printer } from './icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useNavigate } from 'react-router';
 import type { FloorResponse, TicketSummary } from '@restokasa/shared';
+import { useCan } from '../auth/store';
 import { useFloor } from '../floor/api';
 import { elapsed } from '../floor/FloorService';
 import { useCurrentRate } from '../payments/api';
+import { usePrintJobs } from '../printing/SettingsPage';
 import { useOpenTickets } from '../sales/api';
 import { useProfileBase } from './Sidebar';
 
@@ -40,6 +42,8 @@ export function NotificationBell() {
   const { data: rate } = useCurrentRate();
   const { data: tickets = [] } = useOpenTickets();
   const { data: floor } = useFloor();
+  const { data: printJobs = [] } = usePrintJobs();
+  const can = useCan();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const ref = useRef<HTMLDivElement>(null);
@@ -67,6 +71,16 @@ export function NotificationBell() {
       icon: <Percent size={20} aria-hidden="true" />,
       text: t('notifications.rate'),
       to: base,
+    });
+  }
+  // E5 — impressions qui ne sortent pas (imprimante éteinte, papier vide)
+  if (printJobs.length > 0) {
+    notices.push({
+      id: 'print',
+      tone: printJobs.some((j) => j.status === 'failed') ? 'danger' : 'accent',
+      icon: <Printer size={20} aria-hidden="true" />,
+      text: t('notifications.print', { count: printJobs.length }),
+      ...(can('settings.manage') ? { to: `${base}/settings` } : {}),
     });
   }
   for (const x of tickets) {

@@ -23,6 +23,7 @@ import { inputCls, secondaryBtn, useErrorText } from '../catalog/ui';
 import { useFloor } from '../floor/api';
 import { ComboDialog, ProductDialog } from './ItemDialog';
 import { useSalesMutations, useTicket } from './api';
+import { PrintBillButton } from '../printing/PrintButtons';
 import { TicketActions } from './TicketActions';
 import { BillDiscountDialog, LineDialog } from './TicketEdit';
 
@@ -584,6 +585,7 @@ function TicketPanel({
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <h3 className="text-base font-semibold text-muted">{t('order.moreActions')}</h3>
         <TicketActions ticket={ticket} />
+        <PrintBillButton ticketId={ticket.id} />
         {!billDisc && (
           <button
             type="button"

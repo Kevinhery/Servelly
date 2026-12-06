@@ -54,6 +54,7 @@ import {
   faPizzaSlice,
   faPlateWheat,
   faPlus,
+  faPrint,
   faReceipt,
   faShieldHalved,
   faStopwatch,
@@ -134,6 +135,7 @@ export const Package = fa(faBox);
 export const Percent = fa(faPercent);
 export const Pizza = fa(faPizzaSlice);
 export const Plus = fa(faPlus);
+export const Printer = fa(faPrint);
 export const Receipt = fa(faReceipt);
 export const Salad = fa(faLeaf);
 export const Sandwich = fa(faBurger);

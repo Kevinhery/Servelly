@@ -99,3 +99,4 @@ export * from './catalog';
 export * from './format';
 export * from './sales';
 export * from './payments';
+export * from './printing';

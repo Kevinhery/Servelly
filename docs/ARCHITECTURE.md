@@ -321,5 +321,9 @@ interface FiscalDevice {
 | 2026-12-06 | Menu latéral rangé en catégories avec sous-titres (Service, Caisse, Gestion, Administration) ; l'accueil ne répète plus les entrées du menu (accès rapides retirés) | Demande de Nygma |
 | 2026-12-06 | F12.1 : le PIN fait exactement 4 chiffres (schéma partagé, donc vérifié par le serveur) ; le pavé et le clavier refusent un 5ᵉ chiffre | Demande de Nygma |
 | 2026-12-06 | Connexion tenue sur un écran sans défilement (vérifié en 1366 × 768 et 1280 × 800) | Demande de Nygma |
+| 2026-12-06 | E5 : package `printing` sans dépendance : encodeur ESC/POS (page de code PC858, accents et €), documents décrits en blocs puis rendus en texte (aperçu) ou en octets ; gabarits ticket, note, facture nominative, duplicata, bon de préparation | F3.7, F4.2 ; testable sans imprimante |
+| 2026-12-06 | E5 : adresse d'imprimante en texte `tcp:hôte[:port]`, `win:PARTAGE` (imprimante USB partagée sous Windows) ou `file:chemin` ; motif partagé `PRINTER_TARGET_PATTERN` ; imprimante des tickets par poste (`station.receipt_printer`, tiroir branché dessus), imprimante par poste de préparation | F3.7, F14.3 |
+| 2026-12-06 | E5 : file d'impression `print_job` PROPRE AU POSTE (ni audit ni synchronisation) ; relance après 5 s × 3ⁿ⁻¹ plafonnée à 5 min, échec après 6 essais avec relance manuelle ; une imprimante en panne est sautée pour le reste du passage (ordre des tickets gardé) ; l'impression demandée est, elle, tracée (`ticket.print.*`) | Une imprimante éteinte ne bloque jamais la vente |
+| 2026-12-06 | E5 : captures de référence de l'accueil limitées au menu latéral et au haut de page (le contenu vivant change de hauteur avec les autres parcours) | Captures stables en parallèle |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._

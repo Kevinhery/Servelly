@@ -3,6 +3,7 @@
  * Montants : entiers en unité mineure (CDF en francs, USD en cents), TTC.
  */
 import { z } from 'zod';
+import { printerTargetSchema } from './printing';
 
 const CURRENCY = z.enum(['CDF', 'USD']);
 const name = z.string().trim().min(1).max(80);
@@ -31,7 +32,7 @@ export const taxRateInputSchema = z.object({
 export const prepStationInputSchema = z
   .object({
     name,
-    printer: z.string().max(200).nullable().default(null),
+    printer: printerTargetSchema.default(null),
     warnMinutes: z.number().int().min(1).max(240).default(10),
     lateMinutes: z.number().int().min(1).max(480).default(20),
     sortOrder,

@@ -23,7 +23,37 @@
     "dark": "Dark",
     "language": "Language",
     "darkMode": "Dark mode",
-    "english": "English"
+    "english": "English",
+    "save": "Save",
+    "saved": "Saved.",
+    "printing": {
+      "title": "Printing",
+      "station": "Printer for this station",
+      "printer": "Receipt printer address",
+      "printerHint": "Network printer: tcp:192.168.1.50 · USB printer shared on Windows: win:SHARE_NAME. The cash drawer plugs into this printer.",
+      "test": "Test page",
+      "paperWidth": "Paper width",
+      "header": "Lines under the name (phone, legal details)",
+      "headerHint": "One line per detail",
+      "footer": "Receipt footer",
+      "footerHint": "E.g. Thank you, see you soon!",
+      "prep": "Preparation ticket printers",
+      "prepHint": "Each station (bar, kitchen…) gets its ticket when the order is sent. Leave empty: kitchen screen only.",
+      "prepNone": "No printer",
+      "pending": "Waiting prints",
+      "noPending": "Everything is printed.",
+      "waiting": "Waiting, will retry automatically",
+      "failed": "Failed after {{count}} tries: check the printer",
+      "retry": "Retry",
+      "kinds": {
+        "receipt": "Receipt",
+        "bill": "Bill",
+        "invoice": "Invoice",
+        "kitchen": "Preparation ticket",
+        "report": "Report",
+        "drawer": "Drawer"
+      }
+    }
   },
   "placeholder": {
     "comingSoon": "This screen will be available in a later step.",
@@ -235,7 +265,8 @@
     "addGroup": "Add group",
     "icon": "Icon",
     "iconOf": "Icon for {{name}}",
-    "featured": "Dish of the day (shown on the home screen)"
+    "featured": "Dish of the day (shown on the home screen)",
+    "printer": "Ticket printer (e.g. tcp:192.168.1.60)"
   },
   "import": {
     "title": "Excel import / export",
@@ -382,28 +413,10 @@
         "amount": "Amount",
         "free": "Free"
       },
-      "discountReasons": [
-        "Loyal customer",
-        "Slow service",
-        "Goodwill",
-        "Staff"
-      ],
-      "freeReasons": [
-        "On the house",
-        "Order mistake",
-        "Failed dish",
-        "Loyal customer"
-      ],
-      "voidReasons": [
-        "Entry mistake",
-        "Customer left",
-        "Failed dish",
-        "Out of stock"
-      ],
-      "cancelReasons": [
-        "Mistake",
-        "Changed mind"
-      ]
+      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
+      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
+      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
+      "cancelReasons": ["Mistake", "Changed mind"]
     },
     "backToBar": "Counter",
     "current": "Current order",
@@ -487,12 +500,7 @@
     "submit": "Create credit note",
     "done": "Credit note saved.",
     "giveBack": "Give back to customer: {{amount}}",
-    "reasons": [
-      "Till mistake",
-      "Unhappy customer",
-      "Failed dish",
-      "Item not served"
-    ]
+    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"]
   },
   "dash": {
     "title": "Today",
@@ -591,7 +599,9 @@
     "none": "Nothing to report right now.",
     "rate": "Today's exchange rate has not been entered yet.",
     "bill": "{{name}} is asking for the bill.",
-    "longOpen": "{{name}} has been open for {{time}}."
+    "longOpen": "{{name}} has been open for {{time}}.",
+    "print_one": "1 print did not come out",
+    "print_other": "{{count}} prints did not come out"
   },
   "homeV2": {
     "categories": "Categories",
@@ -630,5 +640,15 @@
       "full": "Full",
       "light": "Light"
     }
+  },
+  "print": {
+    "bill": "Print the bill",
+    "receipt": "Print the receipt",
+    "invoice": "Named invoice",
+    "printInvoice": "Print the invoice",
+    "customerName": "Customer or company name",
+    "customerDetails": "Other details (tax ID, address…)",
+    "customerDetailsHint": "One detail per line",
+    "sent": "Sent to the printer."
   }
 }

@@ -163,11 +163,11 @@ Réf. F16.6, F1.1, F1.2 — corrections de Nygma du 6 décembre 2026 sur la maqu
 
 Réf. F3.7, F3.8, F4.2, F11.1–F11.6, F14.3, NF2.1, NF2.2
 
-- [ ] Encodeur ESC/POS + `TcpTransport`, `WindowsRawTransport`, `FileTransport`
+- [x] Encodeur ESC/POS + `TcpTransport`, `WindowsRawTransport`, `FileTransport`
 - [ ] Gabarits : ticket, note, facture nominative, bon cuisine par poste, X, Z
-- [ ] Personnalisation du ticket (logo, mentions, pied de page)
+- [ ] Personnalisation du ticket (logo, mentions, pied de page) — en-tête, mentions et pied de page faits ; logo imprimé à faire
 - [ ] Ouverture du tiroir à l'encaissement espèces (tracée)
-- [ ] File d'impression persistante avec relance
+- [x] File d'impression persistante avec relance
 - [ ] Ouverture de caisse (fonds CDF + USD), sorties de caisse (S) ; ouverture de journée avec un point de contrôle prévu pour F18.4
 - [ ] Comptage guidé par coupures, écarts par mode de paiement
 - [ ] Rapport X ; rapport Z numéroté, haché, chaîné, non modifiable ; clôture par caissier + générale

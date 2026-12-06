@@ -23,7 +23,37 @@
     "dark": "Sombre",
     "language": "Langue",
     "darkMode": "Mode sombre",
-    "english": "Anglais"
+    "english": "Anglais",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "printing": {
+      "title": "Impression",
+      "station": "Imprimante de ce poste",
+      "printer": "Adresse de l'imprimante des tickets",
+      "printerHint": "Imprimante réseau : tcp:192.168.1.50 · imprimante USB partagée sous Windows : win:NOM_DU_PARTAGE. Le tiroir-caisse se branche sur cette imprimante.",
+      "test": "Page d'essai",
+      "paperWidth": "Largeur du papier",
+      "header": "Lignes sous le nom (téléphone, mentions)",
+      "headerHint": "Une ligne par mention",
+      "footer": "Pied de page du ticket",
+      "footerHint": "Ex. Merci et à bientôt !",
+      "prep": "Imprimantes des bons de préparation",
+      "prepHint": "Chaque poste (bar, cuisine…) reçoit son bon à l'envoi. Laisser vide : écran cuisine seulement.",
+      "prepNone": "Aucune imprimante",
+      "pending": "Impressions en attente",
+      "noPending": "Tout est imprimé.",
+      "waiting": "En attente, nouvel essai automatique",
+      "failed": "Échec après {{count}} essais : vérifiez l'imprimante",
+      "retry": "Réessayer",
+      "kinds": {
+        "receipt": "Ticket",
+        "bill": "Note",
+        "invoice": "Facture",
+        "kitchen": "Bon de préparation",
+        "report": "Rapport",
+        "drawer": "Tiroir"
+      }
+    }
   },
   "placeholder": {
     "comingSoon": "Cet écran sera disponible dans une prochaine étape.",
@@ -235,7 +265,8 @@
     "addGroup": "Ajouter le groupe",
     "icon": "Icône",
     "iconOf": "Icône de {{name}}",
-    "featured": "Plat du jour (mis en avant sur l'accueil)"
+    "featured": "Plat du jour (mis en avant sur l'accueil)",
+    "printer": "Imprimante des bons (ex. tcp:192.168.1.60)"
   },
   "import": {
     "title": "Import / export Excel",
@@ -382,28 +413,10 @@
         "amount": "Montant",
         "free": "Offert"
       },
-      "discountReasons": [
-        "Client fidèle",
-        "Retard du service",
-        "Geste commercial",
-        "Personnel"
-      ],
-      "freeReasons": [
-        "Offert maison",
-        "Erreur de commande",
-        "Plat raté",
-        "Client fidèle"
-      ],
-      "voidReasons": [
-        "Erreur de saisie",
-        "Client parti",
-        "Plat raté",
-        "Rupture"
-      ],
-      "cancelReasons": [
-        "Erreur",
-        "Changement d'avis"
-      ]
+      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
+      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
+      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
+      "cancelReasons": ["Erreur", "Changement d'avis"]
     },
     "backToBar": "Comptoir",
     "current": "Commande en cours",
@@ -487,12 +500,7 @@
     "submit": "Créer l'avoir",
     "done": "Avoir enregistré.",
     "giveBack": "Rendre au client : {{amount}}",
-    "reasons": [
-      "Erreur de caisse",
-      "Client mécontent",
-      "Plat raté",
-      "Article non servi"
-    ]
+    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"]
   },
   "dash": {
     "title": "Aujourd'hui",
@@ -591,7 +599,9 @@
     "none": "Rien à signaler pour le moment.",
     "rate": "Le taux du jour n'est pas encore saisi.",
     "bill": "{{name}} demande l'addition.",
-    "longOpen": "{{name}} est ouverte depuis {{time}}."
+    "longOpen": "{{name}} est ouverte depuis {{time}}.",
+    "print_one": "1 impression n'est pas sortie",
+    "print_other": "{{count}} impressions ne sont pas sorties"
   },
   "homeV2": {
     "categories": "Catégories",
@@ -630,5 +640,15 @@
       "full": "Complets",
       "light": "Légers"
     }
+  },
+  "print": {
+    "bill": "Imprimer la note",
+    "receipt": "Imprimer le ticket",
+    "invoice": "Facture nominative",
+    "printInvoice": "Imprimer la facture",
+    "customerName": "Nom du client ou de la société",
+    "customerDetails": "Autres mentions (NIF, adresse…)",
+    "customerDetailsHint": "Une mention par ligne",
+    "sent": "Envoyé à l'imprimante."
   }
 }

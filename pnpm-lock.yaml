@@ -188,6 +188,9 @@ importers:
       '@restokasa/db':
         specifier: workspace:*
         version: link:../db
+      '@restokasa/printing':
+        specifier: workspace:*
+        version: link:../printing
       '@restokasa/shared':
         specifier: workspace:*
         version: link:../shared

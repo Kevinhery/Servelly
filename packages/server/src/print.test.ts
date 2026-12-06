@@ -252,3 +252,59 @@ describe('file d’impression persistante', () => {
     expect(jobs()[0]?.status).toBe('done');
   });
 });
+
+describe('F14.3 réglages d’impression', () => {
+  it('le gérant règle l’imprimante, la largeur, l’en-tête et le pied ; le caissier ne peut pas', async () => {
+    const settings = {
+      receiptPrinter: 'tcp:192.168.1.70:9100',
+      paperWidth: 58,
+      receiptHeader: 'Tél. +243 81 000 0000',
+      receiptFooter: 'Merci, à bientôt !',
+    };
+    const denied = await app.inject({
+      method: 'PUT',
+      url: '/api/settings/printing',
+      headers: as(),
+      payload: settings,
+    });
+    expect(denied.statusCode).toBe(403);
+    const bad = await app.inject({
+      method: 'PUT',
+      url: '/api/settings/printing',
+      headers: as('Gérant'),
+      payload: { ...settings, receiptPrinter: 'http://exemple.com' },
+    });
+    expect(bad.statusCode).toBe(400);
+    const ok = await app.inject({
+      method: 'PUT',
+      url: '/api/settings/printing',
+      headers: as('Gérant'),
+      payload: settings,
+    });
+    expect(ok.json()).toEqual(settings);
+    const t = await counterTicket();
+    await post(`/api/tickets/${t.id}/print`, { kind: 'bill' });
+    await app.print.processQueue();
+    const body = text((printed.get('tcp:192.168.1.70:9100') ?? [])[0] as Uint8Array);
+    expect(body).toContain('+243 81 000 0000');
+    expect(body).toContain('bient');
+    // 58 mm : 32 colonnes au plus
+    expect(
+      body.split('\n').some((l) => l.includes('-'.repeat(32)) && !l.includes('-'.repeat(33))),
+    ).toBe(true);
+    expect(
+      h.db
+        .select()
+        .from(auditLog)
+        .all()
+        .some((a) => a.action === 'settings.printing'),
+    ).toBe(true);
+  });
+
+  it('page d’essai sur une imprimante donnée', async () => {
+    const res = await post('/api/settings/printing/test', { target: 'tcp:10.0.0.9' }, as('Gérant'));
+    expect(res.statusCode).toBe(200);
+    await app.print.processQueue();
+    expect(text((printed.get('tcp:10.0.0.9') ?? [])[0] as Uint8Array)).toContain('Essai');
+  });
+});

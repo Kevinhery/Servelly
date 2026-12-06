@@ -8,7 +8,7 @@ import { ApprovalDialog } from './auth/approval';
 import { NotFoundPage, ProfilePage, type Section } from './pages/ProfilePage';
 import { initUi } from './store';
 
-const SECTIONS: readonly Section[] = ['catalog', 'floor', 'bar', 'ticket', 'dashboard'];
+const SECTIONS: readonly Section[] = ['catalog', 'floor', 'bar', 'ticket', 'dashboard', 'settings'];
 
 initUi();
 

@@ -291,11 +291,14 @@ function SettingsTab({ catalog }: { catalog: CatalogResponse }) {
           { key: 'name', label: t('catalog.name'), type: 'text' },
           { key: 'warnMinutes', label: t('catalog.warnMinutes'), type: 'text' },
           { key: 'lateMinutes', label: t('catalog.lateMinutes'), type: 'text' },
+          // E5 — imprimante des bons de ce poste (vide : écran cuisine seulement)
+          { key: 'printer', label: t('catalog.printer'), type: 'text' },
         ]}
         toBody={(v) => ({
           name: v['name'],
           warnMinutes: Number(v['warnMinutes'] || 10),
           lateMinutes: Number(v['lateMinutes'] || 20),
+          printer: v['printer']?.trim() || null,
         })}
       />
       <ModifierGroupsEditor catalog={catalog} />

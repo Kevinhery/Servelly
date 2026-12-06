@@ -15,10 +15,12 @@ import {
   loadTicketContents,
   markPrintJobDone,
   markPrintJobFailed,
+  establishment as establishmentTable,
   printCount,
   printingPrepStations,
   printSettingsRows,
   retryPrintJob,
+  station as stationTable,
   tableNameOf,
   unprintedJobs,
   userNameOf,
@@ -42,8 +44,16 @@ import {
   type PrintDocument,
   type ReceiptKind,
 } from '@restokasa/printing';
-import { formatMoney, type CurrencyCode } from '@restokasa/shared';
+import {
+  formatMoney,
+  printingSettingsSchema,
+  printerTargetSchema,
+  type CurrencyCode,
+  type PrintingSettings,
+  type PrintJobView,
+} from '@restokasa/shared';
 import type { AuthApi } from './auth';
+import type { Writer } from './crud';
 import { AppError } from './errors';
 import { buildTicketDetail } from './sales';
 
@@ -88,12 +98,6 @@ export function printerTransport(target: string): PrinterTransport {
   if (scheme === 'file' && value) return new FileTransport(value);
   throw new Error('PRINTER_TARGET_INVALID');
 }
-
-export const printerTargetSchema = z
-  .string()
-  .trim()
-  .max(200)
-  .regex(/^(tcp:[\w.-]+(:\d{1,5})?|win:[\w .-]{1,80}|file:.+)$/);
 
 function fmtDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -257,8 +261,26 @@ export function createPrintService(options: PrintServiceOptions) {
   };
 
   return {
+    stationId: options.stationId,
     settings,
     ticketDocument,
+
+    /** Page d'essai : nom de l'établissement, accents et largeur du papier. */
+    printTest(target: string) {
+      const s = settings();
+      const doc: PrintDocument = {
+        width: s.width,
+        blocks: [
+          { kind: 'text', text: s.branding.name, align: 'center', bold: true, double: true },
+          { kind: 'text', text: "Essai d'impression - Servelly", align: 'center' },
+          { kind: 'text', text: 'éèêàçù € 0123456789', align: 'center' },
+          { kind: 'rule' },
+          { kind: 'text', text: fmtDate(now()), align: 'center' },
+          { kind: 'cut' },
+        ],
+      };
+      return enqueue(doc, target, 'report', null);
+    },
 
     /** F3.7 — imprime la note, le ticket ou la facture sur l'imprimante du poste. */
     printTicket(ticketId: string, kind: ReceiptKind, customer?: { name: string; lines: string[] }) {
@@ -364,7 +386,13 @@ const idParams = z.object({ id: z.string().min(1) });
 
 export function registerPrinting(
   app: FastifyInstance,
-  deps: { db: Db; auth: AuthApi; print: PrintService; onQueued?: () => void },
+  deps: {
+    db: Db;
+    auth: AuthApi;
+    print: PrintService;
+    write: Writer;
+    onQueued?: () => void;
+  },
 ) {
   const { auth, print } = deps;
 
@@ -389,7 +417,7 @@ export function registerPrinting(
   });
 
   // Travaux non imprimés : signalés à l'écran, relançables
-  app.get('/api/print/jobs', { preHandler: auth.requireAuth }, async () =>
+  app.get('/api/print/jobs', { preHandler: auth.requireAuth }, async (): Promise<PrintJobView[]> =>
     unprintedJobs(deps.db).map((j) => ({
       id: j.id,
       kind: j.kind,
@@ -408,5 +436,50 @@ export function registerPrinting(
     if (!job) throw new AppError(404, 'NOT_FOUND', 'errors.notFound');
     deps.onQueued?.();
     return { ok: true };
+  });
+
+  // F14.3 — réglages d'impression : imprimante du poste, largeur, en-tête et pied de page
+  const manage = { preHandler: auth.requirePermission('settings.manage') };
+  const current = (): PrintingSettings => {
+    const { establishment: est, station: st } = printSettingsRows(deps.db, print.stationId);
+    return {
+      receiptPrinter: st?.receiptPrinter ?? null,
+      paperWidth: est?.paperWidth === 58 ? 58 : 80,
+      receiptHeader: est?.receiptHeader ?? '',
+      receiptFooter: est?.receiptFooter ?? '',
+    };
+  };
+  app.get('/api/settings/printing', manage, async () => current());
+
+  app.put('/api/settings/printing', manage, async (request) => {
+    const body = printingSettingsSchema.parse(request.body);
+    const before = current();
+    const { establishment: est, station: st } = printSettingsRows(deps.db, print.stationId);
+    if (!est || !st) throw new AppError(404, 'NOT_FOUND', 'errors.notFound');
+    deps.write(request, (tx) => {
+      tx.update(establishmentTable, est.id, {
+        paperWidth: body.paperWidth,
+        receiptHeader: body.receiptHeader.trim() || null,
+        receiptFooter: body.receiptFooter.trim() || null,
+      });
+      tx.update(stationTable, st.id, { receiptPrinter: body.receiptPrinter });
+      tx.audit({
+        action: 'settings.printing',
+        entity: 'station',
+        entityId: st.id,
+        before,
+        after: body,
+      });
+    });
+    return current();
+  });
+
+  // Page d'essai, pour vérifier une imprimante avant de l'enregistrer
+  app.post('/api/settings/printing/test', manage, async (request) => {
+    const { target } = z.object({ target: printerTargetSchema }).parse(request.body);
+    if (!target) throw new AppError(400, 'VALIDATION', 'errors.validation');
+    const job = print.printTest(target);
+    deps.onQueued?.();
+    return { jobId: job.id };
   });
 }
