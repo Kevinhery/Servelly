@@ -10,6 +10,7 @@ export default defineConfig({
       // Exigence E0 : le module argent doit être couvert à 100 %
       thresholds: {
         'src/money/**': { lines: 100, functions: 100, branches: 100, statements: 100 },
+        'src/pricing/**': { lines: 100, functions: 100, branches: 100, statements: 100 },
       },
     },
   },

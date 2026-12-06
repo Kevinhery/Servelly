@@ -225,5 +225,7 @@ interface FiscalDevice {
 | 2026-12-06 | Validation responsable = jeton à usage unique, lié au droit et au demandeur, valable 2 min, envoyé dans l'en-tête `x-approval` | F12.3 générique pour toutes les actions protégées ; le refus et l'accord sont tracés |
 | 2026-12-06 | Un droit manquant renvoie 403 `PERMISSION_REQUIRED` + le droit ; l'interface ouvre alors la fenêtre de validation (`withApproval`) | Même mécanisme pour toutes les futures actions (remises, annulations, tiroir…) |
 | 2026-12-06 | Électron en dev : base vide → données de démo | En attendant l'assistant de premier démarrage (E12) |
+| 2026-12-06 | Prix (validé par le gérant) : une seule devise par produit ; prix saisis TTC, TVA déduite (`taxIncluded`, points de base, 1 600 = 16 %) ; chaque variante a son prix complet | Simplicité de saisie, pas de conversion implicite |
+| 2026-12-06 | `resolvePrice` : (zone + horaire) > zone > horaire > base ; plages qui passent minuit rattachées au jour de début ; chevauchement de même niveau refusé à l'enregistrement (en cas de données importées, le prix le plus bas l'emporte) | F7.4, résultat prévisible et déterministe |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._

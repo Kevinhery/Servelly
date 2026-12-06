@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./money": "./src/money/index.ts",
     "./permissions": "./src/permissions/permissions.ts",
-    "./permissions-public": "./src/permissions/public.ts"
+    "./permissions-public": "./src/permissions/public.ts",
+    "./pricing": "./src/pricing/pricing.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",
