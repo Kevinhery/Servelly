@@ -85,6 +85,7 @@
     "cash_close_all": "End-of-day closing",
     "report_view": "View reports",
     "catalog_manage": "Edit products and prices",
+    "product_availability": "Mark items out of stock",
     "stock_manage": "Manage stock",
     "users_manage": "Manage users",
     "settings_manage": "Change settings",

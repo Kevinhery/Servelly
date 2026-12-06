@@ -45,17 +45,29 @@ const beer = { basePrice: 3000, currency: 'CDF' as const, rules: [happyHour, vip
 
 describe('F7.4 resolvePrice — zone et horaire', () => {
   it('prix de base hors happy hour, en salle', () => {
-    const r = resolvePrice({ ...beer, zoneId: 'Z-SALLE', at: { weekday: MON, minuteOfDay: h(12) } });
+    const r = resolvePrice({
+      ...beer,
+      zoneId: 'Z-SALLE',
+      at: { weekday: MON, minuteOfDay: h(12) },
+    });
     expect(r).toEqual({ price: money(3000, 'CDF'), level: 'base', ruleId: null });
   });
 
   it('le prix de la bière change automatiquement en happy hour', () => {
-    const r = resolvePrice({ ...beer, zoneId: 'Z-SALLE', at: { weekday: MON, minuteOfDay: h(17) } });
+    const r = resolvePrice({
+      ...beer,
+      zoneId: 'Z-SALLE',
+      at: { weekday: MON, minuteOfDay: h(17) },
+    });
     expect(r).toMatchObject({ price: money(2000, 'CDF'), level: 'time', ruleId: 'hh' });
   });
 
   it('la fin de plage est exclue', () => {
-    const r = resolvePrice({ ...beer, zoneId: 'Z-SALLE', at: { weekday: MON, minuteOfDay: h(19) } });
+    const r = resolvePrice({
+      ...beer,
+      zoneId: 'Z-SALLE',
+      at: { weekday: MON, minuteOfDay: h(19) },
+    });
     expect(r.level).toBe('base');
   });
 
@@ -88,7 +100,13 @@ describe('F7.4 resolvePrice — zone et horaire', () => {
   it('les règles d’une variante ne s’appliquent qu’à cette variante', () => {
     const bottle = rule({ id: 'b', price: 20000, variantId: 'V-BOUTEILLE', zoneId: 'Z-VIP' });
     const at = { weekday: MON, minuteOfDay: h(12) };
-    const glass = resolvePrice({ basePrice: 3000, currency: 'CDF', rules: [bottle], zoneId: 'Z-VIP', at });
+    const glass = resolvePrice({
+      basePrice: 3000,
+      currency: 'CDF',
+      rules: [bottle],
+      zoneId: 'Z-VIP',
+      at,
+    });
     expect(glass.level).toBe('base');
     const r = resolvePrice({
       basePrice: 25000,
@@ -116,8 +134,12 @@ describe('F7.4 resolvePrice — zone et horaire', () => {
     const b = rule({ id: 'a', price: 2500, startMinute: h(18), endMinute: h(20) });
     const c = rule({ id: 'c', price: 2800, startMinute: h(17), endMinute: h(21) });
     const at = { weekday: MON, minuteOfDay: h(18) };
-    expect(resolvePrice({ basePrice: 3000, currency: 'CDF', rules: [c, a, b], at }).ruleId).toBe('a');
-    expect(resolvePrice({ basePrice: 3000, currency: 'CDF', rules: [b, a, c], at }).ruleId).toBe('a');
+    expect(resolvePrice({ basePrice: 3000, currency: 'CDF', rules: [c, a, b], at }).ruleId).toBe(
+      'a',
+    );
+    expect(resolvePrice({ basePrice: 3000, currency: 'CDF', rules: [b, a, c], at }).ruleId).toBe(
+      'a',
+    );
   });
 });
 
@@ -129,7 +151,13 @@ describe('F7.4 plages horaires et jours', () => {
   });
 
   it('plage qui passe minuit (22 h – 2 h), commencée le vendredi seulement', () => {
-    const night = rule({ id: 'n', price: 1, startMinute: h(22), endMinute: h(2), daysMask: 1 << FRI });
+    const night = rule({
+      id: 'n',
+      price: 1,
+      startMinute: h(22),
+      endMinute: h(2),
+      daysMask: 1 << FRI,
+    });
     expect(isRuleActiveAt(night, { weekday: FRI, minuteOfDay: h(23) })).toBe(true);
     expect(isRuleActiveAt(night, { weekday: SAT, minuteOfDay: h(1, 59) })).toBe(true);
     expect(isRuleActiveAt(night, { weekday: SAT, minuteOfDay: h(2) })).toBe(false);
@@ -139,7 +167,13 @@ describe('F7.4 plages horaires et jours', () => {
   });
 
   it('dimanche soir déborde sur lundi matin', () => {
-    const night = rule({ id: 'n', price: 1, startMinute: h(22), endMinute: h(2), daysMask: 1 << SUN });
+    const night = rule({
+      id: 'n',
+      price: 1,
+      startMinute: h(22),
+      endMinute: h(2),
+      daysMask: 1 << SUN,
+    });
     expect(isRuleActiveAt(night, { weekday: MON, minuteOfDay: h(1) })).toBe(true);
     const week = activeWeekMinutes(night);
     expect(week[h(1)]).toBe(1);
@@ -153,7 +187,10 @@ describe('F7.4 plages horaires et jours', () => {
   });
 
   it('localMoment : lundi = 0, dimanche = 6', () => {
-    expect(localMoment(new Date(2026, 11, 7, 17, 45))).toEqual({ weekday: MON, minuteOfDay: h(17, 45) });
+    expect(localMoment(new Date(2026, 11, 7, 17, 45))).toEqual({
+      weekday: MON,
+      minuteOfDay: h(17, 45),
+    });
     expect(localMoment(new Date(2026, 11, 6, 0, 5))).toEqual({ weekday: SUN, minuteOfDay: 5 });
   });
 });
@@ -171,10 +208,22 @@ describe('F7.4 chevauchements refusés à l’enregistrement', () => {
   });
 
   it('même plage, jours différents : pas de chevauchement', () => {
-    const fri = rule({ id: 'f', price: 1, startMinute: h(22), endMinute: h(2), daysMask: 1 << FRI });
+    const fri = rule({
+      id: 'f',
+      price: 1,
+      startMinute: h(22),
+      endMinute: h(2),
+      daysMask: 1 << FRI,
+    });
     const sat = rule({ id: 's', price: 1, startMinute: h(2), endMinute: h(5), daysMask: 1 << SAT });
     expect(rulesOverlap(fri, sat)).toBe(false);
-    const satEarly = rule({ id: 's2', price: 1, startMinute: h(1), endMinute: h(5), daysMask: 1 << SAT });
+    const satEarly = rule({
+      id: 's2',
+      price: 1,
+      startMinute: h(1),
+      endMinute: h(5),
+      daysMask: 1 << SAT,
+    });
     expect(rulesOverlap(fri, satEarly)).toBe(true);
   });
 

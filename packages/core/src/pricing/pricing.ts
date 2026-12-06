@@ -180,7 +180,8 @@ export function resolvePrice(input: ResolvePriceInput): ResolvedPrice {
       !best ||
       LEVEL_RANK[level] > LEVEL_RANK[best.level] ||
       (level === best.level &&
-        (rule.price < best.rule.price || (rule.price === best.rule.price && rule.id < best.rule.id)))
+        (rule.price < best.rule.price ||
+          (rule.price === best.rule.price && rule.id < best.rule.id)))
     ) {
       best = { rule, level };
     }

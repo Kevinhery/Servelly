@@ -27,6 +27,8 @@ export const PERMISSION_KEYS = [
   'report.view',
   /** Modifier le catalogue et les prix */
   'catalog.manage',
+  /** Déclarer un article en rupture ou de nouveau disponible (F7.7) */
+  'product.availability',
   /** Stock, réceptions, inventaires */
   'stock.manage',
   /** Utilisateurs et droits */
@@ -47,9 +49,9 @@ export type Role = (typeof ROLES)[number];
 /** Droits par défaut de chaque rôle (modèles modifiables par utilisateur). */
 export const ROLE_TEMPLATES: Readonly<Record<Role, readonly PermissionKey[]>> = {
   owner: PERMISSION_KEYS,
-  cashier: ['pos.sell', 'payment.take', 'cash.close', 'kitchen.view'],
+  cashier: ['pos.sell', 'payment.take', 'cash.close', 'kitchen.view', 'product.availability'],
   waiter: ['pos.sell'],
-  kitchen: ['kitchen.view'],
+  kitchen: ['kitchen.view', 'product.availability'],
   storekeeper: ['stock.manage'],
   kiosk: [],
 };

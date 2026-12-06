@@ -4,14 +4,23 @@ import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { HybridLogicalClock } from '@restokasa/core';
 import { isDatabaseHealthy, verifyAuditChain, type Db } from '@restokasa/db';
-import { APP_NAME, type AuditVerifyResponse, type HealthResponse } from '@restokasa/shared';
+import {
+  APP_NAME,
+  type AuditVerifyResponse,
+  type HealthResponse,
+  type RealtimeEvent,
+} from '@restokasa/shared';
 import { registerAuth, type AuthApi } from './auth';
+import { registerCatalog } from './catalog';
 import { errorBody, registerErrorHandling } from './errors';
+import { createRealtimeHub, type RealtimeHub } from './realtime';
 
 declare module 'fastify' {
   interface FastifyInstance {
     /** Contrôle des droits, utilisable par toutes les routes (`requirePermission`) */
     auth: AuthApi;
+    /** Diffusion temps réel vers tous les écrans connectés (/ws) */
+    realtime: RealtimeHub;
   }
 }
 
@@ -62,13 +71,26 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     };
   });
 
+  const hlc = options.hlc ?? new HybridLogicalClock(options.stationId);
+  const nowOption = options.now ? { now: options.now } : {};
   const auth = registerAuth(app, {
     db: options.db,
     stationId: options.stationId,
-    hlc: options.hlc ?? new HybridLogicalClock(options.stationId),
-    ...(options.now ? { now: options.now } : {}),
+    hlc,
+    ...nowOption,
   });
   app.decorate('auth', auth);
+  const realtime = createRealtimeHub();
+  app.decorate('realtime', realtime);
+
+  registerCatalog(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    auth,
+    realtime,
+  });
 
   // « Vérifier le journal » (ARCHITECTURE §5) — action protégée
   app.get(
@@ -85,9 +107,11 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     },
   );
 
-  // Canal temps réel (ruptures, commandes, tableau de bord) — utilisé à partir de E2
+  // Canal temps réel (ruptures, catalogue ; commandes et tableau de bord ensuite)
   app.get('/ws', { websocket: true }, (socket) => {
-    socket.send(JSON.stringify({ type: 'hello', stationId: options.stationId }));
+    realtime.add(socket);
+    const hello: RealtimeEvent = { type: 'hello', stationId: options.stationId };
+    socket.send(JSON.stringify(hello));
   });
 
   const serveWeb = Boolean(options.webDir && existsSync(options.webDir));

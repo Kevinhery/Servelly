@@ -1,0 +1,131 @@
+/**
+ * Catalogue (E2) : schémas partagés entre le serveur et l'interface.
+ * Montants : entiers en unité mineure (CDF en francs, USD en cents), TTC.
+ */
+import { z } from 'zod';
+
+const CURRENCY = z.enum(['CDF', 'USD']);
+const name = z.string().trim().min(1).max(80);
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const id = z.string().min(1);
+const sortOrder = z.number().int().min(0).max(100_000).default(0);
+/** Montant TTC en unité mineure, plafonné pour rester un entier sûr */
+const price = z.number().int().min(0).max(1_000_000_000_000);
+/** Photo réduite côté interface (≈ 256 px) : data URL de 300 Ko au plus */
+const photo = z
+  .string()
+  .max(400_000)
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/);
+const barcode = z
+  .string()
+  .trim()
+  .regex(/^[0-9A-Za-z-]{4,32}$/);
+const minute = z.number().int().min(0).max(1439);
+
+export const taxRateInputSchema = z.object({
+  label: name,
+  /** Points de base : 1 600 = 16 % */
+  rateBp: z.number().int().min(0).max(10_000),
+});
+
+export const prepStationInputSchema = z
+  .object({
+    name,
+    printer: z.string().max(200).nullable().default(null),
+    warnMinutes: z.number().int().min(1).max(240).default(10),
+    lateMinutes: z.number().int().min(1).max(480).default(20),
+    sortOrder,
+  })
+  .refine((v) => v.lateMinutes > v.warnMinutes, { path: ['lateMinutes'] });
+
+export const zoneInputSchema = z.object({
+  name,
+  color: color.nullable().default(null),
+  sortOrder,
+});
+
+export const familyInputSchema = z.object({
+  name,
+  parentId: id.nullable().default(null),
+  color: color.default('#c2410c'),
+  sortOrder,
+});
+
+export const productInputSchema = z.object({
+  name,
+  familyId: id,
+  basePrice: price,
+  currency: CURRENCY,
+  taxRateId: id,
+  photo: photo.nullable().default(null),
+  color: color.nullable().default(null),
+  barcode: barcode.nullable().default(null),
+  prepStationId: id.nullable().default(null),
+  sortOrder,
+});
+
+export const availabilityInputSchema = z.object({ available: z.boolean() });
+
+export const priceRuleInputSchema = z.object({
+  productId: id,
+  variantId: id.nullable().default(null),
+  zoneId: id.nullable().default(null),
+  startMinute: minute.nullable().default(null),
+  endMinute: minute.nullable().default(null),
+  /** bit 0 = lundi … bit 6 = dimanche ; null = tous les jours */
+  daysMask: z.number().int().min(1).max(127).nullable().default(null),
+  price,
+  label: z.string().trim().max(80).nullable().default(null),
+});
+
+const row = { id: z.string(), updatedAt: z.string() };
+
+export const taxRateSchema = taxRateInputSchema.extend(row);
+export const prepStationSchema = z.object({
+  ...row,
+  name: z.string(),
+  printer: z.string().nullable(),
+  warnMinutes: z.number(),
+  lateMinutes: z.number(),
+  sortOrder: z.number(),
+});
+export const zoneSchema = zoneInputSchema.extend(row);
+export const familySchema = familyInputSchema.extend(row);
+export const productSchema = productInputSchema.extend({ ...row, available: z.boolean() });
+export const priceRuleSchema = priceRuleInputSchema.extend(row);
+
+export const catalogResponseSchema = z.object({
+  taxRates: z.array(taxRateSchema),
+  prepStations: z.array(prepStationSchema),
+  zones: z.array(zoneSchema),
+  families: z.array(familySchema),
+  products: z.array(productSchema),
+  priceRules: z.array(priceRuleSchema),
+});
+
+export type TaxRateInput = z.input<typeof taxRateInputSchema>;
+export type PrepStationInput = z.input<typeof prepStationInputSchema>;
+export type ZoneInput = z.input<typeof zoneInputSchema>;
+export type FamilyInput = z.input<typeof familyInputSchema>;
+export type ProductInput = z.input<typeof productInputSchema>;
+export type PriceRuleInput = z.input<typeof priceRuleInputSchema>;
+export type TaxRate = z.infer<typeof taxRateSchema>;
+export type PrepStation = z.infer<typeof prepStationSchema>;
+export type Zone = z.infer<typeof zoneSchema>;
+export type Family = z.infer<typeof familySchema>;
+export type Product = z.infer<typeof productSchema>;
+export type PriceRuleRow = z.infer<typeof priceRuleSchema>;
+export type CatalogResponse = z.infer<typeof catalogResponseSchema>;
+
+/** Événements temps réel diffusés sur /ws */
+export const realtimeEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('hello'), stationId: z.string() }),
+  z.object({
+    type: z.literal('product.availability'),
+    productId: z.string(),
+    available: z.boolean(),
+  }),
+  /** Le catalogue a changé : les écrans rechargent leurs données */
+  z.object({ type: z.literal('catalog.changed') }),
+]);
+export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;
