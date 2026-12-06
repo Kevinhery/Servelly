@@ -117,3 +117,21 @@ function RateDialog({ onClose }: { onClose: () => void }) {
     </Modal>
   );
 }
+
+/** Taux du jour en résumé dans la barre du haut ; ambre s'il n'est pas à jour. */
+export function RateChip() {
+  const { t, i18n } = useTranslation();
+  const { data } = useCurrentRate();
+  if (!data?.rate) return null;
+  return (
+    <span
+      className={`rounded-full px-3 py-1 text-sm font-bold ${
+        data.isToday ? 'bg-sunken text-ink' : 'bg-accent text-on-accent'
+      }`}
+      title={data.isToday ? undefined : t('rate.notToday')}
+      data-testid="rate-chip"
+    >
+      {t('rate.chip', { rate: formatRate(data.rate.rateScaled, i18n.language) })}
+    </span>
+  );
+}

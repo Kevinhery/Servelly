@@ -295,4 +295,8 @@ interface FiscalDevice {
 | 2026-12-06 | Dépendances `@fontsource-variable/manrope` (police, licence OFL, embarquée) et `lucide-react` (icônes SVG, licence ISC, seules les icônes importées sont incluses) | F16.3 ; aucune ressource chargée depuis Internet |
 | 2026-12-06 | Interrupteurs clair/sombre et FR/EN = vrais `role="switch"` ; icône Electron `apps/desktop/build/icon.png` (512 px) tirée du favicon SVG | F16.4, accessibilité au clavier |
 
+| 2026-12-06 | E4c : menu latéral (`components/nav.ts`) filtré par droits et par module ; les écrans pas encore construits sont visibles mais inactifs (« Bientôt ») ; téléphone : barre du bas avec les entrées principales | F1.1, F16.6 ; l'accueil en tuiles reste en repli |
+| 2026-12-06 | Module actif (Table / Bar) gardé par appareil dans les préférences ; Table démarre sur le plan de salle, Bar sur « Comptoir et onglets » (`/…/bar`) ; changer de module sur une addition ne quitte pas l'addition ; Stay affiché inactif jusqu'à E18, licences en E15 | F17.4 |
+| 2026-12-06 | Mêmes sections pour les profils `/pos`, `/waiter` et `/admin` ; la barre du haut a un emplacement (portail React) que l'écran courant remplit, ex. la recherche de produits de l'écran de commande | Une seule coquille ; recherche en haut comme la maquette |
+
 _Ajouter une ligne à chaque nouvelle décision structurante._

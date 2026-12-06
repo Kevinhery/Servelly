@@ -375,7 +375,8 @@
       "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
       "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
       "cancelReasons": ["Erreur", "Changement d'avis"]
-    }
+    },
+    "backToBar": "Comptoir"
   },
   "rate": {
     "current": "Taux du jour : 1 $ = {{rate}} FC",
@@ -384,7 +385,8 @@
     "set": "Saisir le taux du jour",
     "save": "Enregistrer le taux",
     "history": "Historique des taux",
-    "initial": "Taux de départ"
+    "initial": "Taux de départ",
+    "chip": "1 $ = {{rate}} FC"
   },
   "pay": {
     "open": "Encaisser",
@@ -451,5 +453,31 @@
     "open_one": "{{count}} addition ouverte",
     "open_other": "{{count}} additions ouvertes",
     "byMethod": "Encaissé par mode"
+  },
+  "nav": {
+    "home": "Accueil",
+    "floor": "Plan de salle",
+    "bar": "Comptoir et onglets",
+    "dashboard": "Tableau du jour",
+    "catalog": "Catalogue",
+    "availability": "Disponibilités",
+    "kitchen": "Cuisine",
+    "cashClose": "Clôture de caisse",
+    "customers": "Clients",
+    "stock": "Stock",
+    "users": "Personnel",
+    "settings": "Paramètres",
+    "soon": "Bientôt"
+  },
+  "modules": {
+    "choose": "Module",
+    "table": "Table",
+    "bar": "Bar",
+    "stay": "Stay"
+  },
+  "bar": {
+    "title": "Comptoir et onglets",
+    "hint": "Vente rapide au comptoir ou onglet au nom du client.",
+    "openTickets": "Onglets et ventes en cours"
   }
 }

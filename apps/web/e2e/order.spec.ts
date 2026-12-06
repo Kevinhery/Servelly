@@ -37,7 +37,7 @@ test.describe('E3 — prise de commande', () => {
     await expect(page.getByTestId('ticket-lines')).toContainText('bien cuit');
 
     // De retour au plan : la table est occupée, avec couverts et serveur
-    await page.getByRole('link', { name: 'Plan' }).click();
+    await page.getByRole('link', { name: 'Plan', exact: true }).click();
     const table = page.getByTestId('table-2');
     await expect(table).toHaveAttribute('data-state', 'open');
     await expect(table).toContainText('3 couverts');
@@ -57,7 +57,7 @@ test.describe('E3 — prise de commande', () => {
     await page.getByTestId('product-tile-Fanta 33 cl').click();
     await expect(page.getByTestId('ticket-total')).toHaveText(/2\s000\sFC/);
 
-    await page.getByRole('link', { name: 'Plan' }).click();
+    await page.getByRole('link', { name: 'Plan', exact: true }).click();
     await page.getByTestId('new-tab').click();
     await page.getByTestId('tab-name').fill('Papa Jean');
     await page.getByTestId('tab-open').click();
@@ -70,7 +70,7 @@ test.describe('E3 — prise de commande', () => {
     await page.getByTestId('item-add').click();
     await expect(page.getByTestId('ticket-total')).toHaveText(/9\s000\sFC/);
 
-    await page.getByRole('link', { name: 'Plan' }).click();
+    await page.getByRole('link', { name: 'Plan', exact: true }).click();
     await expect(page.getByTestId('open-ticket-Papa Jean')).toContainText('9');
   });
 
@@ -137,7 +137,7 @@ test.describe('E3 — prise de commande', () => {
     await page.getByTestId('ticket-move').click();
     await page.getByTestId('pick-table-8').click();
     await expect(page.getByTestId('ticket-panel')).toContainText('Table 8');
-    await page.getByRole('link', { name: 'Plan' }).click();
+    await page.getByRole('link', { name: 'Plan', exact: true }).click();
     await expect(page.getByTestId('table-5')).toHaveAttribute('data-state', 'free');
     await expect(page.getByTestId('table-6')).toHaveAttribute('data-state', 'free');
     await expect(page.getByTestId('table-8')).toHaveAttribute('data-state', 'open');

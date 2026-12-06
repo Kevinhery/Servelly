@@ -30,7 +30,7 @@ function Switch({
       aria-label={label}
       data-testid={testId}
       onClick={() => onChange(!checked)}
-      className="relative inline-flex min-h-12 items-center rounded-full border border-line bg-sunken p-1 text-sm font-bold text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="relative inline-flex min-h-11 items-center rounded-full border border-line bg-sunken p-1 text-sm font-bold text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       {/* Curseur qui glisse sous l'option choisie */}
       <span
@@ -40,12 +40,12 @@ function Switch({
         }`}
       />
       <span
-        className={`relative z-10 flex h-10 w-12 items-center justify-center ${checked ? '' : 'text-on-primary'}`}
+        className={`relative z-10 flex h-9 w-10 items-center justify-center sm:h-10 sm:w-12 ${checked ? '' : 'text-on-primary'}`}
       >
         {left}
       </span>
       <span
-        className={`relative z-10 flex h-10 w-12 items-center justify-center ${checked ? 'text-on-primary' : ''}`}
+        className={`relative z-10 flex h-9 w-10 items-center justify-center sm:h-10 sm:w-12 ${checked ? 'text-on-primary' : ''}`}
       >
         {right}
       </span>

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { startSection, useUiStore } from '../store';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   formatMoney,
@@ -10,7 +11,9 @@ import {
   type ComboItemInput,
   type TicketDetail,
 } from '@restokasa/shared';
+import { Search } from 'lucide-react';
 import { useCatalog } from '../catalog/api';
+import { InHeader } from '../components/HeaderSlot';
 import { CheckoutDialog } from '../payments/CheckoutDialog';
 import { PaidView } from '../payments/PaidView';
 import { inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
@@ -47,6 +50,7 @@ export function OrderScreen() {
   const [paying, setPaying] = useState(false);
   const title = useTicketTitle(ticket);
   const navigate = useNavigate();
+  const start = startSection(useUiStore((s) => s.module));
 
   const add = async (item: ProductItemInput | ComboItemInput) => {
     setError(null);
@@ -82,7 +86,7 @@ export function OrderScreen() {
       ticket={ticket}
       title={title}
       onClose={() => setPaying(false)}
-      onDone={() => navigate('../../floor', { relative: 'path' })}
+      onDone={() => navigate(`../../${start}`, { relative: 'path' })}
     />
   );
   // Ticket payé = verrouillé : lecture seule, correction par avoir
@@ -98,15 +102,24 @@ export function OrderScreen() {
   return (
     <div className="flex w-full max-w-7xl flex-col gap-4 text-left lg:flex-row">
       <section className="flex flex-1 flex-col gap-3">
-        <form onSubmit={submitSearch}>
-          <input
-            className={inputCls}
-            placeholder={t('order.search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            data-testid="order-search"
-          />
-        </form>
+        {/* Recherche dans la barre du haut (F16.6) : nom ou code-barres (douchette + Entrée) */}
+        <InHeader>
+          <form onSubmit={submitSearch} className="relative w-full max-w-xl" role="search">
+            <Search
+              size={20}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+            />
+            <input
+              className={`${inputCls} rounded-full bg-sunken pl-10`}
+              placeholder={t('order.search')}
+              aria-label={t('order.search')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              data-testid="order-search"
+            />
+          </form>
+        </InHeader>
         <ProductGrid
           catalog={catalog}
           familyId={familyId}
@@ -294,6 +307,7 @@ function TicketPanel({
     ticket.lines.reduce((sum, l) => sum + (l.currency === c ? l.net : 0), 0);
   const billOff = { CDF: linesNet('CDF') - ticket.net.CDF, USD: linesNet('USD') - ticket.net.USD };
   const title = useTicketTitle(ticket);
+  const start = startSection(useUiStore((s) => s.module));
   const lines = ticket.lines.filter((l) => !l.parentLineId && l.quantity > 0);
   const children = (id: string) => ticket.lines.filter((l) => l.parentLineId === id);
   // F2.7 — envoi par étapes : un bouton par étape quand plusieurs attendent
@@ -314,8 +328,8 @@ function TicketPanel({
             {ticket.type === 'table' && ` · ${t('order.covers', { count: ticket.covers })}`}
           </p>
         </div>
-        <Link to="../../floor" relative="path" className={`${secondaryBtn} flex items-center`}>
-          {t('order.backToFloor')}
+        <Link to={`../../${start}`} relative="path" className={`${secondaryBtn} flex items-center`}>
+          {t(start === 'bar' ? 'order.backToBar' : 'order.backToFloor')}
         </Link>
       </div>
       <ul className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto" data-testid="ticket-lines">

@@ -8,6 +8,7 @@ import { useOpenTickets, useSalesMutations } from '../sales/api';
 import { formatTotals } from '../sales/OrderScreen';
 import { tableStyle } from './FloorEditor';
 import { usePaidToday } from '../payments/api';
+import { useProfileBase } from '../components/Sidebar';
 
 /** F2.2 — couleur selon l'état : libre, occupée, addition demandée */
 const STATE_CLASS = {
@@ -24,48 +25,20 @@ export function elapsed(openedAt: string, now: Date): string {
     : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
 }
 
-/**
- * Plan en service (F2.2, F2.3) + vente comptoir (F2.4) et onglets bar (F2.13).
- */
+/** Plan en service (F2.2, F2.3) avec les ventes rapides en dessous. */
 export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: string }) {
-  const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
-  const errorText = useErrorText();
+  const { t } = useTranslation();
   const { data: tickets = [] } = useOpenTickets();
-  const { open } = useSalesMutations();
+  const { openTicket, error, goTo } = useOpenTicket();
   const [opening, setOpening] = useState<DiningTable | null>(null);
-  const [tabName, setTabName] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [paidOpen, setPaidOpen] = useState(false);
   const now = new Date();
   const byTable = new Map(tickets.filter((x) => x.tableId).map((x) => [x.tableId, x]));
-  const others = tickets.filter((x) => !x.tableId);
-  const goTo = (id: string) => navigate(`../ticket/${id}`, { relative: 'path' });
-
-  const openTicket = async (input: Parameters<typeof open.mutateAsync>[0]) => {
-    setError(null);
-    try {
-      const created = await open.mutateAsync(input);
-      goTo(created.id);
-    } catch (err) {
-      // Table prise entre-temps par un collègue : on rejoint son addition
-      const busy = err instanceof ApiError && err.code === 'TABLE_BUSY';
-      const existing = busy
-        ? (err.details as { ticketId?: string } | undefined)?.ticketId
-        : undefined;
-      if (existing) return goTo(existing);
-      setError(errorText(err));
-    }
-  };
-
-  const label = (x: TicketSummary) =>
-    x.type === 'tab' ? (x.tabName ?? '') : t('order.counterTitle');
 
   return (
     <div className="flex flex-col gap-4">
       <div
         data-testid="floor-service"
-        className="relative w-full rounded-2xl bg-sunken"
+        className="relative w-full rounded-2xl border border-line bg-sunken"
         style={{ aspectRatio: '1000 / 600' }}
       >
         {floor.tables
@@ -105,6 +78,67 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
           })}
       </div>
 
+      <QuickSales floor={floor} />
+      {error && (
+        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      {opening && (
+        <CoversDialog
+          table={opening}
+          onClose={() => setOpening(null)}
+          onOpen={(covers) => {
+            setOpening(null);
+            void openTicket({ type: 'table', tableId: opening.id, covers });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Ouvre une addition puis l'affiche ; table prise entre-temps : on rejoint celle du collègue. */
+function useOpenTicket() {
+  const navigate = useNavigate();
+  const base = useProfileBase();
+  const errorText = useErrorText();
+  const { open } = useSalesMutations();
+  const [error, setError] = useState<string | null>(null);
+  const goTo = (id: string) => navigate(`${base}/ticket/${id}`);
+  const openTicket = async (input: Parameters<typeof open.mutateAsync>[0]) => {
+    setError(null);
+    try {
+      const created = await open.mutateAsync(input);
+      goTo(created.id);
+    } catch (err) {
+      const busy = err instanceof ApiError && err.code === 'TABLE_BUSY';
+      const existing = busy
+        ? (err.details as { ticketId?: string } | undefined)?.ticketId
+        : undefined;
+      if (existing) return goTo(existing);
+      setError(errorText(err));
+    }
+  };
+  return { openTicket, error, goTo };
+}
+
+/**
+ * Vente comptoir (F2.4), onglets bar (F2.13) et tickets payés du jour :
+ * sous le plan de salle (module Table) et en écran de départ du module Bar.
+ */
+export function QuickSales({ floor }: { floor: FloorResponse }) {
+  const { t, i18n } = useTranslation();
+  const { data: tickets = [] } = useOpenTickets();
+  const { openTicket, error, goTo } = useOpenTicket();
+  const [tabName, setTabName] = useState<string | null>(null);
+  const [paidOpen, setPaidOpen] = useState(false);
+  const others = tickets.filter((x) => !x.tableId);
+  const label = (x: TicketSummary) =>
+    x.type === 'tab' ? (x.tabName ?? '') : t('order.counterTitle');
+
+  return (
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -134,7 +168,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
           <button
             key={x.id}
             type="button"
-            className="min-h-12 rounded-xl bg-primary px-4 text-lg font-semibold text-white"
+            className="min-h-12 rounded-xl bg-primary px-4 text-lg font-semibold text-on-primary"
             data-testid={`open-ticket-${x.tabName ?? x.number}`}
             onClick={() => goTo(x.id)}
           >
@@ -147,19 +181,8 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
           {error}
         </p>
       )}
-
       {paidOpen && (
         <PaidTodayDialog floor={floor} onPick={goTo} onClose={() => setPaidOpen(false)} />
-      )}
-      {opening && (
-        <CoversDialog
-          table={opening}
-          onClose={() => setOpening(null)}
-          onOpen={(covers) => {
-            setOpening(null);
-            void openTicket({ type: 'table', tableId: opening.id, covers });
-          }}
-        />
       )}
       {tabName !== null && (
         <Modal title={t('order.newTab')} onClose={() => setTabName(null)}>

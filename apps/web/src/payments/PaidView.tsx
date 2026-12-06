@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { startSection, useUiStore } from '../store';
 import { Link } from 'react-router';
 import { formatMoney, type TicketDetail } from '@restokasa/shared';
 import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
@@ -14,6 +15,7 @@ const choiceBtn =
  * avoir (document négatif lié au ticket d'origine).
  */
 export function PaidView({ ticket, title }: { ticket: TicketDetail; title: string }) {
+  const start = startSection(useUiStore((s) => s.module));
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { data: c } = useCheckout(ticket.id);
@@ -77,8 +79,8 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
         </>
       )}
       <div className="flex flex-wrap gap-3">
-        <Link to="../../floor" relative="path" className={`${secondaryBtn} flex items-center`}>
-          {t('order.backToFloor')}
+        <Link to={`../../${start}`} relative="path" className={`${secondaryBtn} flex items-center`}>
+          {t(start === 'bar' ? 'order.backToBar' : 'order.backToFloor')}
         </Link>
         {ticket.status === 'paid' && (
           <button

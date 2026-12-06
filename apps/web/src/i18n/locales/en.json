@@ -375,7 +375,8 @@
       "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
       "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
       "cancelReasons": ["Mistake", "Changed mind"]
-    }
+    },
+    "backToBar": "Counter"
   },
   "rate": {
     "current": "Today's rate: $1 = {{rate}} FC",
@@ -384,7 +385,8 @@
     "set": "Enter today's rate",
     "save": "Save rate",
     "history": "Rate history",
-    "initial": "Starting rate"
+    "initial": "Starting rate",
+    "chip": "$1 = {{rate}} FC"
   },
   "pay": {
     "open": "Take payment",
@@ -451,5 +453,31 @@
     "open_one": "{{count}} open bill",
     "open_other": "{{count}} open bills",
     "byMethod": "Taken by method"
+  },
+  "nav": {
+    "home": "Home",
+    "floor": "Floor plan",
+    "bar": "Counter and tabs",
+    "dashboard": "Today",
+    "catalog": "Menu",
+    "availability": "Availability",
+    "kitchen": "Kitchen",
+    "cashClose": "Cash closing",
+    "customers": "Customers",
+    "stock": "Stock",
+    "users": "Staff",
+    "settings": "Settings",
+    "soon": "Soon"
+  },
+  "modules": {
+    "choose": "Module",
+    "table": "Table",
+    "bar": "Bar",
+    "stay": "Stay"
+  },
+  "bar": {
+    "title": "Counter and tabs",
+    "hint": "Quick counter sale or a tab in the customer's name.",
+    "openTickets": "Open tabs and sales"
   }
 }

@@ -1,10 +1,11 @@
-import { Lock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '../api';
-import { lock } from '../auth/session';
 import { useAuthStore } from '../auth/store';
 import { Logo } from '../brand/Logo';
+import { RateChip } from '../payments/RateWidget';
+import { HeaderSlotContext } from './HeaderSlot';
+import { BottomNav, Sidebar } from './Sidebar';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
 
 function ServerStatus() {
@@ -13,53 +14,86 @@ function ServerStatus() {
   const state = isPending ? 'checking' : isError ? 'offline' : 'online';
   const dot = { checking: 'bg-amber-400', online: 'bg-emerald-500', offline: 'bg-red-500' }[state];
   return (
-    <div className="flex items-center gap-2 text-sm" data-testid="server-status" data-state={state}>
-      <span className={`inline-block h-3 w-3 rounded-full ${dot}`} aria-hidden />
-      <span>{t(`status.${state}`)}</span>
+    <div
+      className="flex items-center gap-2 text-sm text-muted"
+      data-testid="server-status"
+      data-state={state}
+      title={data ? t('status.station', { station: data.stationId }) : undefined}
+    >
+      <span className={`inline-block h-3 w-3 shrink-0 rounded-full ${dot}`} aria-hidden />
+      <span className="hidden xl:inline">{t(`status.${state}`)}</span>
       {data && (
-        <span className="opacity-70">· {t('status.station', { station: data.stationId })}</span>
+        <span className="hidden xl:inline">
+          · {t('status.station', { station: data.stationId })}
+        </span>
       )}
     </div>
   );
 }
 
-export function Layout({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Coquille de l'appli (F16.6) : menu latéral et barre du haut pour le
+ * personnel connecté ; barre du haut seule ailleurs (connexion, cuisine, borne).
+ */
+export function Layout({
+  title,
+  nav = false,
+  children,
+}: {
+  title: string;
+  /** Afficher le menu latéral (profils du personnel, une fois connecté) */
+  nav?: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const session = useAuthStore((s) => s.session);
+  const withNav = nav && !!session;
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   return (
-    <div className="flex min-h-screen flex-col bg-page text-ink">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-6 py-3">
-        <div className="flex items-center gap-4">
-          <Logo size={36} />
-          <span className="rounded-lg bg-sunken px-3 py-1 text-sm font-semibold text-muted">
-            {title}
-          </span>
+    <HeaderSlotContext.Provider value={slot}>
+      <div className="flex min-h-screen bg-page text-ink">
+        {withNav && <Sidebar />}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 lg:px-6">
+            {/* Le logo est dans le menu latéral quand il est affiché */}
+            <div className={withNav ? 'md:hidden' : ''}>
+              <Logo size={withNav ? 32 : 36} />
+            </div>
+            <span className="hidden rounded-lg bg-sunken px-3 py-1 text-sm font-semibold text-muted sm:inline">
+              {title}
+            </span>
+            <div
+              ref={setSlot}
+              className="order-last flex w-full justify-center empty:hidden md:order-none md:w-auto md:min-w-48 md:flex-1"
+            />
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+              <ServerStatus />
+              {withNav && <RateChip />}
+              {session && (
+                <span className="flex flex-col text-right leading-tight">
+                  <span className="text-base font-bold" data-testid="current-user">
+                    {session.user.name}
+                  </span>
+                  <span className="text-xs font-medium text-muted">
+                    {t(`roles.${session.user.role}`)}
+                  </span>
+                </span>
+              )}
+              <ThemeSwitch />
+              <LanguageSwitch />
+            </div>
+          </header>
+          <main
+            className={`flex flex-1 flex-col items-center gap-4 p-4 text-center lg:p-6 ${
+              withNav ? 'justify-start pb-24 md:pb-6' : 'justify-center'
+            }`}
+          >
+            {children}
+          </main>
         </div>
-        <ServerStatus />
-        <div className="flex flex-wrap items-center gap-3">
-          {session && (
-            <>
-              <span className="text-base font-semibold" data-testid="current-user">
-                {session.user.name}
-              </span>
-              <button
-                type="button"
-                className="flex min-h-12 items-center gap-2 rounded-xl bg-ink px-4 text-base font-semibold text-page active:scale-95"
-                onClick={() => lock('manual')}
-              >
-                <Lock size={18} aria-hidden="true" />
-                {t('auth.lock')}
-              </button>
-            </>
-          )}
-          <ThemeSwitch />
-          <LanguageSwitch />
-        </div>
-      </header>
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        {children}
-      </main>
-    </div>
+        {withNav && <BottomNav />}
+      </div>
+    </HeaderSlotContext.Provider>
   );
 }

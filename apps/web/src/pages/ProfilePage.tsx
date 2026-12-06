@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { RequireAuth } from '../auth/session';
 import { Layout } from '../components/Layout';
 import { CatalogPage } from '../catalog/CatalogPage';
+import { BarPage } from '../floor/BarPage';
 import { FloorPage } from '../floor/FloorPage';
 import { OrderScreen } from '../sales/OrderScreen';
 import { DashboardPage } from '../payments/DashboardPage';
@@ -13,24 +14,22 @@ import { HomePage } from './HomePage';
  * seront liés à l'appareil en E6/E11). */
 const STAFF_PROFILES: readonly Profile[] = ['pos', 'waiter', 'admin'];
 
+export type Section = 'catalog' | 'floor' | 'bar' | 'ticket' | 'dashboard';
+
 /** Écran provisoire d'un profil (rempli dans les étapes E1 à E11). */
-export function ProfilePage({
-  profile,
-  section,
-}: {
-  profile: Profile;
-  section?: 'catalog' | 'floor' | 'ticket' | 'dashboard';
-}) {
+export function ProfilePage({ profile, section }: { profile: Profile; section?: Section }) {
   const { t } = useTranslation();
   const { station, tableToken } = useParams();
   return (
-    <Layout title={t(`profiles.${profile}`)}>
+    <Layout title={t(`profiles.${profile}`)} nav={STAFF_PROFILES.includes(profile)}>
       {STAFF_PROFILES.includes(profile) ? (
         <RequireAuth>
           {section === 'catalog' ? (
             <CatalogPage />
           ) : section === 'floor' ? (
             <FloorPage />
+          ) : section === 'bar' ? (
+            <BarPage />
           ) : section === 'ticket' ? (
             <OrderScreen />
           ) : section === 'dashboard' ? (

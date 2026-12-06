@@ -7,6 +7,7 @@ import { api, ApiError } from '../api';
 import { withApproval } from '../auth/approval';
 import { useAuthStore, useCan } from '../auth/store';
 import { RateWidget } from '../payments/RateWidget';
+import { startSection, useUiStore } from '../store';
 
 /** Tuiles de l'écran d'accueil (F1.1), chacune liée au droit qui l'affiche. */
 export const HOME_TILES: ReadonlyArray<{
@@ -16,8 +17,8 @@ export const HOME_TILES: ReadonlyArray<{
   /** Écran déjà disponible (chemin relatif au profil) */
   to?: string;
 }> = [
-  { id: 'sale', permission: 'pos.sell', color: 'bg-primary', to: 'floor' },
-  { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600', to: 'floor' },
+  { id: 'sale', permission: 'pos.sell', color: 'bg-primary', to: 'start' },
+  { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600', to: 'start' },
   { id: 'kitchen', permission: 'kitchen.view', color: 'bg-rose-600' },
   { id: 'cashClose', permission: 'cash.close', color: 'bg-teal-700' },
   { id: 'reports', permission: 'report.view', color: 'bg-indigo-600', to: 'dashboard' },
@@ -40,6 +41,7 @@ export const HOME_TILES: ReadonlyArray<{
 export function HomePage() {
   const { t } = useTranslation();
   const can = useCan();
+  const module = useUiStore((s) => s.module);
   const navigate = useNavigate();
   const name = useAuthStore((s) => s.session?.user.name ?? '');
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,7 +82,11 @@ export function HomePage() {
             type="button"
             data-testid={`tile-${tile.id}`}
             className={`${tile.color} flex min-h-32 items-center justify-center rounded-2xl p-4 text-2xl font-semibold text-white shadow active:scale-95`}
-            onClick={() => (tile.to ? navigate(tile.to) : setNotice(t('placeholder.comingSoon')))}
+            onClick={() =>
+              tile.to
+                ? navigate(tile.to === 'start' ? startSection(module) : tile.to)
+                : setNotice(t('placeholder.comingSoon'))
+            }
           >
             {t(`home.tiles.${tile.id}`)}
           </button>
