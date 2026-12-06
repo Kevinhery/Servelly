@@ -109,7 +109,7 @@ describe('F12.1 connexion par PIN et badge', () => {
       .select()
       .from(user)
       .all()
-      .find((u) => u.id === users['Serveur']!.id);
+      .find((u) => u.id === users['Serveur']?.id);
     expect(row).toMatchObject({ failedPinCount: 0, lockedUntil: null });
   });
 
@@ -207,7 +207,7 @@ describe('F12.2 droits contrôlés côté serveur', () => {
       { stationId: 'P1', userId: null, hlc: new HybridLogicalClock('P1') },
       (tx) =>
         tx.insert(userPermission, {
-          userId: users['Serveur']!.id,
+          userId: users['Serveur']?.id ?? '',
           permissionKey: 'audit.verify',
           granted: true,
         }),

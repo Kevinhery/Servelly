@@ -7,7 +7,7 @@
  * échecs, blocages, refus et validations tracés au journal d'audit.
  */
 import { randomBytes } from 'node:crypto';
-import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from 'fastify';
+import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from 'fastify';
 import {
   isLocked,
   isPermissionKey,
@@ -196,7 +196,7 @@ export function registerAuth(app: FastifyInstance, options: AuthOptions): AuthAp
   };
 
   function requirePermission(key: PermissionKey): preHandlerHookHandler {
-    return async (request: FastifyRequest, _reply: FastifyReply) => {
+    return async (request: FastifyRequest) => {
       const ctx = authenticate(request);
       request.auth = ctx;
       if (ctx.permissions.includes(key)) return;
