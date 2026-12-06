@@ -16,8 +16,9 @@ import { Check, ChefHat } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { KITCHEN_KEY } from '../realtime';
 
-export function useKitchen(station: string) {
+export function useKitchen(station: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...KITCHEN_KEY, station],
     queryFn: async () =>
       kitchenResponseSchema.parse(await api(`/api/kitchen?station=${encodeURIComponent(station)}`)),

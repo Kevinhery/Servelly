@@ -1,4 +1,4 @@
-import { Bell, BellRing, Clock, HandCoins, Percent, Printer } from './icons';
+import { Bell, BellRing, ChefHat, Clock, HandCoins, Percent, Printer } from './icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -9,6 +9,7 @@ import { useFloor } from '../floor/api';
 import { elapsed } from '../floor/FloorService';
 import { useCurrentRate } from '../payments/api';
 import { usePrintJobs } from '../printing/SettingsPage';
+import { useKitchen } from '../kitchen/KitchenPage';
 import { useOpenTickets } from '../sales/api';
 import { useProfileBase } from './Sidebar';
 
@@ -33,7 +34,7 @@ function ticketLabel(t: TFunction, x: TicketSummary, floor?: FloorResponse) {
  * F16.6 — cloche des notifications de la barre du haut. Elle montre ce qui
  * demande une action maintenant, calculé à partir des données du poste :
  * taux du jour pas saisi, additions demandées, additions ouvertes depuis
- * longtemps. Plus tard : cuisine (E6), ruptures (E8), rappels d'envoi (E16).
+ * longtemps. commandes en attente par poste (E6). Plus tard : ruptures (E8), rappels d'envoi (E16).
  */
 export function NotificationBell() {
   const { t } = useTranslation();
@@ -44,6 +45,8 @@ export function NotificationBell() {
   const { data: floor } = useFloor();
   const { data: printJobs = [] } = usePrintJobs();
   const can = useCan();
+  // E6 — commandes en attente par poste (le caissier qui tient le bar les voit ici)
+  const { data: kitchen } = useKitchen('tout', can('kitchen.view'));
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const ref = useRef<HTMLDivElement>(null);
@@ -81,6 +84,21 @@ export function NotificationBell() {
       icon: <Printer size={20} aria-hidden="true" />,
       text: t('notifications.print', { count: printJobs.length }),
       ...(can('settings.manage') ? { to: `${base}/settings` } : {}),
+    });
+  }
+  for (const station of kitchen?.stations ?? []) {
+    const cards = (kitchen?.cards ?? []).filter((c) => c.prepStationId === station.id);
+    if (cards.length === 0) continue;
+    const serverNow = Date.parse(kitchen?.serverTime ?? '') || now.getTime();
+    const late = cards.some(
+      (c) => (serverNow - Date.parse(c.sentAt)) / 60_000 >= station.lateMinutes,
+    );
+    notices.push({
+      id: `kitchen-${station.slug}`,
+      tone: late ? 'danger' : 'accent',
+      icon: <ChefHat size={20} aria-hidden="true" />,
+      text: t('notifications.kitchen', { station: station.name, count: cards.length }),
+      to: `${base}/kitchen?station=${station.slug}`,
     });
   }
   for (const x of tickets) {

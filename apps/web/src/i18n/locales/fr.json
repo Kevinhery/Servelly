@@ -637,7 +637,9 @@
     "bill": "{{name}} demande l'addition.",
     "longOpen": "{{name}} est ouverte depuis {{time}}.",
     "print_one": "1 impression n'est pas sortie",
-    "print_other": "{{count}} impressions ne sont pas sorties"
+    "print_other": "{{count}} impressions ne sont pas sorties",
+    "kitchen_one": "{{station}} : {{count}} commande en attente",
+    "kitchen_other": "{{station}} : {{count}} commandes en attente"
   },
   "homeV2": {
     "categories": "Catégories",

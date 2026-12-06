@@ -184,6 +184,7 @@ Réf. F2.12, F4.1–F4.4, F1.3
 - [x] Routage des lignes vers les postes de préparation
 - [x] Profil `/kds/:station` : cartes de commandes, minuteur, orange/rouge, bouton « prêt »
 - [x] Notification « commande prête » sur le téléphone du serveur
+- [x] Cloche de la caisse : commandes en attente par poste (« Bar : 2 commandes en attente »), en rouge si l'une est en retard — demande de Nygma (le caissier tient souvent le bar ; un barman peut avoir son propre écran Bar)
 - [!] Projet Capacitor `apps/mobile` → APK de debug — projet créé ; APK bloqué : Android Studio (JDK + SDK) à installer sur le PC
 
 **Terminé quand :** 1 caisse + 2 navigateurs « téléphone » + 1 KDS fonctionnent ensemble en temps réel sur le réseau local ; latence d'envoi < 1 s.

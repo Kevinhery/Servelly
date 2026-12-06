@@ -637,7 +637,9 @@
     "bill": "{{name}} is asking for the bill.",
     "longOpen": "{{name}} has been open for {{time}}.",
     "print_one": "1 print did not come out",
-    "print_other": "{{count}} prints did not come out"
+    "print_other": "{{count}} prints did not come out",
+    "kitchen_one": "{{station}}: {{count}} order waiting",
+    "kitchen_other": "{{station}}: {{count}} orders waiting"
   },
   "homeV2": {
     "categories": "Categories",
