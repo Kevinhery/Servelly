@@ -1,0 +1,442 @@
+/**
+ * Tickets et prise de commande (E3 : F2.3 → F2.7, F2.13).
+ *
+ * Prix figés côté serveur à l'ajout (`resolvePrice` : zone du ticket + heure),
+ * jamais envoyés par l'interface. Chaque écriture : une transaction avec
+ * audit + outbox, puis diffusion aux écrans.
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import {
+  localMoment,
+  resolvePrice,
+  ticketTotals,
+  type HybridLogicalClock,
+  type TicketDiscount,
+  type TicketLine,
+} from '@restokasa/core';
+import {
+  combo,
+  comboChoice,
+  comboSlot,
+  diningTable,
+  findLive,
+  findOpenTicketForTable,
+  findTicket,
+  formatTicketNumber,
+  listLiveBy,
+  listOpenTickets,
+  listPriceRules,
+  loadTicketContents,
+  modifier,
+  modifierGroup,
+  nextTicketSeq,
+  orderLine,
+  orderLineModifier,
+  product,
+  productModifierGroup,
+  productVariant,
+  stationSeries,
+  taxRate,
+  ticket,
+  user,
+  type BusinessTx,
+  type Db,
+  type TicketContent,
+  type TicketRow,
+} from '@restokasa/db';
+import {
+  addItemsSchema,
+  openTicketSchema,
+  type TicketDetail,
+  type TicketSummary,
+} from '@restokasa/shared';
+import type { AuthApi } from './auth';
+import { createWriter, idParams, invalidReference, notFound } from './crud';
+import { AppError } from './errors';
+import type { RealtimeHub } from './realtime';
+
+export interface SalesOptions {
+  db: Db;
+  stationId: string;
+  hlc: HybridLogicalClock;
+  now?: () => Date;
+  auth: AuthApi;
+  realtime: RealtimeHub;
+}
+
+const toCoreLine = (
+  l: TicketContent['lines'][number],
+  mods: TicketContent['modifiers'],
+): TicketLine => ({
+  id: l.id,
+  quantity: l.quantity,
+  unitPrice: l.unitPrice,
+  currency: l.currency,
+  modifiersPrice: mods.filter((m) => m.lineId === l.id).reduce((s, m) => s + m.price, 0),
+  reversesLineId: l.reversesLineId,
+  parentLineId: l.parentLineId,
+});
+
+const toCoreDiscount = (d: TicketContent['discounts'][number]): TicketDiscount => ({
+  id: d.id,
+  lineId: d.lineId,
+  kind: d.kind,
+  rateBp: d.rateBp,
+  amount: d.amount,
+  currency: d.currency,
+  cancelsDiscountId: d.cancelsDiscountId,
+});
+
+/** Vue complète d'un ticket : lignes restantes, remises, totaux par devise. */
+export function buildTicketDetail(
+  t: TicketRow & { waiterName: string },
+  content: TicketContent,
+): TicketDetail {
+  const totals = ticketTotals(
+    content.lines.map((l) => toCoreLine(l, content.modifiers)),
+    content.discounts.map(toCoreDiscount),
+  );
+  const byId = new Map(totals.lines.map((l) => [l.lineId, l]));
+  const lines = content.lines
+    .filter((l) => !l.reversesLineId)
+    .map((l) => {
+      const total = byId.get(l.id);
+      return {
+        id: l.id,
+        productId: l.productId,
+        variantId: l.variantId,
+        comboId: l.comboId,
+        parentLineId: l.parentLineId,
+        name: l.name,
+        quantity: total?.quantity ?? 0,
+        unitPrice: l.unitPrice,
+        currency: l.currency,
+        course: l.course,
+        comment: l.comment,
+        kitchenStatus: l.kitchenStatus,
+        modifiers: content.modifiers
+          .filter((m) => m.lineId === l.id)
+          .map((m) => ({ name: m.name, price: m.price })),
+        gross: total?.gross ?? 0,
+        discount: total?.discount ?? 0,
+        net: total?.net ?? 0,
+        createdAt: l.createdAt,
+      };
+    });
+  return {
+    ...summaryFields(t),
+    net: totals.net,
+    gross: totals.gross,
+    discount: totals.discount,
+    pendingCount: lines.filter((l) => l.kitchenStatus === 'pending' && l.quantity > 0).length,
+    lines,
+    discounts: content.discounts.map((d) => ({
+      id: d.id,
+      lineId: d.lineId,
+      kind: d.kind,
+      rateBp: d.rateBp,
+      amount: d.amount,
+      currency: d.currency,
+      reason: d.reason,
+    })),
+  };
+}
+
+function summaryFields(t: TicketRow & { waiterName: string }) {
+  return {
+    id: t.id,
+    number: t.number,
+    type: t.type,
+    tableId: t.tableId,
+    tabName: t.tabName,
+    waiterId: t.waiterId,
+    waiterName: t.waiterName,
+    covers: t.covers,
+    status: t.status,
+    openedAt: t.openedAt,
+    ownerStationId: t.ownerStationId,
+  };
+}
+
+const outOfStock = (name: string) =>
+  new AppError(409, 'OUT_OF_STOCK', 'errors.outOfStock', { name });
+
+export function registerSales(app: FastifyInstance, options: SalesOptions): void {
+  const { db, auth, realtime } = options;
+  const now = options.now ?? (() => new Date());
+  const write = createWriter(options);
+  const sell = { preHandler: auth.requirePermission('pos.sell') };
+
+  const withWaiter = (t: TicketRow) => ({
+    ...t,
+    waiterName: findLive(db, user, t.waiterId)?.name ?? '',
+  });
+
+  const detail = (id: string): TicketDetail => {
+    const t = findTicket(db, id);
+    if (!t) throw notFound();
+    return buildTicketDetail(withWaiter(t), loadTicketContents(db, [id]).get(id) as TicketContent);
+  };
+
+  /** Ticket modifiable depuis ce poste (hors ligne : seul le poste propriétaire) */
+  const editable = (tx: BusinessTx, id: string): TicketRow => {
+    const t = findTicket(tx.db, id);
+    if (!t) throw notFound();
+    if (t.status !== 'open' && t.status !== 'bill_requested') {
+      throw new AppError(409, 'TICKET_CLOSED', 'errors.ticketClosed');
+    }
+    if (t.ownerStationId !== options.stationId) {
+      throw new AppError(409, 'TICKET_READ_ONLY', 'errors.ticketReadOnly');
+    }
+    return t;
+  };
+
+  const changed = (ticketId: string) => {
+    realtime.broadcast({ type: 'ticket.changed', ticketId });
+    realtime.broadcast({ type: 'floor.changed' });
+  };
+
+  // Additions ouvertes (plan de salle, liste des onglets)
+  app.get('/api/tickets', { preHandler: auth.requireAuth }, async (): Promise<TicketSummary[]> => {
+    const open = listOpenTickets(db);
+    const contents = loadTicketContents(
+      db,
+      open.map((t) => t.id),
+    );
+    return open.map((t) => {
+      const d = buildTicketDetail(t, contents.get(t.id) as TicketContent);
+      return { ...summaryFields(t), net: d.net, pendingCount: d.pendingCount };
+    });
+  });
+
+  app.get('/api/tickets/:id', { preHandler: auth.requireAuth }, async (request) =>
+    detail(idParams.parse(request.params).id),
+  );
+
+  // F2.3 / F2.4 / F2.13 — ouvrir une table, une vente comptoir ou un onglet bar
+  app.post('/api/tickets', sell, async (request, reply) => {
+    const input = openTicketSchema.parse(request.body);
+    const waiterId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
+    const created = write(request, (tx) => {
+      let zoneId: string | null = null;
+      if (input.type === 'table') {
+        const table = findLive(tx.db, diningTable, input.tableId);
+        if (!table) throw invalidReference('tableId');
+        const busy = findOpenTicketForTable(tx.db, table.id);
+        if (busy) {
+          throw new AppError(409, 'TABLE_BUSY', 'errors.tableBusy', { ticketId: busy.id });
+        }
+        zoneId = table.zoneId;
+      }
+      const series = stationSeries(tx.db, options.stationId);
+      const seq = nextTicketSeq(tx.db, series);
+      const row = tx.insert(ticket, {
+        number: formatTicketNumber(series, seq),
+        series,
+        seq,
+        type: input.type,
+        tableId: input.type === 'table' ? input.tableId : null,
+        zoneId,
+        tabName: input.type === 'tab' ? input.tabName : null,
+        waiterId,
+        covers: input.type === 'table' ? input.covers : 1,
+        status: 'open',
+        openedAt: now().toISOString(),
+        ownerStationId: options.stationId,
+      });
+      tx.audit({
+        action: 'ticket.open',
+        entity: 'ticket',
+        entityId: row.id,
+        after: { number: row.number, type: row.type, tableId: row.tableId, covers: row.covers },
+      });
+      return row;
+    });
+    changed(created.id);
+    return reply.status(201).send(detail(created.id));
+  });
+
+  // F2.5 / F2.6 / F2.7 — ajouter des articles (prix figés ici, côté serveur)
+  app.post('/api/tickets/:id/items', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { items } = addItemsSchema.parse(request.body);
+    const userId = request.auth?.user.id ?? null;
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      const at = localMoment(now());
+      const added: { name: string; quantity: number }[] = [];
+
+      const insertProductLine = (
+        productId: string,
+        variantId: string | null,
+        quantity: number,
+        extra: {
+          comment: string | null;
+          course: number;
+          parentLineId?: string;
+          unitPrice?: number;
+        },
+      ) => {
+        const p = findLive(tx.db, product, productId);
+        if (!p) throw invalidReference('productId');
+        if (!p.available) throw outOfStock(p.name);
+        const variant = variantId ? findLive(tx.db, productVariant, variantId) : undefined;
+        if (variantId && variant?.productId !== p.id) throw invalidReference('variantId');
+        const tax = findLive(tx.db, taxRate, p.taxRateId);
+        // Prix figé : zone du ticket + heure de saisie (F7.4)
+        const unitPrice =
+          extra.unitPrice ??
+          resolvePrice({
+            basePrice: variant?.price ?? p.basePrice,
+            currency: p.currency,
+            rules: listPriceRules(tx.db, p.id),
+            variantId: variant?.id ?? null,
+            zoneId: t.zoneId,
+            at,
+          }).price.amount;
+        const line = tx.insert(orderLine, {
+          ticketId: t.id,
+          productId: p.id,
+          variantId: variant?.id ?? null,
+          comboId: null,
+          parentLineId: extra.parentLineId ?? null,
+          name: variant ? `${p.name} (${variant.name})` : p.name,
+          quantity,
+          unitPrice,
+          currency: p.currency,
+          taxRateBp: tax?.rateBp ?? 0,
+          course: extra.course,
+          comment: extra.comment,
+          prepStationId: p.prepStationId,
+          kitchenStatus: 'pending',
+          userId,
+        });
+        added.push({ name: line.name, quantity });
+        return { line, product: p };
+      };
+
+      for (const item of items) {
+        if ('comboId' in item) {
+          // F7.3 — formule : ligne à prix fixe + un article par choix
+          const c = findLive(tx.db, combo, item.comboId);
+          if (!c) throw invalidReference('comboId');
+          if (!c.available) throw outOfStock(c.name);
+          const slots = listLiveBy(tx.db, comboSlot, comboSlot.comboId, c.id);
+          const choices = item.choiceIds.map((cid) => {
+            const ch = findLive(tx.db, comboChoice, cid);
+            if (!ch || !slots.some((s) => s.id === ch.slotId)) throw invalidReference('choiceIds');
+            return ch;
+          });
+          for (const s of slots) {
+            const n = choices.filter((ch) => ch.slotId === s.id).length;
+            if (n < s.minSelect || n > s.maxSelect) {
+              throw new AppError(400, 'COMBO_INCOMPLETE', 'errors.comboIncomplete', {
+                slot: s.name,
+              });
+            }
+          }
+          const parent = tx.insert(orderLine, {
+            ticketId: t.id,
+            productId: null,
+            variantId: null,
+            comboId: c.id,
+            parentLineId: null,
+            name: c.name,
+            quantity: item.quantity,
+            unitPrice: c.price,
+            currency: c.currency,
+            // TVA répartie sur les articles au prorata (core/allocateComboPrice)
+            taxRateBp: 0,
+            course: item.course,
+            comment: item.comment,
+            prepStationId: null,
+            kitchenStatus: 'pending',
+            userId,
+          });
+          added.push({ name: c.name, quantity: item.quantity });
+          for (const ch of choices) {
+            insertProductLine(ch.productId, ch.variantId, item.quantity, {
+              comment: null,
+              course: item.course,
+              parentLineId: parent.id,
+              unitPrice: ch.supplement,
+            });
+          }
+          continue;
+        }
+
+        const { line, product: p } = insertProductLine(
+          item.productId,
+          item.variantId,
+          item.quantity,
+          {
+            comment: item.comment,
+            course: item.course,
+          },
+        );
+        // F2.6 — suppléments : seulement ceux des groupes proposés pour ce produit
+        const links = listLiveBy(tx.db, productModifierGroup, productModifierGroup.productId, p.id);
+        const chosen = item.modifierIds.map((mid) => {
+          const m = findLive(tx.db, modifier, mid);
+          if (!m || !links.some((l) => l.groupId === m.groupId))
+            throw invalidReference('modifierIds');
+          return m;
+        });
+        for (const link of links) {
+          const g = findLive(tx.db, modifierGroup, link.groupId);
+          if (!g) continue;
+          const n = chosen.filter((m) => m.groupId === g.id).length;
+          if (n < g.minSelect || (g.maxSelect !== null && n > g.maxSelect)) {
+            throw new AppError(400, 'MODIFIERS_REQUIRED', 'errors.modifiersRequired', {
+              group: g.name,
+            });
+          }
+        }
+        for (const m of chosen) {
+          tx.insert(orderLineModifier, {
+            lineId: line.id,
+            modifierId: m.id,
+            name: m.name,
+            price: m.price,
+          });
+        }
+      }
+      tx.audit({
+        action: 'ticket.add_items',
+        entity: 'ticket',
+        entityId: t.id,
+        after: { items: added },
+      });
+    });
+    changed(id);
+    return detail(id);
+  });
+
+  // Envoi en cuisine / au bar (impression des bons en E5, écran cuisine en E6)
+  const sendSchema = z.object({ course: z.number().int().min(1).max(5).optional() });
+  app.post('/api/tickets/:id/send', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { course } = sendSchema.parse(request.body ?? {});
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      const content = loadTicketContents(tx.db, [t.id]).get(t.id) as TicketContent;
+      const pending = content.lines.filter(
+        (l) =>
+          !l.reversesLineId &&
+          l.kitchenStatus === 'pending' &&
+          (course === undefined || l.course === course),
+      );
+      const sentAt = now().toISOString();
+      for (const l of pending) tx.update(orderLine, l.id, { kitchenStatus: 'sent', sentAt });
+      tx.audit({
+        action: 'ticket.send',
+        entity: 'ticket',
+        entityId: t.id,
+        after: { lines: pending.length, course: course ?? null },
+      });
+    });
+    changed(id);
+    return detail(id);
+  });
+}

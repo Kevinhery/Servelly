@@ -40,7 +40,13 @@
     "priceRuleOverlap": "Un autre prix spécial existe déjà sur cette plage. Modifiez-le ou changez l'horaire.",
     "invalidPriceRule": "Ce prix spécial est incomplet : choisissez une zone, un horaire ou des jours.",
     "duplicate": "Cet élément existe déjà (code-barres ou groupe déjà proposé).",
-    "currencyMismatch": "Un supplément payant doit être dans la même devise que le produit."
+    "currencyMismatch": "Un supplément payant doit être dans la même devise que le produit.",
+    "tableBusy": "Cette table a déjà une addition ouverte.",
+    "outOfStock": "« {{name}} » est en rupture.",
+    "ticketClosed": "Cette addition est fermée.",
+    "ticketReadOnly": "Cette addition a été ouverte sur un autre poste : lecture seule tant que le réseau n'est pas revenu.",
+    "comboIncomplete": "Formule incomplète : choisissez « {{slot}} ».",
+    "modifiersRequired": "Choisissez « {{group}} »."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -271,5 +277,37 @@
       "rect": "Longue"
     },
     "capacity": "Nombre de places"
+  },
+  "order": {
+    "search": "Rechercher ou scanner un code-barres",
+    "all": "Tout",
+    "course": "Étape de service",
+    "courses": {
+      "1": "Tout de suite",
+      "2": "Plats",
+      "3": "Desserts"
+    },
+    "comment": "Commentaire pour la cuisine",
+    "commentHint": "Sans piment, bien cuit…",
+    "required": "obligatoire",
+    "chooseFirst": "Choisir : {{group}}",
+    "add": "Ajouter",
+    "tableTitle": "Table {{name}}",
+    "tabTitle": "Onglet {{name}}",
+    "counterTitle": "Comptoir",
+    "covers_one": "{{count}} couvert",
+    "covers_other": "{{count}} couverts",
+    "backToFloor": "Plan",
+    "notSent": "à envoyer",
+    "empty": "Touchez un article pour l'ajouter.",
+    "total": "Total",
+    "send_one": "Envoyer {{count}} article",
+    "send_other": "Envoyer {{count}} articles",
+    "allSent": "Tout est envoyé",
+    "counterSale": "Vente comptoir",
+    "newTab": "Onglet bar",
+    "tabHint": "Nom du client",
+    "openTab": "Ouvrir l'onglet",
+    "howMany": "Table {{name}} : combien de personnes ?"
   }
 }

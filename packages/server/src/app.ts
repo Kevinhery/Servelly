@@ -14,6 +14,7 @@ import { registerAuth, type AuthApi } from './auth';
 import { registerCatalog } from './catalog';
 import { createWriter } from './crud';
 import { registerFloor } from './floor';
+import { registerSales } from './sales';
 import { errorBody, registerErrorHandling } from './errors';
 import { createRealtimeHub, type RealtimeHub } from './realtime';
 
@@ -98,6 +99,14 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     auth,
     realtime,
     write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
+  });
+  registerSales(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    auth,
+    realtime,
   });
 
   // « Vérifier le journal » (ARCHITECTURE §5) — action protégée

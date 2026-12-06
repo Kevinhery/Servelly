@@ -5,6 +5,7 @@ import { RequireAuth } from '../auth/session';
 import { Layout } from '../components/Layout';
 import { CatalogPage } from '../catalog/CatalogPage';
 import { FloorPage } from '../floor/FloorPage';
+import { OrderScreen } from '../sales/OrderScreen';
 import { HomePage } from './HomePage';
 
 /** Profils réservés au personnel connecté (les écrans cuisine, borne et menu QR
@@ -17,7 +18,7 @@ export function ProfilePage({
   section,
 }: {
   profile: Profile;
-  section?: 'catalog' | 'floor';
+  section?: 'catalog' | 'floor' | 'ticket';
 }) {
   const { t } = useTranslation();
   const { station, tableToken } = useParams();
@@ -29,6 +30,8 @@ export function ProfilePage({
             <CatalogPage />
           ) : section === 'floor' ? (
             <FloorPage />
+          ) : section === 'ticket' ? (
+            <OrderScreen />
           ) : (
             <HomePage />
           )}

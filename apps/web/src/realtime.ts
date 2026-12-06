@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { realtimeEventSchema, type CatalogResponse, type RealtimeEvent } from '@restokasa/shared';
 import { CATALOG_KEY } from './catalog/api';
 import { FLOOR_KEY } from './floor/api';
+import { TICKETS_KEY, ticketKey } from './sales/api';
 
 /**
  * Canal temps réel avec le serveur local (/ws, même origine).
@@ -29,6 +30,10 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
       break;
     case 'floor.changed':
       void client.invalidateQueries({ queryKey: FLOOR_KEY });
+      void client.invalidateQueries({ queryKey: TICKETS_KEY });
+      break;
+    case 'ticket.changed':
+      void client.invalidateQueries({ queryKey: ticketKey(event.ticketId) });
       break;
     case 'hello':
       break;
@@ -53,6 +58,8 @@ export function useRealtime(enabled: boolean): void {
         if (connectedOnce) {
           void client.invalidateQueries({ queryKey: CATALOG_KEY });
           void client.invalidateQueries({ queryKey: FLOOR_KEY });
+          void client.invalidateQueries({ queryKey: ['ticket'] });
+          void client.invalidateQueries({ queryKey: TICKETS_KEY });
         }
         connectedOnce = true;
       };

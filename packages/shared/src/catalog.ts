@@ -259,5 +259,7 @@ export const realtimeEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('catalog.changed') }),
   /** Plan de salle ou état des tables modifié */
   z.object({ type: z.literal('floor.changed') }),
+  /** Un ticket a changé (articles, statut) : les écrans le rechargent */
+  z.object({ type: z.literal('ticket.changed'), ticketId: z.string() }),
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

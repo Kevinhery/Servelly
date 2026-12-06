@@ -56,10 +56,10 @@ Réf. F7.1, F7.2, F7.4, F7.5, F7.7, F7.3 (S), F7.6 (S)
 Réf. F2.1–F2.11, F2.13 (S), F1.3
 
 - [x] Éditeur de plan de salle (glisser-déposer, zones, formes, capacité)
-- [ ] Plan en service : couleurs d'état, temps écoulé, couverts, serveur
-- [ ] Ouverture de table, vente comptoir, onglets bar par nom
-- [ ] Grille produits tactile (familles colorées, recherche, code-barres)
-- [ ] Suppléments, cuisson, commentaires ; étapes de service (S)
+- [x] Plan en service : couleurs d'état, temps écoulé, couverts, serveur
+- [x] Ouverture de table, vente comptoir, onglets bar par nom
+- [x] Grille produits tactile (familles colorées, recherche, code-barres)
+- [~] Suppléments, cuisson, commentaires ; étapes de service (S)
 - [ ] Transfert d'articles / de table, fusion, partage d'addition (par personne, par article, parts égales) — logique dans `core`, testée
 - [ ] Remises/offerts avec motif + droit ; annulation après envoi avec validation responsable
 - [ ] Toutes ces actions tracées au journal

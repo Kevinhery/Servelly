@@ -43,6 +43,13 @@
       "when": 1796557525318,
       "tag": "0005_floor",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796557920387,
+      "tag": "0006_sales",
+      "breakpoints": true
     }
   ]
 }

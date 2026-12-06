@@ -40,7 +40,13 @@
     "priceRuleOverlap": "Another special price already covers this time. Edit it or change the time.",
     "invalidPriceRule": "This special price is incomplete: choose a zone, a time range or days.",
     "duplicate": "This already exists (barcode or group already offered).",
-    "currencyMismatch": "A paid extra must use the same currency as the product."
+    "currencyMismatch": "A paid extra must use the same currency as the product.",
+    "tableBusy": "This table already has an open bill.",
+    "outOfStock": "“{{name}}” is out of stock.",
+    "ticketClosed": "This bill is closed.",
+    "ticketReadOnly": "This bill was opened on another station: read-only until the network is back.",
+    "comboIncomplete": "Incomplete combo: choose “{{slot}}”.",
+    "modifiersRequired": "Choose “{{group}}”."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -271,5 +277,37 @@
       "rect": "Long"
     },
     "capacity": "Number of seats"
+  },
+  "order": {
+    "search": "Search or scan a barcode",
+    "all": "All",
+    "course": "Service step",
+    "courses": {
+      "1": "Right away",
+      "2": "Mains",
+      "3": "Desserts"
+    },
+    "comment": "Note for the kitchen",
+    "commentHint": "No chili, well done…",
+    "required": "required",
+    "chooseFirst": "Choose: {{group}}",
+    "add": "Add",
+    "tableTitle": "Table {{name}}",
+    "tabTitle": "Tab {{name}}",
+    "counterTitle": "Counter",
+    "covers_one": "{{count}} guest",
+    "covers_other": "{{count}} guests",
+    "backToFloor": "Floor",
+    "notSent": "not sent",
+    "empty": "Tap an item to add it.",
+    "total": "Total",
+    "send_one": "Send {{count}} item",
+    "send_other": "Send {{count}} items",
+    "allSent": "All sent",
+    "counterSale": "Counter sale",
+    "newTab": "Bar tab",
+    "tabHint": "Customer name",
+    "openTab": "Open tab",
+    "howMany": "Table {{name}}: how many guests?"
   }
 }

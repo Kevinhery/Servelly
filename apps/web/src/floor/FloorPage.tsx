@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { useCan } from '../auth/store';
 import { secondaryBtn } from '../catalog/ui';
 import { useFloor } from './api';
-import { FloorEditor, tableStyle } from './FloorEditor';
+import { FloorEditor } from './FloorEditor';
+import { FloorService } from './FloorService';
 
 /** Plan de salle : service (E3-2) et modification (E3-1, droit settings.manage). */
 export function FloorPage() {
@@ -64,30 +65,7 @@ export function FloorPage() {
           {editing ? (
             <FloorEditor floor={floor} zoneId={zone.id} />
           ) : (
-            <div
-              data-testid="floor-service"
-              className="relative w-full rounded-2xl bg-stone-100 dark:bg-stone-800"
-              style={{ aspectRatio: '1000 / 600' }}
-            >
-              {floor.tables
-                .filter((tb) => tb.zoneId === zone.id)
-                .map((tb) => (
-                  <button
-                    key={tb.id}
-                    type="button"
-                    data-testid={`table-${tb.name}`}
-                    className={`absolute flex flex-col items-center justify-center border-2 border-emerald-700 bg-emerald-600 text-xl font-bold text-white shadow active:scale-95 ${
-                      tb.shape === 'round' ? 'rounded-full' : 'rounded-xl'
-                    }`}
-                    style={tableStyle(tb)}
-                  >
-                    <span>{tb.name}</span>
-                    <span className="text-xs font-normal">
-                      {t('floor.seats', { count: tb.capacity })}
-                    </span>
-                  </button>
-                ))}
-            </div>
+            <FloorService floor={floor} zoneId={zone.id} />
           )}
         </>
       )}
