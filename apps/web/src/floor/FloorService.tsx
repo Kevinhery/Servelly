@@ -12,7 +12,7 @@ import { useProfileBase } from '../components/Sidebar';
 
 /** F2.2 — couleur selon l'état : libre, occupée, addition demandée */
 const STATE_CLASS = {
-  free: 'bg-emerald-700 border-emerald-900 text-white',
+  free: 'bg-success border-success-strong text-white',
   open: 'bg-primary border-primary text-on-primary',
   bill_requested: 'bg-accent border-accent-ink text-on-accent',
 } as const;
@@ -34,53 +34,68 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
   const now = new Date();
   const byTable = new Map(tickets.filter((x) => x.tableId).map((x) => [x.tableId, x]));
 
+  const zoneTables = floor.tables.filter((tb) => tb.zoneId === zoneId);
+  const stateOf = (tb: DiningTable): keyof typeof STATE_CLASS => {
+    const tk = byTable.get(tb.id);
+    return tk ? (tk.status === 'bill_requested' ? 'bill_requested' : 'open') : 'free';
+  };
+
   return (
     <div className="flex flex-col gap-4">
+      {/* Légende des couleurs avec le nombre de tables dans chaque état */}
+      <ul className="flex flex-wrap gap-2" data-testid="floor-legend">
+        {(Object.keys(STATE_CLASS) as Array<keyof typeof STATE_CLASS>).map((st) => (
+          <li
+            key={st}
+            className="flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-semibold"
+          >
+            <span className={`h-3 w-3 rounded-full ${STATE_CLASS[st].split(' ')[0]}`} aria-hidden />
+            {t(`floor.states.${st}`)}
+            <span className="text-muted" data-testid={`legend-${st}`}>
+              {zoneTables.filter((tb) => stateOf(tb) === st).length}
+            </span>
+          </li>
+        ))}
+      </ul>
       <div
         data-testid="floor-service"
         className="relative w-full rounded-2xl border border-line bg-sunken"
         style={{ aspectRatio: '1000 / 600' }}
       >
-        {floor.tables
-          .filter((tb) => tb.zoneId === zoneId)
-          .map((tb) => {
-            const tk = byTable.get(tb.id);
-            const state = tk
-              ? tk.status === 'bill_requested'
-                ? 'bill_requested'
-                : 'open'
-              : 'free';
-            return (
-              <button
-                key={tb.id}
-                type="button"
-                data-testid={`table-${tb.name}`}
-                data-state={state}
-                className={`absolute flex flex-col items-center justify-center overflow-hidden border-2 shadow active:scale-95 ${STATE_CLASS[state]} ${
-                  tb.shape === 'round' ? 'rounded-full' : 'rounded-xl'
-                }`}
-                style={tableStyle(tb)}
-                onClick={() => (tk ? goTo(tk.id) : setOpening(tb))}
-              >
-                <span className="text-xl font-bold">{tb.name}</span>
-                {tk ? (
-                  <>
-                    <span className="text-xs leading-tight">
-                      {elapsed(tk.openedAt, now)} · {t('order.covers', { count: tk.covers })}
-                    </span>
-                    <span className="text-xs leading-tight">{tk.waiterName}</span>
-                  </>
-                ) : (
-                  <span className="text-xs">{t('floor.seats', { count: tb.capacity })}</span>
-                )}
-              </button>
-            );
-          })}
+        {zoneTables.map((tb) => {
+          const tk = byTable.get(tb.id);
+          const state = stateOf(tb);
+          return (
+            <button
+              key={tb.id}
+              type="button"
+              data-testid={`table-${tb.name}`}
+              data-state={state}
+              className={`absolute flex flex-col items-center justify-center overflow-hidden border-2 shadow active:scale-95 ${STATE_CLASS[state]} ${
+                tb.shape === 'round' ? 'rounded-full' : 'rounded-2xl'
+              }`}
+              style={tableStyle(tb)}
+              onClick={() => (tk ? goTo(tk.id) : setOpening(tb))}
+            >
+              <span className="text-xl font-bold">{tb.name}</span>
+              {tk ? (
+                <>
+                  <span className="text-xs leading-tight">
+                    {elapsed(tk.openedAt, now)} · {t('order.covers', { count: tk.covers })}
+                  </span>
+                  <span className="text-xs leading-tight">{tk.waiterName}</span>
+                </>
+              ) : (
+                <span className="text-xs">{t('floor.seats', { count: tb.capacity })}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <QuickSales floor={floor} />
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-danger-ink">
           {error}
         </p>
       )}
@@ -177,7 +192,7 @@ export function QuickSales({ floor }: { floor: FloorResponse }) {
         ))}
       </div>
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-danger-ink">
           {error}
         </p>
       )}

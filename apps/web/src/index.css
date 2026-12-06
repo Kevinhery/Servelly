@@ -29,6 +29,15 @@
   /* Ambre lisible en texte sur fond clair (contraste ≥ 4,5:1) */
   --sv-accent-ink: #9a5b00;
   --sv-accent-soft: #fbe7c8;
+  /* États : vert « réussi / libre », rouge « erreur / avoir » (F16.3) */
+  --sv-success: #047857;
+  --sv-success-strong: #064e3b;
+  --sv-success-ink: #05603a;
+  --sv-success-soft: #e3f4ec;
+  --sv-danger: #b42318;
+  --sv-danger-hover: #912018;
+  --sv-danger-ink: #b42318;
+  --sv-danger-soft: #fdecea;
   /* Logo : cloche bleu service sur fond clair */
   --sv-logo-bell: #0f3d4c;
   --sv-logo-mark: #fbf9f4;
@@ -52,6 +61,14 @@
   --sv-on-accent: #0f3d4c;
   --sv-accent-ink: #f2a33a;
   --sv-accent-soft: #4a3412;
+  --sv-success: #047857;
+  --sv-success-strong: #022c22;
+  --sv-success-ink: #6ce9a6;
+  --sv-success-soft: #0d3b2c;
+  --sv-danger: #b42318;
+  --sv-danger-hover: #d92d20;
+  --sv-danger-ink: #fda29b;
+  --sv-danger-soft: #4a1512;
   /* Logo : cloche crème sur fond sombre */
   --sv-logo-bell: #fbf9f4;
   --sv-logo-mark: #0f3d4c;
@@ -74,6 +91,22 @@
   --color-on-accent: var(--sv-on-accent);
   --color-accent-ink: var(--sv-accent-ink);
   --color-accent-soft: var(--sv-accent-soft);
+  --color-success: var(--sv-success);
+  --color-success-strong: var(--sv-success-strong);
+  --color-success-ink: var(--sv-success-ink);
+  --color-success-soft: var(--sv-success-soft);
+  --color-danger: var(--sv-danger);
+  --color-danger-hover: var(--sv-danger-hover);
+  --color-danger-ink: var(--sv-danger-ink);
+  --color-danger-soft: var(--sv-danger-soft);
+  /* Teintes de tuiles (rôles, raccourcis) : texte blanc lisible sur chacune */
+  --color-tile-teal: #0f766e;
+  --color-tile-sky: #0369a1;
+  --color-tile-indigo: #4338ca;
+  --color-tile-violet: #6d28d9;
+  --color-tile-rose: #be123c;
+  --color-tile-lime: #4d7c0f;
+  --color-tile-amber: #b45309;
   /* Couleurs fixes de la marque (logo, illustrations) */
   --color-brand-blue: #0f3d4c;
   --color-brand-amber: #f2a33a;

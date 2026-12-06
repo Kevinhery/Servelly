@@ -19,9 +19,7 @@ export function RateWidget() {
   return (
     <div
       className={`flex flex-wrap items-center gap-3 rounded-2xl p-4 text-left text-lg ${
-        data.isToday
-          ? 'bg-emerald-50 dark:bg-emerald-950'
-          : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
+        data.isToday ? 'bg-success-soft' : 'bg-accent-soft text-ink'
       }`}
       data-testid="rate-widget"
       role={data.isToday ? undefined : 'alert'}
@@ -81,7 +79,7 @@ function RateDialog({ onClose }: { onClose: () => void }) {
           FC
         </label>
         {error && (
-          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink">
             {error}
           </p>
         )}

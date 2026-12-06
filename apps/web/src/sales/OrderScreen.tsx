@@ -476,7 +476,7 @@ function TicketPanel({
             )}
             {l.comment && <p className="pl-9 text-sm text-muted italic">« {l.comment} »</p>}
             {l.discount > 0 && (
-              <p className="pl-9 text-sm text-emerald-700 dark:text-emerald-400">
+              <p className="pl-9 text-sm text-success-ink">
                 {l.discount === l.gross
                   ? t('order.edit.offered')
                   : `− ${formatMoney(l.discount, l.currency, locale)}`}
@@ -499,7 +499,7 @@ function TicketPanel({
               <span className="text-muted">{t('order.subtotal')}</span>
               <span>{formatTotals(ticket.gross, locale)}</span>
             </div>
-            <div className="flex justify-between text-red-700 dark:text-red-400">
+            <div className="flex justify-between text-danger-ink">
               <span>{t('order.discounts')}</span>
               <span>− {formatTotals(ticket.discount, locale)}</span>
             </div>
@@ -508,7 +508,7 @@ function TicketPanel({
         {billDisc && (
           <button
             type="button"
-            className="flex justify-between text-left text-emerald-700 dark:text-emerald-400"
+            className="flex justify-between text-left text-success-ink"
             onClick={() => setBillDiscount(true)}
             data-testid="bill-discount-line"
           >
@@ -527,7 +527,7 @@ function TicketPanel({
         <ToPay ticket={ticket} locale={locale} />
       </div>
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-danger-ink">
           {error}
         </p>
       )}
@@ -638,7 +638,7 @@ function TicketNote({ ticket }: { ticket: TicketDetail }) {
         />
       </label>
       {error && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger-ink">
           {error}
         </p>
       )}

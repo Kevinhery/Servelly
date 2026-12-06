@@ -99,7 +99,7 @@ export function Variants({
           </button>
         </div>
         {error && (
-          <p role="alert" className="text-lg text-red-700 sm:col-span-3 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink sm:col-span-3">
             {error}
           </p>
         )}
@@ -159,7 +159,7 @@ export function ModifierLinks({
         })}
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="mt-2 text-lg text-danger-ink">
           {error}
         </p>
       )}
@@ -210,7 +210,7 @@ export function ModifierGroupsEditor({ catalog }: { catalog: CatalogResponse }) 
     >
       <h3 className="text-xl font-semibold">{t('catalog.modifierGroups')}</h3>
       {error && (
-        <p role="alert" className="text-base text-red-700 dark:text-red-400">
+        <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
       )}

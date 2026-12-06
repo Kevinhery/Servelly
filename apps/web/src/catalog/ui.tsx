@@ -11,7 +11,7 @@ export const btnCls =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 export const primaryBtn = `${btnCls} bg-primary text-on-primary hover:bg-primary-hover`;
 export const secondaryBtn = `${btnCls} border-2 border-line-strong bg-surface text-ink hover:bg-sunken`;
-export const dangerBtn = `${btnCls} bg-red-700 text-white hover:bg-red-800`;
+export const dangerBtn = `${btnCls} bg-danger text-white hover:bg-danger-hover`;
 /** Carte : surface claire, bordure fine, coins arrondis (maquette Servelly) */
 export const cardCls = 'rounded-2xl border border-line bg-surface shadow-sm';
 

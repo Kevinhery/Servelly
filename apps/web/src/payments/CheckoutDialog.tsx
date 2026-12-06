@@ -248,10 +248,10 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
         </div>
       )}
       {capped && minor !== null && minor > c.remaining[currency] && (
-        <p className="text-base text-amber-700 dark:text-amber-400">{t('pay.noChangeHint')}</p>
+        <p className="text-base text-accent-ink">{t('pay.noChangeHint')}</p>
       )}
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-danger-ink">
           {error}
         </p>
       )}
@@ -350,7 +350,7 @@ function CustomerPicker({
             data-testid="customer-limit"
           />
           {error && (
-            <p role="alert" className="text-red-700 dark:text-red-400">
+            <p role="alert" className="text-danger-ink">
               {error}
             </p>
           )}
@@ -391,7 +391,7 @@ function Settled({ c, locale, onDone }: { c: Checkout; locale: string; onDone: (
   const excess = c.payments.at(-1)?.voucherExcess ?? 0;
   return (
     <div
-      className="flex flex-col items-center gap-3 rounded-2xl bg-emerald-600 p-6 text-white"
+      className="flex flex-col items-center gap-3 rounded-2xl bg-success p-6 text-white"
       data-testid="pay-settled"
     >
       <p className="text-3xl font-bold">{t('pay.paid')}</p>
@@ -409,7 +409,7 @@ function Settled({ c, locale, onDone }: { c: Checkout; locale: string; onDone: (
       )}
       <button
         type="button"
-        className="min-h-16 rounded-2xl bg-surface px-8 text-xl font-bold text-emerald-800"
+        className="min-h-16 rounded-2xl bg-surface px-8 text-xl font-bold text-success-ink"
         onClick={onDone}
         data-testid="pay-done"
       >

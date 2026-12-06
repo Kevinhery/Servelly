@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { LayoutGrid } from 'lucide-react';
+import { PageHeader } from '../components/PageHeader';
 import { useCan } from '../auth/store';
 import { secondaryBtn } from '../catalog/ui';
 import { useFloor } from './api';
@@ -18,12 +19,11 @@ export function FloorPage() {
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4 text-left">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold">
-          {editing ? t('floor.editTitle') : t('floor.title')}
-        </h2>
-        <div className="flex gap-2">
-          {can('settings.manage') && (
+      <PageHeader
+        title={editing ? t('floor.editTitle') : t('floor.title')}
+        icon={LayoutGrid}
+        actions={
+          can('settings.manage') && (
             <button
               type="button"
               className={secondaryBtn}
@@ -33,14 +33,11 @@ export function FloorPage() {
             >
               {editing ? t('floor.doneEditing') : t('floor.edit')}
             </button>
-          )}
-          <Link to=".." relative="path" className={`${secondaryBtn} flex items-center`}>
-            {t('catalog.backHome')}
-          </Link>
-        </div>
-      </div>
+          )
+        }
+      />
       {isPending && <p className="text-lg">{t('catalog.loading')}</p>}
-      {isError && <p className="text-lg text-red-700">{t('errors.internal')}</p>}
+      {isError && <p className="text-lg text-danger-ink">{t('errors.internal')}</p>}
       {floor && zone && (
         <>
           <div role="tablist" className="flex flex-wrap gap-2">
@@ -51,7 +48,7 @@ export function FloorPage() {
                 type="button"
                 aria-selected={z.id === zone.id}
                 data-testid={`zone-${z.name}`}
-                className="min-h-12 rounded-xl border-2 px-5 text-lg font-medium aria-selected:text-on-primary"
+                className="min-h-12 rounded-full border-2 px-5 text-lg font-semibold aria-selected:text-white"
                 style={{
                   borderColor: z.color ?? '#5B6B70',
                   backgroundColor: z.id === zone.id ? (z.color ?? '#5B6B70') : undefined,

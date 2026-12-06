@@ -1,4 +1,6 @@
+import { Wine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PageHeader } from '../components/PageHeader';
 import { useFloor } from './api';
 import { QuickSales } from './FloorService';
 
@@ -8,10 +10,9 @@ export function BarPage() {
   const { data: floor, isPending, isError } = useFloor();
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4 text-left" data-testid="bar-page">
-      <h2 className="text-2xl font-bold">{t('bar.title')}</h2>
-      <p className="text-lg text-muted">{t('bar.hint')}</p>
+      <PageHeader title={t('bar.title')} subtitle={t('bar.hint')} icon={Wine} />
       {isPending && <p className="text-lg">{t('catalog.loading')}</p>}
-      {isError && <p className="text-lg text-red-700 dark:text-red-400">{t('errors.internal')}</p>}
+      {isError && <p className="text-lg text-danger-ink">{t('errors.internal')}</p>}
       {floor && <QuickSales floor={floor} />}
     </div>
   );

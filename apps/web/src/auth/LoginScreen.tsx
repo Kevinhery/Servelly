@@ -9,15 +9,20 @@ import {
 } from '@restokasa/shared';
 import { api, ApiError } from '../api';
 import { PinPad } from '../components/PinPad';
+import { Logo } from '../brand/Logo';
+import { ServerStatus } from '../components/Layout';
+import { MODULE_ICONS } from '../components/Sidebar';
+import { LanguageSwitch, ThemeSwitch } from '../components/Switches';
+import { useUiStore } from '../store';
 import { useAuthStore } from './store';
 
 /** Couleur de la tuile selon le rôle, pour se repérer d'un coup d'œil. */
 export const ROLE_COLORS: Record<LoginUser['role'], string> = {
   owner: 'bg-primary',
-  cashier: 'bg-emerald-700',
-  waiter: 'bg-sky-700',
-  kitchen: 'bg-rose-700',
-  storekeeper: 'bg-violet-700',
+  cashier: 'bg-success',
+  waiter: 'bg-tile-sky',
+  kitchen: 'bg-tile-rose',
+  storekeeper: 'bg-tile-violet',
   kiosk: 'bg-brand-slate',
 };
 
@@ -48,12 +53,71 @@ export function useAuthErrorText() {
   };
 }
 
+/** Initiales d'un nom : « Marie Kabila » → « MK ». */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return (
+    (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')
+  ).toUpperCase();
+}
+
+/** Pastille ronde aux initiales, teinte selon le rôle. */
+function Avatar({ user, size = 'md' }: { user: LoginUser; size?: 'md' | 'lg' }) {
+  const dim = size === 'lg' ? 'h-20 w-20 text-3xl' : 'h-14 w-14 text-xl';
+  return (
+    <span
+      aria-hidden="true"
+      className={`${ROLE_COLORS[user.role]} ${dim} flex shrink-0 items-center justify-center rounded-full font-extrabold text-white`}
+    >
+      {initials(user.name)}
+    </span>
+  );
+}
+
 /**
- * Écran de connexion (F12.1) : on touche son nom, puis on tape son PIN.
- * Un badge passé dans le lecteur (qui se comporte comme un clavier) connecte
- * directement.
+ * Tuiles des modules (F16.5) : elles choisissent le module de départ.
+ * Stay reste « Bientôt » jusqu'à E18 ; les licences arrivent en E15.
  */
-export function LoginScreen() {
+function ModuleTiles() {
+  const { t } = useTranslation();
+  const { module, setModule } = useUiStore();
+  return (
+    <div role="group" aria-label={t('modules.choose')} className="grid grid-cols-3 gap-3">
+      {(['table', 'bar', 'stay'] as const).map((m) => {
+        const Icon = MODULE_ICONS[m];
+        const soon = m === 'stay';
+        return (
+          <button
+            key={m}
+            type="button"
+            disabled={soon}
+            aria-pressed={m === module}
+            data-testid={`login-module-${m}`}
+            onClick={() => !soon && setModule(m)}
+            className="flex min-h-28 flex-col items-start justify-between gap-2 rounded-2xl border-2 border-line bg-surface p-4 text-left shadow-sm transition-colors disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
+          >
+            <Icon size={28} aria-hidden="true" />
+            <span className="flex flex-col leading-tight">
+              <span className="text-xs font-semibold opacity-80">{t('app.name')}</span>
+              <span className="text-lg font-extrabold">{t(`modules.${m}`)}</span>
+              <span className="text-xs opacity-80">
+                {soon ? t('nav.soon') : t(`login.moduleHint.${m}`)}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Écran de connexion (F12.1, F16.5) d'après la maquette : à gauche le logo,
+ * le slogan et les modules ; à droite la carte « Qui êtes-vous ? ». On touche
+ * son nom, puis on tape son PIN. Un badge passé dans le lecteur (qui se
+ * comporte comme un clavier) connecte directement. Aucun besoin d'Internet.
+ */
+export function LoginScreen({ title }: { title?: string }) {
   const { t } = useTranslation();
   const users = useLoginUsers();
   const setSession = useAuthStore((s) => s.setSession);
@@ -91,62 +155,120 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="flex w-full max-w-3xl flex-col items-center gap-6">
-      {lockReason && !login.isError && (
-        <p className="rounded-xl bg-amber-100 px-4 py-2 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
-          {t(`auth.lockReason.${lockReason}`)}
-        </p>
-      )}
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-page text-ink">
+      {/* Formes décoratives ambre de la maquette, discrètes en mode sombre */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-accent opacity-20 dark:opacity-10"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-32 -bottom-32 h-96 w-96 rounded-full bg-accent opacity-15 dark:opacity-10"
+      />
 
-      {!selected ? (
-        <>
-          <h2 className="text-3xl font-bold">{t('auth.whoAreYou')}</h2>
-          <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-            {users.data?.map((u) => (
+      <header className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-3 lg:px-8">
+        {title && (
+          <span className="rounded-lg bg-sunken px-3 py-1 text-sm font-semibold text-muted">
+            {title}
+          </span>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-2 sm:gap-3">
+          <ServerStatus />
+          <ThemeSwitch />
+          <LanguageSwitch />
+        </div>
+      </header>
+
+      <main className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-4 pb-10 lg:grid-cols-[1fr_minmax(0,32rem)] lg:gap-16 lg:px-8">
+        <section className="flex flex-col gap-6">
+          <Logo size={56} />
+          <h1 className="text-4xl leading-tight font-extrabold tracking-tight lg:text-5xl">
+            {t('login.headlineStart')}{' '}
+            <span className="text-accent-ink">{t('login.headlineHighlight')}</span>
+          </h1>
+          <p className="max-w-lg text-lg text-muted">{t('login.intro')}</p>
+          <ModuleTiles />
+        </section>
+
+        <section
+          className="flex flex-col items-center gap-5 rounded-3xl border border-line bg-surface p-6 shadow-xl lg:p-8"
+          data-testid="login-card"
+        >
+          {lockReason && !login.isError && (
+            <p className="w-full rounded-xl bg-accent-soft px-4 py-2 text-center text-ink">
+              {t(`auth.lockReason.${lockReason}`)}
+            </p>
+          )}
+
+          {!selected ? (
+            <>
+              <div className="flex w-full flex-col gap-1">
+                <h2 className="text-3xl font-extrabold">{t('auth.whoAreYou')}</h2>
+                <p className="text-base text-muted">{t('login.pickName')}</p>
+              </div>
+              <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                {users.data?.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    data-testid={`user-tile-${u.name}`}
+                    className="flex min-h-20 items-center gap-3 rounded-2xl border border-line bg-page p-3 text-left transition-colors hover:border-primary active:scale-95"
+                    onClick={() => {
+                      login.reset();
+                      setSelected(u);
+                    }}
+                  >
+                    <Avatar user={u} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-lg font-bold">{u.name}</span>
+                      <span className="text-sm text-muted">{t(`roles.${u.role}`)}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-muted">{t('auth.badgeHint')}</p>
+            </>
+          ) : (
+            <>
+              <Avatar user={selected} size="lg" />
+              <h2 className="text-center text-2xl font-extrabold">
+                {t('auth.enterPin', { name: selected.name })}
+              </h2>
+              <PinPad
+                value={pin}
+                onChange={setPin}
+                onSubmit={submitPin}
+                disabled={login.isPending}
+              />
               <button
-                key={u.id}
                 type="button"
-                data-testid={`user-tile-${u.name}`}
-                className={`${ROLE_COLORS[u.role]} flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl p-4 text-white shadow active:scale-95`}
+                className="min-h-12 rounded-xl px-6 text-lg font-semibold text-muted underline hover:text-ink"
                 onClick={() => {
+                  setSelected(null);
+                  setPin('');
                   login.reset();
-                  setSelected(u);
                 }}
               >
-                <span className="text-xl font-semibold">{u.name}</span>
-                <span className="text-sm opacity-80">{t(`roles.${u.role}`)}</span>
+                {t('auth.back')}
               </button>
-            ))}
-          </div>
-          <p className="text-sm opacity-60">{t('auth.badgeHint')}</p>
-        </>
-      ) : (
-        <>
-          <h2 className="text-3xl font-bold">{t('auth.enterPin', { name: selected.name })}</h2>
-          <PinPad value={pin} onChange={setPin} onSubmit={submitPin} disabled={login.isPending} />
-          <button
-            type="button"
-            className="min-h-12 rounded-xl px-6 text-lg underline"
-            onClick={() => {
-              setSelected(null);
-              setPin('');
-              login.reset();
-            }}
-          >
-            {t('auth.back')}
-          </button>
-        </>
-      )}
+            </>
+          )}
 
-      {login.isError && (
-        <p
-          role="alert"
-          className="text-lg font-medium text-red-600 dark:text-red-400"
-          data-testid="login-error"
-        >
-          {errorText(login.error)}
-        </p>
-      )}
+          {login.isError && (
+            <p
+              role="alert"
+              className="text-lg font-medium text-danger-ink"
+              data-testid="login-error"
+            >
+              {errorText(login.error)}
+            </p>
+          )}
+        </section>
+      </main>
+
+      <footer className="relative z-10 px-4 pb-4 text-center text-sm text-muted">
+        {t('login.offline')}
+      </footer>
     </div>
   );
 }

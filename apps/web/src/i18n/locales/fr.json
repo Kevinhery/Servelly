@@ -298,7 +298,12 @@
       "round": "Ronde",
       "rect": "Longue"
     },
-    "capacity": "Nombre de places"
+    "capacity": "Nombre de places",
+    "states": {
+      "free": "Libre",
+      "open": "Occupée",
+      "bill_requested": "Addition demandée"
+    }
   },
   "order": {
     "search": "Rechercher ou scanner un code-barres",
@@ -516,5 +521,17 @@
     "dessert": "Desserts",
     "icecream": "Glaces",
     "menu": "Formules"
+  },
+  "login": {
+    "headlineStart": "Servez mieux,",
+    "headlineHighlight": "gérez simplement",
+    "intro": "La caisse et la gestion de votre restaurant, de votre bar et bientôt de votre hôtel, même sans Internet.",
+    "pickName": "Touchez votre nom, puis tapez votre code PIN.",
+    "offline": "La connexion du personnel fonctionne sans Internet.",
+    "moduleHint": {
+      "table": "Restaurant",
+      "bar": "Bar et lounge",
+      "stay": "Hôtel"
+    }
   }
 }

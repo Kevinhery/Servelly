@@ -129,9 +129,7 @@ export function ProductDialog({
             <legend className="mb-2 text-lg font-semibold">
               {g.name}
               {g.minSelect > 0 && (
-                <span className="ml-2 text-base text-red-700 dark:text-red-400">
-                  {t('order.required')}
-                </span>
+                <span className="ml-2 text-base text-danger-ink">{t('order.required')}</span>
               )}
             </legend>
             <div className="flex flex-wrap gap-2">

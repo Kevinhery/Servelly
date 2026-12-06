@@ -137,9 +137,9 @@ Réf. F16.6, F2.5, NF3.2
 
 Réf. F16.5, F16.6
 
-- [ ] Écran de connexion d'après la maquette : logo, slogan, tuiles des modules, carte de connexion du personnel (nom puis PIN, badge)
-- [ ] Plan de salle, encaissement, ticket payé et avoir, tableau de bord du jour, catalogue au nouveau style
-- [ ] Captures de référence Playwright des écrans principaux
+- [x] Écran de connexion d'après la maquette : logo, slogan, tuiles des modules, carte de connexion du personnel (nom puis PIN, badge)
+- [x] Plan de salle, encaissement, ticket payé et avoir, tableau de bord du jour, catalogue au nouveau style
+- [x] Captures de référence Playwright des écrans principaux
 
 **Terminé quand :** plus aucune couleur codée en dur hors des jetons, et tous les tests passent.
 

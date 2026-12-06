@@ -26,7 +26,7 @@ function useGuarded(ticketId: string, onDone: () => void) {
     }
   };
   const errorBox = error && (
-    <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+    <p role="alert" className="text-lg text-danger-ink">
       {error}
     </p>
   );
@@ -257,9 +257,7 @@ export function LineDialog({
             )}
             {sent && (
               <>
-                <p className="text-base text-amber-700 dark:text-amber-400">
-                  {t('order.edit.alreadySent')}
-                </p>
+                <p className="text-base text-accent-ink">{t('order.edit.alreadySent')}</p>
                 <ReasonPicker
                   value={reason}
                   onChange={setReason}

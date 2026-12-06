@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import {
   FAMILY_ICONS,
   formatMoney,
@@ -12,6 +12,8 @@ import {
 import { useCan } from '../auth/store';
 import { useCatalog, useCatalogMutation, type CatalogEntity } from './api';
 import { CombosTab } from './CombosTab';
+import { ListChecks } from 'lucide-react';
+import { PageHeader } from '../components/PageHeader';
 import { ExcelPanel } from './ExcelPanel';
 import { FamilyIconView } from './familyIcons';
 import { ModifierGroupsEditor } from './ProductExtras';
@@ -34,12 +36,7 @@ export function CatalogPage() {
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4 text-left">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold">{t('catalog.title')}</h2>
-        <Link to=".." relative="path" className={secondaryBtn + ' flex items-center'}>
-          {t('catalog.backHome')}
-        </Link>
-      </div>
+      <PageHeader title={t('catalog.title')} icon={ListChecks} />
       <div role="tablist" className="flex flex-wrap gap-2">
         {tabs.map((value) => (
           <button
@@ -56,7 +53,7 @@ export function CatalogPage() {
         ))}
       </div>
       {isPending && <p className="text-lg">{t('catalog.loading')}</p>}
-      {isError && <p className="text-lg text-red-700">{t('errors.internal')}</p>}
+      {isError && <p className="text-lg text-danger-ink">{t('errors.internal')}</p>}
       {catalog && tab === 'products' && <ProductsTab catalog={catalog} />}
       {catalog && tab === 'availability' && <AvailabilityTab catalog={catalog} />}
       {catalog && tab === 'families' && <FamiliesTab catalog={catalog} />}
@@ -121,7 +118,7 @@ function ProductsTab({ catalog }: { catalog: CatalogResponse }) {
                 <span className="text-sm opacity-70">{familyLabel(catalog, p.familyId)}</span>
               </span>
               {!p.available && (
-                <span className="rounded-lg bg-red-700 px-2 py-1 text-sm font-semibold text-white">
+                <span className="rounded-lg bg-danger px-2 py-1 text-sm font-semibold text-white">
                   {t('catalog.outOfStock')}
                 </span>
               )}
@@ -157,7 +154,7 @@ function AvailabilityTab({ catalog }: { catalog: CatalogResponse }) {
     <div className="flex flex-col gap-6">
       <p className="text-lg opacity-80">{t('catalog.availabilityHelp')}</p>
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-danger-ink">
           {error}
         </p>
       )}
@@ -416,7 +413,7 @@ function SimpleEditor<R extends { id: string }>({
           </Field>
         ))}
         {error && (
-          <p role="alert" className="text-base text-red-700 dark:text-red-400">
+          <p role="alert" className="text-base text-danger-ink">
             {error}
           </p>
         )}

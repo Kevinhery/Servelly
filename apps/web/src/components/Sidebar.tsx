@@ -55,7 +55,7 @@ function NavEntry({ item, base }: { item: NavItem; base: string }) {
   );
 }
 
-const MODULE_ICONS: Record<AppModule | 'stay', LucideIcon> = {
+export const MODULE_ICONS: Record<AppModule | 'stay', LucideIcon> = {
   table: ConciergeBell,
   bar: Wine,
   stay: BedDouble,

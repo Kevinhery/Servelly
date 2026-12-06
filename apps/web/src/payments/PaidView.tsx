@@ -30,7 +30,7 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
             {ticket.number} · {ticket.waiterName}
           </p>
         </div>
-        <span className="rounded-xl bg-emerald-600 px-4 py-2 text-lg font-bold text-white">
+        <span className="rounded-xl bg-success px-4 py-2 text-lg font-bold text-white">
           {ticket.status === 'paid' ? t('pay.paid') : t('pay.closed')}
         </span>
       </div>
@@ -63,7 +63,7 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
           </ul>
           {c.creditNotes.length > 0 && (
             <ul
-              className="flex flex-col gap-1 rounded-xl bg-red-50 p-3 text-lg dark:bg-red-950"
+              className="flex flex-col gap-1 rounded-xl bg-danger-soft p-3 text-lg"
               data-testid="credit-notes"
             >
               {c.creditNotes.map((n) => (
@@ -257,7 +257,7 @@ function CreditNoteDialog({
           )}
         </fieldset>
         {error && (
-          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink">
             {error}
           </p>
         )}

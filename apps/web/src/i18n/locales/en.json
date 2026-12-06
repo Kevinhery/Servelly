@@ -298,7 +298,12 @@
       "round": "Round",
       "rect": "Long"
     },
-    "capacity": "Number of seats"
+    "capacity": "Number of seats",
+    "states": {
+      "free": "Free",
+      "open": "Occupied",
+      "bill_requested": "Bill requested"
+    }
   },
   "order": {
     "search": "Search or scan a barcode",
@@ -516,5 +521,17 @@
     "dessert": "Desserts",
     "icecream": "Ice cream",
     "menu": "Set menus"
+  },
+  "login": {
+    "headlineStart": "Serve better,",
+    "headlineHighlight": "manage simply",
+    "intro": "Point of sale and management for your restaurant, your bar and soon your hotel, even without Internet.",
+    "pickName": "Tap your name, then enter your PIN.",
+    "offline": "Staff sign-in works without Internet.",
+    "moduleHint": {
+      "table": "Restaurant",
+      "bar": "Bar and lounge",
+      "stay": "Hotel"
+    }
   }
 }

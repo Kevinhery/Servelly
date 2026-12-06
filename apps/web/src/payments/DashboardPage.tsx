@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Banknote, BarChart3, Calculator, ClipboardList, Receipt, Users } from 'lucide-react';
+import { PageHeader, StatCard } from '../components/PageHeader';
 import { formatMoney } from '@restokasa/shared';
-import { secondaryBtn } from '../catalog/ui';
 import { formatTotals } from '../sales/OrderScreen';
 import { useDashboard } from './api';
 import { formatRate } from './format';
@@ -15,43 +15,42 @@ export function DashboardPage() {
   const locale = i18n.language;
   const { data: d } = useDashboard();
   if (!d) return <p className="text-lg">{t('catalog.loading')}</p>;
-  const card = (id: string, label: string, value: string, sub?: string) => (
-    <div className="flex flex-col gap-1 rounded-2xl bg-surface p-5 text-left shadow" id={id}>
-      <span className="text-base opacity-70">{label}</span>
-      <strong className="text-3xl" data-testid={`dash-${id}`}>
-        {value}
-      </strong>
-      {sub && <span className="text-base opacity-70">{sub}</span>}
-    </div>
-  );
   return (
     <div className="flex w-full max-w-5xl flex-col gap-4" data-testid="dashboard">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold">{t('dash.title')}</h2>
-        <Link to=".." relative="path" className={`${secondaryBtn} flex items-center`}>
-          {t('catalog.backHome')}
-        </Link>
-      </div>
+      <PageHeader title={t('dash.title')} icon={BarChart3} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {card(
-          'revenue',
-          t('dash.revenue'),
-          formatTotals(d.revenue, locale),
-          d.rateScaled !== null
-            ? t('dash.inCdf', {
-                amount: formatMoney(d.revenueInCdf, 'CDF', locale),
-                rate: formatRate(d.rateScaled, locale),
-              })
-            : undefined,
-        )}
-        {card('tickets', t('dash.tickets'), String(d.tickets))}
-        {card('covers', t('dash.covers'), String(d.covers))}
-        {card('average', t('dash.average'), formatMoney(d.averageTicketCdf, 'CDF', locale))}
-        {card('open', t('dash.open', { count: d.openTickets }), formatTotals(d.openAmount, locale))}
+        <StatCard
+          id="revenue"
+          icon={Banknote}
+          label={t('dash.revenue')}
+          value={formatTotals(d.revenue, locale)}
+          sub={
+            d.rateScaled !== null
+              ? t('dash.inCdf', {
+                  amount: formatMoney(d.revenueInCdf, 'CDF', locale),
+                  rate: formatRate(d.rateScaled, locale),
+                })
+              : undefined
+          }
+        />
+        <StatCard id="tickets" icon={Receipt} label={t('dash.tickets')} value={String(d.tickets)} />
+        <StatCard id="covers" icon={Users} label={t('dash.covers')} value={String(d.covers)} />
+        <StatCard
+          id="average"
+          icon={Calculator}
+          label={t('dash.average')}
+          value={formatMoney(d.averageTicketCdf, 'CDF', locale)}
+        />
+        <StatCard
+          id="open"
+          icon={ClipboardList}
+          label={t('dash.open', { count: d.openTickets })}
+          value={formatTotals(d.openAmount, locale)}
+        />
       </div>
       {d.byMethod.length > 0 && (
-        <div className="rounded-2xl bg-surface p-5 text-left shadow">
-          <h3 className="mb-2 text-xl font-semibold">{t('dash.byMethod')}</h3>
+        <div className="rounded-2xl border border-line bg-surface p-5 text-left shadow-sm">
+          <h3 className="mb-2 text-xl font-bold">{t('dash.byMethod')}</h3>
           <ul className="flex flex-col gap-1 text-lg" data-testid="dash-methods">
             {d.byMethod.map((m) => (
               <li key={m.method} className="flex justify-between">

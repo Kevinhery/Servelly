@@ -218,7 +218,7 @@ export function ProductForm({
         </Field>
 
         {error && (
-          <p role="alert" className="text-lg text-red-700 sm:col-span-2 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink sm:col-span-2">
             {error}
           </p>
         )}
@@ -438,7 +438,7 @@ function PriceRules({
           </div>
         </fieldset>
         {error && (
-          <p role="alert" className="text-lg text-red-700 sm:col-span-3 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink sm:col-span-3">
             {error}
           </p>
         )}

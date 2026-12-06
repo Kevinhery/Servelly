@@ -20,10 +20,12 @@ export type Section = 'catalog' | 'floor' | 'bar' | 'ticket' | 'dashboard';
 export function ProfilePage({ profile, section }: { profile: Profile; section?: Section }) {
   const { t } = useTranslation();
   const { station, tableToken } = useParams();
-  return (
-    <Layout title={t(`profiles.${profile}`)} nav={STAFF_PROFILES.includes(profile)}>
-      {STAFF_PROFILES.includes(profile) ? (
-        <RequireAuth>
+  const staff = STAFF_PROFILES.includes(profile);
+  const title = t(`profiles.${profile}`);
+  const page = (
+    <Layout title={title} nav={staff}>
+      {staff ? (
+        <>
           {section === 'catalog' ? (
             <CatalogPage />
           ) : section === 'floor' ? (
@@ -37,7 +39,7 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
           ) : (
             <HomePage />
           )}
-        </RequireAuth>
+        </>
       ) : (
         <p className="text-xl opacity-80">{t('app.tagline')}</p>
       )}
@@ -48,6 +50,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
       )}
     </Layout>
   );
+  // L'écran de connexion occupe tout l'écran, sans la coquille (F16.5)
+  return staff ? <RequireAuth title={title}>{page}</RequireAuth> : page;
 }
 
 export function NotFoundPage() {

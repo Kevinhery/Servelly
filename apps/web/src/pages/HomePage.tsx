@@ -1,4 +1,19 @@
 import { useMutation } from '@tanstack/react-query';
+import {
+  Ban,
+  BarChart3,
+  Boxes,
+  ChefHat,
+  House,
+  ListChecks,
+  Settings,
+  ShoppingBasket,
+  UserCog,
+  Vault,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { PageHeader } from '../components/PageHeader';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -14,24 +29,38 @@ export const HOME_TILES: ReadonlyArray<{
   id: string;
   permission: PermissionKey;
   color: string;
+  icon: LucideIcon;
   /** Écran déjà disponible (chemin relatif au profil) */
   to?: string;
 }> = [
-  { id: 'sale', permission: 'pos.sell', color: 'bg-primary', to: 'start' },
-  { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600', to: 'start' },
-  { id: 'kitchen', permission: 'kitchen.view', color: 'bg-rose-600' },
-  { id: 'cashClose', permission: 'cash.close', color: 'bg-teal-700' },
-  { id: 'reports', permission: 'report.view', color: 'bg-indigo-600', to: 'dashboard' },
-  { id: 'catalog', permission: 'catalog.manage', color: 'bg-amber-600', to: 'catalog' },
+  { id: 'sale', permission: 'pos.sell', color: 'bg-primary', icon: ShoppingBasket, to: 'start' },
+  { id: 'payment', permission: 'payment.take', color: 'bg-success', icon: Wallet, to: 'start' },
+  { id: 'kitchen', permission: 'kitchen.view', color: 'bg-tile-rose', icon: ChefHat },
+  { id: 'cashClose', permission: 'cash.close', color: 'bg-tile-teal', icon: Vault },
+  {
+    id: 'reports',
+    permission: 'report.view',
+    color: 'bg-tile-indigo',
+    icon: BarChart3,
+    to: 'dashboard',
+  },
+  {
+    id: 'catalog',
+    permission: 'catalog.manage',
+    color: 'bg-tile-amber',
+    icon: ListChecks,
+    to: 'catalog',
+  },
   {
     id: 'availability',
     permission: 'product.availability',
-    color: 'bg-red-700',
+    color: 'bg-danger',
+    icon: Ban,
     to: 'catalog?tab=availability',
   },
-  { id: 'stock', permission: 'stock.manage', color: 'bg-lime-700' },
-  { id: 'users', permission: 'users.manage', color: 'bg-violet-600' },
-  { id: 'settings', permission: 'settings.manage', color: 'bg-brand-slate' },
+  { id: 'stock', permission: 'stock.manage', color: 'bg-tile-lime', icon: Boxes },
+  { id: 'users', permission: 'users.manage', color: 'bg-tile-violet', icon: UserCog },
+  { id: 'settings', permission: 'settings.manage', color: 'bg-brand-slate', icon: Settings },
 ];
 
 /**
@@ -70,7 +99,7 @@ export function HomePage() {
 
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
-      <h2 className="text-left text-2xl font-semibold">{t('home.hello', { name })}</h2>
+      <PageHeader title={t('home.hello', { name })} icon={House} />
       <RateWidget />
       <nav
         aria-label={t('home.menu')}
@@ -81,13 +110,14 @@ export function HomePage() {
             key={tile.id}
             type="button"
             data-testid={`tile-${tile.id}`}
-            className={`${tile.color} flex min-h-32 items-center justify-center rounded-2xl p-4 text-2xl font-semibold text-white shadow active:scale-95`}
+            className={`${tile.color} flex min-h-32 flex-col items-start justify-between gap-3 rounded-2xl p-5 text-left text-xl font-bold text-white shadow-sm active:scale-95`}
             onClick={() =>
               tile.to
                 ? navigate(tile.to === 'start' ? startSection(module) : tile.to)
                 : setNotice(t('placeholder.comingSoon'))
             }
           >
+            <tile.icon size={30} aria-hidden="true" />
             {t(`home.tiles.${tile.id}`)}
           </button>
         ))}
@@ -97,7 +127,7 @@ export function HomePage() {
         <button
           type="button"
           data-testid="verify-audit"
-          className="min-h-12 rounded-xl border-2 border-line-strong px-5 text-lg font-medium"
+          className="min-h-12 rounded-xl border-2 border-line-strong bg-surface px-5 text-lg font-semibold"
           disabled={verify.isPending}
           onClick={() => {
             setNotice(null);

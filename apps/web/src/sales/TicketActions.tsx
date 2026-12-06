@@ -57,7 +57,7 @@ function useAction() {
     }
   };
   const errorBox = error && (
-    <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+    <p role="alert" className="text-lg text-danger-ink">
       {error}
     </p>
   );
@@ -94,7 +94,7 @@ function TablePicker({
                   key={tb.id}
                   type="button"
                   className={`min-h-14 rounded-xl text-lg font-bold text-white ${
-                    busy.has(tb.id) ? 'bg-primary' : 'bg-emerald-600'
+                    busy.has(tb.id) ? 'bg-primary' : 'bg-success'
                   }`}
                   onClick={() => onPick(tb.id)}
                   data-testid={`pick-table-${tb.name}`}
@@ -381,7 +381,7 @@ function SplitDialog({ ticket, onClose }: { ticket: TicketDetail; onClose: () =>
           </ol>
         )}
         {error && (
-          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink">
             {error}
           </p>
         )}

@@ -111,7 +111,7 @@ export function CombosTab({ catalog }: { catalog: CatalogResponse }) {
           </button>
         </div>
         {error && (
-          <p role="alert" className="text-lg text-red-700 sm:col-span-4 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink sm:col-span-4">
             {error}
           </p>
         )}
@@ -315,7 +315,7 @@ function ComboCard({
         </button>
       </form>
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-danger-ink">
           {error}
         </p>
       )}

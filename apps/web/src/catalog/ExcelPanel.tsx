@@ -116,7 +116,7 @@ export function ExcelPanel() {
         </label>
       </div>
       {error && (
-        <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+        <p role="alert" className="text-lg text-danger-ink">
           {error}
         </p>
       )}
@@ -124,9 +124,7 @@ export function ExcelPanel() {
         <div className="flex flex-col gap-2" data-testid="import-result">
           {result.issues.length > 0 ? (
             <>
-              <p className="text-lg font-semibold text-red-700 dark:text-red-400">
-                {t('import.hasIssues')}
-              </p>
+              <p className="text-lg font-semibold text-danger-ink">{t('import.hasIssues')}</p>
               <ul className="list-disc pl-6 text-base">
                 {result.issues.map((i, n) => (
                   <li key={n}>

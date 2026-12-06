@@ -119,7 +119,7 @@ export function ApprovalDialog() {
         )}
 
         {approve.isError && (
-          <p role="alert" className="text-lg font-medium text-red-600 dark:text-red-400">
+          <p role="alert" className="text-lg font-medium text-danger-ink">
             {errorText(approve.error)}
           </p>
         )}

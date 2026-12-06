@@ -33,9 +33,9 @@ export function useIdleLock(): void {
 }
 
 /** Affiche l'écran de connexion tant que personne n'est connecté. */
-export function RequireAuth({ children }: { children: ReactNode }) {
+export function RequireAuth({ children, title }: { children: ReactNode; title?: string }) {
   const session = useAuthStore((s) => s.session);
   useIdleLock();
   useRealtime(Boolean(session));
-  return session ? <>{children}</> : <LoginScreen />;
+  return session ? <>{children}</> : <LoginScreen title={title} />;
 }

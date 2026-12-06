@@ -302,5 +302,9 @@ interface FiscalDevice {
 | 2026-12-06 | E4d : note libre sur l'addition (`ticket.note`, 200 caractères, route `POST /api/tickets/:id/note`, tracée dans l'audit `ticket.note`) ; vide = effacée | F16.6, maquette « Commande en cours » |
 | 2026-12-06 | E4d : le « reste à payer » du panneau (FC et $) vient de la route `checkout` du serveur ; l'interface ne fait aucun calcul d'argent | Règle « argent côté core/serveur » |
 | 2026-12-06 | E4d : jeton `primary-ink` pour le texte « bleu service » (prix, boutons à contour), éclairci en mode sombre pour rester lisible | F16.3, contraste |
+| 2026-12-06 | E4e : l'écran de connexion occupe tout l'écran, hors coquille (`RequireAuth` enveloppe la page) ; les tuiles Table / Bar y choisissent le module de départ ; Stay reste « Bientôt » | F16.5 ; licences par module en E15 |
+| 2026-12-06 | E4e : plus aucune couleur Tailwind codée en dur dans l'interface ; jetons d'état `success-*` et `danger-*` (clair/sombre) et teintes fixes `tile-*` pour les rôles et les tuiles ; seules les couleurs saisies par le gérant (familles, zones) restent libres | F16.3, critère de fin E4e |
+| 2026-12-06 | E4e : composants `PageHeader` et `StatCard` communs ; les boutons « Accueil » des écrans disparaissent (le menu latéral ou la barre du bas y mène) | F16.6 |
+| 2026-12-06 | E4e : captures de référence Playwright (`e2e/visual.spec.ts`, connexion clair/sombre/téléphone, accueil) ; zones qui changent chaque jour masquées ; mise à jour volontaire avec `--update-snapshots` | Détecter un changement d'apparence involontaire |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._

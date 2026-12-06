@@ -8,11 +8,11 @@ import { HeaderSlotContext } from './HeaderSlot';
 import { BottomNav, Sidebar } from './Sidebar';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
 
-function ServerStatus() {
+export function ServerStatus() {
   const { t } = useTranslation();
   const { data, isPending, isError } = useHealth();
   const state = isPending ? 'checking' : isError ? 'offline' : 'online';
-  const dot = { checking: 'bg-amber-400', online: 'bg-emerald-500', offline: 'bg-red-500' }[state];
+  const dot = { checking: 'bg-accent', online: 'bg-success', offline: 'bg-danger' }[state];
   return (
     <div
       className="flex items-center gap-2 text-sm text-muted"

@@ -157,7 +157,7 @@ export function FloorEditor({ floor, zoneId }: { floor: FloorResponse; zoneId: s
           />
         )}
         {error && (
-          <p role="alert" className="text-lg text-red-700 dark:text-red-400">
+          <p role="alert" className="text-lg text-danger-ink">
             {error}
           </p>
         )}
