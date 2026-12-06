@@ -11,6 +11,7 @@
  * PIN de démo (à changer en production) :
  *   Gérant 1111 · Caissier 2222 (badge 900000000002) · Serveur 3333 · Serveuse 4444
  */
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { HybridLogicalClock } from '@restokasa/core';
 import type { Db } from './connection';
@@ -19,6 +20,7 @@ import { hashBadge } from './repositories/auth';
 import type { USER_ROLES } from './schema';
 import {
   combo,
+  diningTable,
   comboChoice,
   comboSlot,
   establishment,
@@ -55,6 +57,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
     // Base créée avant E2 : on complète seulement le catalogue
     const added = seedDemoCatalog(db, ctx);
     seedDemoCombo(db, ctx);
+    seedDemoFloor(db, ctx);
     return { created: added };
   }
 
@@ -98,6 +101,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
   });
   seedDemoCatalog(db, ctx);
   seedDemoCombo(db, ctx);
+  seedDemoFloor(db, ctx);
   return { created: true };
 }
 
@@ -282,5 +286,54 @@ function seedDemoCombo(db: Db, ctx: Parameters<typeof withTransaction>[1]): void
       if (p) tx.insert(comboChoice, { slotId, productId: p.id, supplement, sortOrder: i });
     });
     tx.audit({ action: 'combo.seed', entity: 'combo', entityId: lunch.id });
+  });
+}
+
+/** Jeton de menu QR (E11) : aléatoire, non devinable */
+export const newQrToken = (): string => randomBytes(12).toString('base64url');
+
+/** Plan de salle de démo : 15 tables réparties en 3 zones (E3). */
+function seedDemoFloor(db: Db, ctx: Parameters<typeof withTransaction>[1]): void {
+  if (db.select().from(diningTable).all().length > 0) return;
+  const zones = db.select().from(zone).all();
+  const byName = (n: string) => zones.find((z) => z.name === n);
+  const layout: ReadonlyArray<
+    [string, string, number, number, 'square' | 'round' | 'rect', number]
+  > = [
+    ['Salle', '1', 60, 60, 'square', 4],
+    ['Salle', '2', 240, 60, 'square', 4],
+    ['Salle', '3', 420, 60, 'square', 4],
+    ['Salle', '4', 600, 60, 'round', 2],
+    ['Salle', '5', 60, 300, 'rect', 6],
+    ['Salle', '6', 300, 300, 'rect', 6],
+    ['Salle', '7', 560, 300, 'round', 4],
+    ['Salle', '8', 780, 300, 'round', 4],
+    ['Terrasse', '9', 80, 100, 'round', 4],
+    ['Terrasse', '10', 300, 100, 'round', 4],
+    ['Terrasse', '11', 520, 100, 'round', 4],
+    ['Terrasse', '12', 740, 100, 'rect', 8],
+    ['VIP', 'VIP 1', 100, 150, 'rect', 6],
+    ['VIP', 'VIP 2', 400, 150, 'rect', 6],
+    ['VIP', 'VIP 3', 700, 150, 'square', 4],
+  ];
+  withTransaction(db, ctx, (tx) => {
+    let count = 0;
+    for (const [zoneName, name, x, y, shape, capacity] of layout) {
+      const z = byName(zoneName);
+      if (!z) continue;
+      tx.insert(diningTable, {
+        zoneId: z.id,
+        name,
+        x,
+        y,
+        shape,
+        capacity,
+        width: shape === 'rect' ? 180 : 110,
+        height: 110,
+        qrToken: newQrToken(),
+      });
+      count++;
+    }
+    tx.audit({ action: 'floor.seed', entity: 'dining_table', after: { tables: count } });
   });
 }

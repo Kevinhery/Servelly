@@ -12,6 +12,8 @@ import {
 } from '@restokasa/shared';
 import { registerAuth, type AuthApi } from './auth';
 import { registerCatalog } from './catalog';
+import { createWriter } from './crud';
+import { registerFloor } from './floor';
 import { errorBody, registerErrorHandling } from './errors';
 import { createRealtimeHub, type RealtimeHub } from './realtime';
 
@@ -90,6 +92,12 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     ...nowOption,
     auth,
     realtime,
+  });
+  registerFloor(app, {
+    db: options.db,
+    auth,
+    realtime,
+    write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
   });
 
   // « Vérifier le journal » (ARCHITECTURE §5) — action protégée

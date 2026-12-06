@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { RequireAuth } from '../auth/session';
 import { Layout } from '../components/Layout';
 import { CatalogPage } from '../catalog/CatalogPage';
+import { FloorPage } from '../floor/FloorPage';
 import { HomePage } from './HomePage';
 
 /** Profils réservés au personnel connecté (les écrans cuisine, borne et menu QR
@@ -11,13 +12,27 @@ import { HomePage } from './HomePage';
 const STAFF_PROFILES: readonly Profile[] = ['pos', 'waiter', 'admin'];
 
 /** Écran provisoire d'un profil (rempli dans les étapes E1 à E11). */
-export function ProfilePage({ profile, section }: { profile: Profile; section?: 'catalog' }) {
+export function ProfilePage({
+  profile,
+  section,
+}: {
+  profile: Profile;
+  section?: 'catalog' | 'floor';
+}) {
   const { t } = useTranslation();
   const { station, tableToken } = useParams();
   return (
     <Layout title={t(`profiles.${profile}`)}>
       {STAFF_PROFILES.includes(profile) ? (
-        <RequireAuth>{section === 'catalog' ? <CatalogPage /> : <HomePage />}</RequireAuth>
+        <RequireAuth>
+          {section === 'catalog' ? (
+            <CatalogPage />
+          ) : section === 'floor' ? (
+            <FloorPage />
+          ) : (
+            <HomePage />
+          )}
+        </RequireAuth>
       ) : (
         <p className="text-xl opacity-80">{t('app.tagline')}</p>
       )}

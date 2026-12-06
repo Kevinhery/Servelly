@@ -212,6 +212,41 @@ export type ComboSlot = z.infer<typeof comboSlotSchema>;
 export type ComboChoice = z.infer<typeof comboChoiceSchema>;
 export type CatalogResponse = z.infer<typeof catalogResponseSchema>;
 
+/** F2.1 — table du plan de salle (unités de plan : zone de 1 000 × 600) */
+export const PLAN_WIDTH = 1000;
+export const PLAN_HEIGHT = 600;
+export const tableInputSchema = z
+  .object({
+    zoneId: id,
+    name: z.string().trim().min(1).max(20),
+    x: z.number().int().min(0).max(PLAN_WIDTH),
+    y: z.number().int().min(0).max(PLAN_HEIGHT),
+    width: z.number().int().min(40).max(400).default(110),
+    height: z.number().int().min(40).max(400).default(110),
+    shape: z.enum(['square', 'round', 'rect']).default('square'),
+    capacity: z.number().int().min(1).max(50).default(4),
+  })
+  .refine((t) => t.x + t.width <= PLAN_WIDTH && t.y + t.height <= PLAN_HEIGHT, { path: ['x'] });
+export const diningTableSchema = z.object({
+  id: z.string(),
+  updatedAt: z.string(),
+  zoneId: z.string(),
+  name: z.string(),
+  x: z.number(),
+  y: z.number(),
+  width: z.number(),
+  height: z.number(),
+  shape: z.enum(['square', 'round', 'rect']),
+  capacity: z.number(),
+});
+export const floorResponseSchema = z.object({
+  zones: z.array(zoneSchema),
+  tables: z.array(diningTableSchema),
+});
+export type TableInput = z.input<typeof tableInputSchema>;
+export type DiningTable = z.infer<typeof diningTableSchema>;
+export type FloorResponse = z.infer<typeof floorResponseSchema>;
+
 /** Événements temps réel diffusés sur /ws */
 export const realtimeEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), stationId: z.string() }),
@@ -222,5 +257,7 @@ export const realtimeEventSchema = z.discriminatedUnion('type', [
   }),
   /** Le catalogue a changé : les écrans rechargent leurs données */
   z.object({ type: z.literal('catalog.changed') }),
+  /** Plan de salle ou état des tables modifié */
+  z.object({ type: z.literal('floor.changed') }),
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

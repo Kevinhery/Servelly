@@ -15,7 +15,7 @@ export const HOME_TILES: ReadonlyArray<{
   /** Écran déjà disponible (chemin relatif au profil) */
   to?: string;
 }> = [
-  { id: 'sale', permission: 'pos.sell', color: 'bg-orange-600' },
+  { id: 'sale', permission: 'pos.sell', color: 'bg-orange-600', to: 'floor' },
   { id: 'payment', permission: 'payment.take', color: 'bg-emerald-600' },
   { id: 'kitchen', permission: 'kitchen.view', color: 'bg-rose-600' },
   { id: 'cashClose', permission: 'cash.close', color: 'bg-teal-700' },

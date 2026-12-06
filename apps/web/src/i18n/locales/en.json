@@ -253,5 +253,23 @@
     "slotName": "New step",
     "slotHint": "Main dish",
     "addSlot": "Add step"
+  },
+  "floor": {
+    "title": "Floor plan",
+    "editTitle": "Edit floor plan",
+    "edit": "Edit plan",
+    "doneEditing": "Done",
+    "seats_one": "{{count}} seat",
+    "seats_other": "{{count}} seats",
+    "dragHelp": "Drag a table to move it. Tap it to change its name, shape or seats.",
+    "addTable": "Add a table",
+    "tableName": "Table name",
+    "shape": "Shape",
+    "shapes": {
+      "square": "Square",
+      "round": "Round",
+      "rect": "Long"
+    },
+    "capacity": "Number of seats"
   }
 }

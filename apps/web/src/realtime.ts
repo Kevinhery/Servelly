@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { realtimeEventSchema, type CatalogResponse, type RealtimeEvent } from '@restokasa/shared';
 import { CATALOG_KEY } from './catalog/api';
+import { FLOOR_KEY } from './floor/api';
 
 /**
  * Canal temps réel avec le serveur local (/ws, même origine).
@@ -26,6 +27,9 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
     case 'catalog.changed':
       void client.invalidateQueries({ queryKey: CATALOG_KEY });
       break;
+    case 'floor.changed':
+      void client.invalidateQueries({ queryKey: FLOOR_KEY });
+      break;
     case 'hello':
       break;
   }
@@ -46,7 +50,10 @@ export function useRealtime(enabled: boolean): void {
       const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
       socket = new WebSocket(`${scheme}://${window.location.host}/ws`);
       socket.onopen = () => {
-        if (connectedOnce) void client.invalidateQueries({ queryKey: CATALOG_KEY });
+        if (connectedOnce) {
+          void client.invalidateQueries({ queryKey: CATALOG_KEY });
+          void client.invalidateQueries({ queryKey: FLOOR_KEY });
+        }
         connectedOnce = true;
       };
       socket.onmessage = (message) => {

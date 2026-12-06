@@ -4,7 +4,7 @@
  * Route fine : valider (Zod) → vérifier le droit → écrire dans UNE
  * transaction avec audit + outbox → diffuser l'événement temps réel.
  */
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   findOverlappingRule,
@@ -17,6 +17,7 @@ import {
   countLive,
   combo,
   comboChoice,
+  diningTable,
   comboSlot,
   findLive,
   listCatalog,
@@ -31,11 +32,8 @@ import {
   product,
   productFamily,
   taxRate,
-  withTransaction,
   zone,
-  type BusinessTx,
   type Db,
-  type LiveTable,
 } from '@restokasa/db';
 import {
   availabilityInputSchema,
@@ -63,6 +61,16 @@ import {
   type ImportIssue,
   type ImportSummary,
 } from './catalog-excel';
+import {
+  approvedBy,
+  createWriter,
+  idParams,
+  invalidReference,
+  notFound,
+  registerCrud,
+  requireLive,
+  type EntityConfig,
+} from './crud';
 import { AppError } from './errors';
 import type { RealtimeHub } from './realtime';
 
@@ -75,68 +83,10 @@ export interface CatalogOptions {
   realtime: RealtimeHub;
 }
 
-interface EntityConfig {
-  /** Segment d'URL : /api/catalog/<path> */
-  path: string;
-  /** Nom d'entité dans le journal d'audit */
-  entity: string;
-  table: LiveTable;
-  schema: z.ZodType<Record<string, unknown>>;
-  /** Contrôles métier avant écriture (références, chevauchements) */
-  check?: (tx: BusinessTx, values: Record<string, unknown>, id: string | null) => void;
-  /** Refus de suppression si l'enregistrement est encore utilisé */
-  inUse?: (db: Db, id: string) => boolean;
-  /** Suppressions en cascade (dans la même transaction) */
-  cascade?: (tx: BusinessTx, id: string) => void;
-}
-
-const idParams = z.object({ id: z.string().min(1) });
-
-const notFound = () => new AppError(404, 'NOT_FOUND', 'errors.notFound');
-const invalidReference = (field: string) =>
-  new AppError(400, 'INVALID_REFERENCE', 'errors.invalidReference', { field });
-
-function requireLive(db: Db, table: LiveTable, id: unknown, field: string): void {
-  if (typeof id === 'string' && !findLive(db, table, id)) throw invalidReference(field);
-}
-
-/** Erreur SQLite de contrainte d'unicité (code-barres en double). */
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code: unknown }).code === 'SQLITE_CONSTRAINT_UNIQUE'
-  );
-}
-
 export function registerCatalog(app: FastifyInstance, options: CatalogOptions): void {
   const { db, auth, realtime } = options;
-  const now = options.now ?? (() => new Date());
 
-  const write = <R>(request: FastifyRequest, fn: (tx: BusinessTx) => R): R => {
-    try {
-      return withTransaction(
-        db,
-        {
-          stationId: options.stationId,
-          userId: request.auth?.user.id ?? null,
-          hlc: options.hlc,
-          now,
-        },
-        fn,
-      );
-    } catch (err) {
-      if (isUniqueViolation(err)) {
-        // Code-barres en double, ou groupe de suppléments déjà lié au produit
-        throw new AppError(409, 'DUPLICATE', 'errors.duplicate');
-      }
-      throw err;
-    }
-  };
-
-  /** Personne qui a validé, si l'utilisateur n'avait pas le droit (F12.3) */
-  const approvedBy = (request: FastifyRequest) => request.auth?.approvedBy?.id ?? null;
+  const write = createWriter(options);
 
   const checkPriceRule: EntityConfig['check'] = (tx, values, id) => {
     const p = findLive(tx.db, product, values['productId'] as string);
@@ -206,7 +156,9 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
       entity: 'zone',
       table: zone,
       schema: zoneInputSchema,
-      inUse: (d, id) => countLive(d, priceRule, priceRule.zoneId, id) > 0,
+      inUse: (d, id) =>
+        countLive(d, priceRule, priceRule.zoneId, id) > 0 ||
+        countLive(d, diningTable, diningTable.zoneId, id) > 0,
     },
     {
       path: 'families',
@@ -232,6 +184,7 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
     {
       path: 'products',
+      priceField: 'basePrice',
       entity: 'product',
       table: product,
       schema: productInputSchema,
@@ -281,6 +234,7 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
     {
       path: 'variants',
+      priceField: 'price',
       entity: 'product_variant',
       table: productVariant,
       schema: variantInputSchema,
@@ -312,6 +266,7 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
     {
       path: 'modifiers',
+      priceField: 'price',
       entity: 'modifier',
       table: modifier,
       schema: modifierInputSchema,
@@ -339,6 +294,7 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
     {
       path: 'combos',
+      priceField: 'price',
       entity: 'combo',
       table: combo,
       schema: comboInputSchema,
@@ -381,6 +337,7 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
     {
       path: 'combo-choices',
+      priceField: 'supplement',
       entity: 'combo_choice',
       table: comboChoice,
       schema: comboChoiceInputSchema,
@@ -399,6 +356,7 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
     {
       path: 'price-rules',
+      priceField: 'price',
       entity: 'price_rule',
       table: priceRule,
       schema: priceRuleInputSchema,
@@ -406,7 +364,6 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
   ];
 
-  // Lecture : tout utilisateur connecté (les serveurs en ont besoin pour vendre)
   // Lecture : tout utilisateur connecté (les serveurs en ont besoin pour vendre).
   // Le schéma partagé ne garde que les champs publics (pas de colonnes de sync).
   app.get('/api/catalog', { preHandler: auth.requireAuth }, async (): Promise<CatalogResponse> =>
@@ -415,80 +372,17 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
 
   const manage = { preHandler: auth.requirePermission('catalog.manage') };
 
-  for (const cfg of entities) {
-    const base = `/api/catalog/${cfg.path}`;
-
-    app.post(base, manage, async (request, reply) => {
-      const values = cfg.schema.parse(request.body);
-      const row = write(request, (tx) => {
-        cfg.check?.(tx, values, null);
-        const created = tx.insert(cfg.table, values as never) as { id: string };
-        tx.audit({
-          action: `${cfg.entity}.create`,
-          entity: cfg.entity,
-          entityId: created.id,
-          after: { ...values, approvedBy: approvedBy(request) },
-        });
-        return created;
-      });
-      realtime.broadcast({ type: 'catalog.changed' });
-      return reply.status(201).send(row);
-    });
-
-    app.put(`${base}/:id`, manage, async (request) => {
-      const { id } = idParams.parse(request.params);
-      const values = cfg.schema.parse(request.body);
-      const row = write(request, (tx) => {
-        const before = findLive(tx.db, cfg.table, id) as Record<string, unknown> | undefined;
-        if (!before) throw notFound();
-        cfg.check?.(tx, values, id);
-        const updated = tx.update(cfg.table, id, values as never) as Record<string, unknown>;
-        // « Modification de prix » tracée à part (CLAUDE.md §5)
-        const priceField =
-          cfg.entity === 'product'
-            ? 'basePrice'
-            : ['price_rule', 'product_variant', 'combo', 'modifier'].includes(cfg.entity)
-              ? 'price'
-              : cfg.entity === 'combo_choice'
-                ? 'supplement'
-                : null;
-        const priceChanged = priceField !== null && before[priceField] !== updated[priceField];
-        tx.audit({
-          action: priceChanged ? `${cfg.entity}.price_change` : `${cfg.entity}.update`,
-          entity: cfg.entity,
-          entityId: id,
-          before: pick(before, Object.keys(values)),
-          after: { ...values, approvedBy: approvedBy(request) },
-        });
-        return updated;
-      });
-      realtime.broadcast({ type: 'catalog.changed' });
-      return row;
-    });
-
-    app.delete(`${base}/:id`, manage, async (request, reply) => {
-      const { id } = idParams.parse(request.params);
-      write(request, (tx) => {
-        const before = findLive(tx.db, cfg.table, id) as Record<string, unknown> | undefined;
-        if (!before) throw notFound();
-        if (cfg.inUse?.(tx.db, id)) throw new AppError(409, 'IN_USE', 'errors.inUse');
-        cfg.cascade?.(tx, id);
-        tx.softDelete(cfg.table, id);
-        tx.audit({
-          action: `${cfg.entity}.delete`,
-          entity: cfg.entity,
-          entityId: id,
-          before: pick(
-            before,
-            Object.keys(before).filter((k) => k !== 'photo'),
-          ),
-          after: { approvedBy: approvedBy(request) },
-        });
-      });
-      realtime.broadcast({ type: 'catalog.changed' });
-      return reply.status(204).send();
-    });
-  }
+  registerCrud(
+    app,
+    {
+      prefix: '/api/catalog',
+      preHandler: manage.preHandler,
+      write,
+      realtime,
+      event: { type: 'catalog.changed' },
+    },
+    entities,
+  );
 
   // F7.6 — export Excel du catalogue
   app.get('/api/catalog/export', manage, async (request, reply) => {
@@ -571,7 +465,3 @@ const importBodySchema = z.object({
   /** true = vérifier et compter sans rien enregistrer */
   dryRun: z.boolean().default(true),
 });
-
-function pick(row: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
-  return Object.fromEntries(keys.filter((k) => k in row).map((k) => [k, row[k]]));
-}

@@ -15,6 +15,8 @@ const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/pos" replace /> },
   { path: '/pos', element: <ProfilePage profile="pos" /> },
   { path: '/pos/catalog', element: <ProfilePage profile="pos" section="catalog" /> },
+  { path: '/pos/floor', element: <ProfilePage profile="pos" section="floor" /> },
+  { path: '/waiter/floor', element: <ProfilePage profile="waiter" section="floor" /> },
   { path: '/waiter', element: <ProfilePage profile="waiter" /> },
   { path: '/kds/:station', element: <ProfilePage profile="kds" /> },
   { path: '/kiosk', element: <ProfilePage profile="kiosk" /> },

@@ -232,5 +232,7 @@ interface FiscalDevice {
 | 2026-12-06 | Suppléments : un supplément payant est dans la devise des produits qui le proposent (contrôlé à la liaison, à l'ajout et au changement de devise du produit) ; les suppléments gratuits vont avec tout produit | Prolonge la règle « une seule devise par produit » validée par le gérant |
 | 2026-12-06 | Import Excel (`exceljs`, dépendance justifiée par F7.6) : aperçu à blanc puis import tout ou rien ; produit reconnu par code-barres puis par nom ; rien n'est supprimé ; prix relus en texte à 2 décimales puis convertis en entiers | Excel stocke des flottants ; aucune perte silencieuse |
 | 2026-12-06 | Formules (validé par le gérant) : prix fixe dans une devise ; supplément possible par choix ; prix réparti entre les articles au prorata de leur prix normal (TVA, statistiques) ; chaque article sort du stock comme vendu seul | F7.3 |
+| 2026-12-06 | Additions (validé par le gérant) : prix figé à l'ajout (zone de la table, heure) ; total par devise, conversion à l'encaissement au taux du jour ; parts égales par devise, reste sur la dernière part ; partage par article à l'unité ; remise en % ou montant, sur ligne ou addition, arrondie vers le bas ; offert = 0 avec motif | F2.9, F2.10 |
+| 2026-12-06 | Routes CRUD génériques (`server/src/crud.ts`) partagées par le catalogue et le plan de salle | Une seule implémentation de « valider → droit → transaction + audit + outbox → diffusion » |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._

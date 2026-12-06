@@ -253,5 +253,23 @@
     "slotName": "Nouvelle étape",
     "slotHint": "Plat",
     "addSlot": "Ajouter l'étape"
+  },
+  "floor": {
+    "title": "Plan de salle",
+    "editTitle": "Modifier le plan de salle",
+    "edit": "Modifier le plan",
+    "doneEditing": "Terminer",
+    "seats_one": "{{count}} place",
+    "seats_other": "{{count}} places",
+    "dragHelp": "Faites glisser une table pour la déplacer. Touchez-la pour changer son nom, sa forme ou ses places.",
+    "addTable": "Ajouter une table",
+    "tableName": "Nom de la table",
+    "shape": "Forme",
+    "shapes": {
+      "square": "Carrée",
+      "round": "Ronde",
+      "rect": "Longue"
+    },
+    "capacity": "Nombre de places"
   }
 }

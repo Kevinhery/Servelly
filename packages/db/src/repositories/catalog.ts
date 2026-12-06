@@ -9,6 +9,7 @@ import {
   combo,
   comboChoice,
   comboSlot,
+  diningTable,
   modifier,
   modifierGroup,
   priceRule,
@@ -182,4 +183,14 @@ export function listCatalog(db: Db): CatalogRows {
       .orderBy(asc(comboChoice.sortOrder))
       .all(),
   };
+}
+
+/** Plan de salle : tables actives, triées par zone puis par nom. */
+export function listFloor(db: Db) {
+  return db
+    .select()
+    .from(diningTable)
+    .where(isNull(diningTable.deletedAt))
+    .orderBy(asc(diningTable.zoneId), asc(diningTable.name))
+    .all();
 }

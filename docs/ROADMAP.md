@@ -55,7 +55,7 @@ Réf. F7.1, F7.2, F7.4, F7.5, F7.7, F7.3 (S), F7.6 (S)
 
 Réf. F2.1–F2.11, F2.13 (S), F1.3
 
-- [ ] Éditeur de plan de salle (glisser-déposer, zones, formes, capacité)
+- [x] Éditeur de plan de salle (glisser-déposer, zones, formes, capacité)
 - [ ] Plan en service : couleurs d'état, temps écoulé, couverts, serveur
 - [ ] Ouverture de table, vente comptoir, onglets bar par nom
 - [ ] Grille produits tactile (familles colorées, recherche, code-barres)
