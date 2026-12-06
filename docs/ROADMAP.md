@@ -20,7 +20,7 @@ hors ligne). Les étapes E0 à E14 gardent leur numéro ; on ajoute :
 - **E18 à E20** : Servelly Stay (hôtel), intégré dans la v1 (décision du 6 décembre 2026).
 
 Ordre recommandé :
-E4b → E4c → E4d → E4e → E5 → E6 → E7 → **E15 → E16** → E8 → E9 → E10 → **E18 → E19 → E20** → E11 → E12 → E13 → **E17** → E14.
+E4b → E4c → E4d → E4e → **E4f** → E5 → E6 → E7 → **E15 → E16** → E8 → E9 → E10 → **E18 → E19 → E20** → E11 → E12 → E13 → **E17** → E14.
 
 E15 et E16 viennent juste après E7 parce qu'ils réutilisent le moteur de
 synchronisation (outbox) et les clôtures Z de E5. Stay (E18–E20) vient après
@@ -142,6 +142,22 @@ Réf. F16.5, F16.6
 - [x] Captures de référence Playwright des écrans principaux
 
 **Terminé quand :** plus aucune couleur codée en dur hors des jetons, et tous les tests passent.
+
+## E4f — Refonte : accueil vivant et recherche générale (proposée, en attente d'accord)
+
+Réf. F16.6, F1.1, F1.2 — corrections de Nygma du 6 décembre 2026 sur la maquette
+
+- [ ] Recherche générale toujours visible dans la barre du haut : produits, tables, additions et onglets ouverts, écrans du menu
+- [ ] Cloche des notifications dans la barre du haut : taux du jour non saisi, additions demandées, additions ouvertes depuis longtemps (plus tard : cuisine E6, rappels d'envoi E16, ruptures E8)
+- [ ] Accueil, bloc « Catégories » : grandes cartes à icône, sous-catégories en petits boutons, produits de la catégorie choisie
+- [ ] Accueil, bloc « Nos suggestions pour vous » : plats du jour cochés par le gérant (nouvelle case sur le produit, migration), sinon les meilleures ventes des 7 derniers jours ; « + Ajouter » démarre une commande
+- [ ] Accueil, bloc « Rapports en temps réel » : courbe des ventes par heure et répartition par moyen de paiement, en SVG embarqué, sans bibliothèque (droit report.view)
+- [ ] Accueil, bloc « Meilleures ventes et expérience client » : 5 produits les plus vendus du jour, ticket moyen, temps moyen à table, couverts (droit report.view)
+- [ ] Accueil, bloc « Paiement sécurisé » : encaissements du jour par moyen (espèces, Mobile Money, carte), journal scellé vérifié, taux utilisé (droits payment.take ou report.view)
+- [ ] Style « verre » (fond flouté translucide) et animations douces ; réglage « Effets visuels : complets / légers », léger par défaut sur les petites machines et si l'appareil demande moins d'animations
+- [ ] Captures de référence mises à jour ; tests Playwright de la recherche, de la cloche et de l'accueil selon le rôle
+
+**Terminé quand :** chaque rôle voit un accueil qui suit la maquette (blocs selon ses droits), la recherche trouve un produit ou une table depuis n'importe quel écran, l'accueil s'affiche en moins d'une seconde sur le poste de démonstration, et tous les tests passent.
 
 ## E5 — Impression, tiroir, caisse et clôtures
 
