@@ -31,6 +31,8 @@ export const prepStation = sqliteTable('prep_station', {
   printer: text('printer'),
   warnMinutes: integer('warn_minutes').notNull().default(10),
   lateMinutes: integer('late_minutes').notNull().default(20),
+  /** E8 (règle 6) — dépôt d'où sort le stock (null = dépôt par défaut) */
+  warehouseId: text('warehouse_id'),
   sortOrder: integer('sort_order').notNull().default(0),
 });
 

@@ -140,6 +140,8 @@ export const createCreditNoteSchema = z.object({
   reason: z.string().trim().min(2).max(200),
   refundMethod: z.enum(['cash', 'account']),
   refundCurrency: CURRENCY.default('CDF'),
+  /** E8 (règle 4) — marchandise remise en stock (seulement si coché) */
+  restock: z.boolean().default(false),
 });
 export type CreateCreditNoteInput = z.input<typeof createCreditNoteSchema>;
 export const creditNoteResultSchema = z.object({

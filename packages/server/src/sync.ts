@@ -58,6 +58,8 @@ const PRINCIPAL_ONLY: RegExp[] = [
   /^\/api\/licence/,
   // E16 — envoi des clôtures : seul le principal envoie et ouvre la journée
   /^\/api\/uploads/,
+  // E8 — articles, fiches, dépôts et inventaires : sur le principal (les mouvements partout)
+  /^\/api\/stock\/(items|recipes|warehouses|inventories)/,
 ];
 
 export function isPrincipalOnly(method: string, path: string): boolean {

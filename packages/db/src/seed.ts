@@ -13,7 +13,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { HybridLogicalClock } from '@restokasa/core';
+import { HybridLogicalClock, COST_SCALE, unitCostFromPrice } from '@restokasa/core';
 import type { Db } from './connection';
 import { hashPin } from './pin';
 import { hashBadge } from './repositories/auth';
@@ -33,7 +33,12 @@ import {
   productFamily,
   productModifierGroup,
   productVariant,
+  recipeLine,
   station,
+  stockItem,
+  stockMovement,
+  unitConversion,
+  warehouse,
   taxRate,
   user,
   zone,
@@ -60,6 +65,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
     seedDemoCombo(db, ctx);
     seedDemoFloor(db, ctx);
     seedDemoRate(db, ctx);
+    seedDemoStock(db, ctx);
     return { created: added };
   }
 
@@ -105,6 +111,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
   seedDemoCombo(db, ctx);
   seedDemoFloor(db, ctx);
   seedDemoRate(db, ctx);
+  seedDemoStock(db, ctx);
   return { created: true };
 }
 
@@ -382,5 +389,131 @@ function seedDemoRate(db: Db, ctx: Parameters<typeof withTransaction>[1]): void 
       entityId: row.id,
       after: row,
     });
+  });
+}
+
+/**
+ * E8 — dépôt « Magasin », quelques articles de stock avec conversions,
+ * fiches techniques et stock de départ (entrées).
+ * [article, unité, conversions, seuil, niveau voulu, unité d'achat, coût, produits liés [nom, quantité], stock de départ]
+ */
+const DEMO_STOCK: ReadonlyArray<{
+  name: string;
+  unit: 'ml' | 'g' | 'piece';
+  conversions: ReadonlyArray<[string, number]>;
+  min: number;
+  target: number;
+  purchaseUnit: string | null;
+  currency: 'CDF' | 'USD';
+  costScaled: number;
+  recipes: ReadonlyArray<[string, number]>;
+  initial: number;
+}> = [
+  {
+    name: 'Primus 72 cl',
+    unit: 'piece',
+    conversions: [['casier', 12]],
+    min: 24,
+    target: 72,
+    purchaseUnit: 'casier',
+    currency: 'CDF',
+    costScaled: 1800 * COST_SCALE,
+    recipes: [['Primus 72 cl', 1]],
+    initial: 60,
+  },
+  {
+    name: 'Coca-Cola 33 cl',
+    unit: 'piece',
+    conversions: [['casier', 24]],
+    min: 24,
+    target: 48,
+    purchaseUnit: 'casier',
+    currency: 'CDF',
+    costScaled: 1100 * COST_SCALE,
+    recipes: [['Coca-Cola 33 cl', 1]],
+    initial: 48,
+  },
+  {
+    name: 'Whisky',
+    unit: 'ml',
+    conversions: [
+      ['bouteille', 750],
+      ['verre', 50],
+    ],
+    min: 1500,
+    target: 4500,
+    purchaseUnit: 'bouteille',
+    currency: 'USD',
+    costScaled: unitCostFromPrice(2000, 750),
+    recipes: [['Whisky (verre)', 50]],
+    initial: 3000,
+  },
+  {
+    name: 'Vodka',
+    unit: 'ml',
+    conversions: [
+      ['bouteille', 750],
+      ['verre', 50],
+    ],
+    min: 1500,
+    target: 4500,
+    purchaseUnit: 'bouteille',
+    currency: 'USD',
+    costScaled: unitCostFromPrice(1200, 750),
+    recipes: [['Vodka (verre)', 50]],
+    initial: 1500,
+  },
+  {
+    name: 'Poulet entier',
+    unit: 'piece',
+    conversions: [],
+    min: 5,
+    target: 15,
+    purchaseUnit: null,
+    currency: 'CDF',
+    costScaled: 9000 * COST_SCALE,
+    recipes: [['Poulet braisé', 1]],
+    initial: 12,
+  },
+];
+
+function seedDemoStock(db: Db, ctx: Parameters<typeof withTransaction>[1]): void {
+  if (db.select().from(warehouse).all().length > 0) return;
+  const products = db.select().from(product).all();
+  withTransaction(db, ctx, (tx) => {
+    const store = tx.insert(warehouse, { name: 'Magasin', isDefault: true, sortOrder: 0 });
+    for (const item of DEMO_STOCK) {
+      const row = tx.insert(stockItem, {
+        name: item.name,
+        baseUnit: item.unit,
+        minLevel: item.min,
+        targetLevel: item.target,
+        purchaseUnit: item.purchaseUnit,
+        costCurrency: item.currency,
+        costScaled: item.costScaled,
+      });
+      for (const [name, factor] of item.conversions) {
+        tx.insert(unitConversion, { stockItemId: row.id, name, factor });
+      }
+      for (const [productName, quantity] of item.recipes) {
+        const p = products.find((x) => x.name === productName);
+        if (p) tx.insert(recipeLine, { ownerType: 'product', ownerId: p.id, stockItemId: row.id, quantity });
+      }
+      tx.insert(stockMovement, {
+        stockItemId: row.id,
+        warehouseId: store.id,
+        type: 'entry',
+        quantity: item.initial,
+        unitCostScaled: item.costScaled,
+        costCurrency: item.currency,
+        reason: 'Stock de départ (démonstration)',
+        orderLineId: null,
+        creditNoteId: null,
+        inventoryId: null,
+        groupId: null,
+        userId: null,
+      });
+    }
+    tx.audit({ action: 'stock.seed', entity: 'warehouse', entityId: store.id, after: { items: DEMO_STOCK.length } });
   });
 }

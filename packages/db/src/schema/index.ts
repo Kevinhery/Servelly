@@ -8,3 +8,4 @@ export * from './printing';
 export * from './cash';
 export * from './devices';
 export * from './licence';
+export * from './stock';

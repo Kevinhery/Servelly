@@ -107,3 +107,4 @@ export * from './kitchen';
 export * from './sync';
 export * from './licence';
 export * from './upload';
+export * from './stock';

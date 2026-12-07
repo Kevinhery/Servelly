@@ -72,6 +72,7 @@ import type { AuthApi } from './auth';
 import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
 import { toCoreDiscount, toCoreLine } from './sales';
 import { AppError } from './errors';
+import type { StockService } from './stock';
 import type { PrintService } from './print';
 import type { RealtimeHub } from './realtime';
 
@@ -85,6 +86,8 @@ export interface PaymentsOptions {
   /** F3.8 — tiroir-caisse ouvert à chaque encaissement en espèces */
   print?: PrintService;
   onPrintQueued?: () => void;
+  /** E8 — déduction du stock (fiches techniques) */
+  stock?: StockService;
 }
 
 /** E5 — tout encaissement passe par la caisse ouverte du caissier */
@@ -384,6 +387,15 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         if (o.settlement.settled) {
           // Ticket payé = verrouillé : plus aucune modification, correction par avoir
           tx.update(ticket, id, { status: 'paid', closedAt: now().toISOString() });
+          // E8 (règle 3) — ce qui n'a jamais été envoyé (comptoir) sort du stock à l'encaissement
+          if (options.stock) {
+            const content = loadTicketContents(tx.db, [id]).get(id) as TicketContent;
+            options.stock.deductLines(
+              tx,
+              content,
+              content.lines.filter((l) => l.kitchenStatus === 'pending'),
+            );
+          }
           tx.audit({
             action: 'ticket.paid',
             entity: 'ticket',
@@ -528,6 +540,11 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
             quantity: i.quantity,
           });
         }
+        // E8 (règle 4) — remise en stock seulement si cochée
+        if (input.restock && options.stock) {
+          const content = loadTicketContents(tx.db, [id]).get(id) as TicketContent;
+          options.stock.restockCreditNote(tx, content, items, note.id);
+        }
         let refund: PerCurrency = { CDF: 0, USD: 0 };
         if (input.refundMethod === 'cash') {
           // Remboursement au taux du paiement d'origine, arrondi vers le bas au pas
@@ -574,6 +591,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
             amount,
             refundMethod: input.refundMethod,
             refund,
+            restock: input.restock,
             reason: input.reason,
             approvedBy: approvedBy(request),
           },

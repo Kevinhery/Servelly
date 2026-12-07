@@ -160,6 +160,8 @@ export const voidLineSchema = z.object({
   lineId: z.string(),
   quantity: z.number().int().min(1).max(999),
   reason: reason.optional(),
+  /** E8 (règle 4) — article déjà envoyé : remis en stock ou perdu (perte tracée) */
+  stockOutcome: z.enum(['restock', 'lost']).default('lost'),
 });
 export type VoidLineInput = z.infer<typeof voidLineSchema>;
 

@@ -43,6 +43,8 @@ export const PERMISSION_KEYS = [
   'product.availability',
   /** Stock, réceptions, inventaires */
   'stock.manage',
+  /** F8.6 — valider un inventaire (correction du stock) */
+  'stock.inventory_validate',
   /** Utilisateurs et droits */
   'users.manage',
   /** Paramètres de l'établissement */

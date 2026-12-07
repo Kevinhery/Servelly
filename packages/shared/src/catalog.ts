@@ -35,6 +35,8 @@ export const prepStationInputSchema = z
     printer: printerTargetSchema.default(null),
     warnMinutes: z.number().int().min(1).max(240).default(10),
     lateMinutes: z.number().int().min(1).max(480).default(20),
+    /** E8 — dépôt d'où sort le stock (null = dépôt par défaut) */
+    warehouseId: z.string().min(1).nullable().default(null),
     sortOrder,
   })
   .refine((v) => v.lateMinutes > v.warnMinutes, { path: ['lateMinutes'] });
@@ -174,6 +176,7 @@ export const prepStationSchema = z.object({
   printer: z.string().nullable(),
   warnMinutes: z.number(),
   lateMinutes: z.number(),
+  warehouseId: z.string().nullable().optional(),
   sortOrder: z.number(),
 });
 export const zoneSchema = zoneInputSchema.extend(row);
@@ -302,5 +305,7 @@ export const realtimeEventSchema = z.discriminatedUnion('type', [
   }),
   /** Caisse ouverte ou fermée, sortie de caisse, rapport Z (E5) */
   z.object({ type: z.literal('cash.changed') }),
+  // E8 — stock modifié (mouvements, articles, inventaire)
+  z.object({ type: z.literal('stock.changed') }),
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

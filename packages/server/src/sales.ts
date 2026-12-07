@@ -74,6 +74,7 @@ import type { AuthApi } from './auth';
 import type { PrintService } from './print';
 import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
 import { AppError } from './errors';
+import type { StockService } from './stock';
 import type { RealtimeHub } from './realtime';
 
 export interface SalesOptions {
@@ -86,6 +87,8 @@ export interface SalesOptions {
   /** E5 — bons de préparation imprimés à l'envoi */
   print?: PrintService;
   onPrintQueued?: () => void;
+  /** E8 — déduction du stock (fiches techniques) */
+  stock?: StockService;
 }
 
 export const toCoreLine = (
@@ -461,6 +464,8 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
       );
       const sentAt = now().toISOString();
       for (const l of pending) tx.update(orderLine, l.id, { kitchenStatus: 'sent', sentAt });
+      // E8 (règle 3) — le stock baisse quand la ligne part en cuisine ou au bar
+      options.stock?.deductLines(tx, content, pending);
       sent = pending;
       tx.audit({
         action: 'ticket.send',
@@ -783,7 +788,9 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
       if (input.quantity > remaining) {
         throw new AppError(400, 'QUANTITY_TOO_HIGH', 'errors.quantityTooHigh', { name: line.name });
       }
+      const voided: { line: TicketContent['lines'][number]; quantity: number }[] = [];
       const reverse = (l: TicketContent['lines'][number]) => {
+        voided.push({ line: l, quantity: input.quantity });
         tx.insert(orderLine, {
           ticketId: t.id,
           productId: l.productId,
@@ -809,6 +816,8 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
         }
       };
       reverse(line);
+      // E8 (règle 4) — déjà envoyé : remis en stock ou perdu (perte notée avec le motif)
+      if (sent) options.stock?.afterVoid(tx, content, voided, input.stockOutcome, input.reason ?? 'void');
       tx.audit({
         action: sent ? 'line.void_after_send' : 'line.remove',
         entity: 'order_line',
@@ -819,6 +828,7 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
           name: line.name,
           quantity: input.quantity,
           reason: input.reason ?? null,
+          ...(sent ? { stockOutcome: input.stockOutcome } : {}),
           approvedBy: approvedBy(request),
         },
       });

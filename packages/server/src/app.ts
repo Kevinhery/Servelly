@@ -29,6 +29,7 @@ import { startAnnouncer } from './discovery';
 import { registerSetup, type SetupOptions } from './setup';
 import { registerLicence, type LicenceOptions } from './licence';
 import { registerUploads } from './upload';
+import { createStockService, registerStock } from './stock';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -252,7 +253,19 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     onQueued: kickQueue,
   });
 
+  // E8 — stock et fiches techniques ; déduction à la vente
+  const stock = createStockService();
+  registerStock(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    auth,
+    realtime,
+    principal: role === 'principal' && options.role !== null,
+  });
   registerSales(app, {
+    stock,
     print,
     onPrintQueued: kickQueue,
     db: options.db,
@@ -263,6 +276,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     realtime,
   });
   registerPayments(app, {
+    stock,
     print,
     onPrintQueued: kickQueue,
     db: options.db,
