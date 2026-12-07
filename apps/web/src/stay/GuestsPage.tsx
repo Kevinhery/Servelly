@@ -21,7 +21,12 @@ export function GuestsPage() {
     <div className="flex w-full max-w-5xl flex-col gap-4 text-left" data-testid="guests-page">
       <PageHeader title={t('stay.guest.title')} subtitle={t('stay.guest.subtitle')} icon={IdCard} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={primaryBtn} data-testid="guest-new" onClick={() => setOpen('new')}>
+        <button
+          type="button"
+          className={primaryBtn}
+          data-testid="guest-new"
+          onClick={() => setOpen('new')}
+        >
           <Plus size={16} aria-hidden="true" />
           {t('stay.guest.new')}
         </button>
@@ -92,7 +97,8 @@ function GuestFormInner({ guest, onClose }: { guest: Guest | null; onClose: () =
     idNumber: guest?.idDocument?.number ?? '',
   });
   const [error, setError] = useState<string | null>(null);
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm({ ...form, [k]: e.target.value });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -105,7 +111,9 @@ function GuestFormInner({ guest, onClose }: { guest: Guest | null; onClose: () =
       company: form.company || null,
       note: form.note || null,
       // La pièce n'est envoyée que par qui a le droit de la voir
-      ...(showId ? { idDocument: { type: form.idType || null, number: form.idNumber || null } } : {}),
+      ...(showId
+        ? { idDocument: { type: form.idType || null, number: form.idNumber || null } }
+        : {}),
     };
     saveGuest.mutate(
       { ...(guest ? { id: guest.id } : {}), body },
@@ -117,7 +125,13 @@ function GuestFormInner({ guest, onClose }: { guest: Guest | null; onClose: () =
     <Modal title={guest ? guest.name : t('stay.guest.new')} onClose={onClose}>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit} data-testid="guest-form">
         <Field label={t('stay.guest.name')}>
-          <input className={inputCls} value={form.name} onChange={set('name')} required data-testid="guest-name" />
+          <input
+            className={inputCls}
+            value={form.name}
+            onChange={set('name')}
+            required
+            data-testid="guest-name"
+          />
         </Field>
         <Field label={t('stay.guest.phone')}>
           <input className={inputCls} value={form.phone} onChange={set('phone')} />
@@ -142,7 +156,12 @@ function GuestFormInner({ guest, onClose }: { guest: Guest | null; onClose: () =
           {showId ? (
             <>
               <Field label={t('stay.guest.idType')}>
-                <input className={inputCls} value={form.idType} onChange={set('idType')} data-testid="guest-id-type" />
+                <input
+                  className={inputCls}
+                  value={form.idType}
+                  onChange={set('idType')}
+                  data-testid="guest-id-type"
+                />
               </Field>
               <Field label={t('stay.guest.idNumber')}>
                 <input
@@ -160,9 +179,18 @@ function GuestFormInner({ guest, onClose }: { guest: Guest | null; onClose: () =
             </p>
           )}
         </fieldset>
-        {error && <p role="alert" className="text-sm text-danger-ink sm:col-span-2">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger-ink sm:col-span-2">
+            {error}
+          </p>
+        )}
         <div className="sm:col-span-2">
-          <button type="submit" className={`${primaryBtn} min-h-12`} disabled={saveGuest.isPending} data-testid="guest-save">
+          <button
+            type="submit"
+            className={`${primaryBtn} min-h-12`}
+            disabled={saveGuest.isPending}
+            data-testid="guest-save"
+          >
             {t('catalog.save')}
           </button>
         </div>

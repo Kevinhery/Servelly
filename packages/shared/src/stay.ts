@@ -5,13 +5,15 @@
  */
 import { z } from 'zod';
 import {
+  BOOKING_KINDS,
   BOOKING_SOURCES,
   BOOKING_STATUSES,
   ROOM_STATUSES,
   isStayDate,
 } from '@restokasa/core/stay';
 
-export { BOOKING_SOURCES, BOOKING_STATUSES, ROOM_STATUSES };
+export { BOOKING_KINDS, BOOKING_SOURCES, BOOKING_STATUSES, ROOM_STATUSES };
+export type BookingKind = (typeof BOOKING_KINDS)[number];
 export type RoomStatus = (typeof ROOM_STATUSES)[number];
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type BookingSource = (typeof BOOKING_SOURCES)[number];
@@ -22,6 +24,16 @@ const price = z.number().int().min(0).max(1_000_000_000_000);
 const perCurrency = z.object({ CDF: z.number(), USD: z.number() });
 const optText = (max: number) => z.string().trim().max(max).nullable().default(null);
 export const stayDateSchema = z.string().refine(isStayDate, { message: 'invalid_date' });
+/** Heure « HH:MM » (passage, horaires de l'hôtel) */
+export const clockSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** Passage (règle 1) : bloc d'heures, prix du bloc, prix de l'heure commencée en plus */
+const passageRateSchema = z.object({
+  hours: z.number().int().min(1).max(12),
+  price,
+  extraHour: price,
+});
+export type PassageRate = z.infer<typeof passageRateSchema>;
 
 // ——— Chambres (règle 2) ———
 
@@ -54,6 +66,7 @@ export const roomTypeSchema = z.object({
   sortOrder: z.number(),
   currency: CURRENCY,
   basePrice: z.number(),
+  passage: passageRateSchema.nullable(),
 });
 export type RoomType = z.infer<typeof roomTypeSchema>;
 
@@ -83,9 +96,7 @@ export const guestInputSchema = z.object({
    * Pièce d'identité : absente = inchangée. Ne se lit et ne s'écrit qu'avec
    * le droit « guest.id_view ».
    */
-  idDocument: z
-    .object({ type: optText(30), number: optText(40) })
-    .optional(),
+  idDocument: z.object({ type: optText(30), number: optText(40) }).optional(),
 });
 export type GuestInput = z.input<typeof guestInputSchema>;
 
@@ -120,6 +131,10 @@ export const bookingInputSchema = z.object({
   children: z.number().int().min(0).max(20).default(0),
   source: z.enum(BOOKING_SOURCES).default('direct'),
   note: optText(300),
+  /** Passage : chambre précise, heures de début et de fin (le départ se déduit des heures) */
+  kind: z.enum(BOOKING_KINDS).default('night'),
+  startTime: clockSchema.nullable().default(null),
+  endTime: clockSchema.nullable().default(null),
 });
 export type BookingInput = z.input<typeof bookingInputSchema>;
 
@@ -162,6 +177,9 @@ export const bookingSchema = z.object({
   total: z.number(),
   /** Acomptes restants, en valeur dans la devise du séjour */
   deposited: z.number(),
+  kind: z.enum(BOOKING_KINDS),
+  startTime: z.string().nullable(),
+  endTime: z.string().nullable(),
 });
 export type Booking = z.infer<typeof bookingSchema>;
 
@@ -199,6 +217,7 @@ export const rateCardInputSchema = z.object({
     )
     .max(50)
     .default([]),
+  passage: passageRateSchema.nullable().default(null),
 });
 export type RateCardInput = z.input<typeof rateCardInputSchema>;
 export const rateCardSchema = rateCardInputSchema.extend({ roomTypeId: z.string() });
@@ -210,6 +229,7 @@ export const negotiatedRateInputSchema = z
     company: optText(80),
     roomTypeId: id,
     price,
+    passagePrice: price.nullable().default(null),
     note: optText(200),
   })
   .refine((v) => Boolean(v.guestId) !== Boolean(v.company), { message: 'guest_or_company' });
@@ -223,6 +243,7 @@ export const negotiatedRateSchema = z.object({
   roomTypeId: z.string(),
   currency: CURRENCY,
   price: z.number(),
+  passagePrice: z.number().nullable(),
   note: z.string().nullable(),
 });
 export type NegotiatedRate = z.infer<typeof negotiatedRateSchema>;
@@ -235,7 +256,14 @@ export type Rates = z.infer<typeof ratesSchema>;
 
 // ——— Nuits, devis et acomptes (règles 4, 5, 9) ———
 
-export const NIGHT_SOURCES = ['base', 'weekday', 'season', 'negotiated', 'manual'] as const;
+export const NIGHT_SOURCES = [
+  'base',
+  'weekday',
+  'season',
+  'negotiated',
+  'manual',
+  'passage',
+] as const;
 export const nightSchema = z.object({
   date: z.string(),
   currency: CURRENCY,
@@ -253,6 +281,9 @@ export const quoteInputSchema = z.object({
   departure: stayDateSchema,
   /** Réservation modifiée : ses nuits gardées gardent leur prix */
   bookingId: id.nullable().default(null),
+  kind: z.enum(BOOKING_KINDS).default('night'),
+  startTime: clockSchema.nullable().default(null),
+  endTime: clockSchema.nullable().default(null),
 });
 export type QuoteInput = z.input<typeof quoteInputSchema>;
 
@@ -303,3 +334,11 @@ export const bookingDetailSchema = z.object({
   depositBalance: perCurrency,
 });
 export type BookingDetail = z.infer<typeof bookingDetailSchema>;
+
+// ——— Horaires de l'hôtel (règle 4 du passage) ———
+
+export const staySettingsSchema = z.object({
+  checkIn: clockSchema,
+  checkOut: clockSchema,
+});
+export type StaySettings = z.infer<typeof staySettingsSchema>;

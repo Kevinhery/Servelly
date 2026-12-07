@@ -1,20 +1,42 @@
 /**
  * E18 (règles 6 et 8, F19.4) — fiche de réservation : client (existant ou
  * nouveau), dates, chambre précise ou type, personnes, source, note ;
- * annulation avec motif obligatoire.
+ * annulation avec motif obligatoire. Passage : une chambre précise, un jour,
+ * une heure de début et de fin (12 h au plus ; fin après minuit = lendemain).
  */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOOKING_SOURCES, type Booking, type BookingSource, type Guest, type Planning } from '@restokasa/shared';
+import {
+  BOOKING_SOURCES,
+  type Booking,
+  type BookingKind,
+  type BookingSource,
+  type Guest,
+  type Planning,
+} from '@restokasa/shared';
 import { useCan } from '../auth/store';
-import { Field, Modal, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import {
+  Field,
+  Modal,
+  dangerBtn,
+  inputCls,
+  primaryBtn,
+  secondaryBtn,
+  useErrorText,
+} from '../catalog/ui';
 import { dayDiff, shiftDay, useBookingDetail, useGuests, useQuote, useStayMutation } from './api';
 import { BookingMoney, QuoteLine } from './BookingMoney';
-import { BOOKING_STATUS_STYLE } from './ui';
+import { BOOKING_STATUS_STYLE, passageLength } from './ui';
 
 export type BookingDraft =
   | { booking: Booking }
-  | { booking?: undefined; arrival: string; departure: string; roomId: string | null };
+  | {
+      booking?: undefined;
+      arrival: string;
+      departure: string;
+      roomId: string | null;
+      kind?: BookingKind;
+    };
 
 export function BookingDialog({
   draft,
@@ -45,8 +67,15 @@ export function BookingDialog({
       (initialRoom ? roomById.get(initialRoom)?.roomTypeId : planning.roomTypes[0]?.id) ??
       '',
   );
+  const [kind, setKind] = useState<BookingKind>(
+    existing?.kind ?? (draft.booking ? 'night' : (draft.kind ?? 'night')),
+  );
+  const [startTime, setStartTime] = useState(existing?.startTime ?? '12:00');
+  const [endTime, setEndTime] = useState(existing?.endTime ?? '15:00');
   const [arrival, setArrival] = useState(existing?.arrival ?? (draft.booking ? '' : draft.arrival));
-  const [departure, setDeparture] = useState(existing?.departure ?? (draft.booking ? '' : draft.departure));
+  const [departure, setDeparture] = useState(
+    existing?.departure ?? (draft.booking ? '' : draft.departure),
+  );
   const [adults, setAdults] = useState(existing?.adults ?? 1);
   const [children, setChildren] = useState(existing?.children ?? 0);
   const [source, setSource] = useState<BookingSource>(existing?.source ?? 'direct');
@@ -56,16 +85,35 @@ export function BookingDialog({
   const [reason, setReason] = useState('');
   const [depositAction, setDepositAction] = useState<'refund' | 'keep' | null>(null);
   const { data: detail } = useBookingDetail(existing?.id ?? null);
-  const { data: guests } = useGuests(search, editable && !guest && !newGuest && Boolean(search.trim()));
+  const { data: guests } = useGuests(
+    search,
+    editable && !guest && !newGuest && Boolean(search.trim()),
+  );
 
+  const passage = kind === 'passage';
   const nights = arrival && departure ? dayDiff(arrival, departure) : 0;
+  // Passage : le départ se déduit des heures (le lendemain si la fin passe minuit)
+  const length = passageLength(startTime, endTime);
+  const passageDeparture = arrival && length ? shiftDay(arrival, length.nextDay ? 1 : 0) : arrival;
+  const passageOk = Boolean(arrival && length && length.minutes <= 12 * 60 && roomId);
   // Règles 3 à 5 — le prix vient du serveur (nuits gardées : prix figé)
   const quote = useQuote(
-    editable && nights > 0 && roomTypeId
-      ? { roomTypeId, roomId, guestId: guest?.id ?? null, arrival, departure, bookingId: existing?.id ?? null }
+    editable && roomTypeId && (passage ? passageOk : nights > 0)
+      ? {
+          roomTypeId,
+          roomId,
+          guestId: guest?.id ?? null,
+          arrival,
+          departure: passage ? passageDeparture : departure,
+          bookingId: existing?.id ?? null,
+          kind,
+          ...(passage ? { startTime, endTime } : {}),
+        }
       : null,
   );
-  const hasDeposit = Boolean(detail && (detail.depositBalance.CDF > 0 || detail.depositBalance.USD > 0));
+  const hasDeposit = Boolean(
+    detail && (detail.depositBalance.CDF > 0 || detail.depositBalance.USD > 0),
+  );
   const roomsOfType = planning.rooms.filter((r) => r.roomTypeId === roomTypeId);
   const busy = saveBooking.isPending || saveGuest.isPending || cancelBooking.isPending;
 
@@ -89,7 +137,19 @@ export function BookingDialog({
       }
       const saved = await saveBooking.mutateAsync({
         ...(existing ? { id: existing.id } : {}),
-        body: { guestId, roomTypeId, roomId, arrival, departure, adults, children, source, note: note || null },
+        body: {
+          guestId,
+          roomTypeId,
+          roomId,
+          arrival,
+          departure: passage ? passageDeparture : departure,
+          adults,
+          children,
+          source,
+          note: note || null,
+          kind,
+          ...(passage ? { startTime, endTime } : {}),
+        },
       });
       if (saved) onClose();
     } catch (err) {
@@ -116,14 +176,22 @@ export function BookingDialog({
 
   return (
     <Modal title={title} onClose={onClose}>
-      <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} data-testid="booking-dialog">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => void submit(e)}
+        data-testid="booking-dialog"
+      >
         {existing && (
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span className={`rounded-lg px-2 py-0.5 text-xs font-semibold ${BOOKING_STATUS_STYLE[existing.status]}`}>
+            <span
+              className={`rounded-lg px-2 py-0.5 text-xs font-semibold ${BOOKING_STATUS_STYLE[existing.status]}`}
+            >
               {t(`stay.status.${existing.status}`)}
             </span>
             {existing.cancelReason && (
-              <span className="text-muted">{t('stay.booking.cancelledFor', { reason: existing.cancelReason })}</span>
+              <span className="text-muted">
+                {t('stay.booking.cancelledFor', { reason: existing.cancelReason })}
+              </span>
             )}
           </p>
         )}
@@ -158,7 +226,11 @@ export function BookingDialog({
                 value={newGuest.phone}
                 onChange={(e) => setNewGuest({ ...newGuest, phone: e.target.value })}
               />
-              <button type="button" className={`${secondaryBtn} sm:col-span-2`} onClick={() => setNewGuest(null)}>
+              <button
+                type="button"
+                className={`${secondaryBtn} sm:col-span-2`}
+                onClick={() => setNewGuest(null)}
+              >
                 {t('stay.booking.pickExisting')}
               </button>
             </div>
@@ -183,43 +255,118 @@ export function BookingDialog({
                 </button>
               </div>
               {search.trim() && (
-                <GuestChoices guests={guests ?? []} onPick={(g) => setGuest({ id: g.id, name: g.name })} />
+                <GuestChoices
+                  guests={guests ?? []}
+                  onPick={(g) => setGuest({ id: g.id, name: g.name })}
+                />
               )}
             </>
           )}
         </fieldset>
 
         <fieldset className="grid gap-3 sm:grid-cols-2" disabled={!editable}>
-          <Field label={t('stay.booking.arrival')}>
-            <input
-              type="date"
-              className={inputCls}
-              data-testid="booking-arrival"
-              value={arrival}
-              onChange={(e) => {
-                const v = e.target.value;
-                // Garde la durée du séjour quand on change l'arrivée
-                if (v && arrival && departure) setDeparture(shiftDay(v, Math.max(1, nights)));
-                setArrival(v);
-              }}
-              required
+          <div
+            className="flex gap-2 sm:col-span-2"
+            role="radiogroup"
+            aria-label={t('stay.booking.kind')}
+          >
+            {(['night', 'passage'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                data-testid={`booking-kind-${k}`}
+                disabled={Boolean(existing) && existing?.kind !== k}
+                onClick={() => setKind(k)}
+                className="min-h-10 flex-1 rounded-xl border-2 border-line px-3 text-sm font-medium aria-checked:border-primary aria-checked:bg-primary aria-checked:text-on-primary disabled:opacity-50"
+              >
+                {t(`stay.kind.${k}`)}
+              </button>
+            ))}
+          </div>
+          {passage ? (
+            <>
+              <Field label={t('stay.booking.day')}>
+                <input
+                  type="date"
+                  className={inputCls}
+                  data-testid="booking-arrival"
+                  value={arrival}
+                  onChange={(e) => setArrival(e.target.value)}
+                  required
+                />
+              </Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={t('stay.booking.start')}>
+                  <input
+                    type="time"
+                    className={inputCls}
+                    data-testid="booking-start"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    required
+                  />
+                </Field>
+                <Field label={t('stay.booking.end')}>
+                  <input
+                    type="time"
+                    className={inputCls}
+                    data-testid="booking-end"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    required
+                  />
+                </Field>
+              </div>
+              <p className="text-sm text-muted sm:col-span-2" data-testid="booking-nights">
+                {length
+                  ? `${t('stay.passage.length', { hours: Math.floor(length.minutes / 60), minutes: String(length.minutes % 60).padStart(2, '0') })}${length.nextDay ? ` · ${t('stay.passage.nextDay')}` : ''}`
+                  : t('stay.passage.timesHint')}
+                {length && length.minutes > 12 * 60 ? ` · ${t('stay.passage.tooLong')}` : ''}
+                {!roomId ? ` · ${t('stay.passage.roomRequired')}` : ''}
+              </p>
+            </>
+          ) : (
+            <>
+              <Field label={t('stay.booking.arrival')}>
+                <input
+                  type="date"
+                  className={inputCls}
+                  data-testid="booking-arrival"
+                  value={arrival}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    // Garde la durée du séjour quand on change l'arrivée
+                    if (v && arrival && departure) setDeparture(shiftDay(v, Math.max(1, nights)));
+                    setArrival(v);
+                  }}
+                  required
+                />
+              </Field>
+              <Field label={t('stay.booking.departure')}>
+                <input
+                  type="date"
+                  className={inputCls}
+                  data-testid="booking-departure"
+                  min={arrival ? shiftDay(arrival, 1) : undefined}
+                  value={departure}
+                  onChange={(e) => setDeparture(e.target.value)}
+                  required
+                />
+              </Field>
+              <p className="text-sm text-muted sm:col-span-2" data-testid="booking-nights">
+                {nights > 0 ? t('stay.nights', { count: nights }) : t('stay.booking.datesHint')}
+              </p>
+            </>
+          )}
+          {editable && (
+            <QuoteLine
+              quote={quote.data}
+              error={quote.error ? errorText(quote.error) : null}
+              label={passage ? t('stay.kind.passage') : undefined}
             />
-          </Field>
-          <Field label={t('stay.booking.departure')}>
-            <input
-              type="date"
-              className={inputCls}
-              data-testid="booking-departure"
-              min={arrival ? shiftDay(arrival, 1) : undefined}
-              value={departure}
-              onChange={(e) => setDeparture(e.target.value)}
-              required
-            />
-          </Field>
-          <p className="text-sm text-muted sm:col-span-2" data-testid="booking-nights">
-            {nights > 0 ? t('stay.nights', { count: nights }) : t('stay.booking.datesHint')}
-          </p>
-          {editable && <QuoteLine quote={quote.data} error={quote.error ? errorText(quote.error) : null} />}
+          )}
           <Field label={t('stay.booking.roomType')}>
             <select
               className={inputCls}
@@ -244,7 +391,8 @@ export function BookingDialog({
               value={roomId ?? ''}
               onChange={(e) => setRoomId(e.target.value || null)}
             >
-              <option value="">{t('stay.booking.anyRoom')}</option>
+              {!passage && <option value="">{t('stay.booking.anyRoom')}</option>}
+              {passage && !roomId && <option value="">{t('stay.passage.pickRoom')}</option>}
               {roomsOfType.map((r) => (
                 <option key={r.id} value={r.id} disabled={r.status === 'out_of_service'}>
                   {r.number}
@@ -275,7 +423,11 @@ export function BookingDialog({
             />
           </Field>
           <Field label={t('stay.booking.source')}>
-            <select className={inputCls} value={source} onChange={(e) => setSource(e.target.value as BookingSource)}>
+            <select
+              className={inputCls}
+              value={source}
+              onChange={(e) => setSource(e.target.value as BookingSource)}
+            >
               {BOOKING_SOURCES.map((s) => (
                 <option key={s} value={s}>
                   {t(`stay.source.${s}`)}
@@ -284,14 +436,23 @@ export function BookingDialog({
             </select>
           </Field>
           <Field label={t('stay.booking.note')}>
-            <input className={inputCls} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className={inputCls}
+              value={note}
+              maxLength={300}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </Field>
         </fieldset>
 
         {detail && <BookingMoney detail={detail} />}
 
         {error && (
-          <p role="alert" className="text-sm font-medium text-danger-ink" data-testid="booking-error">
+          <p
+            role="alert"
+            className="text-sm font-medium text-danger-ink"
+            data-testid="booking-error"
+          >
             {error}
           </p>
         )}
@@ -342,7 +503,12 @@ export function BookingDialog({
         ) : (
           editable && (
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className={`${primaryBtn} min-h-12`} disabled={busy} data-testid="booking-save">
+              <button
+                type="submit"
+                className={`${primaryBtn} min-h-12`}
+                disabled={busy}
+                data-testid="booking-save"
+              >
                 {t('stay.booking.save')}
               </button>
               {existing && (
@@ -377,7 +543,9 @@ function GuestChoices({ guests, onPick }: { guests: Guest[]; onPick: (g: Guest) 
             onClick={() => onPick(g)}
           >
             <span className="font-medium">{g.name}</span>
-            <span className="text-xs text-muted">{[g.phone, g.company].filter(Boolean).join(' · ')}</span>
+            <span className="text-xs text-muted">
+              {[g.phone, g.company].filter(Boolean).join(' · ')}
+            </span>
           </button>
         </li>
       ))}

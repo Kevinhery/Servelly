@@ -35,17 +35,33 @@ const dayLabel = (date: string, locale: string) =>
   });
 
 /** Prix du séjour proposé par le serveur avant d'enregistrer */
-export function QuoteLine({ quote, error }: { quote: Quote | undefined; error: string | null }) {
+export function QuoteLine({
+  quote,
+  error,
+  label,
+}: {
+  quote: Quote | undefined;
+  error: string | null;
+  /** Remplace le nombre de nuits (passage) */
+  label?: string | undefined;
+}) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const [open, setOpen] = useState(false);
   if (error) return <p className="text-sm text-danger-ink sm:col-span-2">{error}</p>;
   if (!quote) return null;
   return (
-    <div className="rounded-xl border border-line bg-surface px-3 py-2 sm:col-span-2" data-testid="booking-quote">
-      <button type="button" className="flex w-full items-center justify-between gap-2 text-left" onClick={() => setOpen(!open)}>
+    <div
+      className="rounded-xl border border-line bg-surface px-3 py-2 sm:col-span-2"
+      data-testid="booking-quote"
+    >
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-2 text-left"
+        onClick={() => setOpen(!open)}
+      >
         <span className="text-sm text-muted">
-          {t('stay.money.price')} · {t('stay.nights', { count: quote.nights.length })}
+          {t('stay.money.price')} · {label ?? t('stay.nights', { count: quote.nights.length })}
         </span>
         <strong data-testid="booking-quote-total">{money(quote.total, quote.currency)}</strong>
       </button>
@@ -55,7 +71,9 @@ export function QuoteLine({ quote, error }: { quote: Quote | undefined; error: s
             <li key={n.date} className="flex justify-between gap-2">
               <span className="capitalize">{dayLabel(n.date, i18n.language)}</span>
               <span>
-                <span className="mr-2 text-xs text-muted">{t(`stay.money.source.${n.source}`)}</span>
+                <span className="mr-2 text-xs text-muted">
+                  {t(`stay.money.source.${n.source}`)}
+                </span>
                 {money(n.price, n.currency)}
               </span>
             </li>
@@ -74,7 +92,10 @@ export function BookingMoney({ detail }: { detail: BookingDetail }) {
   const open = b.status === 'confirmed' || b.status === 'checked_in';
   const rest = b.total - b.deposited;
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-line p-3" data-testid="booking-money">
+    <section
+      className="flex flex-col gap-3 rounded-xl border border-line p-3"
+      data-testid="booking-money"
+    >
       <div className="grid grid-cols-3 gap-2 text-sm">
         <span className="flex flex-col">
           <span className="text-muted">{t('stay.money.total')}</span>
@@ -91,11 +112,19 @@ export function BookingMoney({ detail }: { detail: BookingDetail }) {
       </div>
       <ul className="flex flex-col gap-1 text-sm">
         {detail.nights.map((n) => (
-          <NightRow key={n.date} bookingId={b.id} night={n} editable={open && can('stay.price_override')} />
+          <NightRow
+            key={n.date}
+            bookingId={b.id}
+            night={n}
+            editable={open && can('stay.price_override')}
+          />
         ))}
       </ul>
       {detail.deposits.length > 0 && (
-        <ul className="flex flex-col gap-0.5 border-t border-line pt-2 text-sm" data-testid="booking-deposits">
+        <ul
+          className="flex flex-col gap-0.5 border-t border-line pt-2 text-sm"
+          data-testid="booking-deposits"
+        >
           {detail.deposits.map((d) => (
             <li key={d.id} className="flex justify-between gap-2">
               <span>
@@ -113,12 +142,22 @@ export function BookingMoney({ detail }: { detail: BookingDetail }) {
           ))}
         </ul>
       )}
-      {open && can('payment.take') && <DepositForm bookingId={b.id} currency={b.currency} rest={rest} />}
+      {open && can('payment.take') && (
+        <DepositForm bookingId={b.id} currency={b.currency} rest={rest} />
+      )}
     </section>
   );
 }
 
-function NightRow({ bookingId, night, editable }: { bookingId: string; night: Night; editable: boolean }) {
+function NightRow({
+  bookingId,
+  night,
+  editable,
+}: {
+  bookingId: string;
+  night: Night;
+  editable: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const errorText = useErrorText();
@@ -136,7 +175,9 @@ function NightRow({ bookingId, night, editable }: { bookingId: string; night: Ni
           <span className="text-xs text-muted" title={night.reason ?? undefined}>
             {t(`stay.money.source.${night.source}`)}
           </span>
-          <span data-testid={`night-price-${night.date}`}>{money(night.price, night.currency)}</span>
+          <span data-testid={`night-price-${night.date}`}>
+            {money(night.price, night.currency)}
+          </span>
           {editable && !edit && (
             <button
               type="button"
@@ -176,7 +217,10 @@ function NightRow({ bookingId, night, editable }: { bookingId: string; night: Ni
               price !== null &&
               setNightPrice.mutate(
                 { id: bookingId, date: night.date, price, reason },
-                { onSuccess: (r) => r && setEdit(false), onError: (err) => setError(errorText(err)) },
+                {
+                  onSuccess: (r) => r && setEdit(false),
+                  onError: (err) => setError(errorText(err)),
+                },
               )
             }
           >
@@ -192,7 +236,15 @@ function NightRow({ bookingId, night, editable }: { bookingId: string; night: Ni
   );
 }
 
-function DepositForm({ bookingId, currency, rest }: { bookingId: string; currency: Cur; rest: number }) {
+function DepositForm({
+  bookingId,
+  currency,
+  rest,
+}: {
+  bookingId: string;
+  currency: Cur;
+  rest: number;
+}) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const { addDeposit } = useStayMutation();
@@ -205,7 +257,12 @@ function DepositForm({ bookingId, currency, rest }: { bookingId: string; currenc
   const minor = parseMoneyInput(amount, cur);
   if (!open) {
     return (
-      <button type="button" className={`${secondaryBtn} self-start`} data-testid="deposit-open" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={`${secondaryBtn} self-start`}
+        data-testid="deposit-open"
+        onClick={() => setOpen(true)}
+      >
         {t('stay.money.addDeposit')}
       </button>
     );

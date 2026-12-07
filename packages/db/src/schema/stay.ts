@@ -12,6 +12,7 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import {
+  BOOKING_KINDS,
   BOOKING_SOURCES,
   BOOKING_STATUSES,
   MOBILE_MONEY_OPERATORS,
@@ -35,9 +36,17 @@ export const roomType = sqliteTable('room_type', {
   color: text('color'),
   sortOrder: integer('sort_order').notNull().default(0),
   /** Règle 3 — devise unique du tarif de ce type */
-  currency: text('currency', { enum: ['CDF', 'USD'] }).notNull().default('USD'),
+  currency: text('currency', { enum: ['CDF', 'USD'] })
+    .notNull()
+    .default('USD'),
   /** Prix de base d'une nuit (unité mineure) */
   basePrice: integer('base_price').notNull().default(0),
+  /** Passage (règle 1) : bloc d'heures ; null = pas de passage pour ce type */
+  passageHours: integer('passage_hours'),
+  /** Prix du bloc d'heures */
+  passagePrice: integer('passage_price').notNull().default(0),
+  /** Prix de chaque heure commencée au-delà du bloc */
+  passageExtraHour: integer('passage_extra_hour').notNull().default(0),
 });
 
 /** Règle 3 — prix d'une nuit selon le jour de la semaine (0 = dimanche) */
@@ -91,7 +100,9 @@ export const room = sqliteTable(
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (t) => [
-    uniqueIndex('room_number_unique').on(t.number).where(sql`deleted_at IS NULL`),
+    uniqueIndex('room_number_unique')
+      .on(t.number)
+      .where(sql`deleted_at IS NULL`),
     index('room_type_idx').on(t.roomTypeId),
   ],
 );
@@ -131,6 +142,8 @@ export const negotiatedRate = sqliteTable(
       .references(() => roomType.id),
     /** Dans la devise du type de chambre */
     price: integer('price').notNull(),
+    /** Passage (règle 2) : prix négocié du bloc d'heures ; null = prix normal */
+    passagePrice: integer('passage_price'),
     note: text('note'),
   },
   (t) => [index('negotiated_rate_type_idx').on(t.roomTypeId)],
@@ -163,7 +176,15 @@ export const booking = sqliteTable(
     cancelledBy: text('cancelled_by').references(() => user.id),
     createdBy: text('created_by').references(() => user.id),
     /** Règle 4 — devise du séjour (celle du tarif du type) */
-    currency: text('currency', { enum: ['CDF', 'USD'] }).notNull().default('USD'),
+    currency: text('currency', { enum: ['CDF', 'USD'] })
+      .notNull()
+      .default('USD'),
+    /** Nuitée(s) ou passage (quelques heures) */
+    kind: text('kind', { enum: BOOKING_KINDS }).notNull().default('night'),
+    /** Passage : heure de début « HH:MM » le jour d'arrivée */
+    startTime: text('start_time'),
+    /** Passage : heure de fin « HH:MM » le jour de départ (le lendemain après minuit) */
+    endTime: text('end_time'),
   },
   (t) => [
     uniqueIndex('booking_seq_unique').on(t.seq),
@@ -191,7 +212,9 @@ export const bookingNight = sqliteTable(
     reason: text('reason'),
   },
   (t) => [
-    uniqueIndex('booking_night_unique').on(t.bookingId, t.date).where(sql`deleted_at IS NULL`),
+    uniqueIndex('booking_night_unique')
+      .on(t.bookingId, t.date)
+      .where(sql`deleted_at IS NULL`),
   ],
 );
 

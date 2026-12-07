@@ -17,6 +17,10 @@
  * 5. prix figé à la réservation ; changement à la main : droit « stay.price_override » + motif ;
  * 9. acompte en caisse (dans la devise payée, au taux du jour), hors chiffre
  *    d'affaires ; à l'annulation le gérant choisit : rembourser ou garder.
+ * Passage (validé le 2026-12-07 19:10) : prix par type pour un bloc d'heures
+ * + heure commencée ; chambre précise, 12 h au plus, prix figé ; horaires de
+ * l'hôtel (14 h / 12 h) ; pas de chevauchement avec nuitées ni passages ;
+ * mêmes règles d'acompte et d'annulation.
  *
  * Les écritures (sauf l'état d'une chambre) se font sur le poste principal
  * (voir sync.ts) : un seul arbitre pour les chevauchements.
@@ -26,7 +30,16 @@ import { z } from 'zod';
 import {
   RateError,
   StayError,
+  addDays,
+  daysBetween,
   depositCredit,
+  formatClock,
+  parseClock,
+  passageMinutes,
+  passagePrice,
+  validateHotelHours,
+  type BookingKind,
+  type HotelHours,
   freeRoomsOfType,
   formatDocumentNumber,
   nightCount,
@@ -47,6 +60,8 @@ import {
   bookingNight,
   bookingsBetween,
   cashOutflow,
+  establishment,
+  hotelHoursRow,
   currentExchangeRate,
   depositsOfBookings,
   listNegotiatedRates,
@@ -96,6 +111,7 @@ import {
   roomInputSchema,
   roomStatusInputSchema,
   roomTypeInputSchema,
+  staySettingsSchema,
   type Booking,
   type BookingDetail,
   type Deposit,
@@ -107,6 +123,7 @@ import {
   type Rates,
   type Room,
   type RoomType,
+  type StaySettings,
 } from '@restokasa/shared';
 import type { ReportData } from '@restokasa/printing';
 import type { AuthApi } from './auth';
@@ -164,7 +181,9 @@ const guestView = (g: HotelGuestRow, showId: boolean): Guest => ({
 });
 
 /** Champs d'un client que le journal peut garder (jamais la pièce) */
-const guestAudit = (g: Pick<HotelGuestRow, 'name' | 'phone' | 'email' | 'nationality' | 'company' | 'note'>) => ({
+const guestAudit = (
+  g: Pick<HotelGuestRow, 'name' | 'phone' | 'email' | 'nationality' | 'company' | 'note'>,
+) => ({
   name: g.name,
   phone: g.phone,
   email: g.email,
@@ -173,7 +192,24 @@ const guestAudit = (g: Pick<HotelGuestRow, 'name' | 'phone' | 'email' | 'nationa
   note: g.note,
 });
 
-const bookingAudit = (b: Pick<BookingRow, 'number' | 'guestId' | 'roomTypeId' | 'roomId' | 'arrival' | 'departure' | 'adults' | 'children' | 'source' | 'status'>) => ({
+const bookingAudit = (
+  b: Pick<
+    BookingRow,
+    | 'number'
+    | 'guestId'
+    | 'roomTypeId'
+    | 'roomId'
+    | 'arrival'
+    | 'departure'
+    | 'adults'
+    | 'children'
+    | 'source'
+    | 'status'
+    | 'kind'
+    | 'startTime'
+    | 'endTime'
+  >,
+) => ({
   number: b.number,
   guestId: b.guestId,
   roomTypeId: b.roomTypeId,
@@ -184,7 +220,12 @@ const bookingAudit = (b: Pick<BookingRow, 'number' | 'guestId' | 'roomTypeId' | 
   children: b.children,
   source: b.source,
   status: b.status,
+  kind: b.kind,
+  startTime: b.startTime,
+  endTime: b.endTime,
 });
+
+const clockOrNull = (v: string | null) => (v ? parseClock(v) : null);
 
 const slotOf = (b: BookingRow): BookingSlot => ({
   id: b.id,
@@ -193,7 +234,34 @@ const slotOf = (b: BookingRow): BookingSlot => ({
   roomTypeId: b.roomTypeId,
   arrival: b.arrival,
   departure: b.departure,
+  kind: b.kind,
+  startTime: clockOrNull(b.startTime),
+  endTime: clockOrNull(b.endTime),
 });
+
+/** Créneau demandé : type, chambre, dates et, pour un passage, ses heures */
+interface Place {
+  roomTypeId: string;
+  roomId: string | null;
+  arrival: string;
+  departure: string;
+  kind: BookingKind;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+/** Règle 4 du passage — horaires de l'hôtel (14 h / 12 h si non réglés) */
+function hotelHours(d: Db): HotelHours {
+  const row = hotelHoursRow(d);
+  try {
+    return {
+      checkIn: parseClock(row?.checkIn ?? '14:00'),
+      checkOut: parseClock(row?.checkOut ?? '12:00'),
+    };
+  } catch {
+    return { checkIn: 14 * 60, checkOut: 12 * 60 };
+  }
+}
 
 const bookingLocked = () => new AppError(409, 'BOOKING_LOCKED', 'errors.bookingLocked');
 
@@ -205,6 +273,10 @@ const roomTypeView = (t: RoomTypeRow): RoomType => ({
   sortOrder: t.sortOrder,
   currency: t.currency,
   basePrice: t.basePrice,
+  passage:
+    t.passageHours !== null
+      ? { hours: t.passageHours, price: t.passagePrice, extraHour: t.passageExtraHour }
+      : null,
 });
 
 /** Règle 3 — grilles de tous les types (une lecture par table) */
@@ -217,25 +289,43 @@ function rateCards(d: Db): Map<string, CoreRateCard> {
       {
         currency: t.currency,
         basePrice: t.basePrice,
-        weekdays: weekdays.filter((w) => w.roomTypeId === t.id).map((w) => ({ weekday: w.weekday, price: w.price })),
+        weekdays: weekdays
+          .filter((w) => w.roomTypeId === t.id)
+          .map((w) => ({ weekday: w.weekday, price: w.price })),
         seasons: seasons
           .filter((x) => x.roomTypeId === t.id)
-          .map((x) => ({ name: x.name, startDate: x.startDate, endDate: x.endDate, price: x.price })),
+          .map((x) => ({
+            name: x.name,
+            startDate: x.startDate,
+            endDate: x.endDate,
+            price: x.price,
+          })),
+        passage:
+          t.passageHours !== null
+            ? { hours: t.passageHours, price: t.passagePrice, extraHour: t.passageExtraHour }
+            : null,
       },
     ]),
   );
 }
 
 /** Règle 3 — tarif négocié : d'abord pour ce client, sinon pour sa société */
-function negotiatedFor(d: Db, guestId: string | null, roomTypeId: string): number | null {
+function negotiatedRow(d: Db, guestId: string | null, roomTypeId: string) {
   if (!guestId) return null;
   const rates = listNegotiatedRates(d).filter((r) => r.roomTypeId === roomTypeId);
   const own = rates.find((r) => r.guestId === guestId);
-  if (own) return own.price;
+  if (own) return own;
   const company = findLive(d, hotelGuest, guestId)?.company?.trim().toLowerCase();
   if (!company) return null;
-  return rates.find((r) => r.company?.trim().toLowerCase() === company)?.price ?? null;
+  return rates.find((r) => r.company?.trim().toLowerCase() === company) ?? null;
 }
+
+const negotiatedFor = (d: Db, guestId: string | null, roomTypeId: string): number | null =>
+  negotiatedRow(d, guestId, roomTypeId)?.price ?? null;
+
+/** Règle 2 du passage — le tarif négocié peut fixer le prix du bloc d'heures */
+const negotiatedPassageFor = (d: Db, guestId: string | null, roomTypeId: string): number | null =>
+  negotiatedRow(d, guestId, roomTypeId)?.passagePrice ?? null;
 
 /** Règle 9 — solde des acomptes : par devise versée, et en valeur dans la devise du séjour */
 function depositBalance(rows: readonly StayDepositRow[]) {
@@ -249,6 +339,20 @@ function depositBalance(rows: readonly StayDepositRow[]) {
     total += sign * r.creditAmount;
   }
   return { byCurrency, credit, total };
+}
+
+/** Durée d'un passage enregistré, en minutes (null pour une nuitée) */
+function minutesOf(
+  b: Pick<BookingRow, 'kind' | 'arrival' | 'departure' | 'startTime' | 'endTime'>,
+): number | null {
+  if (b.kind !== 'passage' || !b.startTime || !b.endTime) return null;
+  return passageMinutes({
+    arrival: b.arrival,
+    departure: b.departure,
+    kind: 'passage',
+    startTime: parseClock(b.startTime),
+    endTime: parseClock(b.endTime),
+  });
 }
 
 const nightOf = (n: NightPrice, reason: string | null = null) => ({
@@ -274,7 +378,8 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
   const date = (iso: string) => options.print?.formatDate(new Date(iso)) ?? iso;
   const rateFailure = (err: unknown): never => {
     if (err instanceof RateError) {
-      if (err.code === 'RATE_REQUIRED') throw new AppError(409, 'RATE_REQUIRED', 'errors.rateRequired');
+      if (err.code === 'RATE_REQUIRED')
+        throw new AppError(409, 'RATE_REQUIRED', 'errors.rateRequired');
       throw new AppError(400, 'INVALID_RATE', 'errors.invalidRate');
     }
     throw err;
@@ -308,7 +413,7 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       roomId: b.roomId,
       arrival: b.arrival,
       departure: b.departure,
-      nights: nightCount(b.arrival, b.departure),
+      nights: b.kind === 'passage' ? 0 : nightCount(b.arrival, b.departure),
       adults: b.adults,
       children: b.children,
       source: b.source,
@@ -320,6 +425,9 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       currency: b.currency,
       total: stayTotal(nights.filter((n) => n.bookingId === b.id)),
       deposited: depositBalance(deposits.filter((x) => x.bookingId === b.id)).total,
+      kind: b.kind,
+      startTime: b.startTime,
+      endTime: b.endTime,
     }));
   };
   const bookingView = (d: Db, id: string): Booking => {
@@ -344,25 +452,100 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
    * service, pas de chevauchement, et une chambre du type reste libre chaque nuit.
    * Renvoie le type à enregistrer (celui de la chambre choisie).
    */
-  const checkPlace = (
-    tx: BusinessTx,
-    place: { roomTypeId: string; roomId: string | null; arrival: string; departure: string },
-    ignoreId: string | null,
-  ): string => {
-    nights(place.arrival, place.departure);
+  /**
+   * Passage (règle 3) — chambre précise, heures obligatoires, 12 h au plus ;
+   * le jour de départ se déduit des heures (lendemain si la fin passe minuit).
+   * Une nuitée n'a pas d'heures. Renvoie le créneau corrigé et sa durée.
+   */
+  const normalizePlace = (place: Place): { place: Place; minutes: number | null } => {
+    if (place.kind !== 'passage') {
+      nights(place.arrival, place.departure);
+      return { place: { ...place, startTime: null, endTime: null }, minutes: null };
+    }
+    if (!place.roomId)
+      throw new AppError(400, 'PASSAGE_ROOM_REQUIRED', 'errors.passageRoomRequired');
+    if (!place.startTime || !place.endTime)
+      throw new AppError(400, 'INVALID_PASSAGE', 'errors.invalidPassage');
+    try {
+      const start = parseClock(place.startTime);
+      const end = parseClock(place.endTime);
+      const departure = end <= start ? addDays(place.arrival, 1) : place.arrival;
+      const minutes = passageMinutes({
+        arrival: place.arrival,
+        departure,
+        kind: 'passage',
+        startTime: start,
+        endTime: end,
+      });
+      return { place: { ...place, departure }, minutes };
+    } catch (err) {
+      if (err instanceof StayError)
+        throw new AppError(400, 'INVALID_PASSAGE', 'errors.invalidPassage');
+      throw err;
+    }
+  };
+
+  /** Prix figé d'un créneau : chaque nuit à son tarif, ou le passage selon sa durée */
+  const priceOf = (
+    d: Db,
+    card: CoreRateCard,
+    place: Place,
+    minutes: number | null,
+    guestId: string | null,
+    typeId: string,
+  ): NightPrice[] => {
+    try {
+      if (place.kind === 'passage') {
+        return [
+          passagePrice(card, place.arrival, minutes ?? 0, negotiatedPassageFor(d, guestId, typeId)),
+        ];
+      }
+      return priceNights(
+        card,
+        nightsOf(place.arrival, place.departure),
+        negotiatedFor(d, guestId, typeId),
+      );
+    } catch (err) {
+      if (err instanceof RateError && err.code === 'NO_PASSAGE') {
+        throw new AppError(409, 'NO_PASSAGE', 'errors.noPassage');
+      }
+      return rateFailure(err);
+    }
+  };
+
+  const checkPlace = (tx: BusinessTx, place: Place, ignoreId: string | null): string => {
     let typeId = place.roomTypeId;
     if (place.roomId) {
       const r = findLive(tx.db, room, place.roomId);
       if (!r) throw invalidReference('roomId');
       if (r.status === 'out_of_service') {
-        throw new AppError(409, 'ROOM_OUT_OF_SERVICE', 'errors.roomOutOfService', { room: r.number });
+        throw new AppError(409, 'ROOM_OUT_OF_SERVICE', 'errors.roomOutOfService', {
+          room: r.number,
+        });
       }
       typeId = r.roomTypeId;
     }
     if (!findLive(tx.db, roomType, typeId)) throw invalidReference('roomTypeId');
-    const around = bookingsBetween(tx.db, place.arrival, place.departure).map(slotOf);
+    const hours = hotelHours(tx.db);
+    const candidate: BookingSlot = {
+      id: '__candidate__',
+      status: 'confirmed',
+      roomId: place.roomId,
+      roomTypeId: typeId,
+      arrival: place.arrival,
+      departure: place.departure,
+      kind: place.kind,
+      startTime: clockOrNull(place.startTime),
+      endTime: clockOrNull(place.endTime),
+    };
+    // Un jour de marge de chaque côté : un passage touche les nuitées voisines
+    const around = bookingsBetween(
+      tx.db,
+      addDays(place.arrival, -1),
+      addDays(place.departure, 1),
+    ).map(slotOf);
     if (place.roomId) {
-      const clash = roomConflict(around, place.roomId, place, ignoreId);
+      const clash = roomConflict(around, place.roomId, candidate, ignoreId, hours);
       if (clash) {
         const other = findLive(tx.db, booking, clash.id);
         throw new AppError(409, 'BOOKING_OVERLAP', 'errors.bookingOverlap', {
@@ -370,8 +553,13 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         });
       }
     }
-    const rooms = listRooms(tx.db).map((r) => ({ id: r.id, roomTypeId: r.roomTypeId, status: r.status }));
-    if (freeRoomsOfType(rooms, around, typeId, place, ignoreId) < 1) {
+    const rooms = listRooms(tx.db).map((r) => ({
+      id: r.id,
+      roomTypeId: r.roomTypeId,
+      status: r.status,
+    }));
+    // La place demandée comptée comme prise : il ne doit manquer de chambre aucune nuit
+    if (freeRoomsOfType(rooms, [...around, candidate], typeId, candidate, ignoreId, hours) < 0) {
       throw new AppError(409, 'NO_ROOM_AVAILABLE', 'errors.noRoomAvailable');
     }
     return typeId;
@@ -400,7 +588,12 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
     const values = roomTypeInputSchema.parse(request.body);
     const row = write(request, (tx) => {
       const created = tx.insert(roomType, values);
-      tx.audit({ action: 'room_type.create', entity: 'room_type', entityId: created.id, after: values });
+      tx.audit({
+        action: 'room_type.create',
+        entity: 'room_type',
+        entityId: created.id,
+        after: values,
+      });
       return created;
     });
     changed();
@@ -414,7 +607,13 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       const before = findLive(tx.db, roomType, id);
       if (!before) throw notFound();
       const updated = tx.update(roomType, id, values);
-      tx.audit({ action: 'room_type.update', entity: 'room_type', entityId: id, before, after: values });
+      tx.audit({
+        action: 'room_type.update',
+        entity: 'room_type',
+        entityId: id,
+        before,
+        after: values,
+      });
       return updated;
     });
     changed();
@@ -457,7 +656,13 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       const before = findLive(tx.db, room, id);
       if (!before) throw notFound();
       const updated = tx.update(room, id, roomValues(tx, input));
-      tx.audit({ action: 'room.update', entity: 'room', entityId: id, before: roomView(before), after: input });
+      tx.audit({
+        action: 'room.update',
+        entity: 'room',
+        entityId: id,
+        before: roomView(before),
+        after: input,
+      });
       return updated;
     });
     changed();
@@ -546,7 +751,11 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         entity: 'hotel_guest',
         entityId: id,
         before: guestAudit(before),
-        after: { ...guestAudit(updated), idDocumentChanged: idChanged, approvedBy: approvedBy(request) },
+        after: {
+          ...guestAudit(updated),
+          idDocumentChanged: idChanged,
+          approvedBy: approvedBy(request),
+        },
       });
       return updated;
     });
@@ -568,18 +777,16 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
   );
 
   app.post('/api/stay/bookings', book, async (request, reply) => {
-    const input = bookingInputSchema.parse(request.body);
+    const parsed = bookingInputSchema.parse(request.body);
+    const { place, minutes } = normalizePlace(parsed);
+    const input = { ...parsed, ...place };
     const id = write(request, (tx) => {
       if (!findLive(tx.db, hotelGuest, input.guestId)) throw invalidReference('guestId');
-      const roomTypeId = checkPlace(tx, input, null);
+      const roomTypeId = checkPlace(tx, place, null);
       const seq = nextBookingSeq(tx.db);
       const card = rateCards(tx.db).get(roomTypeId) as CoreRateCard;
-      // Règles 3 à 5 — chaque nuit à son tarif, figé dès maintenant
-      const priced = priceNights(
-        card,
-        nightsOf(input.arrival, input.departure),
-        negotiatedFor(tx.db, input.guestId, roomTypeId),
-      );
+      // Règles 3 à 5 — chaque nuit (ou le passage) à son tarif, figé dès maintenant
+      const priced = priceOf(tx.db, card, place, minutes, input.guestId, roomTypeId);
       const created = tx.insert(booking, {
         ...input,
         roomTypeId,
@@ -615,25 +822,71 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       if (patch.guestId && !findLive(tx.db, hotelGuest, patch.guestId)) {
         throw invalidReference('guestId');
       }
-      const roomTypeId = checkPlace(
-        tx,
-        { roomTypeId: patch.roomTypeId ?? before.roomTypeId, roomId: patch.roomId, arrival: patch.arrival, departure: patch.departure },
-        id,
-      );
-      // Règle 5 — nuits gardées : prix figé ; nouvelles nuits : tarif du moment
+      const kind = patch.kind ?? before.kind;
+      // Déplacement d'un passage sur le planning : mêmes heures, autre jour ou autre chambre
+      const { place, minutes } = normalizePlace({
+        roomTypeId: patch.roomTypeId ?? before.roomTypeId,
+        roomId: patch.roomId,
+        arrival: patch.arrival,
+        departure: patch.departure,
+        kind,
+        startTime: patch.startTime !== undefined ? patch.startTime : before.startTime,
+        endTime: patch.endTime !== undefined ? patch.endTime : before.endTime,
+      });
+      const roomTypeId = checkPlace(tx, place, id);
       const card = rateCards(tx.db).get(roomTypeId) as CoreRateCard;
       const existing = nightsOfBookings(tx.db, [id]);
-      const plan = repriceStay(
-        existing.map((n) => ({ date: n.date, currency: n.currency, price: n.price, source: n.source })),
-        nightsOf(patch.arrival, patch.departure),
-        card,
-        negotiatedFor(tx.db, patch.guestId ?? before.guestId, roomTypeId),
-      );
+      const guestId = patch.guestId ?? before.guestId;
+      const frozen = existing.map((n) => ({
+        date: n.date,
+        currency: n.currency,
+        price: n.price,
+        source: n.source,
+      }));
+      let plan: { keep: NightPrice[]; add: NightPrice[]; remove: NightPrice[] };
+      if (kind === 'passage' || before.kind === 'passage') {
+        // Passage : prix figé tant que la durée et la devise ne changent pas
+        const priced = priceOf(tx.db, card, place, minutes, guestId, roomTypeId);
+        const old = frozen.length === 1 ? frozen[0] : undefined;
+        const sameDuration =
+          before.kind === 'passage' &&
+          kind === 'passage' &&
+          old !== undefined &&
+          old.currency === card.currency &&
+          minutesOf(before) === minutes;
+        const next = sameDuration && old ? [{ ...old, date: place.arrival }] : priced;
+        const same = sameDuration && old?.date === place.arrival;
+        plan = same
+          ? { keep: frozen, add: [], remove: [] }
+          : { keep: [], add: next, remove: frozen };
+      } else {
+        // Règle 5 — nuits gardées : prix figé ; nouvelles nuits : tarif du moment
+        plan = repriceStay(
+          frozen,
+          nightsOf(place.arrival, place.departure),
+          card,
+          negotiatedFor(tx.db, guestId, roomTypeId),
+        );
+      }
       const removed = new Set(plan.remove.map((n) => n.date));
       for (const n of existing) if (removed.has(n.date)) tx.softDelete(bookingNight, n.id);
-      for (const n of plan.add) tx.insert(bookingNight, { bookingId: id, ...nightOf(n) });
+      for (const n of plan.add) {
+        const reason =
+          existing.find(
+            (e) => e.source === 'manual' && e.price === n.price && n.source === 'manual',
+          )?.reason ?? null;
+        tx.insert(bookingNight, { bookingId: id, ...nightOf(n, reason) });
+      }
       const totalBefore = stayTotal(existing);
-      const updated = tx.update(booking, id, { ...patch, roomTypeId, currency: card.currency });
+      const updated = tx.update(booking, id, {
+        ...patch,
+        departure: place.departure,
+        kind,
+        startTime: place.startTime,
+        endTime: place.endTime,
+        roomTypeId,
+        currency: card.currency,
+      });
       tx.audit({
         action: 'booking.update',
         entity: 'booking',
@@ -658,7 +911,15 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
   app.put('/api/stay/bookings/:id/move', book, async (request) => {
     const { id } = idParams.parse(request.params);
     const move = bookingMoveSchema.parse(request.body);
-    // Sans chambre précise, le type reste celui de la réservation
+    // Sans chambre précise, le type reste celui de la réservation.
+    // Un passage garde ses heures : son jour de départ se recalcule.
+    const current = findLive(db, booking, id);
+    if (current?.kind === 'passage') {
+      return update(request, id, {
+        ...move,
+        departure: addDays(move.arrival, daysBetween(current.arrival, current.departure)),
+      });
+    }
     return update(request, id, move);
   });
 
@@ -689,12 +950,15 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         cancelledBy: uid,
       });
       const left = depositBalance(depositsOfBookings(tx.db, [id]));
-      const moves: { currency: Currency; amount: number; credit: number }[] = (['CDF', 'USD'] as const)
+      const moves: { currency: Currency; amount: number; credit: number }[] = (
+        ['CDF', 'USD'] as const
+      )
         .filter((c) => left.byCurrency[c] > 0)
         .map((c) => ({ currency: c, amount: left.byCurrency[c], credit: left.credit[c] }));
-      const session = moves.length > 0 && depositAction === 'refund'
-        ? openCashSessionOf(tx.db, uid, options.stationId)
-        : null;
+      const session =
+        moves.length > 0 && depositAction === 'refund'
+          ? openCashSessionOf(tx.db, uid, options.stationId)
+          : null;
       if (moves.length > 0 && depositAction === 'refund' && !session) {
         throw new AppError(409, 'CASH_SESSION_REQUIRED', 'errors.cashSessionRequired');
       }
@@ -745,7 +1009,12 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         });
         if (depositAction === 'refund' && session) {
           refunded = true;
-          tx.audit({ action: 'drawer.open', entity: 'cash_session', entityId: session.id, reason: 'deposit_refund' });
+          tx.audit({
+            action: 'drawer.open',
+            entity: 'cash_session',
+            entityId: session.id,
+            reason: 'deposit_refund',
+          });
         }
       }
       tx.audit({
@@ -765,6 +1034,44 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
     return bookingView(db, id);
   });
 
+  // ——— Horaires de l'hôtel (règle 4 du passage) ———
+
+  const settingsView = (d: Db): StaySettings => {
+    const h = hotelHours(d);
+    return { checkIn: formatClock(h.checkIn), checkOut: formatClock(h.checkOut) };
+  };
+
+  app.get('/api/stay/settings', viewer, async () => settingsView(db));
+
+  app.put('/api/stay/settings', manage, async (request) => {
+    const input = staySettingsSchema.parse(request.body);
+    try {
+      validateHotelHours({
+        checkIn: parseClock(input.checkIn),
+        checkOut: parseClock(input.checkOut),
+      });
+    } catch {
+      throw new AppError(400, 'INVALID_HOTEL_HOURS', 'errors.invalidHotelHours');
+    }
+    write(request, (tx) => {
+      const row = hotelHoursRow(tx.db);
+      if (!row) throw notFound();
+      tx.update(establishment, row.id, {
+        hotelCheckIn: input.checkIn,
+        hotelCheckOut: input.checkOut,
+      });
+      tx.audit({
+        action: 'settings.stay_hours',
+        entity: 'establishment',
+        entityId: row.id,
+        before: { checkIn: row.checkIn, checkOut: row.checkOut },
+        after: input,
+      });
+    });
+    changed();
+    return settingsView(db);
+  });
+
   // ——— Tarifs (règle 3) ———
 
   const ratesView = (d: Db): Rates => {
@@ -772,7 +1079,10 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
     const types = new Map(listRoomTypes(d).map((t) => [t.id, t]));
     const negotiated = listNegotiatedRates(d);
     const guests = new Map(
-      hotelGuestsByIds(d, negotiated.flatMap((n) => (n.guestId ? [n.guestId] : []))).map((g) => [g.id, g.name]),
+      hotelGuestsByIds(
+        d,
+        negotiated.flatMap((n) => (n.guestId ? [n.guestId] : [])),
+      ).map((g) => [g.id, g.name]),
     );
     return {
       cards: [...cards].map(([roomTypeId, c]): RateCard => ({
@@ -781,6 +1091,7 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         basePrice: c.basePrice,
         weekdays: [...c.weekdays],
         seasons: [...c.seasons],
+        passage: c.passage ?? null,
       })),
       negotiated: negotiated.map((n): NegotiatedRate => ({
         id: n.id,
@@ -790,6 +1101,7 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         roomTypeId: n.roomTypeId,
         currency: types.get(n.roomTypeId)?.currency ?? 'USD',
         price: n.price,
+        passagePrice: n.passagePrice,
         note: n.note,
       })),
     };
@@ -809,21 +1121,39 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       const before = findLive(tx.db, roomType, id);
       if (!before) throw notFound();
       const old = rateCards(tx.db).get(id);
-      tx.update(roomType, id, { currency: input.currency, basePrice: input.basePrice });
-      for (const w of listRateWeekdays(tx.db).filter((x) => x.roomTypeId === id)) tx.softDelete(roomRateWeekday, w.id);
-      for (const x of listRateSeasons(tx.db).filter((y) => y.roomTypeId === id)) tx.softDelete(roomRateSeason, x.id);
+      tx.update(roomType, id, {
+        currency: input.currency,
+        basePrice: input.basePrice,
+        passageHours: input.passage?.hours ?? null,
+        passagePrice: input.passage?.price ?? 0,
+        passageExtraHour: input.passage?.extraHour ?? 0,
+      });
+      for (const w of listRateWeekdays(tx.db).filter((x) => x.roomTypeId === id))
+        tx.softDelete(roomRateWeekday, w.id);
+      for (const x of listRateSeasons(tx.db).filter((y) => y.roomTypeId === id))
+        tx.softDelete(roomRateSeason, x.id);
       for (const w of input.weekdays) tx.insert(roomRateWeekday, { roomTypeId: id, ...w });
       for (const x of input.seasons) tx.insert(roomRateSeason, { roomTypeId: id, ...x });
       // Changement de tarif tracé (CLAUDE.md §5) ; les réservations existantes gardent leurs prix
-      tx.audit({ action: 'room_type.price_change', entity: 'room_type', entityId: id, before: old, after: input });
+      tx.audit({
+        action: 'room_type.price_change',
+        entity: 'room_type',
+        entityId: id,
+        before: old,
+        after: input,
+      });
     });
     changed();
     return ratesView(db);
   });
 
-  const negotiatedCheck = (tx: BusinessTx, input: { guestId: string | null; roomTypeId: string }) => {
+  const negotiatedCheck = (
+    tx: BusinessTx,
+    input: { guestId: string | null; roomTypeId: string },
+  ) => {
     if (!findLive(tx.db, roomType, input.roomTypeId)) throw invalidReference('roomTypeId');
-    if (input.guestId && !findLive(tx.db, hotelGuest, input.guestId)) throw invalidReference('guestId');
+    if (input.guestId && !findLive(tx.db, hotelGuest, input.guestId))
+      throw invalidReference('guestId');
   };
 
   app.post('/api/stay/negotiated-rates', manage, async (request, reply) => {
@@ -831,7 +1161,12 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
     write(request, (tx) => {
       negotiatedCheck(tx, input);
       const created = tx.insert(negotiatedRate, input);
-      tx.audit({ action: 'negotiated_rate.create', entity: 'negotiated_rate', entityId: created.id, after: input });
+      tx.audit({
+        action: 'negotiated_rate.create',
+        entity: 'negotiated_rate',
+        entityId: created.id,
+        after: input,
+      });
     });
     changed();
     return reply.status(201).send(ratesView(db));
@@ -845,7 +1180,13 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       if (!before) throw notFound();
       negotiatedCheck(tx, input);
       tx.update(negotiatedRate, id, input);
-      tx.audit({ action: 'negotiated_rate.price_change', entity: 'negotiated_rate', entityId: id, before, after: input });
+      tx.audit({
+        action: 'negotiated_rate.price_change',
+        entity: 'negotiated_rate',
+        entityId: id,
+        before,
+        after: input,
+      });
     });
     changed();
     return ratesView(db);
@@ -857,7 +1198,12 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       const before = findLive(tx.db, negotiatedRate, id);
       if (!before) throw notFound();
       tx.softDelete(negotiatedRate, id);
-      tx.audit({ action: 'negotiated_rate.delete', entity: 'negotiated_rate', entityId: id, before });
+      tx.audit({
+        action: 'negotiated_rate.delete',
+        entity: 'negotiated_rate',
+        entityId: id,
+        before,
+      });
     });
     changed();
     return ratesView(db);
@@ -867,13 +1213,38 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
 
   app.post('/api/stay/quote', book, async (request): Promise<Quote> => {
     const q = quoteInputSchema.parse(request.body);
-    nights(q.arrival, q.departure);
-    const typeId = q.roomId ? (findLive(db, room, q.roomId)?.roomTypeId ?? q.roomTypeId) : q.roomTypeId;
+    const { place, minutes } = normalizePlace(q);
+    const typeId = q.roomId
+      ? (findLive(db, room, q.roomId)?.roomTypeId ?? q.roomTypeId)
+      : q.roomTypeId;
     const card = rateCards(db).get(typeId);
     if (!card) throw invalidReference('roomTypeId');
     const existing = q.bookingId ? nightsOfBookings(db, [q.bookingId]) : [];
+    if (place.kind === 'passage') {
+      const before = q.bookingId ? findLive(db, booking, q.bookingId) : null;
+      const old = existing.length === 1 ? existing[0] : undefined;
+      const keep =
+        before?.kind === 'passage' &&
+        old &&
+        old.currency === card.currency &&
+        minutesOf(before) === minutes;
+      const priced =
+        keep && old
+          ? [{ date: place.arrival, currency: old.currency, price: old.price, source: old.source }]
+          : priceOf(db, card, place, minutes, q.guestId, typeId);
+      return {
+        currency: card.currency,
+        nights: priced.map((n) => nightOf(n, keep ? (old?.reason ?? null) : null)),
+        total: stayTotal(priced),
+      };
+    }
     const plan = repriceStay(
-      existing.map((n) => ({ date: n.date, currency: n.currency, price: n.price, source: n.source })),
+      existing.map((n) => ({
+        date: n.date,
+        currency: n.currency,
+        price: n.price,
+        source: n.source,
+      })),
       nightsOf(q.arrival, q.departure),
       card,
       negotiatedFor(db, q.guestId, typeId),
@@ -926,7 +1297,9 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
     '/api/stay/bookings/:id/nights/:date',
     { preHandler: auth.requirePermission('stay.price_override') },
     async (request) => {
-      const { id, date: night } = z.object({ id: z.string().min(1), date: stayDateSchema }).parse(request.params);
+      const { id, date: night } = z
+        .object({ id: z.string().min(1), date: stayDateSchema })
+        .parse(request.params);
       const { price, reason } = nightPriceInputSchema.parse(request.body);
       write(request, (tx) => {
         const b = findLive(tx.db, booking, id);
@@ -951,7 +1324,10 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
 
   // ——— Acomptes (règle 9) ———
 
-  const depositSlip = (r: StayDepositRow, b: { number: string; guestName: string; total: number; currency: Currency }): ReportData => ({
+  const depositSlip = (
+    r: StayDepositRow,
+    b: { number: string; guestName: string; total: number; currency: Currency },
+  ): ReportData => ({
     title: "REÇU D'ACOMPTE",
     subtitle: [r.number, date(r.createdAt)],
     sections: [
@@ -985,7 +1361,8 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         if (!b) throw notFound();
         if (b.status !== 'confirmed' && b.status !== 'checked_in') throw bookingLocked();
         const session = openCashSessionOf(tx.db, uid, options.stationId);
-        if (!session) throw new AppError(409, 'CASH_SESSION_REQUIRED', 'errors.cashSessionRequired');
+        if (!session)
+          throw new AppError(409, 'CASH_SESSION_REQUIRED', 'errors.cashSessionRequired');
         const rate = rateNow(tx.db);
         let credit = 0;
         try {
@@ -1028,7 +1405,12 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
           },
         });
         if (input.method === 'cash') {
-          tx.audit({ action: 'drawer.open', entity: 'cash_session', entityId: session.id, reason: 'deposit' });
+          tx.audit({
+            action: 'drawer.open',
+            entity: 'cash_session',
+            entityId: session.id,
+            reason: 'deposit',
+          });
         }
         return r;
       });

@@ -130,6 +130,36 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     await expect(page.getByTestId('planning-row-301').getByText('M. Kasongo')).toBeHidden();
   });
 
+  test('passage : la réception loue une chambre quelques heures, repère « P » au planning', async ({ page }) => {
+    await loginAs(page, 'Réception', '5555');
+    await page.getByTestId('nav-planning').click();
+    await page.getByTestId('planning-range-7').click();
+    await page.getByTestId(`cell-104-${day(5)}`).click();
+    await page.getByTestId('booking-kind-passage').click();
+    await page.getByTestId('booking-guest-new').click();
+    await page.getByTestId('booking-guest-name').fill('M. Tshibangu');
+    await page.getByTestId('booking-start').fill('12:00');
+    await page.getByTestId('booking-end').fill('16:30');
+    await expect(page.getByTestId('booking-nights')).toContainText('4 h 30');
+    // Démo : 15 $ les 3 heures + 5 $ par heure commencée
+    await expect(page.getByTestId('booking-quote-total')).toContainText('25,00');
+    await page.getByTestId('booking-save').click();
+    await expect(page.getByTestId('booking-dialog')).toBeHidden();
+    const chip = page.getByTestId('planning-row-104').locator('[data-kind="passage"]');
+    await expect(chip).toContainText('P');
+    await expect(chip).toContainText('12:00');
+
+    // Un second passage qui empiète : refusé
+    await page.getByTestId(`cell-104-${day(5)}`).click();
+    await page.getByTestId('booking-kind-passage').click();
+    await page.getByTestId('booking-guest-search').fill('Tshibangu');
+    await page.getByTestId('guest-pick-M. Tshibangu').click();
+    await page.getByTestId('booking-start').fill('16:00');
+    await page.getByTestId('booking-end').fill('18:00');
+    await page.getByTestId('booking-save').click();
+    await expect(page.getByTestId('booking-error')).toContainText('déjà réservée');
+  });
+
   test('le ménage marque une chambre sale puis libre', async ({ page }) => {
     await loginAs(page, 'Ménage', '6666');
     await page.getByTestId('nav-rooms').click();

@@ -11,6 +11,7 @@ import {
   quoteSchema,
   ratesSchema,
   roomSchema,
+  staySettingsSchema,
   type BookingInput,
   type BookingMove,
   type DepositInput,
@@ -21,6 +22,7 @@ import {
   type RoomInput,
   type RoomStatus,
   type RoomTypeInput,
+  type StaySettings,
 } from '@restokasa/shared';
 import { api } from '../api';
 import { withApproval } from '../auth/approval';
@@ -45,7 +47,8 @@ export function dayDiff(from: string, to: string): number {
 export function usePlanning(from: string, days: number, enabled = true) {
   return useQuery({
     queryKey: [...STAY_KEY, 'planning', from, days],
-    queryFn: async () => planningSchema.parse(await api(`/api/stay/planning?from=${from}&days=${days}`)),
+    queryFn: async () =>
+      planningSchema.parse(await api(`/api/stay/planning?from=${from}&days=${days}`)),
     placeholderData: (prev) => prev,
     enabled,
   });
@@ -73,6 +76,15 @@ export function useRates(enabled = true) {
   return useQuery({
     queryKey: [...STAY_KEY, 'rates'],
     queryFn: async () => ratesSchema.parse(await api('/api/stay/rates')),
+    enabled,
+  });
+}
+
+/** Règle 4 du passage — horaires de l'hôtel */
+export function useStaySettings(enabled = true) {
+  return useQuery({
+    queryKey: [...STAY_KEY, 'settings'],
+    queryFn: async () => staySettingsSchema.parse(await api('/api/stay/settings')),
     enabled,
   });
 }
@@ -124,7 +136,11 @@ export function useStayMutation() {
     }),
     saveRoom: useMutation({
       mutationFn: async ({ id, body }: { id?: string; body: RoomInput }) => {
-        const r = await send(id ? `/api/stay/rooms/${id}` : '/api/stay/rooms', id ? 'PUT' : 'POST', body);
+        const r = await send(
+          id ? `/api/stay/rooms/${id}` : '/api/stay/rooms',
+          id ? 'PUT' : 'POST',
+          body,
+        );
         return r ? roomSchema.parse(r) : null;
       },
       ...opts,
@@ -140,14 +156,24 @@ export function useStayMutation() {
     }),
     saveGuest: useMutation({
       mutationFn: async ({ id, body }: { id?: string; body: GuestInput }) => {
-        const r = await send(id ? `/api/stay/guests/${id}` : '/api/stay/guests', id ? 'PUT' : 'POST', body);
+        const r = await send(
+          id ? `/api/stay/guests/${id}` : '/api/stay/guests',
+          id ? 'PUT' : 'POST',
+          body,
+        );
         return r ? guestSchema.parse(r) : null;
       },
       ...opts,
     }),
     saveBooking: useMutation({
       mutationFn: async ({ id, body }: { id?: string; body: BookingInput }) =>
-        parseBooking(await send(id ? `/api/stay/bookings/${id}` : '/api/stay/bookings', id ? 'PUT' : 'POST', body)),
+        parseBooking(
+          await send(
+            id ? `/api/stay/bookings/${id}` : '/api/stay/bookings',
+            id ? 'PUT' : 'POST',
+            body,
+          ),
+        ),
       ...opts,
     }),
     moveBooking: useMutation({
@@ -183,7 +209,11 @@ export function useStayMutation() {
     }),
     saveNegotiated: useMutation({
       mutationFn: ({ id, body }: { id?: string; body: NegotiatedRateInput }) =>
-        send(id ? `/api/stay/negotiated-rates/${id}` : '/api/stay/negotiated-rates', id ? 'PUT' : 'POST', body),
+        send(
+          id ? `/api/stay/negotiated-rates/${id}` : '/api/stay/negotiated-rates',
+          id ? 'PUT' : 'POST',
+          body,
+        ),
       ...opts,
     }),
     removeNegotiated: useMutation({
@@ -191,8 +221,24 @@ export function useStayMutation() {
       ...opts,
     }),
     setNightPrice: useMutation({
-      mutationFn: ({ id, date, price, reason }: { id: string; date: string; price: number; reason: string }) =>
-        send(`/api/stay/bookings/${id}/nights/${date}`, 'PUT', { price, reason }),
+      mutationFn: ({
+        id,
+        date,
+        price,
+        reason,
+      }: {
+        id: string;
+        date: string;
+        price: number;
+        reason: string;
+      }) => send(`/api/stay/bookings/${id}/nights/${date}`, 'PUT', { price, reason }),
+      ...opts,
+    }),
+    saveSettings: useMutation({
+      mutationFn: async (body: StaySettings) => {
+        const r = await send('/api/stay/settings', 'PUT', body);
+        return r ? staySettingsSchema.parse(r) : null;
+      },
       ...opts,
     }),
     addDeposit: useMutation({

@@ -146,7 +146,11 @@
     "roomOutOfService": "Room {{room}} is out of service: it cannot be booked.",
     "invalidStayDates": "Departure must be after arrival (366 nights at most).",
     "bookingLocked": "This booking can no longer be changed.",
-    "depositActionRequired": "This booking has a deposit: choose to refund it or keep it."
+    "depositActionRequired": "This booking has a deposit: choose to refund it or keep it.",
+    "invalidPassage": "Short stay times are wrong: the end must come after the start, 12 hours at most.",
+    "passageRoomRequired": "For a short stay, choose a room.",
+    "noPassage": "This room type has no short stay price. The manager can add it in the rates.",
+    "invalidHotelHours": "Check-out time must be before check-in time."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -1418,7 +1422,11 @@
       "cancelReason": "Reason for cancelling",
       "cancelConfirm": "Confirm cancellation",
       "keep": "Keep the booking",
-      "cancelledFor": "Reason: {{reason}}"
+      "cancelledFor": "Reason: {{reason}}",
+      "kind": "Stay type",
+      "day": "Day",
+      "start": "Start",
+      "end": "End"
     },
     "rooms": {
       "title": "Rooms",
@@ -1487,7 +1495,8 @@
         "weekday": "Weekday",
         "season": "Season",
         "negotiated": "Negotiated rate",
-        "manual": "Changed by hand"
+        "manual": "Changed by hand",
+        "passage": "short stay"
       },
       "kind": {
         "deposit": "Deposit",
@@ -1511,7 +1520,28 @@
       "negotiated": "Negotiated rates",
       "noNegotiated": "No negotiated rate.",
       "for": "For",
-      "addNegotiated": "Add"
+      "addNegotiated": "Add",
+      "passage": "Short stay (room for a few hours)",
+      "passageHours": "Block of hours",
+      "passagePrice": "Block price",
+      "passageExtra": "Extra hour (started)",
+      "passageShort": "Short stay",
+      "hours": "Hotel times",
+      "checkIn": "Overnight check-in",
+      "checkOut": "Overnight check-out"
+    },
+    "kind": {
+      "night": "Overnight",
+      "passage": "Short stay"
+    },
+    "passage": {
+      "mark": "P",
+      "length": "Length: {{hours}} h {{minutes}}",
+      "nextDay": "ends the next day",
+      "timesHint": "Choose the start and end time.",
+      "tooLong": "12 hours at most",
+      "roomRequired": "choose a room",
+      "pickRoom": "Choose a room"
     }
   }
 }

@@ -39,7 +39,10 @@ describe('E18 règle 3 : prix d’une nuit', () => {
   });
 
   it('le tarif négocié passe avant tout', () => {
-    expect(nightPrice(card, '2026-12-31', 4000)).toMatchObject({ price: 4000, source: 'negotiated' });
+    expect(nightPrice(card, '2026-12-31', 4000)).toMatchObject({
+      price: 4000,
+      source: 'negotiated',
+    });
   });
 
   it('règle 4 : total = somme des nuits, sans arrondi', () => {
@@ -51,10 +54,19 @@ describe('E18 règle 3 : prix d’une nuit', () => {
   it('refuse une grille incohérente', () => {
     expect(() => validateRateCard({ ...card, basePrice: 12.5 })).toThrow(RateError);
     expect(() =>
-      validateRateCard({ ...card, weekdays: [{ weekday: 5, price: 1 }, { weekday: 5, price: 2 }] }),
+      validateRateCard({
+        ...card,
+        weekdays: [
+          { weekday: 5, price: 1 },
+          { weekday: 5, price: 2 },
+        ],
+      }),
     ).toThrow(/double/);
     expect(() =>
-      validateRateCard({ ...card, seasons: [{ name: 'x', startDate: '2026-12-10', endDate: '2026-12-01', price: 1 }] }),
+      validateRateCard({
+        ...card,
+        seasons: [{ name: 'x', startDate: '2026-12-10', endDate: '2026-12-01', price: 1 }],
+      }),
     ).toThrow(/fin avant/);
   });
 });

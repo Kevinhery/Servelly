@@ -3,6 +3,8 @@
  * colonnes. On glisse une réservation pour la déplacer (autre chambre, autres
  * dates) et on tire son bord droit pour la prolonger ou la raccourcir.
  * Le serveur refuse tout chevauchement ; l'écran ne fait que proposer.
+ * Un passage (quelques heures) s'affiche dans la case de son jour, avec un
+ * repère « P » et ses heures ; il se déplace mais ne s'étire pas.
  */
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +47,10 @@ export function PlanningPage() {
   const dragRef = useRef<Drag | null>(null);
   const colW = COL_WIDTH[range];
   const today = localDay();
-  const days = useMemo(() => Array.from({ length: range }, (_, i) => shiftDay(from, i)), [from, range]);
+  const days = useMemo(
+    () => Array.from({ length: range }, (_, i) => shiftDay(from, i)),
+    [from, range],
+  );
 
   const bookings = (data?.bookings ?? []).filter((b) => SHOWN.has(b.status));
   const unassigned = bookings.filter((b) => !b.roomId);
@@ -60,7 +65,15 @@ export function PlanningPage() {
     if (booking.status !== 'confirmed') return; // arrivées et départs : E19
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setDragState({ booking, mode, startX: e.clientX, startY: e.clientY, days: 0, roomId: booking.roomId, moved: false });
+    setDragState({
+      booking,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      days: 0,
+      roomId: booking.roomId,
+      moved: false,
+    });
   };
 
   const onPointerMove = (e: ReactPointerEvent) => {
@@ -69,11 +82,15 @@ export function PlanningPage() {
     const days = Math.round((e.clientX - d.startX) / colW);
     let roomId = d.roomId;
     if (d.mode === 'move') {
-      const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-room-row]');
+      const row = document
+        .elementFromPoint(e.clientX, e.clientY)
+        ?.closest<HTMLElement>('[data-room-row]');
       if (row) roomId = row.dataset['roomRow'] || null;
     }
-    const moved = d.moved || Math.abs(e.clientX - d.startX) > 6 || Math.abs(e.clientY - d.startY) > 6;
-    if (days !== d.days || roomId !== d.roomId || moved !== d.moved) setDragState({ ...d, days, roomId, moved });
+    const moved =
+      d.moved || Math.abs(e.clientX - d.startX) > 6 || Math.abs(e.clientY - d.startY) > 6;
+    if (days !== d.days || roomId !== d.roomId || moved !== d.moved)
+      setDragState({ ...d, days, roomId, moved });
   };
 
   const onPointerUp = () => {
@@ -100,7 +117,10 @@ export function PlanningPage() {
   };
 
   const weekday = (day: string) =>
-    new Date(`${day}T12:00:00Z`).toLocaleDateString(i18n.language, { weekday: 'short', timeZone: 'UTC' });
+    new Date(`${day}T12:00:00Z`).toLocaleDateString(i18n.language, {
+      weekday: 'short',
+      timeZone: 'UTC',
+    });
   const dayNum = (day: string) => Number(day.slice(8, 10));
   const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay());
   const monthLabel = new Date(`${from}T12:00:00Z`).toLocaleDateString(i18n.language, {
@@ -114,6 +134,52 @@ export function PlanningPage() {
     const start = Math.max(0, dayDiff(from, arrival));
     const end = Math.min(range, dayDiff(from, departure));
     return { left: start * colW + 2, width: Math.max(0, end - start) * colW - 4 };
+  };
+
+  /** Passage : dans la case de son jour, en haut ; plusieurs le même jour se partagent la case */
+  const passageStyle = (arrival: string, slot = 0, count = 1) => {
+    const idx = dayDiff(from, arrival);
+    if (idx < 0 || idx >= range) return null;
+    const w = (colW - 4) / count;
+    return {
+      left: idx * colW + 2 + slot * w,
+      width: w - (count > 1 ? 2 : 0),
+      top: 2,
+      height: ROW_HEIGHT / 2 - 2,
+    };
+  };
+
+  const renderPassage = (b: Booking, all: Booking[]) => {
+    const sameDay = all.filter((x) => x.kind === 'passage' && x.arrival === b.arrival);
+    const style = passageStyle(b.arrival, sameDay.indexOf(b), sameDay.length);
+    if (!style) return null;
+    const dragging = drag?.booking.id === b.id && drag.moved;
+    const hours = `${b.startTime ?? ''}–${b.endTime ?? ''}`;
+    return (
+      <div
+        key={b.id}
+        role="button"
+        tabIndex={0}
+        data-testid={`booking-${b.number}`}
+        data-kind="passage"
+        title={`${b.number} · ${b.guestName} · ${t('stay.kind.passage')} ${hours}`}
+        onPointerDown={(e) => onPointerDown(e, b, 'move')}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onKeyDown={(e) => e.key === 'Enter' && setDraft({ booking: b })}
+        onClick={(e) => {
+          if (b.status !== 'confirmed') {
+            e.stopPropagation();
+            setDraft({ booking: b });
+          }
+        }}
+        className={`absolute z-[5] flex touch-none select-none items-center gap-1 overflow-hidden rounded-md px-1 text-[0.7rem] font-semibold shadow ring-1 ring-surface ${BOOKING_STATUS_STYLE[b.status]} ${b.status === 'confirmed' ? 'cursor-grab' : 'cursor-pointer'} ${dragging ? 'opacity-40' : ''}`}
+        style={style}
+      >
+        <span className="rounded bg-black/20 px-1">{t('stay.passage.mark')}</span>
+        <span className="truncate">{colW >= 68 ? hours : (b.startTime ?? '')}</span>
+      </div>
+    );
   };
 
   const renderBar = (b: Booking, lane = 0) => {
@@ -142,7 +208,7 @@ export function PlanningPage() {
         style={{ ...style, top: 4 + lane * (ROW_HEIGHT - 8), height: ROW_HEIGHT - 8 }}
       >
         <span className="truncate">{b.guestName}</span>
-        {b.status === 'confirmed' && (
+        {b.status === 'confirmed' && b.kind !== 'passage' && (
           <span
             aria-hidden="true"
             data-testid={`booking-resize-${b.number}`}
@@ -159,12 +225,17 @@ export function PlanningPage() {
   const ghost = (rowRoomId: string | null) => {
     if (!drag?.moved || drag.roomId !== rowRoomId) return null;
     const p = preview(drag);
-    const style = barStyle(p.arrival, p.departure);
+    const passage = drag.booking.kind === 'passage' ? passageStyle(p.arrival) : null;
+    const style = passage ?? {
+      ...barStyle(p.arrival, p.departure),
+      top: 4,
+      height: ROW_HEIGHT - 8,
+    };
     if (style.width <= 0) return null;
     return (
       <div
         className="pointer-events-none absolute z-10 rounded-lg border-2 border-dashed border-primary bg-primary/20"
-        style={{ ...style, top: 4, height: ROW_HEIGHT - 8 }}
+        style={style}
       />
     );
   };
@@ -173,7 +244,9 @@ export function PlanningPage() {
   const lanes = useMemo(() => {
     const result: Booking[][] = [];
     for (const b of [...unassigned].sort((a, c) => a.arrival.localeCompare(c.arrival))) {
-      const lane = result.find((l) => l.every((x) => x.departure <= b.arrival || b.departure <= x.arrival));
+      const lane = result.find((l) =>
+        l.every((x) => x.departure <= b.arrival || b.departure <= x.arrival),
+      );
       if (lane) lane.push(b);
       else result.push([b]);
     }
@@ -193,7 +266,9 @@ export function PlanningPage() {
             type="button"
             className={primaryBtn}
             data-testid="booking-new"
-            onClick={() => setDraft({ arrival: today, departure: shiftDay(today, 1), roomId: null })}
+            onClick={() =>
+              setDraft({ arrival: today, departure: shiftDay(today, 1), roomId: null })
+            }
           >
             <Plus size={16} aria-hidden="true" />
             {t('stay.booking.new')}
@@ -202,18 +277,28 @@ export function PlanningPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={secondaryBtn} aria-label={t('stay.planning.previous')} onClick={() => setFrom(shiftDay(from, -range))}>
+        <button
+          type="button"
+          className={secondaryBtn}
+          aria-label={t('stay.planning.previous')}
+          onClick={() => setFrom(shiftDay(from, -range))}
+        >
           <ChevronLeft size={16} aria-hidden="true" />
         </button>
         <button type="button" className={secondaryBtn} onClick={() => setFrom(shiftDay(today, -1))}>
           {t('stay.planning.today')}
         </button>
-        <button type="button" className={secondaryBtn} aria-label={t('stay.planning.next')} onClick={() => setFrom(shiftDay(from, range))}>
+        <button
+          type="button"
+          className={secondaryBtn}
+          aria-label={t('stay.planning.next')}
+          onClick={() => setFrom(shiftDay(from, range))}
+        >
           <ChevronRight size={16} aria-hidden="true" />
         </button>
         <input
           type="date"
-          className={inputCls.replace("w-full", "w-auto")}
+          className={inputCls.replace('w-full', 'w-auto')}
           aria-label={t('stay.planning.from')}
           value={from}
           onChange={(e) => e.target.value && setFrom(e.target.value)}
@@ -237,7 +322,11 @@ export function PlanningPage() {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-danger/40 bg-danger-soft px-4 py-2 text-sm text-danger-ink" data-testid="planning-error">
+        <p
+          role="alert"
+          className="rounded-xl border border-danger/40 bg-danger-soft px-4 py-2 text-sm text-danger-ink"
+          data-testid="planning-error"
+        >
           {error}
         </p>
       )}
@@ -297,10 +386,16 @@ export function PlanningPage() {
                 onCell={
                   room.status === 'out_of_service'
                     ? null
-                    : (day) => setDraft({ arrival: day, departure: shiftDay(day, 1), roomId: room.id })
+                    : (day) =>
+                        setDraft({ arrival: day, departure: shiftDay(day, 1), roomId: room.id })
                 }
               >
-                {bookings.filter((b) => b.roomId === room.id).map((b) => renderBar(b))}
+                {(() => {
+                  const mine = bookings.filter((b) => b.roomId === room.id);
+                  return mine.map((b) =>
+                    b.kind === 'passage' ? renderPassage(b, mine) : renderBar(b),
+                  );
+                })()}
                 {ghost(room.id)}
               </PlanningRow>
             ))}
@@ -310,7 +405,9 @@ export function PlanningPage() {
 
       <Legend />
 
-      {draft && data && <BookingDialog draft={draft} planning={data} onClose={() => setDraft(null)} />}
+      {draft && data && (
+        <BookingDialog draft={draft} planning={data} onClose={() => setDraft(null)} />
+      )}
     </div>
   );
 }
@@ -318,11 +415,15 @@ export function PlanningPage() {
 /** Position proposée pendant un glissement */
 function preview(d: Drag): { roomId: string | null; arrival: string; departure: string } {
   const b = d.booking;
-  if (d.mode === 'resize') {
+  if (d.mode === 'resize' && b.kind !== 'passage') {
     const nights = Math.max(1, b.nights + d.days);
     return { roomId: b.roomId, arrival: b.arrival, departure: shiftDay(b.arrival, nights) };
   }
-  return { roomId: d.roomId, arrival: shiftDay(b.arrival, d.days), departure: shiftDay(b.departure, d.days) };
+  return {
+    roomId: d.roomId,
+    arrival: shiftDay(b.arrival, d.days),
+    departure: shiftDay(b.departure, d.days),
+  };
 }
 
 function PlanningRow({
@@ -350,8 +451,15 @@ function PlanningRow({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex border-b border-line last:border-b-0" data-room-row={roomId ?? ''} data-testid={`planning-row-${room?.number ?? 'unassigned'}`}>
-      <div className="sticky left-0 z-20 flex w-32 shrink-0 items-center gap-2 bg-surface px-3" style={{ height }}>
+    <div
+      className="flex border-b border-line last:border-b-0"
+      data-room-row={roomId ?? ''}
+      data-testid={`planning-row-${room?.number ?? 'unassigned'}`}
+    >
+      <div
+        className="sticky left-0 z-20 flex w-32 shrink-0 items-center gap-2 bg-surface px-3"
+        style={{ height }}
+      >
         {room && (
           <span
             className={`h-2.5 w-2.5 shrink-0 rounded-full ${ROOM_STATUS_STYLE[room.status].dot}`}
@@ -399,8 +507,13 @@ function Legend() {
           {t(`stay.status.${s}`)}
         </span>
       ))}
+      <span className="flex items-center gap-1.5">
+        <span className="rounded bg-primary px-1 font-semibold text-on-primary">
+          {t('stay.passage.mark')}
+        </span>
+        {t('stay.kind.passage')}
+      </span>
       <span>{t('stay.planning.dragHint')}</span>
     </div>
   );
 }
-

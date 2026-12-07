@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, or } from 'drizzle-orm';
 import type { Db } from '../connection';
 import {
+  establishment,
   booking,
   bookingNight,
   hotelGuest,
@@ -65,7 +66,11 @@ export function searchHotelGuests(db: Db, query: string, limit = 50): HotelGuest
 
 export function hotelGuestsByIds(db: Db, ids: readonly string[]): HotelGuestRow[] {
   if (ids.length === 0) return [];
-  return db.select().from(hotelGuest).where(inArray(hotelGuest.id, [...ids])).all();
+  return db
+    .select()
+    .from(hotelGuest)
+    .where(inArray(hotelGuest.id, [...ids]))
+    .all();
 }
 
 /** Réservations (tous états) qui touchent la période [from, to[ */
@@ -73,7 +78,17 @@ export function bookingsBetween(db: Db, from: string, to: string): BookingRow[] 
   return db
     .select()
     .from(booking)
-    .where(and(isNull(booking.deletedAt), lt(booking.arrival, to), gt(booking.departure, from)))
+    .where(
+      and(
+        isNull(booking.deletedAt),
+        lt(booking.arrival, to),
+        // Un passage du jour même finit le jour où il commence
+        or(
+          gt(booking.departure, from),
+          and(eq(booking.kind, 'passage'), eq(booking.departure, from)),
+        ),
+      ),
+    )
     .orderBy(asc(booking.arrival), asc(booking.seq))
     .all();
 }
@@ -195,7 +210,9 @@ export function depositsOfSessions(db: Db, sessionIds: readonly string[]): StayD
   return db
     .select()
     .from(stayDeposit)
-    .where(and(inArray(stayDeposit.cashSessionId, [...sessionIds]), eq(stayDeposit.kind, 'deposit')))
+    .where(
+      and(inArray(stayDeposit.cashSessionId, [...sessionIds]), eq(stayDeposit.kind, 'deposit')),
+    )
     .orderBy(asc(stayDeposit.createdAt))
     .all();
 }
@@ -205,7 +222,28 @@ export function forfeitsBetween(db: Db, from: string, to: string): StayDepositRo
   return db
     .select()
     .from(stayDeposit)
-    .where(and(eq(stayDeposit.kind, 'forfeit'), gte(stayDeposit.createdAt, from), lt(stayDeposit.createdAt, to)))
+    .where(
+      and(
+        eq(stayDeposit.kind, 'forfeit'),
+        gte(stayDeposit.createdAt, from),
+        lt(stayDeposit.createdAt, to),
+      ),
+    )
     .orderBy(asc(stayDeposit.createdAt))
     .all();
+}
+
+/** Règle 4 du passage — horaires de l'hôtel (ligne de l'établissement) */
+export function hotelHoursRow(db: Db): { id: string; checkIn: string; checkOut: string } | null {
+  return (
+    db
+      .select({
+        id: establishment.id,
+        checkIn: establishment.hotelCheckIn,
+        checkOut: establishment.hotelCheckOut,
+      })
+      .from(establishment)
+      .where(isNull(establishment.deletedAt))
+      .get() ?? null
+  );
 }

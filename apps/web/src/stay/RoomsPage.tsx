@@ -7,7 +7,16 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ROOM_STATUSES, type Room, type RoomStatus, type RoomType } from '@restokasa/shared';
 import { useCan } from '../auth/store';
-import { Field, Modal, cardCls, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import {
+  Field,
+  Modal,
+  cardCls,
+  dangerBtn,
+  inputCls,
+  primaryBtn,
+  secondaryBtn,
+  useErrorText,
+} from '../catalog/ui';
 import { DoorOpen, Plus } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { localDay, usePlanning, useStayMutation } from './api';
@@ -24,7 +33,11 @@ export function RoomsPage() {
   const manage = can('stay.manage');
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4 text-left" data-testid="rooms-page">
-      <PageHeader title={t('stay.rooms.title')} subtitle={t('stay.rooms.subtitle')} icon={DoorOpen} />
+      <PageHeader
+        title={t('stay.rooms.title')}
+        subtitle={t('stay.rooms.subtitle')}
+        icon={DoorOpen}
+      />
       {manage && (
         <div role="tablist" className="flex flex-wrap gap-2">
           {(['board', 'manage', 'rates'] as const).map((value) => (
@@ -63,7 +76,9 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
   const [open, setOpen] = useState<Room | null>(null);
   const [error, setError] = useState<string | null>(null);
   const typeName = new Map(types.map((tp) => [tp.id, tp.name]));
-  const counts = Object.fromEntries(ROOM_STATUSES.map((s) => [s, rooms.filter((r) => r.status === s).length]));
+  const counts = Object.fromEntries(
+    ROOM_STATUSES.map((s) => [s, rooms.filter((r) => r.status === s).length]),
+  );
   const floors = [...new Set(rooms.map((r) => r.floor ?? ''))];
 
   const choose = (room: Room, status: RoomStatus) => {
@@ -74,7 +89,8 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
     );
   };
 
-  if (rooms.length === 0) return <p className={`${cardCls} p-4 text-sm text-muted`}>{t('stay.planning.noRooms')}</p>;
+  if (rooms.length === 0)
+    return <p className={`${cardCls} p-4 text-sm text-muted`}>{t('stay.planning.noRooms')}</p>;
   return (
     <>
       <div className="flex flex-wrap gap-3 text-sm">
@@ -104,7 +120,9 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
                   <span className="text-2xl font-extrabold">{r.number}</span>
                   <span className="text-xs text-muted">{typeName.get(r.roomTypeId)}</span>
                   <span className="mt-auto flex items-center gap-1.5 text-sm font-semibold">
-                    <span className={`h-2.5 w-2.5 rounded-full ${ROOM_STATUS_STYLE[r.status].dot}`} />
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${ROOM_STATUS_STYLE[r.status].dot}`}
+                    />
                     {t(`stay.roomStatus.${r.status}`)}
                   </span>
                 </button>
@@ -113,7 +131,10 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
         </section>
       ))}
       {open && (
-        <Modal title={t('stay.rooms.statusOf', { room: open.number })} onClose={() => setOpen(null)}>
+        <Modal
+          title={t('stay.rooms.statusOf', { room: open.number })}
+          onClose={() => setOpen(null)}
+        >
           <div className="grid grid-cols-2 gap-3">
             {ROOM_STATUSES.map((s) => (
               <button
@@ -130,7 +151,11 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
               </button>
             ))}
           </div>
-          {error && <p role="alert" className="mt-3 text-sm text-danger-ink">{error}</p>}
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-danger-ink">
+              {error}
+            </p>
+          )}
         </Modal>
       )}
     </>
@@ -147,7 +172,12 @@ function ManageRooms({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
       <section className={`${cardCls} flex flex-col gap-3 p-4`}>
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-lg font-semibold">{t('stay.rooms.types')}</h3>
-          <button type="button" className={secondaryBtn} data-testid="room-type-new" onClick={() => setEditType('new')}>
+          <button
+            type="button"
+            className={secondaryBtn}
+            data-testid="room-type-new"
+            onClick={() => setEditType('new')}
+          >
             <Plus size={16} aria-hidden="true" />
             {t('stay.rooms.newType')}
           </button>
@@ -163,7 +193,9 @@ function ManageRooms({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
                 <span className="font-medium">{tp.name}</span>
                 <span className="text-sm text-muted">
                   {t('stay.rooms.persons', { count: tp.capacity })} ·{' '}
-                  {t('stay.rooms.count', { count: rooms.filter((r) => r.roomTypeId === tp.id).length })}
+                  {t('stay.rooms.count', {
+                    count: rooms.filter((r) => r.roomTypeId === tp.id).length,
+                  })}
                 </span>
               </button>
             </li>
@@ -212,9 +244,18 @@ function ManageRooms({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
           </tbody>
         </table>
       </section>
-      {editType && <RoomTypeForm type={editType === 'new' ? null : editType} onClose={() => setEditType(null)} />}
+      {editType && (
+        <RoomTypeForm
+          type={editType === 'new' ? null : editType}
+          onClose={() => setEditType(null)}
+        />
+      )}
       {editRoom && (
-        <RoomForm room={editRoom === 'new' ? null : editRoom} types={types} onClose={() => setEditRoom(null)} />
+        <RoomForm
+          room={editRoom === 'new' ? null : editRoom}
+          types={types}
+          onClose={() => setEditRoom(null)}
+        />
       )}
     </div>
   );
@@ -231,7 +272,10 @@ function RoomTypeForm({ type, onClose }: { type: RoomType | null; onClose: () =>
     e.preventDefault();
     setError(null);
     saveRoomType.mutate(
-      { ...(type ? { id: type.id } : {}), body: { name, capacity, sortOrder: type?.sortOrder ?? 0 } },
+      {
+        ...(type ? { id: type.id } : {}),
+        body: { name, capacity, sortOrder: type?.sortOrder ?? 0 },
+      },
       { onSuccess: onClose, onError: (err) => setError(errorText(err)) },
     );
   };
@@ -239,12 +283,29 @@ function RoomTypeForm({ type, onClose }: { type: RoomType | null; onClose: () =>
     <Modal title={type ? type.name : t('stay.rooms.newType')} onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={submit}>
         <Field label={t('stay.rooms.typeName')}>
-          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required data-testid="room-type-name" />
+          <input
+            className={inputCls}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            data-testid="room-type-name"
+          />
         </Field>
         <Field label={t('stay.rooms.capacity')}>
-          <input type="number" min={1} max={20} className={inputCls} value={capacity} onChange={(e) => setCapacity(Number(e.target.value) || 1)} />
+          <input
+            type="number"
+            min={1}
+            max={20}
+            className={inputCls}
+            value={capacity}
+            onChange={(e) => setCapacity(Number(e.target.value) || 1)}
+          />
         </Field>
-        {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {error}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryBtn} data-testid="room-type-save">
             {t('catalog.save')}
@@ -254,7 +315,10 @@ function RoomTypeForm({ type, onClose }: { type: RoomType | null; onClose: () =>
               type="button"
               className={dangerBtn}
               onClick={() =>
-                removeRoomType.mutate(type.id, { onSuccess: onClose, onError: (err) => setError(errorText(err)) })
+                removeRoomType.mutate(type.id, {
+                  onSuccess: onClose,
+                  onError: (err) => setError(errorText(err)),
+                })
               }
             >
               {t('catalog.delete')}
@@ -266,7 +330,15 @@ function RoomTypeForm({ type, onClose }: { type: RoomType | null; onClose: () =>
   );
 }
 
-function RoomForm({ room, types, onClose }: { room: Room | null; types: RoomType[]; onClose: () => void }) {
+function RoomForm({
+  room,
+  types,
+  onClose,
+}: {
+  room: Room | null;
+  types: RoomType[];
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const { saveRoom, removeRoom } = useStayMutation();
@@ -300,13 +372,26 @@ function RoomForm({ room, types, onClose }: { room: Room | null; types: RoomType
     );
   };
   return (
-    <Modal title={room ? t('stay.rooms.roomTitle', { room: room.number }) : t('stay.rooms.newRoom')} onClose={onClose}>
+    <Modal
+      title={room ? t('stay.rooms.roomTitle', { room: room.number }) : t('stay.rooms.newRoom')}
+      onClose={onClose}
+    >
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
         <Field label={t('stay.rooms.number')}>
-          <input className={inputCls} value={number} onChange={(e) => setNumber(e.target.value)} required data-testid="room-number" />
+          <input
+            className={inputCls}
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+            required
+            data-testid="room-number"
+          />
         </Field>
         <Field label={t('stay.booking.roomType')}>
-          <select className={inputCls} value={roomTypeId} onChange={(e) => setRoomTypeId(e.target.value)}>
+          <select
+            className={inputCls}
+            value={roomTypeId}
+            onChange={(e) => setRoomTypeId(e.target.value)}
+          >
             {types.map((tp) => (
               <option key={tp.id} value={tp.id}>
                 {tp.name}
@@ -318,11 +403,22 @@ function RoomForm({ room, types, onClose }: { room: Room | null; types: RoomType
           <input className={inputCls} value={floor} onChange={(e) => setFloor(e.target.value)} />
         </Field>
         <Field label={t('stay.rooms.capacity')}>
-          <input type="number" min={1} max={20} className={inputCls} value={capacity} onChange={(e) => setCapacity(Number(e.target.value) || 1)} />
+          <input
+            type="number"
+            min={1}
+            max={20}
+            className={inputCls}
+            value={capacity}
+            onChange={(e) => setCapacity(Number(e.target.value) || 1)}
+          />
         </Field>
         <div className="sm:col-span-2">
           <Field label={t('stay.rooms.amenitiesHint')}>
-            <input className={inputCls} value={amenities} onChange={(e) => setAmenities(e.target.value)} />
+            <input
+              className={inputCls}
+              value={amenities}
+              onChange={(e) => setAmenities(e.target.value)}
+            />
           </Field>
         </div>
         <div className="sm:col-span-2">
@@ -330,7 +426,11 @@ function RoomForm({ room, types, onClose }: { room: Room | null; types: RoomType
             <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         </div>
-        {error && <p role="alert" className="text-sm text-danger-ink sm:col-span-2">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger-ink sm:col-span-2">
+            {error}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <button type="submit" className={primaryBtn} data-testid="room-save">
             {t('catalog.save')}
@@ -339,7 +439,12 @@ function RoomForm({ room, types, onClose }: { room: Room | null; types: RoomType
             <button
               type="button"
               className={dangerBtn}
-              onClick={() => removeRoom.mutate(room.id, { onSuccess: onClose, onError: (err) => setError(errorText(err)) })}
+              onClick={() =>
+                removeRoom.mutate(room.id, {
+                  onSuccess: onClose,
+                  onError: (err) => setError(errorText(err)),
+                })
+              }
             >
               {t('catalog.delete')}
             </button>

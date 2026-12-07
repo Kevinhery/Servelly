@@ -146,7 +146,11 @@
     "roomOutOfService": "La chambre {{room}} est hors service : elle ne peut pas être réservée.",
     "invalidStayDates": "Le départ doit être après l'arrivée (366 nuits au plus).",
     "bookingLocked": "Cette réservation ne peut plus être modifiée.",
-    "depositActionRequired": "Cette réservation a un acompte : choisissez de le rembourser ou de le garder."
+    "depositActionRequired": "Cette réservation a un acompte : choisissez de le rembourser ou de le garder.",
+    "invalidPassage": "Heures du passage incorrectes : la fin doit venir après le début, 12 heures au plus.",
+    "passageRoomRequired": "Pour un passage, choisissez une chambre.",
+    "noPassage": "Ce type de chambre n'a pas de prix de passage. Le gérant peut l'ajouter dans les tarifs.",
+    "invalidHotelHours": "L'heure de départ doit être avant l'heure d'arrivée."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -1418,7 +1422,11 @@
       "cancelReason": "Motif de l'annulation",
       "cancelConfirm": "Confirmer l'annulation",
       "keep": "Garder la réservation",
-      "cancelledFor": "Motif : {{reason}}"
+      "cancelledFor": "Motif : {{reason}}",
+      "kind": "Type de séjour",
+      "day": "Jour",
+      "start": "Début",
+      "end": "Fin"
     },
     "rooms": {
       "title": "Chambres",
@@ -1487,7 +1495,8 @@
         "weekday": "Jour de semaine",
         "season": "Saison",
         "negotiated": "Tarif négocié",
-        "manual": "Changé à la main"
+        "manual": "Changé à la main",
+        "passage": "passage"
       },
       "kind": {
         "deposit": "Acompte",
@@ -1511,7 +1520,28 @@
       "negotiated": "Tarifs négociés",
       "noNegotiated": "Aucun tarif négocié.",
       "for": "Pour",
-      "addNegotiated": "Ajouter"
+      "addNegotiated": "Ajouter",
+      "passage": "Passage (chambre prise quelques heures)",
+      "passageHours": "Bloc d'heures",
+      "passagePrice": "Prix du bloc",
+      "passageExtra": "Heure en plus (commencée)",
+      "passageShort": "Passage",
+      "hours": "Horaires de l'hôtel",
+      "checkIn": "Arrivée des nuitées",
+      "checkOut": "Départ des nuitées"
+    },
+    "kind": {
+      "night": "Nuitée",
+      "passage": "Passage"
+    },
+    "passage": {
+      "mark": "P",
+      "length": "Durée : {{hours}} h {{minutes}}",
+      "nextDay": "fin le lendemain",
+      "timesHint": "Choisissez l'heure de début et de fin.",
+      "tooLong": "12 heures au plus",
+      "roomRequired": "choisissez une chambre",
+      "pickRoom": "Choisir une chambre"
     }
   }
 }

@@ -146,8 +146,8 @@ async function seedDemoStay(db: Db, ctx: Parameters<typeof withTransaction>[1]):
     });
     if (!seedRooms) return;
     const types = [
-      { name: 'Standard', capacity: 2, color: 'sky', sortOrder: 1, currency: 'USD' as const, basePrice: 5000 },
-      { name: 'Suite', capacity: 3, color: 'violet', sortOrder: 2, currency: 'USD' as const, basePrice: 9000 },
+      { name: 'Standard', capacity: 2, color: 'sky', sortOrder: 1, currency: 'USD' as const, basePrice: 5000, passageHours: 3, passagePrice: 1500, passageExtraHour: 500 },
+      { name: 'Suite', capacity: 3, color: 'violet', sortOrder: 2, currency: 'USD' as const, basePrice: 9000, passageHours: 3, passagePrice: 2500, passageExtraHour: 800 },
     ].map((t) => tx.insert(roomType, t));
     const [standard, suite] = types as [(typeof types)[number], (typeof types)[number]];
     const layout: ReadonlyArray<[string, string, string, number, string[]]> = [

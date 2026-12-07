@@ -36,6 +36,10 @@ export const establishment = sqliteTable('establishment', {
   paperWidth: integer('paper_width').notNull().default(80),
   /** F18.8 — rappel au gérant tant qu'un envoi attend (heures) */
   uploadReminderHours: integer('upload_reminder_hours').notNull().default(2),
+  /** E18 — hôtel : heure d'arrivée des nuitées « HH:MM » */
+  hotelCheckIn: text('hotel_check_in').notNull().default('14:00'),
+  /** E18 — hôtel : heure de départ des nuitées « HH:MM » */
+  hotelCheckOut: text('hotel_check_out').notNull().default('12:00'),
 });
 
 /** Poste (PC caisse, téléphone, écran cuisine, borne). */

@@ -81,7 +81,9 @@ describe('E18 règle 7 : pas de chevauchement', () => {
     // La réservation déplacée ne se gêne pas elle-même
     expect(roomConflict(list, '101', range, 'b1')).toBeNull();
     // Annulée : la chambre est libre
-    expect(roomConflict(list, '101', { arrival: '2026-12-12', departure: '2026-12-15' })).toBeNull();
+    expect(
+      roomConflict(list, '101', { arrival: '2026-12-12', departure: '2026-12-15' }),
+    ).toBeNull();
   });
 });
 

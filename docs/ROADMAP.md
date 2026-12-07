@@ -331,7 +331,7 @@ Réf. F19.1–F19.4, F19.13, F17.4
 - [x] Réservations : création, modification, annulation avec motif, acompte (S)
 - [x] Planning chambres × jours en glisser-déposer, écran de départ du module Stay
 - [x] Règles d'argent Stay soumises au gérant avant le code (devise des nuitées, acomptes, arrondis)
-- [ ] Passage (chambre à l'heure) : prix par bloc d'heures + heure entamée (demande du 7 décembre 2026, règles en attente de validation)
+- [x] Passage (chambre à l'heure) : prix par bloc d'heures + heure commencée, horaires de l'hôtel, repère « P » au planning (règles validées le 7 décembre 2026)
 
 **Terminé quand :** on crée, déplace et annule une réservation sur le planning, sans chevauchement possible sur une même chambre (test).
 

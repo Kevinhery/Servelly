@@ -11,6 +11,11 @@
  * 5. prix figé à la réservation : les nuits gardées gardent leur prix, les
  *    nouvelles prennent le tarif du moment ;
  * 9. acompte encaissé dans la devise payée, au taux du jour.
+ *
+ * Passage, règles validées le 2026-12-07 19:10 :
+ * 1. prix par type pour un bloc d'heures, plus un prix par heure commencée
+ *    au-delà, dans la devise du type ;
+ * 2. ni saison ni jour de semaine ; un tarif négocié peut fixer le prix du bloc.
  */
 import { convert } from '../money/exchange';
 import type { Currency } from '../money/money';
@@ -19,14 +24,27 @@ import { weekdayOf } from './stay';
 export class RateError extends Error {
   override name = 'RateError';
   constructor(
-    readonly code: 'INVALID_PRICE' | 'INVALID_SEASON' | 'INVALID_WEEKDAY' | 'RATE_REQUIRED',
+    readonly code:
+      | 'INVALID_PRICE'
+      | 'INVALID_SEASON'
+      | 'INVALID_WEEKDAY'
+      | 'RATE_REQUIRED'
+      | 'INVALID_PASSAGE'
+      | 'NO_PASSAGE',
     message: string,
   ) {
     super(message);
   }
 }
 
-export const NIGHT_PRICE_SOURCES = ['base', 'weekday', 'season', 'negotiated', 'manual'] as const;
+export const NIGHT_PRICE_SOURCES = [
+  'base',
+  'weekday',
+  'season',
+  'negotiated',
+  'manual',
+  'passage',
+] as const;
 export type NightPriceSource = (typeof NIGHT_PRICE_SOURCES)[number];
 
 export interface Season {
@@ -38,12 +56,23 @@ export interface Season {
   price: number;
 }
 
+/** Passage : bloc d'heures à prix fixe, puis prix par heure commencée */
+export interface PassageRate {
+  hours: number;
+  price: number;
+  extraHour: number;
+}
+
+export const MAX_PASSAGE_HOURS = 12;
+
 export interface RateCard {
   currency: Currency;
   basePrice: number;
   /** Prix par jour de la semaine (0 = dimanche … 6 = samedi) */
   weekdays: readonly { weekday: number; price: number }[];
   seasons: readonly Season[];
+  /** null : pas de passage pour ce type */
+  passage?: PassageRate | null;
 }
 
 export interface NightPrice {
@@ -73,9 +102,45 @@ export function validateRateCard(card: RateCard): void {
     assertPrice(w.price);
   }
   for (const s of card.seasons) {
-    if (s.endDate < s.startDate) throw new RateError('INVALID_SEASON', 'Saison : fin avant le début');
+    if (s.endDate < s.startDate)
+      throw new RateError('INVALID_SEASON', 'Saison : fin avant le début');
     assertPrice(s.price);
   }
+  if (card.passage) {
+    const { hours, price, extraHour } = card.passage;
+    if (!Number.isInteger(hours) || hours < 1 || hours > MAX_PASSAGE_HOURS) {
+      throw new RateError('INVALID_PASSAGE', 'Bloc d’heures invalide');
+    }
+    assertPrice(price);
+    assertPrice(extraHour);
+  }
+}
+
+/**
+ * Règles 1 et 2 du passage — prix d'un passage de `minutes` : le bloc (ou le
+ * prix négocié du bloc), plus chaque heure commencée au-delà du bloc.
+ */
+export function passagePrice(
+  card: RateCard,
+  date: string,
+  minutes: number,
+  negotiated: number | null = null,
+): NightPrice {
+  const p = card.passage;
+  if (!p) throw new RateError('NO_PASSAGE', 'Pas de passage pour ce type de chambre');
+  if (!Number.isInteger(minutes) || minutes <= 0)
+    throw new RateError('INVALID_PASSAGE', 'Durée invalide');
+  const extra = Math.max(0, Math.ceil((minutes - p.hours * 60) / 60));
+  const block = negotiated ?? p.price;
+  assertPrice(block);
+  const price = block + extra * p.extraHour;
+  assertPrice(price);
+  return {
+    date,
+    currency: card.currency,
+    price,
+    source: negotiated !== null ? 'negotiated' : 'passage',
+  };
 }
 
 /**
@@ -99,7 +164,11 @@ export function seasonOf(seasons: readonly Season[], date: string): Season | nul
 }
 
 /** Règle 3 — prix d'une nuit : négocié → saison → jour de semaine → base */
-export function nightPrice(card: RateCard, date: string, negotiated: number | null = null): NightPrice {
+export function nightPrice(
+  card: RateCard,
+  date: string,
+  negotiated: number | null = null,
+): NightPrice {
   const at = (price: number, source: NightPriceSource): NightPrice => ({
     date,
     currency: card.currency,
