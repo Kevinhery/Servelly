@@ -1,6 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { auditLog, openDatabase, seedDemo, verifyAuditChain, type DatabaseHandle } from '@restokasa/db';
+import {
+  auditLog,
+  openDatabase,
+  seedDemo,
+  verifyAuditChain,
+  type DatabaseHandle,
+} from '@restokasa/db';
 import type {
   CatalogResponse,
   FloorResponse,
@@ -63,7 +69,8 @@ const post = (url: string, payload: object = {}, who = 'Gérant') =>
   app.inject({ method: 'POST', url, headers: as(who), payload });
 const put = (url: string, payload: object, who = 'Gérant') =>
   app.inject({ method: 'PUT', url, headers: as(who), payload });
-const overview = async () => (await app.inject({ url: '/api/stock', headers: as() })).json() as StockOverview;
+const overview = async () =>
+  (await app.inject({ url: '/api/stock', headers: as() })).json() as StockOverview;
 const stockByName = async (name: string) => (await overview()).items.find((i) => i.name === name);
 const productId = (name: string) => catalog.products.find((p) => p.name === name)?.id as string;
 
@@ -131,7 +138,9 @@ async function mojito() {
 
 async function tableTicket(items: object[]) {
   const tableId = floor.tables[0]?.id;
-  const t = (await post('/api/tickets', { type: 'table', tableId }, 'Serveur')).json() as TicketDetail;
+  const t = (
+    await post('/api/tickets', { type: 'table', tableId }, 'Serveur')
+  ).json() as TicketDetail;
   const res = await post(`/api/tickets/${t.id}/items`, { items }, 'Serveur');
   expect(JSON.stringify(res.json())).not.toContain('error');
   return res.json() as TicketDetail;
@@ -150,7 +159,15 @@ describe('E8 stock et fiches techniques', () => {
     // Le rhum passe sous son seuil (1 500 ml) ? Non : 2 500 ml
     expect((await stockByName('Rhum'))?.belowMin).toBe(false);
     // Encaisser ne déduit pas une deuxième fois
-    expect((await post(`/api/tickets/${t.id}/payments`, { method: 'cash', currency: 'CDF', amount: 116_000 }, 'Caissier')).statusCode).toBe(200);
+    expect(
+      (
+        await post(
+          `/api/tickets/${t.id}/payments`,
+          { method: 'cash', currency: 'CDF', amount: 116_000 },
+          'Caissier',
+        )
+      ).statusCode,
+    ).toBe(200);
     expect((await stockByName('Rhum'))?.total).toBe(2500);
     expect(verifyAuditChain(h.db).ok).toBe(true);
   });
@@ -158,9 +175,17 @@ describe('E8 stock et fiches techniques', () => {
   it('règle 3 : vente au comptoir sans envoi → déduite à l’encaissement ; produit revendu tel quel = 1 pièce', async () => {
     const before = (await stockByName('Primus 72 cl'))?.total ?? 0;
     const t = (await post('/api/tickets', { type: 'counter' }, 'Caissier')).json() as TicketDetail;
-    await post(`/api/tickets/${t.id}/items`, { items: [{ productId: productId('Primus 72 cl'), quantity: 3 }] }, 'Caissier');
+    await post(
+      `/api/tickets/${t.id}/items`,
+      { items: [{ productId: productId('Primus 72 cl'), quantity: 3 }] },
+      'Caissier',
+    );
     expect((await stockByName('Primus 72 cl'))?.total).toBe(before);
-    await post(`/api/tickets/${t.id}/payments`, { method: 'cash', currency: 'CDF', amount: 9000 }, 'Caissier');
+    await post(
+      `/api/tickets/${t.id}/payments`,
+      { method: 'cash', currency: 'CDF', amount: 9000 },
+      'Caissier',
+    );
     expect((await stockByName('Primus 72 cl'))?.total).toBe(before - 3);
   });
 
@@ -173,27 +198,48 @@ describe('E8 stock et fiches techniques', () => {
     await post(`/api/tickets/${t.id}/send`, {}, 'Serveur');
     expect((await stockByName('Rhum'))?.total).toBe(3000 - 150);
     // Après envoi : 1 remis en stock, 1 perdu
-    await post(`/api/tickets/${t.id}/void`, { lineId, quantity: 1, reason: 'Client parti', stockOutcome: 'restock' });
+    await post(`/api/tickets/${t.id}/void`, {
+      lineId,
+      quantity: 1,
+      reason: 'Client parti',
+      stockOutcome: 'restock',
+    });
     expect((await stockByName('Rhum'))?.total).toBe(3000 - 100);
-    await post(`/api/tickets/${t.id}/void`, { lineId, quantity: 1, reason: 'Verre renversé', stockOutcome: 'lost' });
+    await post(`/api/tickets/${t.id}/void`, {
+      lineId,
+      quantity: 1,
+      reason: 'Verre renversé',
+      stockOutcome: 'lost',
+    });
     expect((await stockByName('Rhum'))?.total).toBe(3000 - 100);
-    const moves = (await app.inject({ url: `/api/stock/movements?stockItemId=${m.rhum}`, headers: as() })).json() as {
+    const moves = (
+      await app.inject({ url: `/api/stock/movements?stockItemId=${m.rhum}`, headers: as() })
+    ).json() as {
       type: string;
       quantity: number;
       reason: string | null;
     }[];
-    expect(moves.find((x) => x.type === 'loss')).toMatchObject({ quantity: -50, reason: 'Verre renversé' });
+    expect(moves.find((x) => x.type === 'loss')).toMatchObject({
+      quantity: -50,
+      reason: 'Verre renversé',
+    });
   });
 
   it('règle 4 : avoir avec remise en stock cochée', async () => {
     const before = (await stockByName('Coca-Cola 33 cl'))?.total ?? 0;
     const t = (await post('/api/tickets', { type: 'counter' }, 'Caissier')).json() as TicketDetail;
-    const d = (await post(
-      `/api/tickets/${t.id}/items`,
-      { items: [{ productId: productId('Coca-Cola 33 cl'), quantity: 2 }] },
+    const d = (
+      await post(
+        `/api/tickets/${t.id}/items`,
+        { items: [{ productId: productId('Coca-Cola 33 cl'), quantity: 2 }] },
+        'Caissier',
+      )
+    ).json() as TicketDetail;
+    await post(
+      `/api/tickets/${t.id}/payments`,
+      { method: 'cash', currency: 'CDF', amount: 4000 },
       'Caissier',
-    )).json() as TicketDetail;
-    await post(`/api/tickets/${t.id}/payments`, { method: 'cash', currency: 'CDF', amount: 4000 }, 'Caissier');
+    );
     expect((await stockByName('Coca-Cola 33 cl'))?.total).toBe(before - 2);
     const note = await post(`/api/tickets/${t.id}/credit-notes`, {
       items: [{ lineId: d.lines[0]?.id, quantity: 1 }],
@@ -208,7 +254,9 @@ describe('E8 stock et fiches techniques', () => {
   it('règle 5 : stock négatif permis, la vente n’est jamais bloquée', async () => {
     const group = catalog.modifierGroups.find((g) => g.name === 'Accompagnement');
     const side = catalog.modifiers.find((x) => x.groupId === group?.id)?.id as string;
-    const t = await tableTicket([{ productId: productId('Poulet braisé'), quantity: 20, modifierIds: [side] }]);
+    const t = await tableTicket([
+      { productId: productId('Poulet braisé'), quantity: 20, modifierIds: [side] },
+    ]);
     expect((await post(`/api/tickets/${t.id}/send`, {}, 'Serveur')).statusCode).toBe(200);
     const poulet = await stockByName('Poulet entier');
     expect(poulet?.total).toBe(12 - 20);
@@ -253,7 +301,13 @@ describe('E8 stock et fiches techniques', () => {
 
   it('règle 7 : perte avec motif ; un serveur ne peut pas (droit côté serveur)', async () => {
     const coca = await stockByName('Coca-Cola 33 cl');
-    const body = { type: 'breakage', stockItemId: coca?.id, warehouseId: await store(), quantity: 2, reason: 'Casier tombé' };
+    const body = {
+      type: 'breakage',
+      stockItemId: coca?.id,
+      warehouseId: await store(),
+      quantity: 2,
+      reason: 'Casier tombé',
+    };
     expect((await post('/api/stock/movements', body, 'Serveur')).statusCode).toBe(403);
     expect((await post('/api/stock/movements', { ...body, reason: '' })).statusCode).toBe(400);
     expect((await post('/api/stock/movements', body)).statusCode).toBe(201);
@@ -268,23 +322,44 @@ describe('E8 stock et fiches techniques', () => {
     expect(start.statusCode).toBe(201);
     const inv = start.json() as InventoryView;
     // Comptés : 55 (théorique 60) → écart −5
-    const counted = (await put(`/api/stock/inventories/${inv.id}/counts`, { stockItemId: primus?.id, counted: 55 })).json() as InventoryView;
+    const counted = (
+      await put(`/api/stock/inventories/${inv.id}/counts`, { stockItemId: primus?.id, counted: 55 })
+    ).json() as InventoryView;
     expect(counted.counts[0]).toMatchObject({ expectedAtCount: 60, difference: -5 });
     // Une vente pendant l'inventaire ne fausse pas l'écart
     const t = (await post('/api/tickets', { type: 'counter' }, 'Caissier')).json() as TicketDetail;
-    await post(`/api/tickets/${t.id}/items`, { items: [{ productId: primus ? productId('Primus 72 cl') : '', quantity: 2 }] }, 'Caissier');
-    await post(`/api/tickets/${t.id}/payments`, { method: 'cash', currency: 'CDF', amount: 6000 }, 'Caissier');
+    await post(
+      `/api/tickets/${t.id}/items`,
+      { items: [{ productId: primus ? productId('Primus 72 cl') : '', quantity: 2 }] },
+      'Caissier',
+    );
+    await post(
+      `/api/tickets/${t.id}/payments`,
+      { method: 'cash', currency: 'CDF', amount: 6000 },
+      'Caissier',
+    );
     // Le caissier ne valide pas
-    expect((await post(`/api/stock/inventories/${inv.id}/validate`, {}, 'Caissier')).statusCode).toBe(403);
+    expect(
+      (await post(`/api/stock/inventories/${inv.id}/validate`, {}, 'Caissier')).statusCode,
+    ).toBe(403);
     expect((await post(`/api/stock/inventories/${inv.id}/validate`)).statusCode).toBe(200);
     expect((await stockByName('Primus 72 cl'))?.total).toBe(60 - 2 - 5);
-    expect((await put(`/api/stock/inventories/${inv.id}/counts`, { stockItemId: primus?.id, counted: 1 })).json()).toMatchObject({
+    expect(
+      (
+        await put(`/api/stock/inventories/${inv.id}/counts`, {
+          stockItemId: primus?.id,
+          counted: 1,
+        })
+      ).json(),
+    ).toMatchObject({
       error: { code: 'INVENTORY_CLOSED' },
     });
   });
 
   it('règles 9 et 10 : marge par produit ; alerte de seuil et proposition de commande en casiers', async () => {
-    const margins = (await app.inject({ url: '/api/stock/margins', headers: as() })).json() as ProductMargin[];
+    const margins = (
+      await app.inject({ url: '/api/stock/margins', headers: as() })
+    ).json() as ProductMargin[];
     // Primus : 3 000 FC TTC → 2 586 FC HT ; coût 1 800 FC
     expect(margins.find((m) => m.name === 'Primus 72 cl')).toMatchObject({
       priceHt: 2586,
@@ -295,14 +370,24 @@ describe('E8 stock et fiches techniques', () => {
     expect(margins.find((m) => m.name === 'Frites')?.hasRecipe).toBe(false);
     // 60 Primus, seuil 24 : on vend 40 → 20 < 24 → commander 52 pour 72 = 5 casiers de 12
     const t = (await post('/api/tickets', { type: 'counter' }, 'Caissier')).json() as TicketDetail;
-    await post(`/api/tickets/${t.id}/items`, { items: [{ productId: productId('Primus 72 cl'), quantity: 40 }] }, 'Caissier');
-    await post(`/api/tickets/${t.id}/payments`, { method: 'cash', currency: 'CDF', amount: 120_000 }, 'Caissier');
+    await post(
+      `/api/tickets/${t.id}/items`,
+      { items: [{ productId: productId('Primus 72 cl'), quantity: 40 }] },
+      'Caissier',
+    );
+    await post(
+      `/api/tickets/${t.id}/payments`,
+      { method: 'cash', currency: 'CDF', amount: 120_000 },
+      'Caissier',
+    );
     const p = await stockByName('Primus 72 cl');
     expect(p).toMatchObject({ total: 20, belowMin: true, reorder: 5 });
   });
 
   it('les mouvements de stock sont en ajout seul (déclencheur SQL)', () => {
-    expect(() => h.sqlite.prepare('UPDATE stock_movement SET quantity = 0').run()).toThrow(/ajout seul/);
+    expect(() => h.sqlite.prepare('UPDATE stock_movement SET quantity = 0').run()).toThrow(
+      /ajout seul/,
+    );
     expect(() => h.sqlite.prepare('DELETE FROM stock_movement').run()).toThrow(/ajout seul/);
   });
 });

@@ -130,7 +130,9 @@
     "dayUploadPending": "Yesterday's closing has not been sent online yet. Check the Internet, then tap “Retry”.",
     "dayAlreadyOpen": "The day is already open.",
     "emergencyNotNeeded": "All closings are sent: you can open the day normally.",
-    "emergencyNotAllowed": "Two closings are not sent yet: emergency opening is no longer possible. Restore the Internet, then tap “Retry”."
+    "emergencyNotAllowed": "Two closings are not sent yet: emergency opening is no longer possible. Restore the Internet, then tap “Retry”.",
+    "inventoryClosed": "This stock count is already finished.",
+    "inventoryOpen": "A stock count is already in progress for this storeroom."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -192,7 +194,8 @@
     "credit_over_limit": "Exceed a customer's credit limit",
     "credit_note_create": "Issue a credit note",
     "customer_manage": "Manage customers and credit limits",
-    "day_emergency_open": "Emergency day opening"
+    "day_emergency_open": "Emergency day opening",
+    "stock_inventory_validate": "Approve a stock count"
   },
   "home": {
     "hello": "Hello {{name}}",
@@ -471,7 +474,12 @@
       "cancelReasons": [
         "Mistake",
         "Changed mind"
-      ]
+      ],
+      "stockOutcome": "What happens to the item?",
+      "stock": {
+        "restock": "Back in stock",
+        "lost": "Lost"
+      }
     },
     "backToBar": "Counter",
     "current": "Current order",
@@ -561,7 +569,8 @@
       "Unhappy customer",
       "Failed dish",
       "Item not served"
-    ]
+    ],
+    "restock": "Put the goods back in stock"
   },
   "dash": {
     "title": "Today",
@@ -666,7 +675,9 @@
     "kitchen_one": "{{station}}: {{count}} order waiting",
     "kitchen_other": "{{station}}: {{count}} orders waiting",
     "upload_one": "1 closing not sent online yet",
-    "upload_other": "{{count}} closings not sent online yet"
+    "upload_other": "{{count}} closings not sent online yet",
+    "stock_one": "{{name}} is below its minimum",
+    "stock_other": "{{count}} stock items below their minimum"
   },
   "homeV2": {
     "categories": "Categories",
@@ -945,5 +956,90 @@
     "reminderTitle": "Closing not sent yet",
     "reminderText": "The closing of {{date}} has not reached the server yet. Check the main station's Internet connection. Without it, the next day cannot open.",
     "reminderOk": "Got it"
+  },
+  "stock": {
+    "title": "Stock",
+    "subtitle": "Items, recipes, movements and stock counts",
+    "tabs": {
+      "items": "Items",
+      "movements": "Movements",
+      "inventory": "Stock count",
+      "recipes": "Recipes",
+      "margins": "Margins",
+      "warehouses": "Storerooms"
+    },
+    "units": {
+      "ml": "ml",
+      "g": "g",
+      "piece": "piece(s)"
+    },
+    "newItem": "New item",
+    "value": "Stock value: {{cdf}} · {{usd}}",
+    "alertsTitle_one": "1 item below its minimum",
+    "alertsTitle_other": "{{count}} items below their minimum",
+    "alertLine": "{{name}}: {{stock}}",
+    "reorder": "to order: {{count}} {{unit}}",
+    "empty": "No stock",
+    "costPer": "cost: {{cost}} / {{unit}}",
+    "baseUnit": "Counting unit",
+    "conversions": "Conversions",
+    "conversionsHint": "Example: bottle = 750 {{unit}}, crate = 9,000 {{unit}}.",
+    "conversionName": "Name (bottle, crate…)",
+    "addConversion": "Add a conversion",
+    "minLevel": "Alert level ({{unit}})",
+    "targetLevel": "Level wanted after ordering ({{unit}})",
+    "purchaseUnit": "Purchase unit",
+    "cost": "Purchase cost",
+    "costHint": "Price paid for one unit. Leave empty to keep the current cost. It updates by itself with each delivery that has a price.",
+    "perUnit": "per {{unit}}",
+    "newMovement": "Delivery or loss",
+    "newTransfer": "Transfer",
+    "types": {
+      "sale": "Sale",
+      "entry": "Delivery",
+      "loss": "Loss",
+      "breakage": "Breakage",
+      "staff": "Staff",
+      "transfer_in": "Transfer in",
+      "transfer_out": "Transfer out",
+      "inventory_adjust": "Stock count correction",
+      "return": "Return (credit note)"
+    },
+    "item": "Item",
+    "warehouse": "Storeroom",
+    "quantity": "Quantity",
+    "totalPaid": "Total price paid ({{currency}}, optional)",
+    "from": "From",
+    "to": "To",
+    "inventoryHint": "Count the items of a storeroom, even during service. The difference is computed at each count, then the manager approves.",
+    "inventoryStart": "Start a stock count",
+    "inventoryStatus": {
+      "open": "In progress",
+      "validated": "Approved",
+      "cancelled": "Cancelled"
+    },
+    "inventoryOpen": "Stock count in progress: {{warehouse}}. Enter what you count.",
+    "counted": "counted {{counted}} · expected {{expected}}",
+    "difference": "difference {{diff}}",
+    "count": "Count",
+    "inventoryValidate": "Approve the stock count",
+    "inventoryManager": "The manager will approve the stock count.",
+    "inventoryCancel": "Cancel the stock count",
+    "recipesHint": "What leaves the stock for each item sold. A variant without a recipe follows its product.",
+    "search": "Search a product",
+    "noRecipe": "No recipe",
+    "recipeOf": "Recipe: {{name}}",
+    "recipeHint": "Quantities for one item sold, in each ingredient’s counting unit.",
+    "addIngredient": "Add an ingredient",
+    "marginsHint": "Margin = price before VAT − recipe cost. Costs in the other currency are converted at today’s rate.",
+    "product": "Product",
+    "priceHt": "Price before VAT",
+    "recipeCost": "Cost",
+    "margin": "Margin",
+    "defaultWarehouse": "Default storeroom",
+    "warehouseName": "Storeroom name (Bar, Kitchen…)",
+    "addWarehouse": "Add",
+    "prepStationWarehouse": "Storeroom of each preparation station",
+    "edit": "Edit"
   }
 }

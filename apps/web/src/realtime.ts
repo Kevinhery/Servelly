@@ -46,12 +46,17 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
       void client.invalidateQueries({ queryKey: DASHBOARD_KEY });
       void client.invalidateQueries({ queryKey: PAID_KEY });
       void client.invalidateQueries({ queryKey: CUSTOMERS_KEY });
+      // E8 — une vente ou une annulation fait bouger le stock
+      void client.invalidateQueries({ queryKey: ['stock'] });
       break;
     case 'rate.changed':
       void client.invalidateQueries({ queryKey: RATE_KEY });
       break;
     case 'cash.changed':
       void client.invalidateQueries({ queryKey: ['cash'] });
+      break;
+    case 'stock.changed':
+      void client.invalidateQueries({ queryKey: ['stock'] });
       break;
     case 'kitchen.changed':
       void client.invalidateQueries({ queryKey: KITCHEN_KEY });

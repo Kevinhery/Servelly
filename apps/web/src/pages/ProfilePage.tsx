@@ -13,6 +13,7 @@ import { FloorPage } from '../floor/FloorPage';
 import { OrderScreen } from '../sales/OrderScreen';
 import { DashboardPage } from '../payments/DashboardPage';
 import { SettingsPage } from '../printing/SettingsPage';
+import { StockPage } from '../stock/StockPage';
 import { CashPage } from '../cash/CashPage';
 import { HomePage } from './HomePage';
 
@@ -27,7 +28,8 @@ export type Section =
   | 'dashboard'
   | 'settings'
   | 'cash'
-  | 'kitchen';
+  | 'kitchen'
+  | 'stock';
 
 /** Écran cuisine dans le menu du personnel : poste choisi dans l'adresse (?station=) */
 function StaffKitchen() {
@@ -96,6 +98,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
             <SettingsPage />
           ) : section === 'cash' ? (
             <CashPage />
+          ) : section === 'stock' ? (
+            <StockPage />
           ) : section === 'kitchen' ? (
             <StaffKitchen />
           ) : (

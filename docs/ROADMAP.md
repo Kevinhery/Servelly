@@ -148,7 +148,7 @@ Réf. F16.5, F16.6
 Réf. F16.6, F1.1, F1.2 — corrections de Nygma du 6 décembre 2026 sur la maquette, 4 points validés le même jour
 
 - [x] Recherche générale toujours visible dans la barre du haut : produits, tables, additions et onglets ouverts, écrans du menu
-- [x] Cloche des notifications dans la barre du haut : taux du jour non saisi, additions demandées, additions ouvertes depuis longtemps (plus tard : cuisine E6, ruptures E8) ; rappels d'envoi des clôtures (E16) faits
+- [x] Cloche des notifications dans la barre du haut : taux du jour non saisi, additions demandées, additions ouvertes depuis longtemps ; cuisine (E6), rappels d'envoi des clôtures (E16) et articles sous leur seuil (E8) faits
 - [x] Accueil, bloc « Catégories » : grandes cartes à icône, sous-catégories en petits boutons, produits de la catégorie choisie
 - [x] Accueil, bloc « Nos suggestions pour vous » : plats du jour cochés par le gérant (nouvelle case sur le produit, migration), sinon les meilleures ventes des 7 derniers jours ; « + Ajouter » démarre une commande
 - [x] Accueil, bloc « Rapports en temps réel » : courbe des ventes par heure et répartition par moyen de paiement, en SVG embarqué, sans bibliothèque (droit report.view)
@@ -207,12 +207,12 @@ Réf. NF1.1–NF1.4, F1.5, NF6
 
 Réf. F8.1–F8.8
 
-- [ ] Articles de stock, unités de base entières, conversions (bouteille ↔ verre, casier ↔ bouteille)
-- [ ] Fiches techniques ; déduction automatique à la vente (mouvement `sale` lié à la ligne)
-- [ ] Annulation/avoir → mouvement inverse
-- [ ] Dépôts et transferts (S) ; pertes, casse, consommation du personnel avec motif
-- [ ] Inventaire sur téléphone, calcul et validation des écarts
-- [ ] Alertes de seuil + proposition de commande (S) ; valorisation CMP et marge (S)
+- [x] Articles de stock, unités de base entières, conversions (bouteille ↔ verre, casier ↔ bouteille)
+- [x] Fiches techniques ; déduction automatique à la vente (mouvement `sale` lié à la ligne)
+- [x] Annulation/avoir → mouvement inverse
+- [x] Dépôts et transferts (S) ; pertes, casse, consommation du personnel avec motif
+- [x] Inventaire sur téléphone, calcul et validation des écarts
+- [x] Alertes de seuil + proposition de commande (S) ; valorisation CMP et marge (S)
 
 **Terminé quand :** test R5 automatisé (10 cocktails → ingrédients déduits exactement).
 

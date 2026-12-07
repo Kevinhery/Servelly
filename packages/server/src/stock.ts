@@ -77,7 +77,14 @@ import {
   type StockOverview,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
-import { approvedBy, createWriter, idParams, invalidReference, notFound, registerCrud } from './crud';
+import {
+  approvedBy,
+  createWriter,
+  idParams,
+  invalidReference,
+  notFound,
+  registerCrud,
+} from './crud';
 import { AppError } from './errors';
 import type { RealtimeHub } from './realtime';
 
@@ -139,7 +146,12 @@ function insertMovement(
 
 export function createStockService(): StockService {
   /** Consommation d'une ligne pour `quantity` unités (fiches de la variante, du produit, des suppléments) */
-  const usageOf = (tx: BusinessTx, line: OrderLineRow, modifiers: readonly OrderLineModifierRow[], quantity: number) =>
+  const usageOf = (
+    tx: BusinessTx,
+    line: OrderLineRow,
+    modifiers: readonly OrderLineModifierRow[],
+    quantity: number,
+  ) =>
     consumption(
       [
         {
@@ -187,7 +199,9 @@ export function createStockService(): StockService {
         // Unités encore là (annulations et transferts avant envoi déduits)
         const remaining =
           line.quantity +
-          content.lines.filter((l) => l.reversesLineId === line.id).reduce((s, l) => s + l.quantity, 0);
+          content.lines
+            .filter((l) => l.reversesLineId === line.id)
+            .reduce((s, l) => s + l.quantity, 0);
         if (remaining <= 0) continue;
         apply(tx, line, usageOf(tx, line, content.modifiers, remaining), -1, 'sale', {});
       }
@@ -207,7 +221,10 @@ export function createStockService(): StockService {
       for (const { lineId, quantity } of items) {
         const line = content.lines.find((l) => l.id === lineId);
         if (!line) continue;
-        const group = [line, ...content.lines.filter((c) => c.parentLineId === line.id && !c.reversesLineId)];
+        const group = [
+          line,
+          ...content.lines.filter((c) => c.parentLineId === line.id && !c.reversesLineId),
+        ];
         for (const l of group) {
           apply(tx, l, usageOf(tx, l, content.modifiers, quantity), 1, 'return', {
             reason: 'credit_note',
@@ -246,7 +263,12 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
   if (options.principal && listWarehouses(db).length === 0) {
     write({} as FastifyRequest, (tx) => {
       const w = tx.insert(warehouse, { name: 'Magasin', isDefault: true, sortOrder: 0 });
-      tx.audit({ action: 'warehouse.create', entity: 'warehouse', entityId: w.id, after: { name: w.name } });
+      tx.audit({
+        action: 'warehouse.create',
+        entity: 'warehouse',
+        entityId: w.id,
+        after: { name: w.name },
+      });
     });
   }
 
@@ -257,7 +279,8 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
     const value = { CDF: 0, USD: 0 };
     const items = listStockItems(db).map((i): StockItemView => {
       const byWarehouse: Record<string, number> = {};
-      for (const l of levels.filter((x) => x.stockItemId === i.id)) byWarehouse[l.warehouseId] = l.quantity;
+      for (const l of levels.filter((x) => x.stockItemId === i.id))
+        byWarehouse[l.warehouseId] = l.quantity;
       const total = Object.values(byWarehouse).reduce((s, q) => s + q, 0);
       const conv = conversions.filter((c) => c.stockItemId === i.id);
       const pack = conv.find((c) => c.name === i.purchaseUnit)?.factor ?? 1;
@@ -279,7 +302,12 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
         byWarehouse,
         total,
         belowMin: isBelowMinimum(total, i.minLevel),
-        reorder: reorderProposal({ stock: total, minLevel: i.minLevel, targetLevel: i.targetLevel, packFactor: pack }),
+        reorder: reorderProposal({
+          stock: total,
+          minLevel: i.minLevel,
+          targetLevel: i.targetLevel,
+          packFactor: pack,
+        }),
         value: itemValue,
       };
     });
@@ -299,29 +327,38 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
   app.get('/api/stock', { preHandler: auth.requireAuth }, async () => overview());
 
   // Dépôts (règle 6) : un seul dépôt par défaut
-  registerCrud(app, { prefix: '/api/stock', preHandler: manage.preHandler, write, realtime, event }, [
-    {
-      path: 'warehouses',
-      entity: 'warehouse',
-      table: warehouse,
-      schema: warehouseInputSchema,
-      check: (tx, values, id) => {
-        if (values['isDefault']) {
-          for (const w of listWarehouses(tx.db)) {
-            if (w.isDefault && w.id !== id) tx.update(warehouse, w.id, { isDefault: false });
+  registerCrud(
+    app,
+    { prefix: '/api/stock', preHandler: manage.preHandler, write, realtime, event },
+    [
+      {
+        path: 'warehouses',
+        entity: 'warehouse',
+        table: warehouse,
+        schema: warehouseInputSchema,
+        check: (tx, values, id) => {
+          if (values['isDefault']) {
+            for (const w of listWarehouses(tx.db)) {
+              if (w.isDefault && w.id !== id) tx.update(warehouse, w.id, { isDefault: false });
+            }
           }
-        }
+        },
+        inUse: (d, id) => stockLevels(d, { warehouseId: id }).some((l) => l.quantity !== 0),
       },
-      inUse: (d, id) => stockLevels(d, { warehouseId: id }).some((l) => l.quantity !== 0),
-    },
-  ]);
+    ],
+  );
 
   // Articles de stock (F8.1) avec leurs conversions
-  const saveConversions = (tx: BusinessTx, itemId: string, list: { name: string; factor: number }[]) => {
+  const saveConversions = (
+    tx: BusinessTx,
+    itemId: string,
+    list: { name: string; factor: number }[],
+  ) => {
     for (const c of listUnitConversions(tx.db).filter((x) => x.stockItemId === itemId)) {
       tx.softDelete(unitConversion, c.id);
     }
-    for (const c of list) tx.insert(unitConversion, { stockItemId: itemId, name: c.name, factor: c.factor });
+    for (const c of list)
+      tx.insert(unitConversion, { stockItemId: itemId, name: c.name, factor: c.factor });
   };
 
   /** Coût par unité de base tiré du prix saisi (null = inchangé) */
@@ -356,7 +393,8 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
       const updated = tx.update(stockItem, id, values);
       saveConversions(tx, id, conversions);
       tx.audit({
-        action: before.costScaled !== values.costScaled ? 'stock_item.cost_change' : 'stock_item.update',
+        action:
+          before.costScaled !== values.costScaled ? 'stock_item.cost_change' : 'stock_item.update',
         entity: 'stock_item',
         entityId: id,
         before: { name: before.name, costScaled: before.costScaled, minLevel: before.minLevel },
@@ -377,20 +415,28 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
         throw new AppError(409, 'IN_USE', 'errors.inUse');
       }
       tx.softDelete(stockItem, id);
-      tx.audit({ action: 'stock_item.delete', entity: 'stock_item', entityId: id, before: { name: before.name } });
+      tx.audit({
+        action: 'stock_item.delete',
+        entity: 'stock_item',
+        entityId: id,
+        before: { name: before.name },
+      });
     });
     changed();
     return reply.status(204).send();
   });
 
   // Fiches techniques (F8.2)
-  app.get('/api/stock/recipes', { preHandler: auth.requireAuth }, async (): Promise<RecipeLineView[]> =>
-    listRecipeLines(db).map((r) => ({
-      ownerType: r.ownerType,
-      ownerId: r.ownerId,
-      stockItemId: r.stockItemId,
-      quantity: r.quantity,
-    })),
+  app.get(
+    '/api/stock/recipes',
+    { preHandler: auth.requireAuth },
+    async (): Promise<RecipeLineView[]> =>
+      listRecipeLines(db).map((r) => ({
+        ownerType: r.ownerType,
+        ownerId: r.ownerId,
+        stockItemId: r.stockItemId,
+        quantity: r.quantity,
+      })),
   );
 
   app.put('/api/stock/recipes', manage, async (request) => {
@@ -403,7 +449,11 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
     write(request, (tx) => {
       const cat = listCatalog(tx.db);
       const owners =
-        input.ownerType === 'product' ? cat.products : input.ownerType === 'variant' ? cat.variants : cat.modifiers;
+        input.ownerType === 'product'
+          ? cat.products
+          : input.ownerType === 'variant'
+            ? cat.variants
+            : cat.modifiers;
       if (!owners.some((o) => o.id === input.ownerId)) throw invalidReference('ownerId');
       for (const l of input.lines) {
         if (!findLive(tx.db, stockItem, l.stockItemId)) throw invalidReference('stockItemId');
@@ -424,7 +474,9 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
         action: 'recipe.update',
         entity: input.ownerType,
         entityId: input.ownerId,
-        before: { lines: before.map((r) => ({ stockItemId: r.stockItemId, quantity: r.quantity })) },
+        before: {
+          lines: before.map((r) => ({ stockItemId: r.stockItemId, quantity: r.quantity })),
+        },
         after: { lines: input.lines, approvedBy: approvedBy(request) },
       });
     });
@@ -444,7 +496,12 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
       if (input.type === 'entry' && input.totalCost !== null) {
         // Règle 9 — coût moyen pondéré sur le stock de tous les dépôts
         unitCostScaled = unitCostFromPrice(input.totalCost, input.quantity);
-        costAfter = weightedAverageCost(stockOf(tx.db, item.id), item.costScaled, input.quantity, unitCostScaled);
+        costAfter = weightedAverageCost(
+          stockOf(tx.db, item.id),
+          item.costScaled,
+          input.quantity,
+          unitCostScaled,
+        );
         if (costAfter !== item.costScaled) tx.update(stockItem, item.id, { costScaled: costAfter });
       }
       const m = insertMovement(tx, item, {
@@ -511,20 +568,32 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
   });
 
   // Historique des mouvements
-  app.get('/api/stock/movements', { preHandler: auth.requireAuth }, async (request): Promise<StockMovementView[]> => {
-    const { stockItemId } = z.object({ stockItemId: z.string().optional() }).parse(request.query);
-    const names = new Map(db.select().from(user).all().map((u) => [u.id, u.name]));
-    return listMovements(db, { ...(stockItemId ? { stockItemId } : {}), limit: 200 }).map((m) => ({
-      id: m.id,
-      stockItemId: m.stockItemId,
-      warehouseId: m.warehouseId,
-      type: m.type,
-      quantity: m.quantity,
-      reason: m.reason,
-      userName: m.userId ? (names.get(m.userId) ?? null) : null,
-      createdAt: m.createdAt,
-    }));
-  });
+  app.get(
+    '/api/stock/movements',
+    { preHandler: auth.requireAuth },
+    async (request): Promise<StockMovementView[]> => {
+      const { stockItemId } = z.object({ stockItemId: z.string().optional() }).parse(request.query);
+      const names = new Map(
+        db
+          .select()
+          .from(user)
+          .all()
+          .map((u) => [u.id, u.name]),
+      );
+      return listMovements(db, { ...(stockItemId ? { stockItemId } : {}), limit: 200 }).map(
+        (m) => ({
+          id: m.id,
+          stockItemId: m.stockItemId,
+          warehouseId: m.warehouseId,
+          type: m.type,
+          quantity: m.quantity,
+          reason: m.reason,
+          userName: m.userId ? (names.get(m.userId) ?? null) : null,
+          createdAt: m.createdAt,
+        }),
+      );
+    },
+  );
 
   // ——— Inventaire (F8.6, règle 8) ———
   const inventoryView = (id: string): InventoryView => {
@@ -548,7 +617,8 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
   const openInventory = (tx: BusinessTx, id: string) => {
     const inv = findLive(tx.db, inventory, id);
     if (!inv) throw notFound();
-    if (inv.status !== 'open') throw new AppError(409, 'INVENTORY_CLOSED', 'errors.inventoryClosed');
+    if (inv.status !== 'open')
+      throw new AppError(409, 'INVENTORY_CLOSED', 'errors.inventoryClosed');
     return inv;
   };
 
@@ -570,7 +640,9 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
     const { warehouseId } = inventoryStartSchema.parse(request.body);
     const id = write(request, (tx) => {
       if (!findLive(tx.db, warehouse, warehouseId)) throw invalidReference('warehouseId');
-      if (listInventories(tx.db).some((i) => i.status === 'open' && i.warehouseId === warehouseId)) {
+      if (
+        listInventories(tx.db).some((i) => i.status === 'open' && i.warehouseId === warehouseId)
+      ) {
         throw new AppError(409, 'INVENTORY_OPEN', 'errors.inventoryOpen');
       }
       const inv = tx.insert(inventory, {
@@ -580,7 +652,12 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
         closedAt: null,
         closedBy: null,
       });
-      tx.audit({ action: 'inventory.start', entity: 'inventory', entityId: inv.id, after: { warehouseId } });
+      tx.audit({
+        action: 'inventory.start',
+        entity: 'inventory',
+        entityId: inv.id,
+        after: { warehouseId },
+      });
       return inv.id;
     });
     changed();
@@ -603,7 +680,8 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
       };
       const existing = findInventoryCount(tx.db, id, input.stockItemId);
       if (existing) tx.update(inventoryCount, existing.id, values);
-      else tx.insert(inventoryCount, { inventoryId: id, stockItemId: input.stockItemId, ...values });
+      else
+        tx.insert(inventoryCount, { inventoryId: id, stockItemId: input.stockItemId, ...values });
       tx.audit({
         action: 'inventory.count',
         entity: 'inventory',
@@ -638,7 +716,11 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
           });
           adjustments.push({ stockItemId: c.stockItemId, difference });
         }
-        tx.update(inventory, id, { status: 'validated', closedAt: now().toISOString(), closedBy: userId(request) });
+        tx.update(inventory, id, {
+          status: 'validated',
+          closedAt: now().toISOString(),
+          closedBy: userId(request),
+        });
         tx.audit({
           action: 'inventory.validate',
           entity: 'inventory',
@@ -655,7 +737,11 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
     const { id } = idParams.parse(request.params);
     write(request, (tx) => {
       openInventory(tx, id);
-      tx.update(inventory, id, { status: 'cancelled', closedAt: now().toISOString(), closedBy: userId(request) });
+      tx.update(inventory, id, {
+        status: 'cancelled',
+        closedAt: now().toISOString(),
+        closedBy: userId(request),
+      });
       tx.audit({ action: 'inventory.cancel', entity: 'inventory', entityId: id });
     });
     return inventoryView(id);
@@ -685,14 +771,22 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
       ) => {
         const costed = lines.flatMap((l) => {
           const item = items.get(l.stockItemId);
-          return item ? [{ quantity: l.quantity, costScaled: item.costScaled, currency: item.costCurrency }] : [];
+          return item
+            ? [{ quantity: l.quantity, costScaled: item.costScaled, currency: item.costCurrency }]
+            : [];
         });
         const cost = recipeCost(costed);
         // Sans taux du jour, les coûts dans l'autre devise ne peuvent pas être convertis
         const usable = rate > 0 || cost[currency === 'CDF' ? 'USD' : 'CDF'] === 0;
         const m = usable
           ? productMargin(price, currency, taxBp, cost, rate || 1)
-          : productMargin(price, currency, taxBp, { CDF: 0, USD: 0, [currency]: cost[currency] }, 1);
+          : productMargin(
+              price,
+              currency,
+              taxBp,
+              { CDF: 0, USD: 0, [currency]: cost[currency] },
+              1,
+            );
         out.push({ productId, variantId, name, currency, ...m, hasRecipe: lines.length > 0 });
       };
       for (const p of cat.products) {
@@ -703,7 +797,15 @@ export function registerStock(app: FastifyInstance, options: StockOptions): void
         }
         for (const v of variants) {
           const own = linesOf('variant', v.id);
-          push(p.id, v.id, `${p.name} — ${v.name}`, v.price, p.currency, taxBp, own.length ? own : linesOf('product', p.id));
+          push(
+            p.id,
+            v.id,
+            `${p.name} — ${v.name}`,
+            v.price,
+            p.currency,
+            taxBp,
+            own.length ? own : linesOf('product', p.id),
+          );
         }
       }
       return out;

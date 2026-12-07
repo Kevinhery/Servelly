@@ -1,4 +1,4 @@
-import { Bell, BellRing, ChefHat, Clock, HandCoins, Percent, Printer, Vault } from './icons';
+import { Bell, BellRing, Boxes, ChefHat, Clock, HandCoins, Percent, Printer, Vault } from './icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -13,6 +13,7 @@ import { useKitchen } from '../kitchen/KitchenPage';
 import { useOpenTickets } from '../sales/api';
 import { useProfileBase } from './Sidebar';
 import { hasPending, useUploadStatus } from '../cash/uploads';
+import { useStock } from '../stock/api';
 
 /** Une addition ouverte depuis plus longtemps que ce seuil est signalée */
 const LONG_OPEN_MINUTES = 120;
@@ -49,6 +50,8 @@ export function NotificationBell() {
   // E6 — commandes en attente par poste (le caissier qui tient le bar les voit ici)
   const { data: kitchen } = useKitchen('tout', can('kitchen.view'));
   const { data: uploads } = useUploadStatus();
+  // E8 (règle 10) — articles sous leur seuil
+  const { data: stock } = useStock(can('stock.manage'));
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const ref = useRef<HTMLDivElement>(null);
@@ -76,6 +79,16 @@ export function NotificationBell() {
       icon: <Percent size={20} aria-hidden="true" />,
       text: t('notifications.rate'),
       to: base,
+    });
+  }
+  const low = stock?.items.filter((i) => i.belowMin) ?? [];
+  if (low.length > 0) {
+    notices.push({
+      id: 'stock',
+      tone: 'accent',
+      icon: <Boxes size={20} aria-hidden="true" />,
+      text: t('notifications.stock', { count: low.length, name: low[0]?.name ?? '' }),
+      to: `${base}/stock`,
     });
   }
   // E16 — clôtures pas encore envoyées en ligne

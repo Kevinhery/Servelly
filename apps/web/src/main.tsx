@@ -20,6 +20,7 @@ const SECTIONS: readonly Section[] = [
   'settings',
   'cash',
   'kitchen',
+  'stock',
 ];
 
 initUi();

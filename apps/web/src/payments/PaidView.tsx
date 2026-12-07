@@ -127,6 +127,8 @@ function CreditNoteDialog({
   const [refundCurrency, setRefundCurrency] = useState<'CDF' | 'USD'>('CDF');
   const [error, setError] = useState<string | null>(null);
   const [refund, setRefund] = useState<{ CDF: number; USD: number } | null>(null);
+  // E8 (règle 4) — remise en stock seulement si cochée
+  const [restock, setRestock] = useState(false);
   const lines = ticket.lines.filter((l) => l.quantity > 0 && !l.parentLineId);
   const items = Object.entries(qty)
     .filter(([, q]) => q > 0)
@@ -258,6 +260,16 @@ function CreditNoteDialog({
             </button>
           )}
         </fieldset>
+        <label className="flex items-center gap-2 text-base">
+          <input
+            type="checkbox"
+            className="h-5 w-5"
+            checked={restock}
+            onChange={(e) => setRestock(e.target.checked)}
+            data-testid="credit-restock"
+          />
+          {t('credit.restock')}
+        </label>
         {error && (
           <p role="alert" className="text-base text-danger-ink">
             {error}
@@ -270,7 +282,7 @@ function CreditNoteDialog({
           data-testid="credit-submit"
           onClick={() =>
             create.mutate(
-              { items: all ? [] : items, reason: reason.trim(), refundMethod, refundCurrency },
+              { items: all ? [] : items, reason: reason.trim(), refundMethod, refundCurrency, restock },
               {
                 onSuccess: (r) => r && setRefund(r.refund),
                 onError: (err) => setError(errorText(err)),

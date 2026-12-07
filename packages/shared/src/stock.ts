@@ -94,7 +94,11 @@ export const warehouseSchema = z.object({
 });
 export type Warehouse = z.infer<typeof warehouseSchema>;
 
-export const unitConversionSchema = z.object({ id: z.string(), name: z.string(), factor: z.number() });
+export const unitConversionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  factor: z.number(),
+});
 
 export const stockItemViewSchema = z.object({
   ...row,

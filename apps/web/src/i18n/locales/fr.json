@@ -130,7 +130,9 @@
     "dayUploadPending": "La clôture d'hier n'est pas encore envoyée en ligne. Vérifiez Internet puis touchez « Réessayer ».",
     "dayAlreadyOpen": "La journée est déjà ouverte.",
     "emergencyNotNeeded": "Toutes les clôtures sont envoyées : l'ouverture normale est possible.",
-    "emergencyNotAllowed": "Deux clôtures ne sont pas encore envoyées : l'ouverture de secours n'est plus possible. Rétablissez Internet puis touchez « Réessayer »."
+    "emergencyNotAllowed": "Deux clôtures ne sont pas encore envoyées : l'ouverture de secours n'est plus possible. Rétablissez Internet puis touchez « Réessayer ».",
+    "inventoryClosed": "Cet inventaire est déjà terminé.",
+    "inventoryOpen": "Un inventaire est déjà en cours pour ce dépôt."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -192,7 +194,8 @@
     "credit_over_limit": "Dépasser le plafond de crédit d'un client",
     "credit_note_create": "Faire un avoir",
     "customer_manage": "Gérer les clients et leurs plafonds",
-    "day_emergency_open": "Ouverture de secours d’une journée"
+    "day_emergency_open": "Ouverture de secours d’une journée",
+    "stock_inventory_validate": "Valider un inventaire"
   },
   "home": {
     "hello": "Bonjour {{name}}",
@@ -471,7 +474,12 @@
       "cancelReasons": [
         "Erreur",
         "Changement d'avis"
-      ]
+      ],
+      "stockOutcome": "Que devient l’article ?",
+      "stock": {
+        "restock": "Remis en stock",
+        "lost": "Perdu"
+      }
     },
     "backToBar": "Comptoir",
     "current": "Commande en cours",
@@ -561,7 +569,8 @@
       "Client mécontent",
       "Plat raté",
       "Article non servi"
-    ]
+    ],
+    "restock": "Remettre la marchandise en stock"
   },
   "dash": {
     "title": "Aujourd'hui",
@@ -666,7 +675,9 @@
     "kitchen_one": "{{station}} : {{count}} commande en attente",
     "kitchen_other": "{{station}} : {{count}} commandes en attente",
     "upload_one": "1 clôture pas encore envoyée en ligne",
-    "upload_other": "{{count}} clôtures pas encore envoyées en ligne"
+    "upload_other": "{{count}} clôtures pas encore envoyées en ligne",
+    "stock_one": "{{name}} est sous son seuil",
+    "stock_other": "{{count}} articles de stock sous leur seuil"
   },
   "homeV2": {
     "categories": "Catégories",
@@ -945,5 +956,90 @@
     "reminderTitle": "Clôture pas encore envoyée",
     "reminderText": "La clôture du {{date}} n'est pas encore arrivée en ligne. Vérifiez la connexion Internet du poste principal. Sans cet envoi, la prochaine journée ne pourra pas s'ouvrir.",
     "reminderOk": "J'ai compris"
+  },
+  "stock": {
+    "title": "Stock",
+    "subtitle": "Articles, fiches techniques, mouvements et inventaires",
+    "tabs": {
+      "items": "Articles",
+      "movements": "Mouvements",
+      "inventory": "Inventaire",
+      "recipes": "Fiches techniques",
+      "margins": "Marges",
+      "warehouses": "Dépôts"
+    },
+    "units": {
+      "ml": "ml",
+      "g": "g",
+      "piece": "pièce(s)"
+    },
+    "newItem": "Nouvel article",
+    "value": "Valeur du stock : {{cdf}} · {{usd}}",
+    "alertsTitle_one": "1 article sous son seuil",
+    "alertsTitle_other": "{{count}} articles sous leur seuil",
+    "alertLine": "{{name}} : {{stock}}",
+    "reorder": "à commander : {{count}} {{unit}}",
+    "empty": "Aucun stock",
+    "costPer": "coût : {{cost}} / {{unit}}",
+    "baseUnit": "Unité de comptage",
+    "conversions": "Conversions",
+    "conversionsHint": "Exemple : bouteille = 750 {{unit}}, casier = 9 000 {{unit}}.",
+    "conversionName": "Nom (bouteille, casier…)",
+    "addConversion": "Ajouter une conversion",
+    "minLevel": "Seuil d’alerte ({{unit}})",
+    "targetLevel": "Niveau voulu après commande ({{unit}})",
+    "purchaseUnit": "Unité d’achat",
+    "cost": "Coût d’achat",
+    "costHint": "Prix payé pour une unité. Laissez vide pour garder le coût actuel. Il se met à jour tout seul à chaque entrée avec un prix.",
+    "perUnit": "par {{unit}}",
+    "newMovement": "Entrée ou perte",
+    "newTransfer": "Transfert",
+    "types": {
+      "sale": "Vente",
+      "entry": "Entrée",
+      "loss": "Perte",
+      "breakage": "Casse",
+      "staff": "Personnel",
+      "transfer_in": "Transfert reçu",
+      "transfer_out": "Transfert envoyé",
+      "inventory_adjust": "Correction d’inventaire",
+      "return": "Retour (avoir)"
+    },
+    "item": "Article",
+    "warehouse": "Dépôt",
+    "quantity": "Quantité",
+    "totalPaid": "Prix total payé ({{currency}}, facultatif)",
+    "from": "Depuis",
+    "to": "Vers",
+    "inventoryHint": "Comptez les articles d’un dépôt, même pendant le service. L’écart est calculé au moment de chaque comptage, puis le gérant valide.",
+    "inventoryStart": "Commencer un inventaire",
+    "inventoryStatus": {
+      "open": "En cours",
+      "validated": "Validé",
+      "cancelled": "Annulé"
+    },
+    "inventoryOpen": "Inventaire en cours : {{warehouse}}. Saisissez ce que vous comptez.",
+    "counted": "compté {{counted}} · attendu {{expected}}",
+    "difference": "écart {{diff}}",
+    "count": "Compter",
+    "inventoryValidate": "Valider l’inventaire",
+    "inventoryManager": "Le gérant validera l’inventaire.",
+    "inventoryCancel": "Annuler l’inventaire",
+    "recipesHint": "Ce qui sort du stock pour chaque article vendu. Une variante sans fiche suit celle de son produit.",
+    "search": "Rechercher un produit",
+    "noRecipe": "Pas de fiche",
+    "recipeOf": "Fiche : {{name}}",
+    "recipeHint": "Quantités pour un article vendu, dans l’unité de comptage de chaque ingrédient.",
+    "addIngredient": "Ajouter un ingrédient",
+    "marginsHint": "Marge = prix hors TVA − coût de la fiche. Les coûts dans l’autre devise sont convertis au taux du jour.",
+    "product": "Produit",
+    "priceHt": "Prix HT",
+    "recipeCost": "Coût",
+    "margin": "Marge",
+    "defaultWarehouse": "Dépôt par défaut",
+    "warehouseName": "Nom du dépôt (Bar, Cuisine…)",
+    "addWarehouse": "Ajouter",
+    "prepStationWarehouse": "Dépôt de chaque poste de préparation",
+    "edit": "Modifier"
   }
 }

@@ -111,7 +111,9 @@ export function splitQuantity(
   const sign = quantity < 0 ? -1 : 1;
   let rest = Math.abs(quantity);
   const parts: { name: string | null; count: number }[] = [];
-  for (const c of [...conversions].filter((c) => c.factor > 1).sort((a, b) => b.factor - a.factor)) {
+  for (const c of [...conversions]
+    .filter((c) => c.factor > 1)
+    .sort((a, b) => b.factor - a.factor)) {
     const n = Math.floor(rest / c.factor);
     if (n > 0) parts.push({ name: c.name, count: sign * n });
     rest -= n * c.factor;
@@ -153,14 +155,18 @@ export function unitCostFromPrice(priceMinor: number, baseQuantity: number): num
   assertInt(priceMinor, 'Le prix');
   assertInt(baseQuantity, 'La quantité');
   if (baseQuantity <= 0) throw new StockError('La quantité doit être positive');
-  return toSafeNumber(divRound(BigInt(priceMinor) * BigInt(COST_SCALE), BigInt(baseQuantity), 'half_up'));
+  return toSafeNumber(
+    divRound(BigInt(priceMinor) * BigInt(COST_SCALE), BigInt(baseQuantity), 'half_up'),
+  );
 }
 
 /** Valeur (unité mineure, arrondie au plus proche) de `quantity` à `costScaled` */
 export function valueOf(quantity: number, costScaled: number): number {
   assertInt(quantity, 'La quantité');
   assertInt(costScaled, 'Le coût');
-  return toSafeNumber(divRound(BigInt(quantity) * BigInt(costScaled), BigInt(COST_SCALE), 'half_up'));
+  return toSafeNumber(
+    divRound(BigInt(quantity) * BigInt(costScaled), BigInt(COST_SCALE), 'half_up'),
+  );
 }
 
 export interface CostedLine {
@@ -214,14 +220,19 @@ export function productMargin(
   const priceHt = priceExcludingTax(priceTtc, taxRateBp);
   const other: Currency = currency === 'CDF' ? 'USD' : 'CDF';
   const converted =
-    cost[other] === 0 ? 0 : convert({ amount: cost[other], currency: other }, currency, rateScaled, 'half_up').amount;
+    cost[other] === 0
+      ? 0
+      : convert({ amount: cost[other], currency: other }, currency, rateScaled, 'half_up').amount;
   const total = cost[currency] + converted;
   const margin = priceHt - total;
   return {
     priceHt,
     cost: total,
     margin,
-    marginBp: priceHt === 0 ? null : toSafeNumber(divRound(BigInt(margin) * 10_000n, BigInt(priceHt), 'half_up')),
+    marginBp:
+      priceHt === 0
+        ? null
+        : toSafeNumber(divRound(BigInt(margin) * 10_000n, BigInt(priceHt), 'half_up')),
   };
 }
 

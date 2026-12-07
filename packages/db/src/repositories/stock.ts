@@ -40,7 +40,10 @@ export function defaultWarehouse(db: Db): WarehouseRow | undefined {
 }
 
 /** Règle 6 — dépôt d'où sort le stock d'un poste de préparation */
-export function warehouseForPrepStation(db: Db, prepStationId: string | null): WarehouseRow | undefined {
+export function warehouseForPrepStation(
+  db: Db,
+  prepStationId: string | null,
+): WarehouseRow | undefined {
   if (prepStationId) {
     const ps = db.select().from(prepStation).where(eq(prepStation.id, prepStationId)).get();
     if (ps?.warehouseId) {
@@ -56,7 +59,12 @@ export function warehouseForPrepStation(db: Db, prepStationId: string | null): W
 }
 
 export function listStockItems(db: Db): StockItemRow[] {
-  return db.select().from(stockItem).where(isNull(stockItem.deletedAt)).orderBy(asc(stockItem.name)).all();
+  return db
+    .select()
+    .from(stockItem)
+    .where(isNull(stockItem.deletedAt))
+    .orderBy(asc(stockItem.name))
+    .all();
 }
 
 export function listUnitConversions(db: Db): UnitConversionRow[] {
@@ -95,7 +103,10 @@ export interface StockLevel {
 }
 
 /** Stock par article et par dépôt, jusqu'à une date (incluse) si donnée */
-export function stockLevels(db: Db, options: { warehouseId?: string; upTo?: string } = {}): StockLevel[] {
+export function stockLevels(
+  db: Db,
+  options: { warehouseId?: string; upTo?: string } = {},
+): StockLevel[] {
   const where = [isNull(stockMovement.deletedAt)];
   if (options.warehouseId) where.push(eq(stockMovement.warehouseId, options.warehouseId));
   if (options.upTo) where.push(lte(stockMovement.createdAt, options.upTo));
@@ -126,7 +137,11 @@ export function stockOf(db: Db, stockItemId: string, warehouseId?: string): numb
 /** Mouvements déjà enregistrés pour des lignes de ticket (pour ne jamais déduire deux fois) */
 export function movementsForLines(db: Db, lineIds: readonly string[]): StockMovementRow[] {
   if (lineIds.length === 0) return [];
-  return db.select().from(stockMovement).where(inArray(stockMovement.orderLineId, [...lineIds])).all();
+  return db
+    .select()
+    .from(stockMovement)
+    .where(inArray(stockMovement.orderLineId, [...lineIds]))
+    .all();
 }
 
 export function listMovements(
@@ -162,7 +177,11 @@ export function listInventoryCounts(db: Db, inventoryId: string): InventoryCount
     .all();
 }
 
-export function findInventoryCount(db: Db, inventoryId: string, stockItemId: string): InventoryCountRow | undefined {
+export function findInventoryCount(
+  db: Db,
+  inventoryId: string,
+  stockItemId: string,
+): InventoryCountRow | undefined {
   return db
     .select()
     .from(inventoryCount)

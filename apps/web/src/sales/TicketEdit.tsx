@@ -190,6 +190,7 @@ export function LineDialog({
 }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<'void' | 'discount'>('void');
+  const [stockOutcome, setStockOutcome] = useState<'restock' | 'lost'>('lost');
   const [quantity, setQuantity] = useState(1);
   const [reason, setReason] = useState('');
   const { run, errorBox, busy } = useGuarded(ticket.id, onClose);
@@ -263,6 +264,22 @@ export function LineDialog({
                   onChange={setReason}
                   presets={t('order.edit.voidReasons', { returnObjects: true }) as string[]}
                 />
+                {/* E8 (règle 4) — l'article déjà préparé : remis en stock ou perdu */}
+                <div className="flex gap-2" role="radiogroup" aria-label={t('order.edit.stockOutcome')}>
+                  {(['restock', 'lost'] as const).map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      role="radio"
+                      aria-checked={stockOutcome === o}
+                      className={`${chooseBtn} flex-1 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-on-primary`}
+                      onClick={() => setStockOutcome(o)}
+                      data-testid={`line-stock-${o}`}
+                    >
+                      {t(`order.edit.stock.${o}`)}
+                    </button>
+                  ))}
+                </div>
               </>
             )}
             <button
@@ -274,7 +291,7 @@ export function LineDialog({
                 void run('void', {
                   lineId: line.id,
                   quantity,
-                  ...(sent ? { reason: reason.trim() } : {}),
+                  ...(sent ? { reason: reason.trim(), stockOutcome } : {}),
                 })
               }
             >

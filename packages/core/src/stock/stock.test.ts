@@ -37,7 +37,10 @@ const book: RecipeBook = {
 
 describe('F8.3 déduction par fiche technique', () => {
   it('R5 : 10 mojitos → chaque ingrédient baisse de 10 × la fiche', () => {
-    const used = consumption([{ productId: 'mojito', variantId: null, modifierIds: [], quantity: 10 }], book);
+    const used = consumption(
+      [{ productId: 'mojito', variantId: null, modifierIds: [], quantity: 10 }],
+      book,
+    );
     expect(Object.fromEntries(used)).toEqual({ rhum: 500, citron: 10, sucre: 150 });
   });
 
@@ -51,7 +54,13 @@ describe('F8.3 déduction par fiche technique', () => {
       ],
       book,
     );
-    expect(Object.fromEntries(used)).toEqual({ whisky: 250, rhum: 75, citron: 1, sucre: 15, primus: 3 });
+    expect(Object.fromEntries(used)).toEqual({
+      whisky: 250,
+      rhum: 75,
+      citron: 1,
+      sucre: 15,
+      primus: 3,
+    });
   });
 
   it('une annulation compense exactement ; un produit sans fiche ne sort rien', () => {
