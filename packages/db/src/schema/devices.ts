@@ -9,7 +9,8 @@
 import { sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { commonColumns } from './common';
 
-export const DEVICE_TYPES = ['mobile', 'kds'] as const;
+/** `station` (E7) : poste secondaire relié au principal */
+export const DEVICE_TYPES = ['mobile', 'kds', 'station'] as const;
 
 export const device = sqliteTable(
   'device',
@@ -24,6 +25,8 @@ export const device = sqliteTable(
     pairedAt: text('paired_at').notNull(),
     lastSeenAt: text('last_seen_at'),
     revokedAt: text('revoked_at'),
+    /** E7 — poste secondaire : son identifiant (P2, P3…) */
+    peerStationId: text('peer_station_id'),
   },
   (t) => [uniqueIndex('device_token_hash_unique').on(t.tokenHash)],
 );

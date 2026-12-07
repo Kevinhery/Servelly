@@ -283,7 +283,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
       if (!t0) throw notFound();
       const rate0 = ticketRate(listPayments(db, [id]));
       if (rate0 === null) throw new AppError(409, 'NO_EXCHANGE_RATE', 'errors.noExchangeRate');
-      if (!openCashSessionOf(db, userId)) throw cashSessionRequired();
+      if (!openCashSessionOf(db, userId, options.stationId)) throw cashSessionRequired();
 
       // F3.6 — plafond : contrôlé avant l'écriture pour pouvoir demander le PIN du gérant
       if (input.method === 'credit') {
@@ -296,16 +296,15 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
       }
 
       const drawer = write(request, (tx) => {
-        const session = openCashSessionOf(tx.db, userId);
+        const session = openCashSessionOf(tx.db, userId, options.stationId);
         if (!session) throw cashSessionRequired();
         const t = findTicket(tx.db, id);
         if (!t) throw notFound();
         if (t.status !== 'open' && t.status !== 'bill_requested') {
           throw new AppError(409, 'TICKET_SETTLED', 'errors.ticketSettled');
         }
-        if (t.ownerStationId !== options.stationId) {
-          throw new AppError(409, 'TICKET_READ_ONLY', 'errors.ticketReadOnly');
-        }
+        // E7 — addition d'un autre poste : lecture seule hors ligne, réservée en
+        // ligne (contrôle commun dans sync.ts, règles 4 et 6)
         const rows = listPayments(tx.db, [id]);
         const rate = ticketRate(rows) as number;
         const due = totalsOf(tx.db, id).net;
@@ -479,7 +478,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         if (t.status !== 'paid') throw new AppError(409, 'TICKET_NOT_PAID', 'errors.ticketNotPaid');
         // Remboursement en espèces : sorti de la caisse ouverte de celui qui rembourse
         const session =
-          input.refundMethod === 'cash' ? openCashSessionOf(tx.db, userId) : undefined;
+          input.refundMethod === 'cash' ? openCashSessionOf(tx.db, userId, options.stationId) : undefined;
         if (input.refundMethod === 'cash' && !session) throw cashSessionRequired();
         const totals = totalsOf(tx.db, id);
         const before = creditedQuantities(tx.db, id);

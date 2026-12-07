@@ -20,6 +20,7 @@ import { Printer, Settings } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { PRINT_JOBS_KEY } from './PrintButtons';
 import { DevicesSettings } from '../devices/DevicesSettings';
+import { StationsSettings } from '../sync/StationsSettings';
 
 const SETTINGS_KEY = ['settings', 'printing'] as const;
 
@@ -287,6 +288,7 @@ export function SettingsPage() {
       <StationPrinting />
       <PrepPrinting />
       <PendingPrints />
+      <StationsSettings />
       <DevicesSettings />
     </div>
   );

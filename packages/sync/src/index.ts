@@ -1,2 +1,2 @@
 // Moteur de synchronisation (outbox, HLC, fusion) — étape E7
-export {};
+export * from './engine';

@@ -62,6 +62,7 @@ import {
   cashOutflowInputSchema,
   cashReportSchema,
   closeCashSessionSchema,
+  closeDaySchema,
   drawerOpenSchema,
   formatMoney,
   openCashSessionSchema,
@@ -98,6 +99,8 @@ export interface CashOptions {
   print?: PrintService;
   onPrintQueued?: () => void;
   dayOpenGate?: DayOpenGate;
+  /** E7 (règle 8) — postes secondaires qui n'ont pas encore tout envoyé */
+  unsyncedStations?: () => string[];
 }
 
 const cashSessionRequired = () =>
@@ -228,12 +231,15 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         tabName: t.tabName,
         waiterName: t.waiterName,
       })),
+      ...(kind === 'X' && (options.unsyncedStations?.().length ?? 0) > 0
+        ? { unsyncedStations: options.unsyncedStations?.() ?? [] }
+        : {}),
     };
   };
 
   const status = (userId: string): CashStatus => {
     const day = openBusinessDay(db);
-    const session = openCashSessionOf(db, userId);
+    const session = openCashSessionOf(db, userId, options.stationId);
     const rate = rateNow();
     return {
       day: day ? dayView(day) : null,
@@ -356,7 +362,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
       const input = openCashSessionSchema.parse(request.body);
       const userId = userOf(request);
       write(request, (tx) => {
-        if (openCashSessionOf(tx.db, userId)) {
+        if (openCashSessionOf(tx.db, userId, options.stationId)) {
           throw new AppError(409, 'CASH_ALREADY_OPEN', 'errors.cashAlreadyOpen');
         }
         let day = openBusinessDay(tx.db);
@@ -408,7 +414,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
       const input = cashOutflowInputSchema.parse(request.body);
       const userId = userOf(request);
       write(request, (tx) => {
-        const s = openCashSessionOf(tx.db, userId);
+        const s = openCashSessionOf(tx.db, userId, options.stationId);
         if (!s) throw cashSessionRequired();
         const expected = summaryOf(tx.db, [s]).cash.expected[input.currency];
         if (input.amount > expected) {
@@ -463,7 +469,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
       }
       const counted = { CDF: countedTotal(input.counts.CDF), USD: countedTotal(input.counts.USD) };
       const sessionId = write(request, (tx) => {
-        const s = openCashSessionOf(tx.db, userId);
+        const s = openCashSessionOf(tx.db, userId, options.stationId);
         if (!s) throw cashSessionRequired();
         const summary = summaryOf(tx.db, [s]);
         const differences = closingDifferences(summary, counted, input.declared);
@@ -526,6 +532,15 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
     { preHandler: auth.requirePermission('cash.close_all') },
     async (request, reply) => {
       const userId = userOf(request);
+      const { forceReason } = closeDaySchema.parse(request.body ?? {});
+      // E7 (règle 8) — le Z attend que tous les postes aient tout envoyé ;
+      // sans un poste en panne : motif du gérant, tracé et écrit dans le Z
+      const unsynced = options.unsyncedStations?.() ?? [];
+      if (unsynced.length > 0 && !forceReason) {
+        throw new AppError(409, 'STATIONS_NOT_SYNCED', 'errors.zStationsNotSynced', {
+          stations: unsynced.join(', '),
+        });
+      }
       const zId = write(request, (tx) => {
         const day = openBusinessDay(tx.db);
         if (!day) throw new AppError(409, 'NO_OPEN_DAY', 'errors.noOpenDay');
@@ -545,7 +560,11 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         }
         const last = lastZReport(tx.db);
         const number = (last?.number ?? 0) + 1;
-        const report = buildReport(tx.db, day, 'Z', number);
+        const report = {
+          ...buildReport(tx.db, day, 'Z', number),
+          ...(unsynced.length > 0 ? { missingStations: unsynced } : {}),
+        };
+        delete report.unsyncedStations;
         const contentJson = canonicalJson(report);
         const prevHash = last?.hash ?? Z_GENESIS_HASH;
         const hash = computeZHash({ number, businessDayId: day.id, prevHash, contentJson });
@@ -568,6 +587,15 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
           entityId: z.id,
           after: { number, dayNumber: day.number, hash, approvedBy: approvedBy(request) },
         });
+        if (unsynced.length > 0) {
+          tx.audit({
+            action: 'z.force',
+            entity: 'z_report',
+            entityId: z.id,
+            reason: forceReason ?? null,
+            after: { number, missingStations: unsynced },
+          });
+        }
         tx.audit({
           action: 'day.close',
           entity: 'business_day',

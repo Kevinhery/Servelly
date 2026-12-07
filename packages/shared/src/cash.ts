@@ -140,6 +140,10 @@ export const cashReportSchema = z.object({
       waiterName: z.string(),
     }),
   ),
+  /** E7 (règle 8) — postes qui n'ont pas encore tout envoyé au principal (bloquent le Z) */
+  unsyncedStations: z.array(z.string()).optional(),
+  /** E7 (règle 8) — Z fait sans ces postes (motif du gérant) */
+  missingStations: z.array(z.string()).optional(),
 });
 export type CashReport = z.infer<typeof cashReportSchema>;
 
@@ -166,3 +170,9 @@ export type ZVerify = z.infer<typeof zVerifySchema>;
 
 /** GET /api/cash/day — rapport X de la journée ouverte (null : aucune journée) */
 export const cashDayResponseSchema = z.object({ report: cashReportSchema.nullable() });
+export type CashDayResponse = z.infer<typeof cashDayResponseSchema>;
+
+/** E7 (règle 8) — Z : motif obligatoire pour clôturer sans un poste en panne */
+export const closeDaySchema = z
+  .object({ forceReason: z.string().trim().min(3).max(200).optional() })
+  .default({});

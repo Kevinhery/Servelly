@@ -31,8 +31,14 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
   const { data: tickets = [] } = useOpenTickets();
   const { openTicket, error, goTo } = useOpenTicket();
   const [opening, setOpening] = useState<DiningTable | null>(null);
+  const [choosing, setChoosing] = useState<TicketSummary[] | null>(null);
   const now = new Date();
   const byTable = new Map(tickets.filter((x) => x.tableId).map((x) => [x.tableId, x]));
+  // E7 (règle 5) — après une coupure réseau, une table peut avoir deux additions
+  const allByTable = new Map<string, TicketSummary[]>();
+  for (const x of tickets) {
+    if (x.tableId) allByTable.set(x.tableId, [...(allByTable.get(x.tableId) ?? []), x]);
+  }
 
   const zoneTables = floor.tables.filter((tb) => tb.zoneId === zoneId);
   const stateOf = (tb: DiningTable): keyof typeof STATE_CLASS => {
@@ -64,6 +70,7 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
       >
         {zoneTables.map((tb) => {
           const tk = byTable.get(tb.id);
+          const all = allByTable.get(tb.id) ?? [];
           const state = stateOf(tb);
           return (
             <button
@@ -75,10 +82,16 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
                 tb.shape === 'round' ? 'rounded-full' : 'rounded-2xl'
               }`}
               style={tableStyle(tb)}
-              onClick={() => (tk ? goTo(tk.id) : setOpening(tb))}
+              onClick={() =>
+                all.length > 1 ? setChoosing(all) : tk ? goTo(tk.id) : setOpening(tb)
+              }
             >
               <span className="text-lg font-bold">{tb.name}</span>
-              {tk ? (
+              {all.length > 1 ? (
+                <span className="text-xs font-bold leading-tight" data-testid="table-multi">
+                  {t('sync.twoTickets', { count: all.length })}
+                </span>
+              ) : tk ? (
                 <>
                   <span className="text-xs leading-tight">
                     {elapsed(tk.openedAt, now)} · {t('order.covers', { count: tk.covers })}
@@ -98,6 +111,30 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
         <p role="alert" className="text-base text-danger-ink">
           {error}
         </p>
+      )}
+      {choosing && (
+        <Modal title={t('sync.chooseTicket')} onClose={() => setChoosing(null)}>
+          <ul className="flex flex-col gap-2">
+            {choosing.map((x) => (
+              <li key={x.id}>
+                <button
+                  type="button"
+                  className={`${secondaryBtn} w-full justify-between`}
+                  onClick={() => {
+                    setChoosing(null);
+                    goTo(x.id);
+                  }}
+                  data-testid={`choose-ticket-${x.number}`}
+                >
+                  <span>{x.number}</span>
+                  <span className="text-sm text-muted">
+                    {x.waiterName} · {elapsed(x.openedAt, now)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
       )}
       {opening && (
         <CoversDialog

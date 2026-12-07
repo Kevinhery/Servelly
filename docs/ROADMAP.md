@@ -193,13 +193,13 @@ Réf. F2.12, F4.1–F4.4, F1.3
 
 Réf. NF1.1–NF1.4, F1.5, NF6
 
-- [ ] Modes « principal » / « secondaire » au premier démarrage
-- [ ] Découverte mDNS + diffusion UDP + appairage QR de repli
-- [ ] `packages/sync` : outbox, envoi par lots, curseurs, idempotence, HLC, résolution des conflits (cf. ARCHITECTURE §3)
-- [ ] Règle de propriété des tickets hors ligne ; verrou court en ligne
-- [ ] Séries de numérotation par poste
-- [ ] Indicateur réseau et liste des postes connectés
-- [ ] **Tests de sync automatisés** : 2 à 3 instances simulées, coupure réseau, ventes concurrentes, reconnexion → aucune perte, aucun doublon
+- [x] Modes « principal » / « secondaire » au premier démarrage
+- [x] Découverte mDNS + diffusion UDP + appairage QR de repli (diffusion UDP seule, sans mDNS : voir journal ARCHITECTURE)
+- [x] `packages/sync` : outbox, envoi par lots, curseurs, idempotence, HLC, résolution des conflits (cf. ARCHITECTURE §3)
+- [x] Règle de propriété des tickets hors ligne ; verrou court en ligne
+- [x] Séries de numérotation par poste (à confirmer par le conseiller fiscal / DGI)
+- [x] Indicateur réseau et liste des postes connectés
+- [x] **Tests de sync automatisés** : 2 à 3 instances simulées, coupure réseau, ventes concurrentes, reconnexion → aucune perte, aucun doublon
 
 **Terminé quand :** tests R2 et R3 simulés en automatique et passés.
 

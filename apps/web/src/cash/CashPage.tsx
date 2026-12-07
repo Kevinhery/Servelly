@@ -599,6 +599,7 @@ function DayReport() {
   const printX = usePrintX();
   const closeDay = useCloseDay();
   const [confirm, setConfirm] = useState(false);
+  const [forceReason, setForceReason] = useState('');
   if (isLoading) return null;
   if (!report) {
     return (
@@ -609,6 +610,8 @@ function DayReport() {
   }
   const openSessions = report.sessions.filter((s) => s.status === 'open');
   const blocked = report.openTickets.length > 0 || openSessions.length > 0;
+  // E7 (règle 8) — postes qui n'ont pas encore tout envoyé au principal
+  const unsynced = report.unsyncedStations ?? [];
   return (
     <div className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="day-report">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -665,6 +668,11 @@ function DayReport() {
           {t('cash.tillsStillOpen', { names: openSessions.map((s) => s.userName).join(', ') })}
         </p>
       )}
+      {unsynced.length > 0 && (
+        <p className="text-sm text-accent-ink" data-testid="z-unsynced">
+          {t('sync.unsynced', { stations: unsynced.join(', ') })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -703,12 +711,28 @@ function DayReport() {
         <Modal title={t('cash.zClose')} onClose={() => setConfirm(false)}>
           <div className="flex flex-col gap-3">
             <p className="text-sm">{t('cash.zConfirm', { number: report.day.number })}</p>
+            {unsynced.length > 0 && (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                <span>
+                  {t('sync.forceZ')} ({unsynced.join(', ')})
+                </span>
+                <input
+                  className={inputCls}
+                  value={forceReason}
+                  placeholder={t('sync.forceZReason')}
+                  onChange={(e) => setForceReason(e.target.value)}
+                  data-testid="z-force-reason"
+                />
+              </label>
+            )}
             <button
               type="button"
               className={`${dangerBtn} self-start`}
-              disabled={closeDay.isPending}
+              disabled={closeDay.isPending || (unsynced.length > 0 && forceReason.trim().length < 3)}
               onClick={async () => {
-                await closeDay.mutateAsync().catch(() => undefined);
+                await closeDay
+                  .mutateAsync(unsynced.length > 0 ? forceReason.trim() : undefined)
+                  .catch(() => undefined);
                 setConfirm(false);
               }}
               data-testid="z-confirm"

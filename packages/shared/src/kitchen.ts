@@ -58,7 +58,8 @@ export const kitchenReadySchema = z.object({
   prepStationId: z.string().min(1).nullable(),
 });
 
-export const DEVICE_TYPE_VALUES = ['mobile', 'kds'] as const;
+/** `station` (E7) : caisse secondaire reliée au principal */
+export const DEVICE_TYPE_VALUES = ['mobile', 'kds', 'station'] as const;
 
 export const pairingRequestSchema = z.object({
   type: z.enum(DEVICE_TYPE_VALUES),
@@ -85,6 +86,7 @@ export const deviceViewSchema = z.object({
   pairedAt: z.string(),
   lastSeenAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
+  peerStationId: z.string().nullable().optional(),
 });
 export type DeviceView = z.infer<typeof deviceViewSchema>;
 export const deviceListSchema = z.array(deviceViewSchema);
@@ -94,6 +96,8 @@ export const pairResponseSchema = z.object({
   device: deviceViewSchema,
   /** Écran à ouvrir après l'appairage : /waiter ou /kds/<slug> */
   home: z.string(),
+  /** E7 — caisse secondaire : son identifiant attribué par le principal (P2, P3…) */
+  stationId: z.string().optional(),
 });
 export type PairResponse = z.infer<typeof pairResponseSchema>;
 

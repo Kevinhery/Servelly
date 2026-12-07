@@ -22,6 +22,7 @@ import {
   hashDeviceToken,
   listCatalog,
   listDevices,
+  station,
   touchDevice,
   type Db,
   type DeviceRow,
@@ -89,6 +90,7 @@ export const deviceView = (d: DeviceRow): DeviceView => ({
   pairedAt: d.pairedAt,
   lastSeenAt: d.lastSeenAt,
   revokedAt: d.revokedAt,
+  peerStationId: d.peerStationId,
 });
 
 /** Jeton présenté par la requête : en-tête, ou `?device=` pour le WebSocket */
@@ -183,7 +185,25 @@ export function registerDevices(app: FastifyInstance, options: DevicesOptions): 
     }
     const token = randomBytes(32).toString('base64url');
     const row = write(request, (tx) => {
+      // E7 — caisse secondaire : prochain identifiant libre (P2, P3…) et sa série de tickets
+      let peerStationId: string | null = null;
+      if (p.type === 'station') {
+        const used = tx.db
+          .select({ series: station.numberSeries })
+          .from(station)
+          .all()
+          .map((s) => Number(/^P(\d+)$/.exec(s.series)?.[1] ?? 0));
+        peerStationId = `P${Math.max(1, ...used) + 1}`;
+        tx.insert(station, {
+          name: p.name,
+          type: 'secondary',
+          numberSeries: peerStationId,
+          receiptPrinter: null,
+          lastSeenAt: null,
+        });
+      }
       const created = tx.insert(deviceTable, {
+        peerStationId,
         name: p.name,
         type: p.type,
         prepStationId: p.prepStationId,
@@ -207,7 +227,13 @@ export function registerDevices(app: FastifyInstance, options: DevicesOptions): 
     return {
       token,
       device: deviceView(row),
-      home: row.type === 'kds' ? `/kds/${stationName ? stationSlug(stationName) : 'tout'}` : '/waiter',
+      home:
+        row.type === 'kds'
+          ? `/kds/${stationName ? stationSlug(stationName) : 'tout'}`
+          : row.type === 'station'
+            ? '/pos'
+            : '/waiter',
+      ...(row.peerStationId ? { stationId: row.peerStationId } : {}),
     };
   });
 

@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, session } from 'electron';
 import { openDatabase, seedDemo, type DatabaseHandle } from '@restokasa/db';
-import { buildServer } from '@restokasa/server';
+import { buildServer, resolveStationConfig } from '@restokasa/server';
 import { APP_NAME, DEFAULT_SERVER_PORT } from '@restokasa/shared';
 import { isAllowedUrl } from './network-guard';
 
@@ -21,13 +21,26 @@ async function startServer(): Promise<void> {
     migrationsFolder: join(__dirname, 'drizzle'),
     nativeBinding: join(__dirname, 'native', 'better_sqlite3.node'),
   });
-  // En développement, base vide → données de démo (l'assistant de démarrage arrive en E12)
-  if (!app.isPackaged) await seedDemo(database.db);
+  // E7 — rôle du poste : enregistré, sinon déduit (base existante = principal),
+  // sinon premier démarrage (écran « Poste principal / Poste secondaire »)
+  const config = resolveStationConfig(database.db, STATION_ID);
+  const db = database.db;
   server = await buildServer({
-    db: database.db,
-    stationId: STATION_ID,
+    db,
+    stationId: config?.stationId ?? 'SETUP',
     version: app.getVersion(),
     webDir: join(__dirname, 'web'),
+    role: config?.role ?? null,
+    ...(config?.role === 'secondary' && config.principalUrl && config.token
+      ? { sync: { principalUrl: config.principalUrl, token: config.token } }
+      : {}),
+    ...(config?.role === 'principal' ? { announce: { name: APP_NAME, port: PORT } } : {}),
+    onConfigured: async (chosen) => {
+      // Poste principal neuf : données de démo (l'assistant d'installation arrive en E12)
+      if (chosen.role === 'principal') await seedDemo(db);
+      app.relaunch();
+      app.exit(0);
+    },
   });
   await server.listen({ host: '0.0.0.0', port: PORT });
 }

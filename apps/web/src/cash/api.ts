@@ -107,8 +107,9 @@ export function usePrintX() {
 export function useCloseDay() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async () => {
-      const res = await post('/api/cash/day/close', {});
+    // E7 (règle 8) — motif pour clôturer sans un poste en panne
+    mutationFn: async (forceReason?: string) => {
+      const res = await post('/api/cash/day/close', forceReason ? { forceReason } : {});
       return res ? zReportViewSchema.parse(res) : null;
     },
     onSuccess: refresh,

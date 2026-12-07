@@ -165,3 +165,47 @@ export const syncState = sqliteTable('sync_state', {
   lastPulledCursor: text('last_pulled_cursor'),
   updatedAt: text('updated_at').notNull(),
 });
+
+/**
+ * E7 — rôle de CE poste (table locale, jamais synchronisée) : principal ou
+ * secondaire, son identifiant (P1, P2…), l'adresse du principal et le jeton
+ * de poste reçu à l'appairage.
+ */
+export const stationConfig = sqliteTable('station_config', {
+  key: text('key').primaryKey(),
+  role: text('role', { enum: ['principal', 'secondary'] }).notNull(),
+  stationId: text('station_id').notNull(),
+  principalUrl: text('principal_url'),
+  token: text('token'),
+  updatedAt: text('updated_at').notNull(),
+});
+
+/** E7 — changements reçus d'un autre poste (idempotence : appliqués une seule fois). */
+export const syncInbox = sqliteTable('sync_inbox', {
+  changeId: text('change_id').primaryKey(),
+  stationId: text('station_id').notNull(),
+  receivedAt: text('received_at').notNull(),
+});
+
+/** E7 — vu du principal : état de chaque poste secondaire (règles 8 et 10). */
+export const syncPeer = sqliteTable('sync_peer', {
+  stationId: text('station_id').primaryKey(),
+  /** Dernier numéro d'envoi reçu de ce poste */
+  lastReceivedSeq: integer('last_received_seq').notNull().default(0),
+  /** Dernier changement du principal récupéré par ce poste */
+  lastPulledSeq: integer('last_pulled_seq').notNull().default(0),
+  /** Changements que le poste annonce encore à envoyer */
+  pending: integer('pending').notNull().default(0),
+  lastSeenAt: text('last_seen_at').notNull(),
+});
+
+/** E7 — changement reçu impossible à appliquer : gardé pour examen, jamais perdu. */
+export const syncConflict = sqliteTable('sync_conflict', {
+  changeId: text('change_id').primaryKey(),
+  tableName: text('table_name').notNull(),
+  rowId: text('row_id').notNull(),
+  stationId: text('station_id').notNull(),
+  rowJson: text('row_json').notNull(),
+  error: text('error').notNull(),
+  createdAt: text('created_at').notNull(),
+});

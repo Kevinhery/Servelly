@@ -1,4 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
+import { Navigate } from 'react-router';
+import { useNeedsSetup } from '../sync/SetupPage';
 import { api } from '../api';
 import { useRealtime } from '../realtime';
 import { LoginScreen } from './LoginScreen';
@@ -35,7 +37,10 @@ export function useIdleLock(): void {
 /** Affiche l'écran de connexion tant que personne n'est connecté. */
 export function RequireAuth({ children, title }: { children: ReactNode; title?: string }) {
   const session = useAuthStore((s) => s.session);
+  const needsSetup = useNeedsSetup();
   useIdleLock();
   useRealtime(Boolean(session));
+  // E7 — poste pas encore installé : choix principal / secondaire d'abord
+  if (needsSetup) return <Navigate to="/setup" replace />;
   return session ? <>{children}</> : <LoginScreen title={title} />;
 }

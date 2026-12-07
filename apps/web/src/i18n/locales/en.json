@@ -105,6 +105,14 @@
     "zOpenSessions": "Cannot run the Z: some tills are still open ({{users}}).",
     "dayLocked": "The new day cannot open yet.",
     "deviceNotPaired": "This device is not linked to the till yet. Ask the manager for the QR code (Settings > Devices) and scan it.",
+    "principalOnly": "This change is made on the main till.",
+    "ticketReadOnlyOffline": "This bill was opened on another till. The network is down: it is read-only until it comes back.",
+    "ticketBusy": "This bill is being changed on another till. Try again in a few seconds.",
+    "dayNotOpenOnPrincipal": "The day is not open yet. Open a till on the main station first.",
+    "zStationsNotSynced": "The Z is waiting for tills that have not sent everything yet ({{stations}}).",
+    "alreadyConfigured": "This station is already set up.",
+    "principalUnreachable": "Main station not found at this address. Check the network and the address.",
+    "notAStationCode": "This code is not for linking a till. On the main station, create a “Secondary till” code.",
     "pairingExpired": "This code is no longer valid (already used or older than 10 minutes). Ask the manager for a new QR code.",
     "nothingToPrepare": "This order is already ready."
   },
@@ -776,8 +784,10 @@
     "type": "Device type",
     "types": {
       "mobile": "Waiter phone",
-      "kds": "Kitchen / bar screen"
+      "kds": "Kitchen / bar screen",
+      "station": "Secondary till"
     },
+    "namePlaceholderStation": "e.g. Bar till",
     "name": "Name",
     "namePlaceholder": "e.g. John's phone",
     "namePlaceholderKds": "e.g. Bar screen",
@@ -796,5 +806,44 @@
     "code": "Pairing code",
     "pairSubmit": "Link",
     "pairing": "Linking…"
+  },
+  "sync": {
+    "principal": "Main station",
+    "secondaryOnline": "Linked to the main station",
+    "secondaryOffline": "Main station unreachable",
+    "pending_one": "{{count}} change waiting to be sent",
+    "pending_other": "{{count}} changes waiting to be sent",
+    "lastSync": "Last exchange: {{time}}",
+    "stations": "Tills",
+    "stationsHint": "Status of each till and time of its last exchange. To add a till: Devices > Secondary till.",
+    "online": "Online",
+    "offline": "Offline",
+    "never": "never",
+    "seen": "last exchange {{time}}",
+    "conflicts_one": "{{count}} received change to review",
+    "conflicts_other": "{{count}} received changes to review",
+    "forceZ": "Run the Z without these tills",
+    "forceZReason": "Reason (e.g. till 3 broken)",
+    "unsynced": "Tills not up to date yet: {{stations}}",
+    "twoTickets_one": "{{count}} bill",
+    "twoTickets_other": "{{count}} bills",
+    "chooseTicket": "Which bill do you want to open?"
+  },
+  "setup": {
+    "title": "Set up this station",
+    "hint": "Choose this station's role. You only do this once.",
+    "principal": "Main station",
+    "principalHint": "The central till: it keeps all the data and sends the closings. Only one per venue.",
+    "secondary": "Secondary station",
+    "secondaryHint": "An extra till, linked to the main station over the local network. It keeps selling if the network goes down.",
+    "searching": "Looking for the main station on the network…",
+    "found": "Main station found",
+    "notFound": "No main station found automatically. Type its address.",
+    "search": "Search again",
+    "address": "Main station address",
+    "code": "Link code (Settings > Devices > Secondary till)",
+    "join": "Link this station",
+    "restarting": "Setup complete. The station is restarting…",
+    "done": "Setup complete. Restart the application."
   }
 }

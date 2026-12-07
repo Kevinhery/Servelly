@@ -216,9 +216,8 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
     if (t.status !== 'open' && t.status !== 'bill_requested') {
       throw new AppError(409, 'TICKET_CLOSED', 'errors.ticketClosed');
     }
-    if (t.ownerStationId !== options.stationId) {
-      throw new AppError(409, 'TICKET_READ_ONLY', 'errors.ticketReadOnly');
-    }
+    // E7 — addition d'un autre poste : lecture seule hors ligne, réservée en
+    // ligne (contrôle commun dans sync.ts, règles 4 et 6)
     return t;
   };
 

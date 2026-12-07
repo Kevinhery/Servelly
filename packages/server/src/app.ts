@@ -10,6 +10,7 @@ import {
   type AuditVerifyResponse,
   type HealthResponse,
   type RealtimeEvent,
+  type StationRole,
 } from '@restokasa/shared';
 import { registerAuth, type AuthApi } from './auth';
 import { registerCash, type DayOpenGate } from './cash';
@@ -23,6 +24,9 @@ import { createPrintService, registerPrinting, startPrintQueue, type PrintServic
 import { registerSales } from './sales';
 import { errorBody, registerErrorHandling } from './errors';
 import { createRealtimeHub, type RealtimeHub } from './realtime';
+import { createSyncClient, registerMultiStation, type SyncClient, type SyncFetch } from './sync';
+import { startAnnouncer } from './discovery';
+import { registerSetup, type SetupOptions } from './setup';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -32,6 +36,8 @@ declare module 'fastify' {
     realtime: RealtimeHub;
     /** E5 — impression et file persistante */
     print: PrintService;
+    /** E7 — poste secondaire : échanges avec le principal */
+    syncClient: SyncClient | null;
   }
 }
 
@@ -56,6 +62,20 @@ export interface ServerOptions {
   requirePairing?: boolean;
   /** E6 — adresses du poste sur le réseau local (tests) */
   lanAddresses?: () => string[];
+  /** E7 — rôle du poste (par défaut : principal) ; null = premier démarrage, choix à faire */
+  role?: StationRole | null;
+  /** E7 — rôle choisi au premier démarrage (Electron redémarre le poste) */
+  onConfigured?: SetupOptions['onConfigured'];
+  /** E7 — principal : s'annoncer sur le réseau local (diffusion UDP) */
+  announce?: { name: string; port: number };
+  /** E7 — poste secondaire : adresse du principal et jeton de poste */
+  sync?: {
+    principalUrl: string;
+    token: string;
+    fetch?: SyncFetch;
+    /** Boucle d'échange (ms) ; `false` pour la couper (tests) */
+    intervalMs?: number | false;
+  };
 }
 
 /** Champs jamais écrits dans les journaux (CLAUDE.md §5). */
@@ -96,6 +116,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       app: APP_NAME,
       version: options.version,
       stationId: options.stationId,
+      role: options.role === null ? null : (options.role ?? 'principal'),
       database,
       time: new Date().toISOString(),
     };
@@ -112,6 +133,47 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   app.decorate('auth', auth);
   const realtime = createRealtimeHub();
   app.decorate('realtime', realtime);
+  // E7 — multiposte : échanges avec le principal, réservations, règles du secondaire
+  const role: StationRole = options.role ?? 'principal';
+  const syncClient =
+    role === 'secondary' && options.sync
+      ? createSyncClient({
+          db: options.db,
+          stationId: options.stationId,
+          principalUrl: options.sync.principalUrl,
+          token: options.sync.token,
+          hlc,
+          realtime,
+          ...(options.sync.fetch ? { fetch: options.sync.fetch } : {}),
+          ...(options.sync.intervalMs !== undefined ? { intervalMs: options.sync.intervalMs } : {}),
+          ...nowOption,
+          log: (m) => app.log.info(m),
+        })
+      : null;
+  app.decorate('syncClient', syncClient);
+  if (syncClient) app.addHook('onClose', async () => syncClient.stop());
+  const multi = registerMultiStation(app, {
+    db: options.db,
+    stationId: options.stationId,
+    role,
+    hlc,
+    realtime,
+    ...(syncClient ? { client: syncClient } : {}),
+    ...nowOption,
+  });
+  // E7 — premier démarrage : choix principal / secondaire (refusé une fois installé)
+  registerSetup(app, {
+    db: options.db,
+    ...(options.onConfigured ? { onConfigured: options.onConfigured } : {}),
+  });
+  if (role === 'principal' && options.role !== null && options.announce) {
+    const stop = startAnnouncer({
+      stationId: options.stationId,
+      name: options.announce.name,
+      port: options.announce.port,
+    });
+    app.addHook('onClose', async () => stop());
+  }
   // E6 — codes d'appairage, appareils, révocation
   registerDevices(app, {
     db: options.db,
@@ -197,7 +259,13 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     ...nowOption,
     auth,
     realtime,
-    ...(options.dayOpenGate ? { dayOpenGate: options.dayOpenGate } : {}),
+    // E7 — seul le principal ouvre la journée ; un secondaire attend qu'elle lui arrive
+    ...(role === 'secondary'
+      ? { dayOpenGate: () => ({ ok: false as const, messageKey: 'errors.dayNotOpenOnPrincipal' }) }
+      : options.dayOpenGate
+        ? { dayOpenGate: options.dayOpenGate }
+        : {}),
+    unsyncedStations: multi.unsyncedStations,
   });
 
   // « Vérifier le journal » (ARCHITECTURE §5) — action protégée

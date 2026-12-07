@@ -53,8 +53,9 @@ export const ticket = sqliteTable(
     index('ticket_status_idx').on(t.status),
     index('ticket_table_idx').on(t.tableId),
     index('ticket_closed_at_idx').on(t.closedAt),
-    // Une seule addition ouverte par table
-    uniqueIndex('ticket_open_table_unique')
+    // E7 (règle 5) : une table peut avoir deux additions ouvertes après une
+    // coupure réseau ; le serveur n'en ouvre qu'une quand le réseau marche
+    index('ticket_open_table_idx')
       .on(t.tableId)
       .where(
         sql`table_id IS NOT NULL AND status IN ('open', 'bill_requested') AND deleted_at IS NULL`,

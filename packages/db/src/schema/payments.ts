@@ -121,8 +121,11 @@ export const payment = sqliteTable(
     index('payment_ticket_idx').on(t.ticketId),
     index('payment_cash_session_idx').on(t.cashSessionId),
     index('payment_created_idx').on(t.createdAt),
-    // F3.3 — une référence Mobile Money n'est acceptée qu'une fois par opérateur
-    uniqueIndex('payment_mobile_money_ref_unique')
+    // F3.3 — une référence Mobile Money n'est acceptée qu'une fois par opérateur :
+    // contrôle fait par le serveur à l'encaissement. Index simple depuis E7 : deux
+    // postes coupés du réseau peuvent saisir la même référence, la fusion garde
+    // les deux paiements (ajout seul) et le doublon est signalé.
+    index('payment_mobile_money_ref_idx')
       .on(t.operator, t.reference)
       .where(sql`method = 'mobile_money' AND amount > 0 AND deleted_at IS NULL`),
   ],

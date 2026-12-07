@@ -7,6 +7,7 @@ import './index.css';
 import { ApprovalDialog } from './auth/approval';
 import { PairPage } from './devices/PairPage';
 import { loadDevice } from './devices/token';
+import { SetupPage } from './sync/SetupPage';
 import { KdsPage, NotFoundPage, ProfilePage, type Section } from './pages/ProfilePage';
 import { initUi } from './store';
 
@@ -38,6 +39,8 @@ const router = createBrowserRouter([
   { path: '/kds/:station', element: <KdsPage /> },
   // F2.12 — adresse du QR code d'appairage
   { path: '/pair', element: <PairPage /> },
+  // E7 — premier démarrage : poste principal ou secondaire
+  { path: '/setup', element: <SetupPage /> },
   // Appli Android : rouvre l'écran de l'appareil appairé (serveur ou cuisine)
   { path: '/device', element: <Navigate to={loadDevice()?.home ?? '/waiter'} replace /> },
   { path: '/kiosk', element: <ProfilePage profile="kiosk" /> },

@@ -46,13 +46,19 @@ export function findBusinessDay(db: Db, id: string): BusinessDayRow | undefined 
 }
 
 /** La caisse ouverte d'un caissier */
-export function openCashSessionOf(db: Db, userId: string): CashSessionRow | undefined {
+/** Caisse ouverte d'un caissier ; sur CE poste quand `stationId` est donné (E7) */
+export function openCashSessionOf(
+  db: Db,
+  userId: string,
+  stationId?: string,
+): CashSessionRow | undefined {
   return db
     .select()
     .from(cashSession)
     .where(
       and(
         eq(cashSession.userId, userId),
+        ...(stationId ? [eq(cashSession.stationId, stationId)] : []),
         eq(cashSession.status, 'open'),
         isNull(cashSession.deletedAt),
       ),

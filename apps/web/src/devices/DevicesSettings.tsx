@@ -17,9 +17,10 @@ import {
 import { api } from '../api';
 import { useCatalog } from '../catalog/api';
 import { Field, cardCls, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
-import { QrCode, Smartphone, Tv } from '../components/icons';
+import { QrCode, Smartphone, Tv, Vault } from '../components/icons';
 
 const DEVICES_KEY = ['devices'] as const;
+type DeviceType = DeviceView['type'];
 
 /** QR code dessiné en SVG (aucune image externe) */
 export function QrSvg({ text, size = 220 }: { text: string; size?: number }) {
@@ -84,7 +85,7 @@ function DeviceRow({ device, stationName }: { device: DeviceView; stationName?: 
     mutationFn: () => api(`/api/devices/${device.id}/revoke`, { method: 'POST', body: {} }),
     onSuccess: () => qc.invalidateQueries({ queryKey: DEVICES_KEY }),
   });
-  const Icon = device.type === 'kds' ? Tv : Smartphone;
+  const Icon = device.type === 'kds' ? Tv : device.type === 'station' ? Vault : Smartphone;
   const seen = device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' }) : '—';
   return (
     <li className="flex flex-wrap items-center gap-3 py-2" data-testid="device-row">
@@ -125,7 +126,7 @@ export function DevicesSettings() {
     queryKey: DEVICES_KEY,
     queryFn: async () => deviceListSchema.parse(await api('/api/devices')),
   });
-  const [type, setType] = useState<'mobile' | 'kds'>('mobile');
+  const [type, setType] = useState<DeviceType>('mobile');
   const [name, setName] = useState('');
   const [prepStationId, setPrepStationId] = useState('');
   const [pairing, setPairing] = useState<PairingResponse | null>(null);
@@ -173,10 +174,12 @@ export function DevicesSettings() {
               className={inputCls}
               value={type}
               data-testid="device-type"
-              onChange={(e) => setType(e.target.value as 'mobile' | 'kds')}
+              onChange={(e) => setType(e.target.value as DeviceType)}
             >
               <option value="mobile">{t('devices.types.mobile')}</option>
               <option value="kds">{t('devices.types.kds')}</option>
+              {/* E7 — caisse secondaire : elle tape ce code dans son écran d'installation */}
+              <option value="station">{t('devices.types.station')}</option>
             </select>
           </Field>
           <Field label={t('devices.name')}>
@@ -186,7 +189,13 @@ export function DevicesSettings() {
               required
               maxLength={40}
               data-testid="device-name"
-              placeholder={t(type === 'kds' ? 'devices.namePlaceholderKds' : 'devices.namePlaceholder')}
+              placeholder={t(
+                type === 'kds'
+                  ? 'devices.namePlaceholderKds'
+                  : type === 'station'
+                    ? 'devices.namePlaceholderStation'
+                    : 'devices.namePlaceholder',
+              )}
               onChange={(e) => setName(e.target.value)}
             />
           </Field>

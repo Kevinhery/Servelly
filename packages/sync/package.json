@@ -10,5 +10,11 @@
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@restokasa/core": "workspace:*",
+    "@restokasa/db": "workspace:*",
+    "@restokasa/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4"
   }
 }

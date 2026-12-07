@@ -7,7 +7,7 @@ const KEY = 'restokasa.device';
 
 export interface StoredDevice {
   token: string;
-  type: 'mobile' | 'kds';
+  type: 'mobile' | 'kds' | 'station';
   name: string;
   home: string;
 }

@@ -9,12 +9,34 @@ import { HeaderSlotContext } from './HeaderSlot';
 import { NotificationBell } from './NotificationBell';
 import { BottomNav, Sidebar } from './Sidebar';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
+import { syncLabel, useSyncStatus } from '../sync/StationsSettings';
 
 export function ServerStatus() {
   const { t } = useTranslation();
   const { data, isPending, isError } = useHealth();
+  // E7 (F1.5) — poste secondaire : liaison avec le principal et envois en attente
+  const { data: sync } = useSyncStatus();
+  const link = syncLabel(sync, t);
   const state = isPending ? 'checking' : isError ? 'offline' : 'online';
   const dot = { checking: 'bg-accent', online: 'bg-success', offline: 'bg-danger' }[state];
+  if (link && state === 'online') {
+    const linkDot = { online: 'bg-success', pending: 'bg-accent', offline: 'bg-danger' }[link.state];
+    return (
+      <div
+        className="flex items-center gap-2 text-sm text-muted"
+        data-testid="server-status"
+        data-state={state}
+        data-sync={link.state}
+        title={data ? t('status.station', { station: data.stationId }) : undefined}
+      >
+        <span className={`inline-block h-3 w-3 shrink-0 rounded-full ${linkDot}`} aria-hidden />
+        <span className="hidden lg:inline">{link.text}</span>
+        {data && (
+          <span className="hidden xl:inline">· {t('status.station', { station: data.stationId })}</span>
+        )}
+      </div>
+    );
+  }
   return (
     <div
       className="flex items-center gap-2 text-sm text-muted"

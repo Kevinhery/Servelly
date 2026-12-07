@@ -19,6 +19,8 @@ export const healthResponseSchema = z.object({
   app: z.literal(APP_NAME),
   version: z.string(),
   stationId: z.string(),
+  /** E7 — rôle du poste ; null = pas encore installé (choix au premier démarrage) */
+  role: z.enum(['principal', 'secondary']).nullable().optional(),
   database: z.enum(['ok', 'error']),
   time: z.string(),
 });
@@ -102,3 +104,4 @@ export * from './payments';
 export * from './printing';
 export * from './cash';
 export * from './kitchen';
+export * from './sync';

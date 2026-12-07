@@ -58,9 +58,10 @@ export const cashSession = sqliteTable(
   },
   (t) => [
     index('cash_session_day_idx').on(t.businessDayId),
-    // Une seule caisse ouverte par caissier
+    // Une seule caisse ouverte par caissier et par poste (E7 : deux postes
+    // coupés du réseau ne doivent pas bloquer la fusion)
     uniqueIndex('cash_session_one_open_per_user')
-      .on(t.userId)
+      .on(t.userId, t.stationId)
       .where(sql`status = 'open' AND deleted_at IS NULL`),
   ],
 );

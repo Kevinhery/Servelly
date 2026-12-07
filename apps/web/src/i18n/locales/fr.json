@@ -105,6 +105,14 @@
     "zOpenSessions": "Impossible de faire le Z : des caisses sont encore ouvertes ({{users}}).",
     "dayLocked": "La nouvelle journée ne peut pas encore s'ouvrir.",
     "deviceNotPaired": "Cet appareil n'est pas encore relié à la caisse. Demandez au gérant le QR code (Paramètres > Appareils) et scannez-le.",
+    "principalOnly": "Cette modification se fait sur le poste principal.",
+    "ticketReadOnlyOffline": "Cette addition a été ouverte sur un autre poste. Le réseau est coupé : elle est en lecture seule jusqu'à son retour.",
+    "ticketBusy": "Cette addition est en cours de modification sur un autre poste. Réessayez dans quelques secondes.",
+    "dayNotOpenOnPrincipal": "La journée n'est pas encore ouverte. Ouvrez d'abord une caisse sur le poste principal.",
+    "zStationsNotSynced": "Le Z attend des postes qui n'ont pas encore tout envoyé ({{stations}}).",
+    "alreadyConfigured": "Ce poste est déjà installé.",
+    "principalUnreachable": "Poste principal introuvable à cette adresse. Vérifiez le réseau et l'adresse.",
+    "notAStationCode": "Ce code ne sert pas à relier une caisse. Sur le poste principal, créez un code « Caisse secondaire ».",
     "pairingExpired": "Ce code n'est plus valable (déjà utilisé ou plus de 10 minutes). Demandez un nouveau QR code au gérant.",
     "nothingToPrepare": "Cette commande est déjà prête."
   },
@@ -776,8 +784,10 @@
     "type": "Type d'appareil",
     "types": {
       "mobile": "Téléphone serveur",
-      "kds": "Écran cuisine / bar"
+      "kds": "Écran cuisine / bar",
+      "station": "Caisse secondaire"
     },
+    "namePlaceholderStation": "Ex. Caisse du bar",
     "name": "Nom",
     "namePlaceholder": "Ex. Téléphone de Jean",
     "namePlaceholderKds": "Ex. Écran du bar",
@@ -796,5 +806,44 @@
     "code": "Code d'appairage",
     "pairSubmit": "Relier",
     "pairing": "Liaison en cours…"
+  },
+  "sync": {
+    "principal": "Poste principal",
+    "secondaryOnline": "Relié au principal",
+    "secondaryOffline": "Principal injoignable",
+    "pending_one": "{{count}} envoi en attente",
+    "pending_other": "{{count}} envois en attente",
+    "lastSync": "Dernier échange : {{time}}",
+    "stations": "Postes de caisse",
+    "stationsHint": "État de chaque caisse et heure de son dernier envoi. Pour ajouter une caisse : Appareils > Caisse secondaire.",
+    "online": "En ligne",
+    "offline": "Hors ligne",
+    "never": "jamais",
+    "seen": "dernier envoi {{time}}",
+    "conflicts_one": "{{count}} changement reçu à examiner",
+    "conflicts_other": "{{count}} changements reçus à examiner",
+    "forceZ": "Faire le Z sans ces postes",
+    "forceZReason": "Motif (ex. caisse 3 en panne)",
+    "unsynced": "Postes pas encore à jour : {{stations}}",
+    "twoTickets_one": "{{count}} addition",
+    "twoTickets_other": "{{count}} additions",
+    "chooseTicket": "Quelle addition ouvrir ?"
+  },
+  "setup": {
+    "title": "Installer ce poste",
+    "hint": "Choisissez le rôle de ce poste. Ce choix se fait une seule fois.",
+    "principal": "Poste principal",
+    "principalHint": "La caisse centrale : elle garde toutes les données et envoie les clôtures. Un seul par établissement.",
+    "secondary": "Poste secondaire",
+    "secondaryHint": "Une caisse de plus, reliée au poste principal par le réseau local. Elle continue de vendre si le réseau tombe.",
+    "searching": "Recherche du poste principal sur le réseau…",
+    "found": "Poste principal trouvé",
+    "notFound": "Aucun poste principal trouvé automatiquement. Tapez son adresse.",
+    "search": "Chercher à nouveau",
+    "address": "Adresse du poste principal",
+    "code": "Code de liaison (Paramètres > Appareils > Caisse secondaire)",
+    "join": "Relier ce poste",
+    "restarting": "Installation terminée. Le poste redémarre…",
+    "done": "Installation terminée. Redémarrez l'application."
   }
 }
