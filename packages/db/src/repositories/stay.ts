@@ -2,14 +2,29 @@
  * Lectures de l'hôtel (E18). Les écritures passent par `withTransaction`
  * côté serveur.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, like, lt, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, or } from 'drizzle-orm';
 import type { Db } from '../connection';
-import { booking, hotelGuest, room, roomType } from '../schema';
+import {
+  booking,
+  bookingNight,
+  hotelGuest,
+  negotiatedRate,
+  room,
+  roomRateSeason,
+  roomRateWeekday,
+  roomType,
+  stayDeposit,
+} from '../schema';
 
 export type RoomTypeRow = typeof roomType.$inferSelect;
 export type RoomRow = typeof room.$inferSelect;
 export type HotelGuestRow = typeof hotelGuest.$inferSelect;
 export type BookingRow = typeof booking.$inferSelect;
+export type BookingNightRow = typeof bookingNight.$inferSelect;
+export type StayDepositRow = typeof stayDeposit.$inferSelect;
+export type NegotiatedRateRow = typeof negotiatedRate.$inferSelect;
+export type RoomRateSeasonRow = typeof roomRateSeason.$inferSelect;
+export type RoomRateWeekdayRow = typeof roomRateWeekday.$inferSelect;
 
 export function listRoomTypes(db: Db): RoomTypeRow[] {
   return db
@@ -110,4 +125,87 @@ export function roomTypeInUse(db: Db, roomTypeId: string): boolean {
       .limit(1)
       .get() !== undefined
   );
+}
+
+// ——— Tarifs (règle 3) ———
+
+export function listRateWeekdays(db: Db): RoomRateWeekdayRow[] {
+  return db
+    .select()
+    .from(roomRateWeekday)
+    .where(isNull(roomRateWeekday.deletedAt))
+    .orderBy(asc(roomRateWeekday.weekday))
+    .all();
+}
+
+export function listRateSeasons(db: Db): RoomRateSeasonRow[] {
+  return db
+    .select()
+    .from(roomRateSeason)
+    .where(isNull(roomRateSeason.deletedAt))
+    .orderBy(asc(roomRateSeason.startDate))
+    .all();
+}
+
+export function listNegotiatedRates(db: Db): NegotiatedRateRow[] {
+  return db
+    .select()
+    .from(negotiatedRate)
+    .where(isNull(negotiatedRate.deletedAt))
+    .orderBy(asc(negotiatedRate.company), asc(negotiatedRate.createdAt))
+    .all();
+}
+
+// ——— Nuits et acomptes (règles 4, 5, 9) ———
+
+export function nightsOfBookings(db: Db, bookingIds: readonly string[]): BookingNightRow[] {
+  if (bookingIds.length === 0) return [];
+  return db
+    .select()
+    .from(bookingNight)
+    .where(and(inArray(bookingNight.bookingId, [...bookingIds]), isNull(bookingNight.deletedAt)))
+    .orderBy(asc(bookingNight.date))
+    .all();
+}
+
+export function depositsOfBookings(db: Db, bookingIds: readonly string[]): StayDepositRow[] {
+  if (bookingIds.length === 0) return [];
+  return db
+    .select()
+    .from(stayDeposit)
+    .where(inArray(stayDeposit.bookingId, [...bookingIds]))
+    .orderBy(asc(stayDeposit.createdAt), asc(stayDeposit.seq))
+    .all();
+}
+
+export function nextDepositSeq(db: Db, series: string): number {
+  const last = db
+    .select({ seq: stayDeposit.seq })
+    .from(stayDeposit)
+    .where(eq(stayDeposit.series, series))
+    .orderBy(desc(stayDeposit.seq))
+    .limit(1)
+    .get();
+  return (last?.seq ?? 0) + 1;
+}
+
+/** Acomptes versés dans ces caisses (comptés comme des paiements de la caisse) */
+export function depositsOfSessions(db: Db, sessionIds: readonly string[]): StayDepositRow[] {
+  if (sessionIds.length === 0) return [];
+  return db
+    .select()
+    .from(stayDeposit)
+    .where(and(inArray(stayDeposit.cashSessionId, [...sessionIds]), eq(stayDeposit.kind, 'deposit')))
+    .orderBy(asc(stayDeposit.createdAt))
+    .all();
+}
+
+/** Acomptes gardés à l'annulation entre deux instants (recette de la journée) */
+export function forfeitsBetween(db: Db, from: string, to: string): StayDepositRow[] {
+  return db
+    .select()
+    .from(stayDeposit)
+    .where(and(eq(stayDeposit.kind, 'forfeit'), gte(stayDeposit.createdAt, from), lt(stayDeposit.createdAt, to)))
+    .orderBy(asc(stayDeposit.createdAt))
+    .all();
 }

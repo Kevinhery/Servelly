@@ -85,7 +85,7 @@
     "splitInvalid": "Tous les articles doivent être répartis.",
     "reasonRequired": "Indiquez un motif.",
     "discountExists": "Une remise est déjà posée ici : retirez-la d'abord.",
-    "invalidRate": "Taux illisible : tapez par exemple 2850 ou 2850,5.",
+    "invalidRate": "Tarif incohérent : vérifiez les prix et les dates des saisons.",
     "noExchangeRate": "Aucun taux de change : le gérant doit le saisir.",
     "ticketSettled": "Cette addition est déjà payée.",
     "exceedsRemaining": "Montant supérieur au reste à payer.",
@@ -145,7 +145,8 @@
     "noRoomAvailable": "Plus aucune chambre de ce type n'est libre sur ces dates.",
     "roomOutOfService": "La chambre {{room}} est hors service : elle ne peut pas être réservée.",
     "invalidStayDates": "Le départ doit être après l'arrivée (366 nuits au plus).",
-    "bookingLocked": "Cette réservation ne peut plus être modifiée."
+    "bookingLocked": "Cette réservation ne peut plus être modifiée.",
+    "depositActionRequired": "Cette réservation a un acompte : choisissez de le rembourser ou de le garder."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -1424,7 +1425,8 @@
       "subtitle": "État des chambres pour le ménage et la réception",
       "tabs": {
         "board": "États",
-        "manage": "Gérer les chambres"
+        "manage": "Gérer les chambres",
+        "rates": "Tarifs"
       },
       "statusOf": "Chambre {{room}}",
       "types": "Types de chambre",
@@ -1460,6 +1462,56 @@
       "idRecorded": "Pièce enregistrée",
       "idHidden": "Vous n'avez pas le droit de voir ni de saisir la pièce d'identité.",
       "idHiddenRecorded": "Une pièce est enregistrée. Vous n'avez pas le droit de la voir."
+    },
+    "money": {
+      "price": "Prix du séjour",
+      "total": "Total du séjour",
+      "deposited": "Acomptes",
+      "rest": "Reste à payer",
+      "change": "Changer",
+      "newPrice": "Nouveau prix",
+      "reason": "Motif (obligatoire)",
+      "addDeposit": "Encaisser un acompte",
+      "takeDeposit": "Encaisser",
+      "amount": "Montant",
+      "currency": "Devise",
+      "operator": "Opérateur",
+      "convertHint": "Converti au taux du jour pour le séjour (arrondi en faveur de l'établissement).",
+      "depositOnCancel": "Que faire de l'acompte ? (décision du gérant)",
+      "depositAction": {
+        "refund": "Rembourser au client (sortie de caisse en espèces)",
+        "keep": "Garder l'acompte (compté comme recette)"
+      },
+      "source": {
+        "base": "Prix de base",
+        "weekday": "Jour de semaine",
+        "season": "Saison",
+        "negotiated": "Tarif négocié",
+        "manual": "Changé à la main"
+      },
+      "kind": {
+        "deposit": "Acompte",
+        "refund": "Remboursé",
+        "forfeit": "Gardé"
+      }
+    },
+    "rates": {
+      "hint": "Prix d'une nuit, dans une seule devise par type. Ordre : tarif négocié, puis saison, puis jour de semaine, puis prix de base. Les réservations déjà faites gardent leurs prix.",
+      "base": "Prix de base d'une nuit",
+      "weekdays": "Prix selon le jour (vide = prix de base)",
+      "seasons": "Saisons (du premier au dernier jour inclus)",
+      "seasonName": "Nom de la saison",
+      "from": "Du",
+      "to": "Au",
+      "price": "Prix",
+      "addSeason": "Ajouter une saison",
+      "saved": "Tarifs enregistrés.",
+      "invalidAmount": "Un montant n'est pas valide.",
+      "example": "Prix de base : {{price}}",
+      "negotiated": "Tarifs négociés",
+      "noNegotiated": "Aucun tarif négocié.",
+      "for": "Pour",
+      "addNegotiated": "Ajouter"
     }
   }
 }

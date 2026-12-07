@@ -17,6 +17,9 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type BookingSource = (typeof BOOKING_SOURCES)[number];
 
 const id = z.string().min(1);
+const CURRENCY = z.enum(['CDF', 'USD']);
+const price = z.number().int().min(0).max(1_000_000_000_000);
+const perCurrency = z.object({ CDF: z.number(), USD: z.number() });
 const optText = (max: number) => z.string().trim().max(max).nullable().default(null);
 export const stayDateSchema = z.string().refine(isStayDate, { message: 'invalid_date' });
 
@@ -49,6 +52,8 @@ export const roomTypeSchema = z.object({
   capacity: z.number(),
   color: z.string().nullable(),
   sortOrder: z.number(),
+  currency: CURRENCY,
+  basePrice: z.number(),
 });
 export type RoomType = z.infer<typeof roomTypeSchema>;
 
@@ -125,7 +130,14 @@ export const bookingMoveSchema = z.object({
 });
 export type BookingMove = z.infer<typeof bookingMoveSchema>;
 
-export const bookingCancelSchema = z.object({ reason: z.string().trim().min(3).max(200) });
+/**
+ * Règle 9 — à l'annulation d'une réservation avec acompte, le gérant choisit :
+ * rembourser (sortie de caisse) ou garder (recette du jour).
+ */
+export const bookingCancelSchema = z.object({
+  reason: z.string().trim().min(3).max(200),
+  depositAction: z.enum(['refund', 'keep']).optional(),
+});
 
 export const bookingSchema = z.object({
   id: z.string(),
@@ -145,6 +157,11 @@ export const bookingSchema = z.object({
   cancelReason: z.string().nullable(),
   cancelledAt: z.string().nullable(),
   createdAt: z.string(),
+  /** Règle 4 — devise et total du séjour (somme des nuits figées) */
+  currency: CURRENCY,
+  total: z.number(),
+  /** Acomptes restants, en valeur dans la devise du séjour */
+  deposited: z.number(),
 });
 export type Booking = z.infer<typeof bookingSchema>;
 
@@ -161,3 +178,128 @@ export const planningSchema = z.object({
   bookings: z.array(bookingSchema),
 });
 export type Planning = z.infer<typeof planningSchema>;
+
+// ——— Tarifs (règle 3) ———
+
+export const rateCardInputSchema = z.object({
+  currency: CURRENCY,
+  basePrice: price,
+  weekdays: z
+    .array(z.object({ weekday: z.number().int().min(0).max(6), price }))
+    .max(7)
+    .default([]),
+  seasons: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(40),
+        startDate: stayDateSchema,
+        endDate: stayDateSchema,
+        price,
+      }),
+    )
+    .max(50)
+    .default([]),
+});
+export type RateCardInput = z.input<typeof rateCardInputSchema>;
+export const rateCardSchema = rateCardInputSchema.extend({ roomTypeId: z.string() });
+export type RateCard = z.infer<typeof rateCardSchema>;
+
+export const negotiatedRateInputSchema = z
+  .object({
+    guestId: id.nullable().default(null),
+    company: optText(80),
+    roomTypeId: id,
+    price,
+    note: optText(200),
+  })
+  .refine((v) => Boolean(v.guestId) !== Boolean(v.company), { message: 'guest_or_company' });
+export type NegotiatedRateInput = z.input<typeof negotiatedRateInputSchema>;
+
+export const negotiatedRateSchema = z.object({
+  id: z.string(),
+  guestId: z.string().nullable(),
+  guestName: z.string().nullable(),
+  company: z.string().nullable(),
+  roomTypeId: z.string(),
+  currency: CURRENCY,
+  price: z.number(),
+  note: z.string().nullable(),
+});
+export type NegotiatedRate = z.infer<typeof negotiatedRateSchema>;
+
+export const ratesSchema = z.object({
+  cards: z.array(rateCardSchema),
+  negotiated: z.array(negotiatedRateSchema),
+});
+export type Rates = z.infer<typeof ratesSchema>;
+
+// ——— Nuits, devis et acomptes (règles 4, 5, 9) ———
+
+export const NIGHT_SOURCES = ['base', 'weekday', 'season', 'negotiated', 'manual'] as const;
+export const nightSchema = z.object({
+  date: z.string(),
+  currency: CURRENCY,
+  price: z.number(),
+  source: z.enum(NIGHT_SOURCES),
+  reason: z.string().nullable(),
+});
+export type Night = z.infer<typeof nightSchema>;
+
+export const quoteInputSchema = z.object({
+  roomTypeId: id,
+  roomId: id.nullable().default(null),
+  guestId: id.nullable().default(null),
+  arrival: stayDateSchema,
+  departure: stayDateSchema,
+  /** Réservation modifiée : ses nuits gardées gardent leur prix */
+  bookingId: id.nullable().default(null),
+});
+export type QuoteInput = z.input<typeof quoteInputSchema>;
+
+export const quoteSchema = z.object({
+  currency: CURRENCY,
+  nights: z.array(nightSchema),
+  total: z.number(),
+});
+export type Quote = z.infer<typeof quoteSchema>;
+
+export const nightPriceInputSchema = z.object({
+  price,
+  reason: z.string().trim().min(3).max(200),
+});
+
+export const DEPOSIT_METHODS = ['cash', 'mobile_money', 'card'] as const;
+export type DepositMethod = (typeof DEPOSIT_METHODS)[number];
+
+export const depositInputSchema = z.object({
+  method: z.enum(DEPOSIT_METHODS),
+  operator: z.enum(['mpesa', 'airtel', 'orange']).nullable().default(null),
+  currency: CURRENCY,
+  amount: z.number().int().min(1).max(1_000_000_000_000),
+  reference: optText(60),
+});
+export type DepositInput = z.input<typeof depositInputSchema>;
+
+export const depositSchema = z.object({
+  id: z.string(),
+  number: z.string(),
+  kind: z.enum(['deposit', 'refund', 'forfeit']),
+  method: z.enum(DEPOSIT_METHODS).nullable(),
+  currency: CURRENCY,
+  amount: z.number(),
+  rateScaled: z.number(),
+  creditAmount: z.number(),
+  reason: z.string().nullable(),
+  userName: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type Deposit = z.infer<typeof depositSchema>;
+
+export const bookingDetailSchema = z.object({
+  booking: bookingSchema,
+  nights: z.array(nightSchema),
+  deposits: z.array(depositSchema),
+  /** Acomptes restants par devise versée (ce qui serait remboursé) */
+  depositBalance: perCurrency,
+});
+export type BookingDetail = z.infer<typeof bookingDetailSchema>;

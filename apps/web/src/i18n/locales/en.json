@@ -85,7 +85,7 @@
     "splitInvalid": "All items must be assigned.",
     "reasonRequired": "Please give a reason.",
     "discountExists": "A discount is already applied here: remove it first.",
-    "invalidRate": "Unreadable rate: type for example 2850 or 2850.5.",
+    "invalidRate": "Inconsistent rate: check the prices and season dates.",
     "noExchangeRate": "No exchange rate: the manager must enter it.",
     "ticketSettled": "This bill is already paid.",
     "exceedsRemaining": "Amount higher than what is left to pay.",
@@ -145,7 +145,8 @@
     "noRoomAvailable": "No room of this type is free on these dates.",
     "roomOutOfService": "Room {{room}} is out of service: it cannot be booked.",
     "invalidStayDates": "Departure must be after arrival (366 nights at most).",
-    "bookingLocked": "This booking can no longer be changed."
+    "bookingLocked": "This booking can no longer be changed.",
+    "depositActionRequired": "This booking has a deposit: choose to refund it or keep it."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -1424,7 +1425,8 @@
       "subtitle": "Room status for housekeeping and reception",
       "tabs": {
         "board": "Status",
-        "manage": "Manage rooms"
+        "manage": "Manage rooms",
+        "rates": "Rates"
       },
       "statusOf": "Room {{room}}",
       "types": "Room types",
@@ -1460,6 +1462,56 @@
       "idRecorded": "ID recorded",
       "idHidden": "You are not allowed to see or enter the ID document.",
       "idHiddenRecorded": "An ID document is recorded. You are not allowed to see it."
+    },
+    "money": {
+      "price": "Stay price",
+      "total": "Stay total",
+      "deposited": "Deposits",
+      "rest": "Left to pay",
+      "change": "Change",
+      "newPrice": "New price",
+      "reason": "Reason (required)",
+      "addDeposit": "Take a deposit",
+      "takeDeposit": "Take",
+      "amount": "Amount",
+      "currency": "Currency",
+      "operator": "Operator",
+      "convertHint": "Converted at today's rate for the stay (rounded in favour of the establishment).",
+      "depositOnCancel": "What to do with the deposit? (manager's decision)",
+      "depositAction": {
+        "refund": "Refund the guest (cash outflow)",
+        "keep": "Keep the deposit (counted as revenue)"
+      },
+      "source": {
+        "base": "Base price",
+        "weekday": "Weekday",
+        "season": "Season",
+        "negotiated": "Negotiated rate",
+        "manual": "Changed by hand"
+      },
+      "kind": {
+        "deposit": "Deposit",
+        "refund": "Refunded",
+        "forfeit": "Kept"
+      }
+    },
+    "rates": {
+      "hint": "Price of a night, in a single currency per type. Order: negotiated rate, then season, then weekday, then base price. Existing bookings keep their prices.",
+      "base": "Base price per night",
+      "weekdays": "Price by day (empty = base price)",
+      "seasons": "Seasons (first to last day included)",
+      "seasonName": "Season name",
+      "from": "From",
+      "to": "To",
+      "price": "Price",
+      "addSeason": "Add a season",
+      "saved": "Rates saved.",
+      "invalidAmount": "An amount is not valid.",
+      "example": "Base price: {{price}}",
+      "negotiated": "Negotiated rates",
+      "noNegotiated": "No negotiated rate.",
+      "for": "For",
+      "addNegotiated": "Add"
     }
   }
 }

@@ -318,6 +318,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
 
   // E18 — hôtel : chambres, clients, réservations, planning
   registerStay(app, {
+    print,
+    onPrintQueued: kickQueue,
     db: options.db,
     stationId: options.stationId,
     hlc,

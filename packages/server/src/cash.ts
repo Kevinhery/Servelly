@@ -47,6 +47,8 @@ import {
   paidTicketsBetween,
   paymentsOfSessions,
   settlementsOfSessions,
+  depositsOfSessions,
+  forfeitsBetween,
   tableNameOf,
   userNameOf,
   verifyZChain,
@@ -129,9 +131,17 @@ export function sessionsCashSummary(d: Db, sessions: readonly CashSessionRow[]):
     changeCdf: 0,
     changeUsd: 0,
   }));
+  // E18 (règle 9) — acomptes de l'hôtel : dans la caisse, hors chiffre d'affaires
+  const deposits = depositsOfSessions(d, ids).map((x) => ({
+    method: x.method ?? 'cash',
+    currency: x.currency,
+    amount: x.amount,
+    changeCdf: 0,
+    changeUsd: 0,
+  }));
   return cashSummary(
     float,
-    [...paymentsOfSessions(d, ids), ...settlements],
+    [...paymentsOfSessions(d, ids), ...settlements, ...deposits],
     outflowsOfSessions(d, ids),
   );
 }
@@ -235,6 +245,18 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
       sessions.map((s) => s.id),
     );
     for (const x of settlementRows) settled[x.currency] += x.amount;
+    // E18 (règle 9) — acomptes versés (hors CA) ; acomptes gardés à l'annulation (recette)
+    const depositRows = depositsOfSessions(
+      d,
+      sessions.map((s) => s.id),
+    );
+    const deposited = { CDF: 0, USD: 0 };
+    for (const x of depositRows) deposited[x.currency] += x.amount;
+    const forfeitRows = forfeitsBetween(d, day.openedAt, to);
+    const forfeited = { CDF: 0, USD: 0 };
+    for (const x of forfeitRows) forfeited[x.currency] += x.amount;
+    revenue.CDF += forfeited.CDF;
+    revenue.USD += forfeited.USD;
     return {
       kind,
       number,
@@ -248,6 +270,8 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         revenueInCdf: indicativeCdf(revenue, rate),
         creditNotes: { count: notes.length, amount: credited },
         settlements: { count: settlementRows.length, amount: settled },
+        deposits: { count: depositRows.length, amount: deposited },
+        forfeitedDeposits: { count: forfeitRows.length, amount: forfeited },
       },
       byMethod: byMethodView(summary, rate),
       cash: summary.cash,
@@ -349,6 +373,14 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
             label: `Avoirs (${r.sales.creditNotes.count})`,
             value: pair(r.sales.creditNotes.amount),
           },
+          ...(r.sales.forfeitedDeposits?.count
+            ? [
+                {
+                  label: `Acomptes gardés (${r.sales.forfeitedDeposits.count})`,
+                  value: pair(r.sales.forfeitedDeposits.amount),
+                },
+              ]
+            : []),
           { label: "Chiffre d'affaires", value: pair(r.sales.revenue), bold: true },
           ...(r.sales.revenueInCdf !== null
             ? [{ label: 'Équivalent indicatif', value: money(r.sales.revenueInCdf, 'CDF') }]
@@ -358,6 +390,14 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
                 {
                   label: `Règlements de comptes clients (${r.sales.settlements.count})`,
                   value: pair(r.sales.settlements.amount),
+                },
+              ]
+            : []),
+          ...(r.sales.deposits?.count
+            ? [
+                {
+                  label: `Acomptes hôtel reçus (${r.sales.deposits.count})`,
+                  value: pair(r.sales.deposits.amount),
                 },
               ]
             : []),

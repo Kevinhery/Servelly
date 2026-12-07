@@ -11,9 +11,10 @@ import { Field, Modal, cardCls, dangerBtn, inputCls, primaryBtn, secondaryBtn, u
 import { DoorOpen, Plus } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { localDay, usePlanning, useStayMutation } from './api';
+import { RatesTab } from './RatesTab';
 import { ROOM_STATUS_STYLE } from './ui';
 
-type Tab = 'board' | 'manage';
+type Tab = 'board' | 'manage' | 'rates';
 
 export function RoomsPage() {
   const { t } = useTranslation();
@@ -26,7 +27,7 @@ export function RoomsPage() {
       <PageHeader title={t('stay.rooms.title')} subtitle={t('stay.rooms.subtitle')} icon={DoorOpen} />
       {manage && (
         <div role="tablist" className="flex flex-wrap gap-2">
-          {(['board', 'manage'] as const).map((value) => (
+          {(['board', 'manage', 'rates'] as const).map((value) => (
             <button
               key={value}
               type="button"
@@ -43,6 +44,8 @@ export function RoomsPage() {
       )}
       {!data ? (
         <p className="text-sm text-muted">{t('catalog.loading')}</p>
+      ) : tab === 'rates' && manage ? (
+        <RatesTab types={data.roomTypes} />
       ) : tab === 'manage' && manage ? (
         <ManageRooms rooms={data.rooms} types={data.roomTypes} />
       ) : (

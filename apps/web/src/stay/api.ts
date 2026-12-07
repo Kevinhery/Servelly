@@ -4,13 +4,20 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  bookingDetailSchema,
   bookingSchema,
   guestSchema,
   planningSchema,
+  quoteSchema,
+  ratesSchema,
   roomSchema,
   type BookingInput,
   type BookingMove,
+  type DepositInput,
   type GuestInput,
+  type NegotiatedRateInput,
+  type QuoteInput,
+  type RateCardInput,
   type RoomInput,
   type RoomStatus,
   type RoomTypeInput,
@@ -59,6 +66,34 @@ export function useGuest(id: string | null) {
     queryKey: [...STAY_KEY, 'guest', id],
     queryFn: async () => guestSchema.parse(await api(`/api/stay/guests/${id}`)),
     enabled: Boolean(id),
+  });
+}
+
+export function useRates(enabled = true) {
+  return useQuery({
+    queryKey: [...STAY_KEY, 'rates'],
+    queryFn: async () => ratesSchema.parse(await api('/api/stay/rates')),
+    enabled,
+  });
+}
+
+export function useBookingDetail(id: string | null) {
+  return useQuery({
+    queryKey: [...STAY_KEY, 'detail', id],
+    queryFn: async () => bookingDetailSchema.parse(await api(`/api/stay/bookings/${id}/detail`)),
+    enabled: Boolean(id),
+  });
+}
+
+/** Règles 3 à 5 — prix calculé par le serveur (l'écran n'additionne pas d'argent) */
+export function useQuote(input: QuoteInput | null) {
+  return useQuery({
+    queryKey: [...STAY_KEY, 'quote', input],
+    queryFn: async () =>
+      quoteSchema.parse(await api('/api/stay/quote', { method: 'POST', body: input })),
+    enabled: input !== null,
+    placeholderData: (prev) => prev,
+    retry: false,
   });
 }
 
@@ -121,9 +156,52 @@ export function useStayMutation() {
       ...opts,
     }),
     cancelBooking: useMutation({
-      mutationFn: async ({ id, reason }: { id: string; reason: string }) =>
-        parseBooking(await send(`/api/stay/bookings/${id}/cancel`, 'POST', { reason })),
+      mutationFn: async ({
+        id,
+        reason,
+        depositAction,
+      }: {
+        id: string;
+        reason: string;
+        depositAction?: 'refund' | 'keep';
+      }) =>
+        parseBooking(
+          await send(`/api/stay/bookings/${id}/cancel`, 'POST', {
+            reason,
+            ...(depositAction ? { depositAction } : {}),
+          }),
+        ),
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: STAY_KEY });
+        void qc.invalidateQueries({ queryKey: ['cash'] });
+      },
+    }),
+    saveRates: useMutation({
+      mutationFn: ({ roomTypeId, body }: { roomTypeId: string; body: RateCardInput }) =>
+        send(`/api/stay/room-types/${roomTypeId}/rates`, 'PUT', body),
       ...opts,
+    }),
+    saveNegotiated: useMutation({
+      mutationFn: ({ id, body }: { id?: string; body: NegotiatedRateInput }) =>
+        send(id ? `/api/stay/negotiated-rates/${id}` : '/api/stay/negotiated-rates', id ? 'PUT' : 'POST', body),
+      ...opts,
+    }),
+    removeNegotiated: useMutation({
+      mutationFn: (id: string) => send(`/api/stay/negotiated-rates/${id}`, 'DELETE'),
+      ...opts,
+    }),
+    setNightPrice: useMutation({
+      mutationFn: ({ id, date, price, reason }: { id: string; date: string; price: number; reason: string }) =>
+        send(`/api/stay/bookings/${id}/nights/${date}`, 'PUT', { price, reason }),
+      ...opts,
+    }),
+    addDeposit: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: DepositInput }) =>
+        send(`/api/stay/bookings/${id}/deposits`, 'POST', body),
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: STAY_KEY });
+        void qc.invalidateQueries({ queryKey: ['cash'] });
+      },
     }),
   };
 }

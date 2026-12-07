@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 async function loginAs(page: Page, name: string, pin: string) {
   await page.goto('/pos');
@@ -14,6 +14,12 @@ const day = (offset: number) => {
   d.setDate(d.getDate() + offset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+async function boxOf(locator: Locator) {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error('élément invisible');
+  return b;
+}
 
 /** Glisse un élément de `dx` pixels et jusqu'à la ligne d'une chambre */
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
@@ -43,15 +49,18 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     const number = (await page.getByTestId('planning-row-101').locator('[data-testid^="booking-RES-"]').getAttribute('data-testid'))?.replace('booking-', '') as string;
 
     // Glisser vers la chambre 102, un jour plus tard
-    const box = (await page.getByTestId(`booking-${number}`).boundingBox())!;
-    const target = (await page.getByTestId(`cell-102-${day(3)}`).boundingBox())!;
-    await drag(page, { x: box.x + 15, y: box.y + box.height / 2 }, { x: target.x + 15, y: target.y + target.height / 2 });
+    const bar0 = await boxOf(page.getByTestId(`booking-${number}`));
+    const target = await boxOf(page.getByTestId(`cell-102-${day(3)}`));
+    await drag(page, { x: bar0.x + 15, y: bar0.y + bar0.height / 2 }, { x: target.x + 15, y: target.y + target.height / 2 });
     await expect(page.getByTestId('planning-row-102').getByTestId(`booking-${number}`)).toBeVisible();
 
     // Tirer le bord droit : une nuit de plus
-    const handle = (await page.getByTestId(`booking-resize-${number}`).boundingBox())!;
-    const cell = (await page.getByTestId(`cell-102-${day(4)}`).boundingBox())!;
+    const handle = await boxOf(page.getByTestId(`booking-resize-${number}`));
+    const cell = await boxOf(page.getByTestId(`cell-102-${day(4)}`));
+    const before = (await boxOf(page.getByTestId(`booking-${number}`))).width;
     await drag(page, { x: handle.x + 4, y: handle.y + handle.height / 2 }, { x: handle.x + 4 + cell.width, y: handle.y + handle.height / 2 });
+    // Attendre que le serveur ait enregistré la nuit de plus (la barre s'allonge)
+    await expect.poll(async () => (await boxOf(page.getByTestId(`booking-${number}`))).width).toBeGreaterThan(before + cell.width / 2);
     await page.getByTestId(`booking-${number}`).click();
     await expect(page.getByTestId('booking-nights')).toHaveText('2 nuits');
     await page.getByRole('button', { name: 'Fermer' }).click();
@@ -73,6 +82,52 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     await page.getByTestId('booking-cancel-reason').fill('Vol reporté');
     await page.getByTestId('booking-cancel-confirm').click();
     await expect(page.getByTestId(`booking-${number}`)).toBeHidden();
+  });
+
+  test('le gérant fixe un tarif, la réception voit le prix, acompte puis remboursement', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    // Caisse ouverte (un autre parcours a pu l'ouvrir)
+    await page.getByTestId('nav-cashClose').click();
+    const form = page.getByTestId('cash-open-form');
+    const session = page.getByTestId('cash-session');
+    await expect(form.or(session)).toBeVisible();
+    if (await form.isVisible()) {
+      await page.getByTestId('cash-open').click();
+      await expect(session).toBeVisible();
+    }
+
+    await page.getByTestId('nav-rooms').click();
+    await page.getByTestId('rooms-tab-rates').click();
+    await page.getByTestId('rate-base-Suite').fill('100');
+    await page.getByTestId('rate-weekday-Suite-5').fill('');
+    await page.getByTestId('rate-weekday-Suite-6').fill('');
+    await page.getByTestId('rate-save-Suite').click();
+    await expect(page.getByTestId('rate-card-Suite').getByRole('status')).toHaveText('Tarifs enregistrés.');
+
+    await page.getByTestId('nav-planning').click();
+    await page.getByTestId('planning-range-14').click();
+    await page.getByTestId(`cell-301-${day(10)}`).click();
+    await page.getByTestId('booking-guest-new').click();
+    await page.getByTestId('booking-guest-name').fill('M. Kasongo');
+    await page.getByTestId('booking-departure').fill(day(12));
+    await expect(page.getByTestId('booking-quote-total')).toContainText('200,00');
+    await page.getByTestId('booking-save').click();
+    await expect(page.getByTestId('booking-dialog')).toBeHidden();
+
+    await page.getByTestId('planning-row-301').getByText('M. Kasongo').click();
+    await expect(page.getByTestId('booking-total')).toContainText('200,00');
+    await page.getByTestId('deposit-open').click();
+    await page.getByTestId('deposit-amount').fill('50');
+    await page.getByTestId('deposit-submit').click();
+    await expect(page.getByTestId('booking-deposited')).toContainText('50,00');
+
+    await page.getByTestId('booking-cancel').click();
+    await page.getByTestId('booking-cancel-reason').fill('Voyage annulé');
+    await expect(page.getByTestId('booking-cancel-confirm')).toBeDisabled();
+    await page.getByTestId('deposit-action-refund').check();
+    await page.getByTestId('booking-cancel-confirm').click();
+    await expect(page.getByTestId('booking-dialog')).toBeHidden();
+    await expect(page.getByTestId('planning-row-301').getByText('M. Kasongo')).toBeHidden();
   });
 
   test('le ménage marque une chambre sale puis libre', async ({ page }) => {

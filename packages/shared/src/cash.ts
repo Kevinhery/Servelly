@@ -127,6 +127,10 @@ export const cashReportSchema = z.object({
     creditNotes: z.object({ count: z.number().int(), amount: perCurrency }),
     /** E9 — règlements d'ardoises encaissés (hors chiffre d'affaires) */
     settlements: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
+    /** E18 — acomptes de l'hôtel reçus (hors chiffre d'affaires) */
+    deposits: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
+    /** E18 — acomptes gardés à l'annulation (comptés dans le chiffre d'affaires) */
+    forfeitedDeposits: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
   }),
   byMethod: z.array(methodTotalSchema),
   cash: cashBreakdownSchema,

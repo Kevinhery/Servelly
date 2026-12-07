@@ -10,7 +10,18 @@ import {
   withTransaction,
   type DatabaseHandle,
 } from '@restokasa/db';
-import type { Booking, Guest, LoginResponse, LoginUser, Planning, Room } from '@restokasa/shared';
+import type {
+  Booking,
+  BookingDetail,
+  CashDayResponse,
+  CashStatus,
+  Guest,
+  LoginResponse,
+  LoginUser,
+  Planning,
+  Quote,
+  Room,
+} from '@restokasa/shared';
 import { buildServer } from './app';
 
 /** E18 — chambres, clients de l'hôtel, réservations et planning */
@@ -225,5 +236,118 @@ describe('E18 réservations', () => {
     await newBooking({ roomId: roomNo('201').id, arrival: '2026-12-10', departure: '2026-12-11' });
     const res = await app.inject({ method: 'DELETE', url: `/api/stay/rooms/${roomNo('201').id}`, headers: as('Gérant') });
     expect(res.statusCode).toBe(409);
+  });
+});
+
+describe('E18 règles 3 à 5 : tarifs et prix figé', () => {
+  it('chaque nuit à son tarif ; total = somme des nuits', async () => {
+    // Démo : Standard 50 $, vendredi et samedi 60 $ ; jeudi 10 → dimanche 13
+    const b = (await newBooking({ roomId: roomNo('101').id, arrival: '2026-12-10', departure: '2026-12-13' })).json() as Booking;
+    expect(b).toMatchObject({ currency: 'USD', total: 17000, deposited: 0 });
+    const detail = (await app.inject({ url: `/api/stay/bookings/${b.id}/detail`, headers: as() })).json() as BookingDetail;
+    expect(detail.nights.map((n) => [n.date, n.price, n.source])).toEqual([
+      ['2026-12-10', 5000, 'base'],
+      ['2026-12-11', 6000, 'weekday'],
+      ['2026-12-12', 6000, 'weekday'],
+    ]);
+  });
+
+  it('saison et prix figé : un changement de tarif ne touche que les nouvelles nuits', async () => {
+    const b = (await newBooking({ roomId: roomNo('101').id, arrival: '2026-12-21', departure: '2026-12-23' })).json() as Booking;
+    expect(b.total).toBe(10000);
+    const standard = typeNamed('Standard');
+    const res = await put(
+      `/api/stay/room-types/${standard}/rates`,
+      { currency: 'USD', basePrice: 5000, weekdays: [], seasons: [{ name: 'Fêtes', startDate: '2026-12-20', endDate: '2027-01-02', price: 8000 }] },
+      'Gérant',
+    );
+    expect(res.statusCode).toBe(200);
+    expect((await put(`/api/stay/room-types/${standard}/rates`, { currency: 'USD', basePrice: 1 }, 'Réception')).statusCode).toBe(403);
+    // Prolongée d'une nuit : les deux premières gardent 50 $, la nouvelle est au prix des Fêtes
+    const moved = (await put(`/api/stay/bookings/${b.id}/move`, { roomId: roomNo('101').id, arrival: '2026-12-21', departure: '2026-12-24' })).json() as Booking;
+    expect(moved.total).toBe(5000 + 5000 + 8000);
+    // Devis d'une nouvelle réservation : tarif du moment
+    const quote = (await post('/api/stay/quote', { roomTypeId: standard, arrival: '2026-12-21', departure: '2026-12-23' })).json() as Quote;
+    expect(quote).toMatchObject({ currency: 'USD', total: 16000 });
+    const audit = h.db.select().from(auditLog).all();
+    expect(audit.some((a) => a.action === 'room_type.price_change')).toBe(true);
+  });
+
+  it('tarif négocié pour une société ; prix changé à la main avec motif et droit', async () => {
+    const res = await post('/api/stay/guests', { name: 'M. Banza', company: 'Gécamines' });
+    const guest = res.json() as Guest;
+    const standard = typeNamed('Standard');
+    expect((await post('/api/stay/negotiated-rates', { company: 'GÉCAMINES', roomTypeId: standard, price: 4000 }, 'Gérant')).statusCode).toBe(201);
+    // Société comparée sans tenir compte des majuscules
+    const b = (await post('/api/stay/bookings', { guestId: guest.id, roomTypeId: standard, roomId: roomNo('102').id, arrival: '2026-12-10', departure: '2026-12-12' })).json() as Booking;
+    expect(b.total).toBe(8000);
+
+    const night = `/api/stay/bookings/${b.id}/nights/2026-12-10`;
+    expect((await put(night, { price: 3000, reason: 'Geste commercial' })).statusCode).toBe(403);
+    expect((await put(night, { price: 3000, reason: '' }, 'Gérant')).statusCode).toBe(400);
+    const ok = (await put(night, { price: 3000, reason: 'Geste commercial' }, 'Gérant')).json() as BookingDetail;
+    expect(ok.booking.total).toBe(7000);
+    expect(ok.nights[0]).toMatchObject({ price: 3000, source: 'manual', reason: 'Geste commercial' });
+    const audit = h.db.select().from(auditLog).all().find((a) => a.action === 'booking_night.price_change');
+    expect(audit?.reason).toBe('Geste commercial');
+  });
+});
+
+describe('E18 règle 9 : acomptes', () => {
+  const openCash = (name: string) => post('/api/cash/sessions', { floatCdf: 0, floatUsd: 0 }, name);
+  const deposit = (id: string, body: Record<string, unknown>, name = 'Réception') =>
+    post(`/api/stay/bookings/${id}/deposits`, { method: 'cash', ...body }, name);
+
+  it('en caisse, au taux du jour, hors chiffre d’affaires', async () => {
+    const b = (await newBooking({ roomId: roomNo('101').id, arrival: '2026-12-10', departure: '2026-12-13' })).json() as Booking;
+    expect((await deposit(b.id, { currency: 'USD', amount: 5000 })).json()).toMatchObject({ error: { code: 'CASH_SESSION_REQUIRED' } });
+    await openCash('Réception');
+    // Ménage : pas le droit d'encaisser
+    expect((await deposit(b.id, { currency: 'USD', amount: 5000 }, 'Ménage')).statusCode).toBe(403);
+    expect((await deposit(b.id, { currency: 'USD', amount: 5000 })).statusCode).toBe(201);
+    // 100 000 FC au taux de démo 2 850 → 35,08 $ pour le séjour
+    const res = await deposit(b.id, { method: 'mobile_money', operator: 'mpesa', currency: 'CDF', amount: 100_000 });
+    const detail = res.json() as BookingDetail;
+    expect(detail.deposits.map((d) => [d.number, d.creditAmount])).toEqual([
+      ['AC-P1-000001', 5000],
+      ['AC-P1-000002', 3508],
+    ]);
+    expect(detail.booking.deposited).toBe(8508);
+    expect(detail.depositBalance).toEqual({ CDF: 100_000, USD: 5000 });
+
+    const me = (await app.inject({ url: '/api/cash/me', headers: as() })).json() as CashStatus;
+    expect(me.session?.cash.expected.USD).toBe(5000);
+    const x = (await app.inject({ url: '/api/cash/day', headers: as('Gérant') })).json() as CashDayResponse;
+    expect(x.report?.sales.deposits).toEqual({ count: 2, amount: { CDF: 100_000, USD: 5000 } });
+    expect(x.report?.sales.revenue).toEqual({ CDF: 0, USD: 0 });
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+  });
+
+  it('annulation : le gérant rembourse (sortie de caisse) ou garde (recette)', async () => {
+    await openCash('Réception');
+    const a = (await newBooking({ roomId: roomNo('101').id, arrival: '2026-12-10', departure: '2026-12-11' })).json() as Booking;
+    const k = (await newBooking({ roomId: roomNo('102').id, arrival: '2026-12-10', departure: '2026-12-11' })).json() as Booking;
+    await deposit(a.id, { currency: 'USD', amount: 2000 });
+    await deposit(k.id, { currency: 'USD', amount: 3000 });
+
+    // Sans choix : refusé ; la réception seule n'a pas le droit de choisir
+    expect((await post(`/api/stay/bookings/${a.id}/cancel`, { reason: 'Client malade' })).json()).toMatchObject({ error: { code: 'DEPOSIT_ACTION_REQUIRED' } });
+    expect((await post(`/api/stay/bookings/${a.id}/cancel`, { reason: 'Client malade', depositAction: 'refund' })).statusCode).toBe(403);
+
+    // Le gérant ouvre sa caisse et rembourse
+    await openCash('Gérant');
+    const refunded = (await post(`/api/stay/bookings/${a.id}/cancel`, { reason: 'Client malade', depositAction: 'refund' }, 'Gérant')).json() as Booking;
+    expect(refunded).toMatchObject({ status: 'cancelled', deposited: 0 });
+    const gm = (await app.inject({ url: '/api/cash/me', headers: as('Gérant') })).json() as CashStatus;
+    expect(gm.session?.cash.outflows.USD).toBe(2000);
+
+    const kept = (await post(`/api/stay/bookings/${k.id}/cancel`, { reason: 'Absent sans prévenir', depositAction: 'keep' }, 'Gérant')).json() as Booking;
+    expect(kept.deposited).toBe(0);
+    const x = (await app.inject({ url: '/api/cash/day', headers: as('Gérant') })).json() as CashDayResponse;
+    expect(x.report?.sales.forfeitedDeposits).toEqual({ count: 1, amount: { CDF: 0, USD: 3000 } });
+    expect(x.report?.sales.revenue.USD).toBe(3000);
+    // En ajout seul : aucune modification possible
+    expect(() => h.sqlite.exec('UPDATE stay_deposit SET amount = 1')).toThrow(/ajout seul/);
+    expect(verifyAuditChain(h.db).ok).toBe(true);
   });
 });

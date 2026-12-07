@@ -15,3 +15,9 @@ export const BOOKING_STATUS_STYLE: Record<BookingStatus, string> = {
   cancelled: 'bg-sunken text-muted line-through border border-line',
   no_show: 'bg-tile-amber text-white',
 };
+
+/** Montant en unité mineure → texte de saisie (USD avec virgule, CDF entier) */
+export function toMoneyInput(amount: number, currency: 'CDF' | 'USD'): string {
+  if (currency === 'CDF') return String(amount);
+  return `${Math.trunc(amount / 100)},${String(amount % 100).padStart(2, '0')}`;
+}

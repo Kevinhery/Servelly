@@ -23,6 +23,7 @@ import {
   combo,
   diningTable,
   room,
+  roomRateWeekday,
   roomType,
   comboChoice,
   comboSlot,
@@ -145,8 +146,8 @@ async function seedDemoStay(db: Db, ctx: Parameters<typeof withTransaction>[1]):
     });
     if (!seedRooms) return;
     const types = [
-      { name: 'Standard', capacity: 2, color: 'sky', sortOrder: 1 },
-      { name: 'Suite', capacity: 3, color: 'violet', sortOrder: 2 },
+      { name: 'Standard', capacity: 2, color: 'sky', sortOrder: 1, currency: 'USD' as const, basePrice: 5000 },
+      { name: 'Suite', capacity: 3, color: 'violet', sortOrder: 2, currency: 'USD' as const, basePrice: 9000 },
     ].map((t) => tx.insert(roomType, t));
     const [standard, suite] = types as [(typeof types)[number], (typeof types)[number]];
     const layout: ReadonlyArray<[string, string, string, number, string[]]> = [
@@ -162,6 +163,11 @@ async function seedDemoStay(db: Db, ctx: Parameters<typeof withTransaction>[1]):
     layout.forEach(([number, roomTypeId, floor, capacity, amenities], i) => {
       tx.insert(room, { number, roomTypeId, floor, capacity, amenities: JSON.stringify(amenities), sortOrder: i });
     });
+    // Tarifs de démo : vendredi et samedi un peu plus chers
+    for (const [typeId, extra] of [[standard.id, 1000], [suite.id, 2000]] as const) {
+      const base = typeId === standard.id ? 5000 : 9000;
+      for (const weekday of [5, 6]) tx.insert(roomRateWeekday, { roomTypeId: typeId, weekday, price: base + extra });
+    }
     tx.audit({ action: 'room.seed', entity: 'room', after: { rooms: layout.length } });
   });
 }

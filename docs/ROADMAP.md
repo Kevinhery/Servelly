@@ -326,11 +326,12 @@ Réf. F19.1–F19.4, F19.13, F17.4
 
 - [x] Rôles `receptionist` et `housekeeping` et leurs droits
 - [x] Chambres, types, étages, équipements, états
-- [ ] Tarifs par type (une devise), saisons, jours de semaine ; tarifs négociés (S)
+- [x] Tarifs par type (une devise), saisons, jours de semaine ; tarifs négociés (S)
 - [x] Clients hôtel avec pièce d'identité protégée (droit dédié, jamais dans les logs)
-- [ ] Réservations : création, modification, annulation avec motif, acompte (S)
+- [x] Réservations : création, modification, annulation avec motif, acompte (S)
 - [x] Planning chambres × jours en glisser-déposer, écran de départ du module Stay
-- [ ] Règles d'argent Stay soumises au gérant avant le code (devise des nuitées, acomptes, arrondis)
+- [x] Règles d'argent Stay soumises au gérant avant le code (devise des nuitées, acomptes, arrondis)
+- [ ] Passage (chambre à l'heure) : prix par bloc d'heures + heure entamée (demande du 7 décembre 2026, règles en attente de validation)
 
 **Terminé quand :** on crée, déplace et annule une réservation sur le planning, sans chevauchement possible sur une même chambre (test).
 

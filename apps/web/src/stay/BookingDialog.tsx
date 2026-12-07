@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { BOOKING_SOURCES, type Booking, type BookingSource, type Guest, type Planning } from '@restokasa/shared';
 import { useCan } from '../auth/store';
 import { Field, Modal, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
-import { dayDiff, shiftDay, useGuests, useStayMutation } from './api';
+import { dayDiff, shiftDay, useBookingDetail, useGuests, useQuote, useStayMutation } from './api';
+import { BookingMoney, QuoteLine } from './BookingMoney';
 import { BOOKING_STATUS_STYLE } from './ui';
 
 export type BookingDraft =
@@ -53,9 +54,18 @@ export function BookingDialog({
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  const [depositAction, setDepositAction] = useState<'refund' | 'keep' | null>(null);
+  const { data: detail } = useBookingDetail(existing?.id ?? null);
   const { data: guests } = useGuests(search, editable && !guest && !newGuest && Boolean(search.trim()));
 
   const nights = arrival && departure ? dayDiff(arrival, departure) : 0;
+  // Règles 3 à 5 — le prix vient du serveur (nuits gardées : prix figé)
+  const quote = useQuote(
+    editable && nights > 0 && roomTypeId
+      ? { roomTypeId, roomId, guestId: guest?.id ?? null, arrival, departure, bookingId: existing?.id ?? null }
+      : null,
+  );
+  const hasDeposit = Boolean(detail && (detail.depositBalance.CDF > 0 || detail.depositBalance.USD > 0));
   const roomsOfType = planning.rooms.filter((r) => r.roomTypeId === roomTypeId);
   const busy = saveBooking.isPending || saveGuest.isPending || cancelBooking.isPending;
 
@@ -91,7 +101,11 @@ export function BookingDialog({
     if (!existing) return;
     setError(null);
     try {
-      const done = await cancelBooking.mutateAsync({ id: existing.id, reason });
+      const done = await cancelBooking.mutateAsync({
+        id: existing.id,
+        reason,
+        ...(hasDeposit && depositAction ? { depositAction } : {}),
+      });
       if (done) onClose();
     } catch (err) {
       setError(errorText(err));
@@ -205,6 +219,7 @@ export function BookingDialog({
           <p className="text-sm text-muted sm:col-span-2" data-testid="booking-nights">
             {nights > 0 ? t('stay.nights', { count: nights }) : t('stay.booking.datesHint')}
           </p>
+          {editable && <QuoteLine quote={quote.data} error={quote.error ? errorText(quote.error) : null} />}
           <Field label={t('stay.booking.roomType')}>
             <select
               className={inputCls}
@@ -273,6 +288,8 @@ export function BookingDialog({
           </Field>
         </fieldset>
 
+        {detail && <BookingMoney detail={detail} />}
+
         {error && (
           <p role="alert" className="text-sm font-medium text-danger-ink" data-testid="booking-error">
             {error}
@@ -290,12 +307,29 @@ export function BookingDialog({
                 onChange={(e) => setReason(e.target.value)}
               />
             </Field>
+            {hasDeposit && (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="text-sm font-medium">{t('stay.money.depositOnCancel')}</legend>
+                {(['refund', 'keep'] as const).map((a) => (
+                  <label key={a} className="flex min-h-10 items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="deposit-action"
+                      data-testid={`deposit-action-${a}`}
+                      checked={depositAction === a}
+                      onChange={() => setDepositAction(a)}
+                    />
+                    {t(`stay.money.depositAction.${a}`)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 className={dangerBtn}
                 data-testid="booking-cancel-confirm"
-                disabled={reason.trim().length < 3 || busy}
+                disabled={reason.trim().length < 3 || busy || (hasDeposit && !depositAction)}
                 onClick={() => void confirmCancel()}
               >
                 {t('stay.booking.cancelConfirm')}
