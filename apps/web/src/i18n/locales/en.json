@@ -156,7 +156,15 @@
     "roomRequired": "Choose a room.",
     "roomTypeMismatch": "Choose a room of the booked type, or change the booking first.",
     "roomNotReady": "Room {{room}} is not ready (dirty, occupied or out of service).",
-    "guestIdRequired": "The guest's ID document is required to check in."
+    "guestIdRequired": "The guest's ID document is required to check in.",
+    "notCorrectable": "This line cannot be corrected here.",
+    "correctionTooLarge": "The correction is more than what is left on the line.",
+    "folioSettled": "The bill is already settled.",
+    "balanceDue": "The bill is not settled: {{usd}} (or {{cdf}}) is still due.",
+    "roomNotInHouse": "This guest is not staying at the hotel.",
+    "roomBillClosed": "The guest has left: refund in cash.",
+    "exceedsRoomCharge": "The credit note is more than what was charged to the room.",
+    "noShowTooEarly": "A no-show can be marked from the day after the planned arrival."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -227,7 +235,10 @@
     "stay_book": "Hotel bookings and guests",
     "stay_price_override": "Change the price of a night",
     "room_status": "Change a room's status",
-    "guest_id_view": "See hotel guests' ID documents"
+    "guest_id_view": "See hotel guests' ID documents",
+    "payment_room": "Charge a ticket to a hotel guest's room",
+    "room_charge_over_limit": "Go over the room charge limit",
+    "folio_correct": "Correct a line of the room bill"
   },
   "home": {
     "hello": "Hello {{name}}",
@@ -557,7 +568,8 @@
       "card": "Card",
       "cheque": "Cheque",
       "voucher": "Voucher",
-      "credit": "Customer credit"
+      "credit": "Customer credit",
+      "room": "Room"
     },
     "operators": {
       "mpesa": "M-Pesa",
@@ -586,7 +598,8 @@
     "refund": "Refund",
     "paidToday": "Paid bills",
     "credited": "credit note",
-    "noPaid": "No bill paid today."
+    "noPaid": "No bill paid today.",
+    "roomNumber": "Room {{number}}"
   },
   "credit": {
     "create": "Issue a credit note",
@@ -1546,7 +1559,8 @@
       "passageShort": "Short stay",
       "hours": "Hotel times",
       "checkIn": "Overnight check-in",
-      "checkOut": "Overnight check-out"
+      "checkOut": "Overnight check-out",
+      "roomChargeLimit": "Room charge limit per stay ($)"
     },
     "kind": {
       "night": "Overnight",
@@ -1597,6 +1611,41 @@
       "goingTo": "Going to",
       "guestSignature": "Guest signature",
       "hotelSignature": "Hotel stamp"
+    },
+    "noShow": {
+      "open": "No-show",
+      "explain": "The guest did not come. The booking will be marked as a no-show and the room released.",
+      "confirm": "Mark as no-show"
+    },
+    "folio": {
+      "title": "Room bill",
+      "empty": "No lines yet.",
+      "nightLine": "Night of {{date}}",
+      "passageLine": "Short stay {{start}}–{{end}}",
+      "extraHoursLine_one": "{{count}} extra hour",
+      "extraHoursLine_other": "{{count}} extra hours",
+      "roomChargeLine": "Restaurant / bar · ticket {{number}}",
+      "pending": "added at departure",
+      "correct": "Correct",
+      "correctAmount": "Amount to remove",
+      "addExtra": "+ Add an extra",
+      "extraLabel": "Label (minibar, laundry…)",
+      "quantity": "Quantity",
+      "unitPrice": "Price",
+      "add": "Add",
+      "charges": "Bill total",
+      "deposits": "Deposits",
+      "settled": "Bill settled",
+      "overpaid": "overpaid {{amount}}",
+      "depositUsed": "Deposit used",
+      "change": "change {{amount}}",
+      "departure": "Guest departure",
+      "payAll": "All that is left",
+      "payer": "Paid by (optional)",
+      "surplusIn": "Give back the extra deposit in",
+      "confirmDeparture": "Confirm departure",
+      "printInvoice": "Print the invoice",
+      "invoice": "STAY INVOICE"
     }
   }
 }

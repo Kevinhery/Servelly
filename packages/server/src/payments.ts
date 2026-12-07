@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   applyPayment,
   changeBreakdown,
+  fromMicroCdf,
   creditNoteAmount,
   PaymentError,
   rateFromDecimalString,
@@ -19,6 +20,13 @@ import {
   type PerCurrency,
 } from '@restokasa/core';
 import {
+  booking,
+  hotelGuest,
+  hotelHoursRow,
+  room,
+  stayFolioLine,
+  folioLinesOf,
+  type BookingRow,
   creditedQuantities,
   creditNote,
   creditNoteLine,
@@ -56,6 +64,7 @@ import {
   addPaymentSchema,
   createCreditNoteSchema,
   customerInputSchema,
+  formatMoney,
   setExchangeRateSchema,
   type Checkout,
   type CreditNoteView,
@@ -75,6 +84,8 @@ import { toCoreDiscount, toCoreLine } from './sales';
 import { AppError } from './errors';
 import type { StockService } from './stock';
 import type { PrintService } from './print';
+import type { ReportData } from '@restokasa/printing';
+import { roomCharged } from './folio';
 import type { RealtimeHub } from './realtime';
 
 export interface PaymentsOptions {
@@ -89,6 +100,15 @@ export interface PaymentsOptions {
   onPrintQueued?: () => void;
   /** E8 — déduction du stock (fiches techniques) */
   stock?: StockService;
+}
+
+/** E19 (règle 5) — ticket porté sur la chambre : de quoi imprimer le bon à signer */
+interface RoomSlip {
+  ticketNumber: string;
+  booking: BookingRow;
+  amount: number;
+  currency: 'CDF' | 'USD';
+  paymentId: string;
 }
 
 /** E5 — tout encaissement passe par la caisse ouverte du caissier */
@@ -202,6 +222,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
     voucherExcess: p.voucherExcess,
     customerId: p.customerId,
     creditNoteId: p.creditNoteId,
+    bookingId: p.bookingId,
     createdAt: p.createdAt,
   });
 
@@ -247,6 +268,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
       payments: rows.map(toPaymentView),
       creditNotes: creditNoteViews(id),
       hasCredit: sale.some((p) => p.method === 'credit'),
+      hasRoom: sale.some((p) => p.method === 'room'),
       lastChange: { CDF: last?.changeCdf ?? 0, USD: last?.changeUsd ?? 0 },
     };
   };
@@ -275,6 +297,40 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
     checkout(idParams.parse(request.params).id),
   );
 
+  const roomNotInHouse = () => new AppError(409, 'ROOM_NOT_IN_HOUSE', 'errors.roomNotInHouse');
+
+  /** Valeur en cents de $ au taux donné (plafond « porté sur la chambre ») */
+  const totalInUsdCents = (amount: PerCurrency, rate: number) =>
+    fromMicroCdf(totalMicro(amount, rate), 'USD', rate, 'up').amount;
+
+  const roomSlipReport = (s: {
+    ticketNumber: string;
+    booking: BookingRow;
+    amount: number;
+    currency: 'CDF' | 'USD';
+  }): ReportData => {
+    const guest = findLive(db, hotelGuest, s.booking.guestId)?.name ?? '';
+    const roomNumber = s.booking.roomId ? (findLive(db, room, s.booking.roomId)?.number ?? '') : '';
+    return {
+      title: 'PORTÉ SUR LA CHAMBRE',
+      subtitle: [
+        `Ticket ${s.ticketNumber}`,
+        options.print?.formatDate(now()) ?? now().toISOString(),
+      ],
+      sections: [
+        {
+          rows: [
+            { label: 'Chambre', value: roomNumber, bold: true },
+            { label: 'Client', value: guest },
+            { label: 'Séjour', value: s.booking.number },
+            { label: 'Montant', value: formatMoney(s.amount, s.currency, 'fr'), bold: true },
+          ],
+        },
+      ],
+      footer: ['', 'Signature du client :', '', '______________________________'],
+    };
+  };
+
   // F3.1 → F3.6 — ajouter un paiement ; l'addition passe à « payée » quand elle est soldée
   app.post(
     '/api/tickets/:id/payments',
@@ -299,6 +355,22 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         }
       }
 
+      // E19 (règle 5) — porté sur la chambre : client présent ; plafond par séjour
+      // contrôlé avant l'écriture pour pouvoir demander le PIN du gérant
+      if (input.method === 'room') {
+        auth.ensurePermission(request, 'payment.room');
+        const b = findLive(db, booking, input.bookingId as string);
+        if (!b) throw invalidReference('bookingId');
+        if (b.status !== 'checked_in') throw roomNotInHouse();
+        const charged = roomCharged(db, b.id);
+        charged[input.currency] += input.amount;
+        const limit = hotelHoursRow(db)?.roomChargeLimit ?? 10000;
+        if (totalInUsdCents(charged, rate0) > limit) {
+          auth.ensurePermission(request, 'room_charge.over_limit');
+        }
+      }
+
+      let roomSlip: RoomSlip | null = null;
       const drawer = write(request, (tx) => {
         const session = openCashSessionOf(tx.db, userId, options.stationId);
         if (!session) throw cashSessionRequired();
@@ -353,8 +425,36 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
           customerId: input.method === 'credit' ? (input.customerId ?? null) : null,
           creditNoteId: null,
           cashSessionId: session.id,
+          bookingId: input.method === 'room' ? (input.bookingId ?? null) : null,
           userId,
         });
+        if (input.method === 'room') {
+          const b = findLive(tx.db, booking, input.bookingId as string);
+          if (!b || b.status !== 'checked_in') throw roomNotInHouse();
+          tx.insert(stayFolioLine, {
+            bookingId: b.id,
+            kind: 'room_charge',
+            label: `Ticket ${t.number}`,
+            quantity: 1,
+            unitPrice: input.amount,
+            currency: input.currency,
+            amount: input.amount,
+            date: null,
+            ticketId: id,
+            creditNoteId: null,
+            correctsId: null,
+            reason: null,
+            userId,
+            approvedBy: approvedBy(request),
+          });
+          roomSlip = {
+            ticketNumber: t.number,
+            booking: b,
+            amount: input.amount,
+            currency: input.currency,
+            paymentId: row.id,
+          };
+        }
         if (input.method === 'credit') {
           tx.insert(customerLedger, {
             customerId: input.customerId as string,
@@ -420,6 +520,12 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         return opensDrawer;
       });
       if (drawer && options.print?.openDrawer()) options.onPrintQueued?.();
+      // E19 (règle 5) — bon à faire signer par le client
+      const slip = roomSlip as RoomSlip | null;
+      if (slip && options.print?.printReport(roomSlipReport(slip), slip.paymentId)) {
+        options.onPrintQueued?.();
+      }
+      if (slip) realtime.broadcast({ type: 'stay.changed' });
       changed(id);
       return checkout(id);
     },
@@ -495,7 +601,9 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         if (t.status !== 'paid') throw new AppError(409, 'TICKET_NOT_PAID', 'errors.ticketNotPaid');
         // Remboursement en espèces : sorti de la caisse ouverte de celui qui rembourse
         const session =
-          input.refundMethod === 'cash' ? openCashSessionOf(tx.db, userId, options.stationId) : undefined;
+          input.refundMethod === 'cash'
+            ? openCashSessionOf(tx.db, userId, options.stationId)
+            : undefined;
         if (input.refundMethod === 'cash' && !session) throw cashSessionRequired();
         const totals = totalsOf(tx.db, id);
         const before = creditedQuantities(tx.db, id);
@@ -520,8 +628,30 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         const rate =
           rows[0]?.rateScaled ?? (currentExchangeRate(tx.db, now())?.rateScaled as number);
         const creditPayment = rows.find((p) => p.method === 'credit');
-        if (input.refundMethod === 'account' && !creditPayment) {
+        // E19 (règle 5) — un ticket porté sur la chambre se corrige sur la note du séjour
+        const roomPayment = creditPayment ? undefined : rows.find((p) => p.method === 'room');
+        if (input.refundMethod === 'account' && !creditPayment && !roomPayment) {
           throw new AppError(409, 'NOT_A_CREDIT_SALE', 'errors.notACreditSale');
+        }
+        const roomStay =
+          input.refundMethod === 'account' && roomPayment
+            ? findLive(tx.db, booking, roomPayment.bookingId as string)
+            : undefined;
+        if (input.refundMethod === 'account' && roomPayment) {
+          if (!roomStay || roomStay.status !== 'checked_in') {
+            throw new AppError(409, 'ROOM_BILL_CLOSED', 'errors.roomBillClosed');
+          }
+          // Pas plus que ce qui a été porté sur la chambre pour ce ticket
+          const onRoom = { CDF: 0, USD: 0 };
+          for (const p of rows) if (p.method === 'room') onRoom[p.currency] += p.amount;
+          for (const l of folioLinesOf(tx.db, roomStay.id)) {
+            if (l.kind === 'room_charge' && l.ticketId === id && l.amount < 0) {
+              onRoom[l.currency] += l.amount;
+            }
+          }
+          if (totalMicro(amount, rate) > totalMicro(onRoom, rate)) {
+            throw new AppError(409, 'EXCEEDS_ROOM_CHARGE', 'errors.exceedsRoomCharge');
+          }
         }
         const series = `AV-${stationSeries(tx.db, options.stationId)}`;
         const seq = nextCreditNoteSeq(tx.db, series);
@@ -568,6 +698,26 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
               creditNoteId: note.id,
               cashSessionId: session?.id ?? null,
               userId,
+            });
+          }
+        } else if (roomStay) {
+          for (const c of ['CDF', 'USD'] as const) {
+            if (amount[c] === 0) continue;
+            tx.insert(stayFolioLine, {
+              bookingId: roomStay.id,
+              kind: 'room_charge',
+              label: `Avoir ${note.number} (ticket ${t.number})`,
+              quantity: 1,
+              unitPrice: -amount[c],
+              currency: c,
+              amount: -amount[c],
+              date: null,
+              ticketId: id,
+              creditNoteId: note.id,
+              correctsId: null,
+              reason: input.reason,
+              userId,
+              approvedBy: approvedBy(request),
             });
           }
         } else {

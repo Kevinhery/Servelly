@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import {
   Ban,
   Banknote,
+  BedDouble,
   ChartSpline,
   CreditCard,
   Flame,
@@ -53,6 +54,7 @@ export const METHOD_STYLE: Record<
   cheque: { color: 'var(--color-tile-indigo)', icon: Wallet },
   voucher: { color: 'var(--color-tile-violet)', icon: Sparkles },
   credit: { color: 'var(--color-tile-rose)', icon: Ban },
+  room: { color: 'var(--color-tile-amber)', icon: BedDouble },
 };
 
 /** Initiales d'un produit sans photo : « Coca-Cola 33 cl » → « CC » */

@@ -14,3 +14,4 @@ export * from './purchases/purchases';
 export * from './reports/reports';
 export * from './stay/stay';
 export * from './stay/rates';
+export * from './stay/folio';

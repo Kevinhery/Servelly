@@ -104,11 +104,12 @@ export function eventsFor(result: ApplyResult): RealtimeEvent[] {
   }
   if (
     any('room_type', 'room', 'hotel_guest', 'booking', 'booking_night', 'stay_deposit',
-      'negotiated_rate', 'room_rate_weekday', 'room_rate_season')
+      'negotiated_rate', 'room_rate_weekday', 'room_rate_season', 'stay_folio_line',
+      'stay_payment')
   ) {
     events.push({ type: 'stay.changed' });
   }
-  if (any('stay_deposit') && !events.some((e) => e.type === 'cash.changed')) {
+  if (any('stay_deposit', 'stay_payment') && !events.some((e) => e.type === 'cash.changed')) {
     events.push({ type: 'cash.changed' });
   }
   return events;

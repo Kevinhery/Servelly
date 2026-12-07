@@ -30,11 +30,13 @@ import {
   localDay,
   shiftDay,
   useBookingDetail,
+  useFolioMutation,
   useGuests,
   useQuote,
   useStayMutation,
 } from './api';
 import { BookingMoney, QuoteLine } from './BookingMoney';
+import { FolioPanel } from './Folio';
 import { BOOKING_STATUS_STYLE, passageLength } from './ui';
 
 export type BookingDraft =
@@ -93,6 +95,8 @@ export function BookingDialog({
   const [note, setNote] = useState(existing?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [noShowing, setNoShowing] = useState(false);
+  const { noShow } = useFolioMutation(draft.booking?.id ?? '');
   const [checkingIn, setCheckingIn] = useState(false);
   const [printPolice, setPrintPolice] = useState(false);
   const [reason, setReason] = useState('');
@@ -164,6 +168,17 @@ export function BookingDialog({
         },
       });
       if (saved) onClose();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  /** E19 règle 11 — non-présentation (gérant, à partir du lendemain de l'arrivée) */
+  const confirmNoShow = async () => {
+    setError(null);
+    try {
+      const done = await noShow.mutateAsync(hasDeposit && depositAction ? { depositAction } : {});
+      if (done) onClose();
     } catch (err) {
       setError(errorText(err));
     }
@@ -457,7 +472,12 @@ export function BookingDialog({
           </Field>
         </fieldset>
 
-        {detail && <BookingMoney detail={detail} />}
+        {detail &&
+          (existing && (existing.status === 'checked_in' || existing.status === 'checked_out') ? (
+            <FolioPanel booking={existing} planning={planning} />
+          ) : (
+            <BookingMoney detail={detail} />
+          ))}
 
         {error && (
           <p
@@ -490,6 +510,44 @@ export function BookingDialog({
             }}
             onCancel={() => setCheckingIn(false)}
           />
+        ) : noShowing ? (
+          <div
+            className="flex flex-col gap-2 rounded-xl border border-danger/40 bg-danger-soft p-3"
+            data-testid="no-show-panel"
+          >
+            <p className="text-sm">{t('stay.noShow.explain')}</p>
+            {hasDeposit && (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="text-sm font-medium">{t('stay.money.depositOnCancel')}</legend>
+                {(['refund', 'keep'] as const).map((a) => (
+                  <label key={a} className="flex min-h-10 items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="no-show-deposit"
+                      data-testid={`no-show-deposit-${a}`}
+                      checked={depositAction === a}
+                      onChange={() => setDepositAction(a)}
+                    />
+                    {t(`stay.money.depositAction.${a}`)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={dangerBtn}
+                data-testid="no-show-confirm"
+                disabled={noShow.isPending || (hasDeposit && !depositAction)}
+                onClick={() => void confirmNoShow()}
+              >
+                {t('stay.noShow.confirm')}
+              </button>
+              <button type="button" className={secondaryBtn} onClick={() => setNoShowing(false)}>
+                {t('stay.booking.keep')}
+              </button>
+            </div>
+          </div>
         ) : cancelling ? (
           <div className="flex flex-col gap-2 rounded-xl border border-danger/40 bg-danger-soft p-3">
             <Field label={t('stay.booking.cancelReason')}>
@@ -552,6 +610,16 @@ export function BookingDialog({
                   onClick={() => setCheckingIn(true)}
                 >
                   {t('stay.checkIn.open')}
+                </button>
+              )}
+              {existing && localDay() > existing.arrival && can('stay.manage') && (
+                <button
+                  type="button"
+                  className={secondaryBtn}
+                  data-testid="booking-no-show"
+                  onClick={() => setNoShowing(true)}
+                >
+                  {t('stay.noShow.open')}
                 </button>
               )}
               {existing && (

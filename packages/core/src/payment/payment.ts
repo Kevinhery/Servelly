@@ -26,6 +26,8 @@ export const PAYMENT_METHODS = [
   'cheque',
   'voucher',
   'credit',
+  /** E19 (règle 5) — porté sur la chambre d'un client de l'hôtel */
+  'room',
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 

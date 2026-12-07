@@ -15,6 +15,7 @@ import {
   BOOKING_KINDS,
   BOOKING_SOURCES,
   BOOKING_STATUSES,
+  FOLIO_LINE_KINDS,
   MOBILE_MONEY_OPERATORS,
   NIGHT_PRICE_SOURCES,
   ROOM_STATUSES,
@@ -23,6 +24,7 @@ import { commonColumns } from './common';
 import { user } from './tables';
 import { customer } from './payments';
 import { cashOutflow, cashSession } from './cash';
+import { ticket } from './sales';
 
 const currency = (name: string) => text(name, { enum: ['CDF', 'USD'] }).notNull();
 
@@ -264,5 +266,92 @@ export const stayDeposit = sqliteTable(
     uniqueIndex('stay_deposit_series_seq_unique').on(t.series, t.seq),
     index('stay_deposit_booking_idx').on(t.bookingId),
     index('stay_deposit_session_idx').on(t.cashSessionId),
+  ],
+);
+
+/**
+ * E19 (règles 2 à 5) — note de chambre, EN AJOUT SEUL : nuits au prix figé
+ * (une seule fois par nuit), extras, heures en plus d'un passage, tickets
+ * portés sur la chambre et corrections (négatives, motif obligatoire).
+ * Chaque ligne garde sa devise ; `amount` = quantité × prix, signé.
+ */
+export const stayFolioLine = sqliteTable(
+  'stay_folio_line',
+  {
+    ...commonColumns,
+    bookingId: text('booking_id')
+      .notNull()
+      .references(() => booking.id),
+    kind: text('kind', { enum: FOLIO_LINE_KINDS }).notNull(),
+    label: text('label').notNull(),
+    quantity: integer('quantity').notNull().default(1),
+    unitPrice: integer('unit_price').notNull(),
+    currency: currency('currency'),
+    amount: integer('amount').notNull(),
+    /** Nuit concernée (ligne « night ») */
+    date: text('date'),
+    /** Ticket porté sur la chambre (ou son avoir) */
+    ticketId: text('ticket_id').references(() => ticket.id),
+    creditNoteId: text('credit_note_id'),
+    /** Ligne corrigée (ligne « correction ») */
+    correctsId: text('corrects_id'),
+    reason: text('reason'),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    approvedBy: text('approved_by'),
+  },
+  (t) => [
+    index('stay_folio_line_booking_idx').on(t.bookingId),
+    uniqueIndex('stay_folio_line_night_unique')
+      .on(t.bookingId, t.date)
+      .where(sql`kind = 'night' AND deleted_at IS NULL`),
+  ],
+);
+
+export const STAY_PAYMENT_METHODS = [
+  'cash',
+  'mobile_money',
+  'card',
+  /** Compte de la société (ardoise client) */
+  'credit',
+  /** Acompte déduit au départ (règle 6) — hors caisse */
+  'deposit',
+] as const;
+
+/**
+ * E19 (règles 6, 7 et 10) — règlements de la note au départ, EN AJOUT SEUL.
+ * Un règlement n'est pas une recette (les nuits et extras le sont déjà) ;
+ * chaque payeur reçoit son reçu.
+ */
+export const stayPayment = sqliteTable(
+  'stay_payment',
+  {
+    ...commonColumns,
+    number: text('number').notNull(),
+    series: text('series').notNull(),
+    seq: integer('seq').notNull(),
+    bookingId: text('booking_id')
+      .notNull()
+      .references(() => booking.id),
+    method: text('method', { enum: STAY_PAYMENT_METHODS }).notNull(),
+    operator: text('operator', { enum: MOBILE_MONEY_OPERATORS }),
+    currency: currency('currency'),
+    amount: integer('amount').notNull(),
+    rateScaled: integer('rate_scaled').notNull(),
+    changeCdf: integer('change_cdf').notNull().default(0),
+    changeUsd: integer('change_usd').notNull().default(0),
+    reference: text('reference'),
+    payerName: text('payer_name'),
+    customerId: text('customer_id').references(() => customer.id),
+    cashSessionId: text('cash_session_id').references(() => cashSession.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+  },
+  (t) => [
+    uniqueIndex('stay_payment_series_seq_unique').on(t.series, t.seq),
+    index('stay_payment_booking_idx').on(t.bookingId),
+    index('stay_payment_session_idx').on(t.cashSessionId),
   ],
 );

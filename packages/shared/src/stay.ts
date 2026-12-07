@@ -347,5 +347,141 @@ export type BookingDetail = z.infer<typeof bookingDetailSchema>;
 export const staySettingsSchema = z.object({
   checkIn: clockSchema,
   checkOut: clockSchema,
+  /** E19 (règle 5) — plafond « porté sur la chambre » par séjour, en cents de $ */
+  roomChargeLimit: z.number().int().min(0).max(100_000_000).default(10000),
 });
 export type StaySettings = z.infer<typeof staySettingsSchema>;
+
+// ——— E19 : note de chambre, règlements, départ ———
+
+export const FOLIO_LINE_KINDS = [
+  'night',
+  'extra',
+  'extra_hours',
+  'room_charge',
+  'correction',
+] as const;
+export type FolioLineKind = (typeof FOLIO_LINE_KINDS)[number];
+
+/** Règle 4 — extra saisi à la réception */
+export const folioExtraInputSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  quantity: z.number().int().min(1).max(999),
+  unitPrice: z.number().int().min(1).max(1_000_000_000_000),
+  currency: CURRENCY,
+});
+export type FolioExtraInput = z.input<typeof folioExtraInputSchema>;
+
+/** Règle 4 — correction : montant positif retiré de la ligne, motif obligatoire */
+export const folioCorrectionInputSchema = z.object({
+  lineId: id,
+  amount: z.number().int().min(1).max(1_000_000_000_000),
+  reason: z.string().trim().min(3).max(200),
+});
+export type FolioCorrectionInput = z.input<typeof folioCorrectionInputSchema>;
+
+export const folioLineSchema = z.object({
+  id: z.string(),
+  kind: z.enum(FOLIO_LINE_KINDS),
+  label: z.string(),
+  quantity: z.number(),
+  unitPrice: z.number(),
+  currency: CURRENCY,
+  amount: z.number(),
+  date: z.string().nullable(),
+  ticketNumber: z.string().nullable(),
+  correctsId: z.string().nullable(),
+  /** Reste corrigeable (0 : non corrigeable) */
+  correctable: z.number(),
+  reason: z.string().nullable(),
+  userName: z.string().nullable(),
+  createdAt: z.string(),
+  /** Pas encore portée : sera ajoutée au départ (nuits passées, heures en plus) */
+  pending: z.boolean(),
+});
+export type FolioLine = z.infer<typeof folioLineSchema>;
+
+export const STAY_PAYMENT_METHODS = ['cash', 'mobile_money', 'card', 'credit', 'deposit'] as const;
+export type StayPaymentMethod = (typeof STAY_PAYMENT_METHODS)[number];
+
+export const stayPaymentSchema = z.object({
+  id: z.string(),
+  number: z.string(),
+  method: z.enum(STAY_PAYMENT_METHODS),
+  operator: z.string().nullable(),
+  currency: CURRENCY,
+  amount: z.number(),
+  rateScaled: z.number(),
+  changeCdf: z.number(),
+  changeUsd: z.number(),
+  reference: z.string().nullable(),
+  payerName: z.string().nullable(),
+  customerName: z.string().nullable(),
+  userName: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type StayPayment = z.infer<typeof stayPaymentSchema>;
+
+export const folioSchema = z.object({
+  bookingId: z.string(),
+  status: z.enum(BOOKING_STATUSES),
+  lines: z.array(folioLineSchema),
+  /** Total des lignes (en attente comprises), par devise */
+  charges: perCurrency,
+  /** Acomptes encore disponibles, dans leur devise (règle 6) */
+  deposits: perCurrency,
+  payments: z.array(stayPaymentSchema),
+  /** Solde par devise : lignes − acomptes − règlements (négatif : trop-perçu) */
+  balance: perCurrency,
+  /** Reste à payer au taux du jour, exprimé dans chaque devise (null : pas de taux) */
+  remaining: perCurrency.nullable(),
+  settled: z.boolean(),
+  /** Trop-perçu à rendre, exprimé dans chaque devise */
+  overpaid: perCurrency,
+  rateScaled: z.number().nullable(),
+});
+export type Folio = z.infer<typeof folioSchema>;
+
+/** Règle 7 — règlement d'un payeur au départ */
+export const stayPaymentInputSchema = z
+  .object({
+    method: z.enum(['cash', 'mobile_money', 'card', 'credit']),
+    currency: CURRENCY,
+    amount: z.number().int().min(1).max(1_000_000_000_000),
+    operator: z.enum(['mpesa', 'airtel', 'orange']).optional(),
+    reference: z.string().trim().min(1).max(60).optional(),
+    customerId: z.string().optional(),
+    payerName: optText(80),
+    changeCurrency: CURRENCY.default('CDF'),
+  })
+  .superRefine((p, ctx) => {
+    if (p.method === 'mobile_money' && (!p.operator || !p.reference)) {
+      ctx.addIssue({ code: 'custom', path: ['reference'], message: 'mobile_money_reference' });
+    }
+    if (p.method === 'credit' && !p.customerId) {
+      ctx.addIssue({ code: 'custom', path: ['customerId'], message: 'customer_required' });
+    }
+  });
+export type StayPaymentInput = z.input<typeof stayPaymentInputSchema>;
+
+/** Règle 7 — départ : devise du rendu si les acomptes dépassent la note */
+export const checkOutSchema = z.object({ surplusCurrency: CURRENCY.default('CDF') });
+export type CheckOutInput = z.input<typeof checkOutSchema>;
+
+/** Règle 11 — non-présentation : même choix que l'annulation pour l'acompte */
+export const noShowSchema = z.object({ depositAction: z.enum(['refund', 'keep']).optional() });
+export type NoShowInput = z.input<typeof noShowSchema>;
+
+/** Règle 5 — clients présents, pour « porter sur la chambre » */
+export const inHouseSchema = z.array(
+  z.object({
+    bookingId: z.string(),
+    number: z.string(),
+    roomId: z.string().nullable(),
+    roomNumber: z.string(),
+    guestName: z.string(),
+    /** Déjà porté sur la chambre pendant ce séjour, par devise */
+    charged: perCurrency,
+  }),
+);
+export type InHouse = z.infer<typeof inHouseSchema>;

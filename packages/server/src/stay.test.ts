@@ -715,6 +715,7 @@ describe('E18 passage : chambre prise quelques heures', () => {
     expect((await app.inject({ url: '/api/stay/settings', headers: as() })).json()).toEqual({
       checkIn: '14:00',
       checkOut: '12:00',
+      roomChargeLimit: 10000,
     });
     expect(
       (await put('/api/stay/settings', { checkIn: '13:00', checkOut: '11:00' })).statusCode,
@@ -725,7 +726,7 @@ describe('E18 passage : chambre prise quelques heures', () => {
     ).toBe(400);
     expect(
       (await put('/api/stay/settings', { checkIn: '13:00', checkOut: '11:00' }, 'Gérant')).json(),
-    ).toEqual({ checkIn: '13:00', checkOut: '11:00' });
+    ).toEqual({ checkIn: '13:00', checkOut: '11:00', roomChargeLimit: 10000 });
     // La nuitée occupe désormais la chambre de 13 h : un passage 12 h – 13 h passe, 12 h – 13 h 30 non
     const room = roomNo('101').id;
     await newBooking({ roomId: room, arrival: '2026-12-10', departure: '2026-12-11' });

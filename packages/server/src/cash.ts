@@ -48,7 +48,10 @@ import {
   paymentsOfSessions,
   settlementsOfSessions,
   depositsOfSessions,
+  depositsAppliedBetween,
+  folioLinesBetween,
   forfeitsBetween,
+  stayPaymentsOfSessions,
   tableNameOf,
   userNameOf,
   verifyZChain,
@@ -139,9 +142,19 @@ export function sessionsCashSummary(d: Db, sessions: readonly CashSessionRow[]):
     changeCdf: 0,
     changeUsd: 0,
   }));
+  // E19 (règle 10) — règlements des notes de chambre : dans la caisse, hors chiffre d'affaires
+  const stayPayments = stayPaymentsOfSessions(d, ids)
+    .filter((x) => x.method !== 'deposit')
+    .map((x) => ({
+      method: x.method as 'cash' | 'mobile_money' | 'card' | 'credit',
+      currency: x.currency,
+      amount: x.amount,
+      changeCdf: x.changeCdf,
+      changeUsd: x.changeUsd,
+    }));
   return cashSummary(
     float,
-    [...paymentsOfSessions(d, ids), ...settlements, ...deposits],
+    [...paymentsOfSessions(d, ids), ...settlements, ...deposits, ...stayPayments],
     outflowsOfSessions(d, ids),
   );
 }
@@ -257,6 +270,18 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
     for (const x of forfeitRows) forfeited[x.currency] += x.amount;
     revenue.CDF += forfeited.CDF;
     revenue.USD += forfeited.USD;
+    // E19 (règle 10) — nuits, extras et heures en plus : recette quand ils sont portés
+    // (les tickets portés sur la chambre sont déjà dans les ventes)
+    const stayLines = folioLinesBetween(d, day.openedAt, to).filter(
+      (l) => l.kind !== 'room_charge',
+    );
+    const stayRevenue = { CDF: 0, USD: 0 };
+    for (const l of stayLines) stayRevenue[l.currency] += l.amount;
+    revenue.CDF += stayRevenue.CDF;
+    revenue.USD += stayRevenue.USD;
+    const appliedRows = depositsAppliedBetween(d, day.openedAt, to);
+    const applied = { CDF: 0, USD: 0 };
+    for (const x of appliedRows) applied[x.currency] += x.amount;
     return {
       kind,
       number,
@@ -272,6 +297,8 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         settlements: { count: settlementRows.length, amount: settled },
         deposits: { count: depositRows.length, amount: deposited },
         forfeitedDeposits: { count: forfeitRows.length, amount: forfeited },
+        stayRevenue: { count: stayLines.length, amount: stayRevenue },
+        depositsApplied: { count: appliedRows.length, amount: applied },
       },
       byMethod: byMethodView(summary, rate),
       cash: summary.cash,
@@ -381,6 +408,14 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
                 },
               ]
             : []),
+          ...(r.sales.stayRevenue?.count
+            ? [
+                {
+                  label: `Hôtel : nuits et extras (${r.sales.stayRevenue.count})`,
+                  value: pair(r.sales.stayRevenue.amount),
+                },
+              ]
+            : []),
           { label: "Chiffre d'affaires", value: pair(r.sales.revenue), bold: true },
           ...(r.sales.revenueInCdf !== null
             ? [{ label: 'Équivalent indicatif', value: money(r.sales.revenueInCdf, 'CDF') }]
@@ -398,6 +433,14 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
                 {
                   label: `Acomptes hôtel reçus (${r.sales.deposits.count})`,
                   value: pair(r.sales.deposits.amount),
+                },
+              ]
+            : []),
+          ...(r.sales.depositsApplied?.count
+            ? [
+                {
+                  label: `Acomptes hôtel utilisés (${r.sales.depositsApplied.count})`,
+                  value: pair(r.sales.depositsApplied.amount),
                 },
               ]
             : []),

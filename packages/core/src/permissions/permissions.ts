@@ -65,6 +65,12 @@ export const PERMISSION_KEYS = [
   'room.status',
   /** E18 (F19.13) — voir et modifier la pièce d'identité d'un client de l'hôtel */
   'guest.id_view',
+  /** E19 (règle 5) — porter un ticket sur la chambre d'un client de l'hôtel */
+  'payment.room',
+  /** E19 (règle 5) — porter sur la chambre au-delà du plafond du séjour */
+  'room_charge.over_limit',
+  /** E19 (règle 4) — corriger une ligne de la note de chambre (motif obligatoire) */
+  'folio.correct',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -84,7 +90,14 @@ export type Role = (typeof ROLES)[number];
 /** Droits par défaut de chaque rôle (modèles modifiables par utilisateur). */
 export const ROLE_TEMPLATES: Readonly<Record<Role, readonly PermissionKey[]>> = {
   owner: PERMISSION_KEYS,
-  cashier: ['pos.sell', 'payment.take', 'cash.close', 'kitchen.view', 'product.availability'],
+  cashier: [
+    'pos.sell',
+    'payment.take',
+    'payment.room',
+    'cash.close',
+    'kitchen.view',
+    'product.availability',
+  ],
   waiter: ['pos.sell'],
   kitchen: ['kitchen.view', 'product.availability'],
   storekeeper: ['stock.manage'],

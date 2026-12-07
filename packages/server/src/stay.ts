@@ -103,6 +103,7 @@ import {
   depositInputSchema,
   formatMoney,
   guestInputSchema,
+  noShowSchema,
   negotiatedRateInputSchema,
   nightPriceInputSchema,
   quoteInputSchema,
@@ -252,7 +253,7 @@ interface Place {
 }
 
 /** Règle 4 du passage — horaires de l'hôtel (14 h / 12 h si non réglés) */
-function hotelHours(d: Db): HotelHours {
+export function hotelHours(d: Db): HotelHours {
   const row = hotelHoursRow(d);
   try {
     return {
@@ -329,7 +330,7 @@ const negotiatedPassageFor = (d: Db, guestId: string | null, roomTypeId: string)
   negotiatedRow(d, guestId, roomTypeId)?.passagePrice ?? null;
 
 /** Règle 9 — solde des acomptes : par devise versée, et en valeur dans la devise du séjour */
-function depositBalance(rows: readonly StayDepositRow[]) {
+export function depositBalance(rows: readonly StayDepositRow[]) {
   const byCurrency = { CDF: 0, USD: 0 };
   const credit = { CDF: 0, USD: 0 };
   let total = 0;
@@ -1000,23 +1001,119 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
     return bookingView(db, id);
   });
 
-  app.post('/api/stay/bookings/:id/cancel', book, async (request) => {
-    const { id } = idParams.parse(request.params);
-    const { reason, depositAction } = bookingCancelSchema.parse(request.body);
-    const current = findLive(db, booking, id);
-    if (!current) throw notFound();
+  /**
+   * Règle 9 (E18) et règle 11 (E19) — acompte d'une réservation qui ne se
+   * fera pas (annulation, non-présentation) : remboursé en espèces (sortie de
+   * caisse liée) ou gardé (recette du jour), dans la devise versée.
+   */
+  const closeDeposits = (
+    tx: BusinessTx,
+    request: FastifyRequest,
+    before: BookingRow,
+    depositAction: 'refund' | 'keep' | undefined,
+    reason: string,
+  ): boolean => {
+    const uid = request.auth?.user.id as string;
+    const left = depositBalance(depositsOfBookings(tx.db, [before.id]));
+    const moves: { currency: Currency; amount: number; credit: number }[] = (
+      ['CDF', 'USD'] as const
+    )
+      .filter((c) => left.byCurrency[c] > 0)
+      .map((c) => ({ currency: c, amount: left.byCurrency[c], credit: left.credit[c] }));
+    if (moves.length === 0) return false;
+    const session =
+      depositAction === 'refund' ? openCashSessionOf(tx.db, uid, options.stationId) : null;
+    if (depositAction === 'refund' && !session) {
+      throw new AppError(409, 'CASH_SESSION_REQUIRED', 'errors.cashSessionRequired');
+    }
+    const series = `AC-${stationSeries(tx.db, options.stationId)}`;
+    for (const m of moves) {
+      const seq = nextDepositSeq(tx.db, series);
+      const number = `${series}-${String(seq).padStart(6, '0')}`;
+      // Remboursement : sortie de caisse liée, en espèces, dans la devise versée
+      const outflow =
+        depositAction === 'refund' && session
+          ? tx.insert(cashOutflow, {
+              cashSessionId: session.id,
+              currency: m.currency,
+              amount: m.amount,
+              reason: `Remboursement acompte ${before.number}`,
+              voucherRef: number,
+              userId: uid,
+              approvedBy: approvedBy(request),
+            })
+          : null;
+      tx.insert(stayDeposit, {
+        number,
+        series,
+        seq,
+        bookingId: before.id,
+        kind: depositAction === 'refund' ? 'refund' : 'forfeit',
+        method: depositAction === 'refund' ? 'cash' : null,
+        operator: null,
+        currency: m.currency,
+        amount: m.amount,
+        rateScaled: rateNow(tx.db) ?? 0,
+        bookingCurrency: before.currency,
+        creditAmount: m.credit,
+        reference: null,
+        reason,
+        cashSessionId: session?.id ?? null,
+        cashOutflowId: outflow?.id ?? null,
+        userId: uid,
+      });
+    }
+    tx.audit({
+      action: depositAction === 'refund' ? 'booking.deposit_refund' : 'booking.deposit_keep',
+      entity: 'booking',
+      entityId: before.id,
+      after: { moves, approvedBy: approvedBy(request) },
+      reason,
+    });
+    if (depositAction === 'refund' && session) {
+      tx.audit({
+        action: 'drawer.open',
+        entity: 'cash_session',
+        entityId: session.id,
+        reason: 'deposit_refund',
+      });
+      return true;
+    }
+    return false;
+  };
+
+  /** Règle 9 — l'acompte restant demande le choix du gérant */
+  const requireDepositChoice = (
+    request: FastifyRequest,
+    id: string,
+    depositAction: 'refund' | 'keep' | undefined,
+  ) => {
     const balance = depositBalance(depositsOfBookings(db, [id]));
     const hasDeposit = balance.byCurrency.CDF > 0 || balance.byCurrency.USD > 0;
     if (hasDeposit) {
-      // Règle 9 — le gérant choisit : rembourser ou garder l'acompte
       if (!depositAction) {
         throw new AppError(409, 'DEPOSIT_ACTION_REQUIRED', 'errors.depositActionRequired');
       }
       auth.ensurePermission(request, 'stay.manage');
     }
+    return hasDeposit;
+  };
+
+  const afterRefund = (refunded: boolean) => {
+    if (refunded) {
+      options.print?.openDrawer();
+      options.onPrintQueued?.();
+    }
+  };
+
+  app.post('/api/stay/bookings/:id/cancel', book, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { reason, depositAction } = bookingCancelSchema.parse(request.body);
+    const current = findLive(db, booking, id);
+    if (!current) throw notFound();
+    const hasDeposit = requireDepositChoice(request, id, depositAction);
     const uid = request.auth?.user.id as string;
-    let refunded = false;
-    write(request, (tx) => {
+    const refunded = write(request, (tx) => {
       const before = findLive(tx.db, booking, id);
       if (!before) throw notFound();
       if (before.status !== 'confirmed') throw bookingLocked();
@@ -1026,74 +1123,7 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         cancelledAt: now().toISOString(),
         cancelledBy: uid,
       });
-      const left = depositBalance(depositsOfBookings(tx.db, [id]));
-      const moves: { currency: Currency; amount: number; credit: number }[] = (
-        ['CDF', 'USD'] as const
-      )
-        .filter((c) => left.byCurrency[c] > 0)
-        .map((c) => ({ currency: c, amount: left.byCurrency[c], credit: left.credit[c] }));
-      const session =
-        moves.length > 0 && depositAction === 'refund'
-          ? openCashSessionOf(tx.db, uid, options.stationId)
-          : null;
-      if (moves.length > 0 && depositAction === 'refund' && !session) {
-        throw new AppError(409, 'CASH_SESSION_REQUIRED', 'errors.cashSessionRequired');
-      }
-      const series = `AC-${stationSeries(tx.db, options.stationId)}`;
-      for (const m of moves) {
-        const seq = nextDepositSeq(tx.db, series);
-        const number = `${series}-${String(seq).padStart(6, '0')}`;
-        // Remboursement : sortie de caisse liée, en espèces, dans la devise versée
-        const outflow =
-          depositAction === 'refund' && session
-            ? tx.insert(cashOutflow, {
-                cashSessionId: session.id,
-                currency: m.currency,
-                amount: m.amount,
-                reason: `Remboursement acompte ${before.number}`,
-                voucherRef: number,
-                userId: uid,
-                approvedBy: approvedBy(request),
-              })
-            : null;
-        tx.insert(stayDeposit, {
-          number,
-          series,
-          seq,
-          bookingId: id,
-          kind: depositAction === 'refund' ? 'refund' : 'forfeit',
-          method: depositAction === 'refund' ? 'cash' : null,
-          operator: null,
-          currency: m.currency,
-          amount: m.amount,
-          rateScaled: rateNow(tx.db) ?? 0,
-          bookingCurrency: before.currency,
-          creditAmount: m.credit,
-          reference: null,
-          reason,
-          cashSessionId: session?.id ?? null,
-          cashOutflowId: outflow?.id ?? null,
-          userId: uid,
-        });
-      }
-      if (moves.length > 0) {
-        tx.audit({
-          action: depositAction === 'refund' ? 'booking.deposit_refund' : 'booking.deposit_keep',
-          entity: 'booking',
-          entityId: id,
-          after: { moves, approvedBy: approvedBy(request) },
-          reason,
-        });
-        if (depositAction === 'refund' && session) {
-          refunded = true;
-          tx.audit({
-            action: 'drawer.open',
-            entity: 'cash_session',
-            entityId: session.id,
-            reason: 'deposit_refund',
-          });
-        }
-      }
+      const r = closeDeposits(tx, request, before, depositAction, reason);
       tx.audit({
         action: 'booking.cancel',
         entity: 'booking',
@@ -1102,11 +1132,50 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         after: { status: 'cancelled', approvedBy: approvedBy(request) },
         reason,
       });
+      return r;
     });
-    if (refunded) {
-      options.print?.openDrawer();
-      options.onPrintQueued?.();
+    afterRefund(refunded);
+    changed(hasDeposit);
+    return bookingView(db, id);
+  });
+
+  /**
+   * E19 règle 11 — non-présentation : le gérant la note à partir du
+   * lendemain de l'arrivée prévue ; pour l'acompte, même choix qu'à l'annulation.
+   */
+  app.post('/api/stay/bookings/:id/no-show', manage, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { depositAction } = noShowSchema.parse(request.body ?? {});
+    const current = findLive(db, booking, id);
+    if (!current) throw notFound();
+    if (today() <= current.arrival) {
+      throw new AppError(409, 'NO_SHOW_TOO_EARLY', 'errors.noShowTooEarly');
     }
+    const hasDeposit = requireDepositChoice(request, id, depositAction);
+    const uid = request.auth?.user.id as string;
+    const refunded = write(request, (tx) => {
+      const before = findLive(tx.db, booking, id);
+      if (!before) throw notFound();
+      if (before.status !== 'confirmed') throw bookingLocked();
+      if (today() <= before.arrival) {
+        throw new AppError(409, 'NO_SHOW_TOO_EARLY', 'errors.noShowTooEarly');
+      }
+      tx.update(booking, id, {
+        status: 'no_show',
+        cancelledAt: now().toISOString(),
+        cancelledBy: uid,
+      });
+      const r = closeDeposits(tx, request, before, depositAction, 'Non présenté');
+      tx.audit({
+        action: 'booking.no_show',
+        entity: 'booking',
+        entityId: id,
+        before: { status: before.status },
+        after: { status: 'no_show' },
+      });
+      return r;
+    });
+    afterRefund(refunded);
     changed(hasDeposit);
     return bookingView(db, id);
   });
@@ -1115,7 +1184,11 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
 
   const settingsView = (d: Db): StaySettings => {
     const h = hotelHours(d);
-    return { checkIn: formatClock(h.checkIn), checkOut: formatClock(h.checkOut) };
+    return {
+      checkIn: formatClock(h.checkIn),
+      checkOut: formatClock(h.checkOut),
+      roomChargeLimit: hotelHoursRow(d)?.roomChargeLimit ?? 10000,
+    };
   };
 
   app.get('/api/stay/settings', viewer, async () => settingsView(db));
@@ -1136,12 +1209,17 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       tx.update(establishment, row.id, {
         hotelCheckIn: input.checkIn,
         hotelCheckOut: input.checkOut,
+        roomChargeLimit: input.roomChargeLimit,
       });
       tx.audit({
         action: 'settings.stay_hours',
         entity: 'establishment',
         entityId: row.id,
-        before: { checkIn: row.checkIn, checkOut: row.checkOut },
+        before: {
+          checkIn: row.checkIn,
+          checkOut: row.checkOut,
+          roomChargeLimit: row.roomChargeLimit,
+        },
         after: input,
       });
     });

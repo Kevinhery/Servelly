@@ -40,6 +40,8 @@ export const PAYMENT_METHOD_VALUES = [
   'cheque',
   'voucher',
   'credit',
+  /** E19 (règle 5) — porté sur la chambre d'un client de l'hôtel */
+  'room',
 ] as const;
 export const MM_OPERATORS = ['mpesa', 'airtel', 'orange'] as const;
 
@@ -53,6 +55,8 @@ export const addPaymentSchema = z
     operator: z.enum(MM_OPERATORS).optional(),
     reference: z.string().trim().min(1).max(60).optional(),
     customerId: z.string().optional(),
+    /** E19 (règle 5) — séjour sur lequel le ticket est porté (mode « room ») */
+    bookingId: z.string().optional(),
     /** Devise du rendu de monnaie (espèces) */
     changeCurrency: CURRENCY.default('CDF'),
   })
@@ -62,6 +66,9 @@ export const addPaymentSchema = z
     }
     if (p.method === 'credit' && !p.customerId) {
       ctx.addIssue({ code: 'custom', path: ['customerId'], message: 'customer_required' });
+    }
+    if (p.method === 'room' && !p.bookingId) {
+      ctx.addIssue({ code: 'custom', path: ['bookingId'], message: 'booking_required' });
     }
   });
 export type AddPaymentInput = z.input<typeof addPaymentSchema>;
@@ -79,6 +86,8 @@ export const paymentSchema = z.object({
   voucherExcess: z.number(),
   customerId: z.string().nullable(),
   creditNoteId: z.string().nullable(),
+  /** E19 — séjour sur lequel le ticket est porté */
+  bookingId: z.string().nullable(),
   createdAt: z.string(),
 });
 export type PaymentView = z.infer<typeof paymentSchema>;
@@ -108,6 +117,8 @@ export const checkoutSchema = z.object({
   creditNotes: z.array(creditNoteSchema),
   /** Lien vers un client si une partie est à crédit */
   hasCredit: z.boolean(),
+  /** E19 — porté sur la chambre : l'avoir peut revenir sur la note du séjour */
+  hasRoom: z.boolean(),
   /** Dernier paiement : rendu et excédent à annoncer */
   lastChange: perCurrency,
 });

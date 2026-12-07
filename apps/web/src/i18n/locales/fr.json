@@ -156,7 +156,15 @@
     "roomRequired": "Choisissez une chambre.",
     "roomTypeMismatch": "Choisissez une chambre du type réservé, ou modifiez d'abord la réservation.",
     "roomNotReady": "La chambre {{room}} n'est pas prête (sale, occupée ou hors service).",
-    "guestIdRequired": "La pièce d'identité du client est obligatoire pour l'arrivée."
+    "guestIdRequired": "La pièce d'identité du client est obligatoire pour l'arrivée.",
+    "notCorrectable": "Cette ligne ne peut pas être corrigée ici.",
+    "correctionTooLarge": "La correction dépasse ce qui reste sur la ligne.",
+    "folioSettled": "La note est déjà soldée.",
+    "balanceDue": "La note n'est pas soldée : il reste {{usd}} (ou {{cdf}}).",
+    "roomNotInHouse": "Ce client n'est pas présent à l'hôtel.",
+    "roomBillClosed": "Le client est parti : remboursez en espèces.",
+    "exceedsRoomCharge": "L'avoir dépasse ce qui a été porté sur la chambre.",
+    "noShowTooEarly": "La non-présentation se note à partir du lendemain de l'arrivée prévue."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -227,7 +235,10 @@
     "stay_book": "Réservations et clients de l'hôtel",
     "stay_price_override": "Changer le prix d'une nuit",
     "room_status": "Changer l'état d'une chambre",
-    "guest_id_view": "Voir la pièce d'identité des clients de l'hôtel"
+    "guest_id_view": "Voir la pièce d'identité des clients de l'hôtel",
+    "payment_room": "Porter un ticket sur la chambre d'un client de l'hôtel",
+    "room_charge_over_limit": "Dépasser le plafond « porté sur la chambre »",
+    "folio_correct": "Corriger une ligne de la note de chambre"
   },
   "home": {
     "hello": "Bonjour {{name}}",
@@ -557,7 +568,8 @@
       "card": "Carte",
       "cheque": "Chèque",
       "voucher": "Bon d'achat",
-      "credit": "Crédit client"
+      "credit": "Crédit client",
+      "room": "Chambre"
     },
     "operators": {
       "mpesa": "M-Pesa",
@@ -586,7 +598,8 @@
     "refund": "Remboursement",
     "paidToday": "Tickets payés",
     "credited": "avoir",
-    "noPaid": "Aucun ticket payé aujourd'hui."
+    "noPaid": "Aucun ticket payé aujourd'hui.",
+    "roomNumber": "Chambre {{number}}"
   },
   "credit": {
     "create": "Faire un avoir",
@@ -1546,7 +1559,8 @@
       "passageShort": "Passage",
       "hours": "Horaires de l'hôtel",
       "checkIn": "Arrivée des nuitées",
-      "checkOut": "Départ des nuitées"
+      "checkOut": "Départ des nuitées",
+      "roomChargeLimit": "Plafond « chambre » par séjour ($)"
     },
     "kind": {
       "night": "Nuitée",
@@ -1597,6 +1611,41 @@
       "goingTo": "Allant à",
       "guestSignature": "Signature du client",
       "hotelSignature": "Cachet de l'hôtel"
+    },
+    "noShow": {
+      "open": "Non présenté",
+      "explain": "Le client n'est pas venu. La réservation sera notée « non présentée » et la chambre libérée.",
+      "confirm": "Noter la non-présentation"
+    },
+    "folio": {
+      "title": "Note de chambre",
+      "empty": "Aucune ligne pour l'instant.",
+      "nightLine": "Nuit du {{date}}",
+      "passageLine": "Passage {{start}}–{{end}}",
+      "extraHoursLine_one": "{{count}} heure en plus",
+      "extraHoursLine_other": "{{count}} heures en plus",
+      "roomChargeLine": "Restaurant / bar · ticket {{number}}",
+      "pending": "à porter au départ",
+      "correct": "Corriger",
+      "correctAmount": "Montant à retirer",
+      "addExtra": "+ Ajouter un extra",
+      "extraLabel": "Libellé (minibar, blanchisserie…)",
+      "quantity": "Quantité",
+      "unitPrice": "Prix",
+      "add": "Ajouter",
+      "charges": "Total de la note",
+      "deposits": "Acomptes",
+      "settled": "Note soldée",
+      "overpaid": "trop-perçu {{amount}}",
+      "depositUsed": "Acompte déduit",
+      "change": "rendu {{amount}}",
+      "departure": "Départ du client",
+      "payAll": "Tout le reste",
+      "payer": "Payé par (facultatif)",
+      "surplusIn": "Rendre le surplus d'acompte en",
+      "confirmDeparture": "Confirmer le départ",
+      "printInvoice": "Imprimer la facture",
+      "invoice": "FACTURE DE SÉJOUR"
     }
   }
 }

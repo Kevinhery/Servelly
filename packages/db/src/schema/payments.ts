@@ -116,6 +116,8 @@ export const payment = sqliteTable(
     creditNoteId: text('credit_note_id').references(() => creditNote.id),
     /** E5 — caisse du caissier qui a encaissé (null : paiement d'avant E5) */
     cashSessionId: text('cash_session_id').references(() => cashSession.id),
+    /** E19 (règle 5) — séjour sur lequel le ticket est porté (mode « room ») */
+    bookingId: text('booking_id'),
     userId: text('user_id')
       .notNull()
       .references(() => user.id),

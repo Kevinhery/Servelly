@@ -131,6 +131,10 @@ export const cashReportSchema = z.object({
     deposits: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
     /** E18 — acomptes gardés à l'annulation (comptés dans le chiffre d'affaires) */
     forfeitedDeposits: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
+    /** E19 — nuits, extras et heures en plus portés sur les notes (dans le chiffre d'affaires) */
+    stayRevenue: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
+    /** E19 — acomptes déduits des notes au départ (déjà encaissés) */
+    depositsApplied: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
   }),
   byMethod: z.array(methodTotalSchema),
   cash: cashBreakdownSchema,

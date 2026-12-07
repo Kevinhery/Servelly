@@ -12,6 +12,7 @@ import { useCan } from '../auth/store';
 import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
 import { formatTotals } from '../sales/OrderScreen';
 import { useAddPayment, useCheckout, useCreateCustomer, useCustomers } from './api';
+import { useInHouse } from '../stay/api';
 import { formatRate } from './format';
 
 type Method = (typeof PAYMENT_METHOD_VALUES)[number];
@@ -103,6 +104,11 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
   const [operator, setOperator] = useState<(typeof MM_OPERATORS)[number] | null>(null);
   const [reference, setReference] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(null);
+  const [bookingId, setBookingId] = useState<string | null>(null);
+  // E19 (règle 5) — « porter sur la chambre » : seulement s'il y a des clients présents
+  const can = useCan();
+  const { data: inHouse = [] } = useInHouse(can('payment.room'));
+  const methods = PAYMENT_METHOD_VALUES.filter((m) => m !== 'room' || inHouse.length > 0);
   const [changeCurrency, setChangeCurrency] = useState<Cur>('CDF');
   const [error, setError] = useState<string | null>(null);
   const minor = parseMoneyInput(amount, currency);
@@ -113,7 +119,8 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
     (minor > 0 || nothingDue) &&
     (!capped || minor <= c.remaining[currency]) &&
     (method !== 'mobile_money' || (operator !== null && reference.trim() !== '')) &&
-    (method !== 'credit' || customerId !== null);
+    (method !== 'credit' || customerId !== null) &&
+    (method !== 'room' || bookingId !== null);
 
   const setMinor = (v: number) => setAmount(formatPlain(v, currency));
 
@@ -127,10 +134,11 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
         amount: minor,
         changeCurrency,
         ...(method === 'mobile_money' && operator ? { operator } : {}),
-        ...(reference.trim() && method !== 'cash' && method !== 'credit'
+        ...(reference.trim() && method !== 'cash' && method !== 'credit' && method !== 'room'
           ? { reference: reference.trim() }
           : {}),
         ...(method === 'credit' && customerId ? { customerId } : {}),
+        ...(method === 'room' && bookingId ? { bookingId } : {}),
       });
       if (res) {
         setAmount('');
@@ -144,7 +152,7 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-3 gap-2">
-        {PAYMENT_METHOD_VALUES.map((m) => (
+        {methods.map((m) => (
           <button
             key={m}
             type="button"
@@ -176,7 +184,7 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
           </div>
         </div>
       )}
-      {method !== 'cash' && method !== 'credit' && (
+      {method !== 'cash' && method !== 'credit' && method !== 'room' && (
         <input
           className={inputCls}
           placeholder={t(method === 'mobile_money' ? 'pay.referenceRequired' : 'pay.reference')}
@@ -187,6 +195,23 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
         />
       )}
       {method === 'credit' && <CustomerPicker value={customerId} onChange={setCustomerId} />}
+      {method === 'room' && (
+        <div className="flex flex-wrap gap-2" data-testid="pay-rooms">
+          {inHouse.map((r) => (
+            <button
+              key={r.bookingId}
+              type="button"
+              aria-pressed={bookingId === r.bookingId}
+              className={`${choiceBtn} text-left`}
+              onClick={() => setBookingId(r.bookingId)}
+              data-testid={`pay-room-${r.roomNumber}`}
+            >
+              {t('pay.roomNumber', { number: r.roomNumber })}
+              <span className="block text-sm font-normal">{r.guestName}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         {(['CDF', 'USD'] as const).map((cur) => (
@@ -281,7 +306,7 @@ function formatPlain(minor: number, currency: Cur): string {
   return `${Math.floor(minor / 100)},${String(minor % 100).padStart(2, '0')}`;
 }
 
-function CustomerPicker({
+export function CustomerPicker({
   value,
   onChange,
 }: {

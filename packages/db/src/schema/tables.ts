@@ -40,6 +40,8 @@ export const establishment = sqliteTable('establishment', {
   hotelCheckIn: text('hotel_check_in').notNull().default('14:00'),
   /** E18 — hôtel : heure de départ des nuitées « HH:MM » */
   hotelCheckOut: text('hotel_check_out').notNull().default('12:00'),
+  /** E19 (règle 5) — plafond « porté sur la chambre » par séjour, en cents de $ */
+  roomChargeLimit: integer('room_charge_limit').notNull().default(10000),
 });
 
 /** Poste (PC caisse, téléphone, écran cuisine, borne). */

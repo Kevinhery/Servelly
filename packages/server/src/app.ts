@@ -34,6 +34,7 @@ import { registerPurchases } from './purchases';
 import { registerCustomers } from './customers';
 import { registerReports } from './reports';
 import { registerStay } from './stay';
+import { registerFolio } from './folio';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -316,8 +317,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     realtime,
   });
 
-  // E18 — hôtel : chambres, clients, réservations, planning
-  registerStay(app, {
+  // E18 — hôtel : chambres, clients, réservations, planning ; E19 — note et départ
+  const stayOptions = {
     print,
     onPrintQueued: kickQueue,
     db: options.db,
@@ -326,7 +327,9 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     ...nowOption,
     auth,
     realtime,
-  });
+  };
+  registerStay(app, stayOptions);
+  registerFolio(app, stayOptions);
 
   registerKitchen(app, {
     db: options.db,

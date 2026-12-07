@@ -6,7 +6,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   bookingDetailSchema,
   bookingSchema,
+  folioSchema,
   guestSchema,
+  inHouseSchema,
   planningSchema,
   quoteSchema,
   ratesSchema,
@@ -14,7 +16,12 @@ import {
   staySettingsSchema,
   type BookingInput,
   type BookingMove,
+  type CheckOutInput,
   type DepositInput,
+  type FolioCorrectionInput,
+  type FolioExtraInput,
+  type NoShowInput,
+  type StayPaymentInput,
   type GuestInput,
   type NegotiatedRateInput,
   type QuoteInput,
@@ -253,6 +260,65 @@ export function useStayMutation() {
         void qc.invalidateQueries({ queryKey: STAY_KEY });
         void qc.invalidateQueries({ queryKey: ['cash'] });
       },
+    }),
+  };
+}
+
+// ——— E19 : note de chambre, règlements, départ ———
+
+export function useFolio(id: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [...STAY_KEY, 'folio', id],
+    queryFn: async () => folioSchema.parse(await api(`/api/stay/bookings/${id}/folio`)),
+    enabled: enabled && Boolean(id),
+  });
+}
+
+/** Règle 5 — clients présents (pour « porter sur la chambre ») */
+export function useInHouse(enabled = true) {
+  return useQuery({
+    queryKey: [...STAY_KEY, 'in-house'],
+    queryFn: async () => inHouseSchema.parse(await api('/api/stay/in-house')),
+    enabled,
+  });
+}
+
+export function useFolioMutation(id: string) {
+  const qc = useQueryClient();
+  const done = (cash = false) => ({
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: STAY_KEY });
+      if (cash) void qc.invalidateQueries({ queryKey: ['cash'] });
+    },
+  });
+  const parseFolio = (r: unknown) => (r ? folioSchema.parse(r) : null);
+  return {
+    addExtra: useMutation({
+      mutationFn: async (body: FolioExtraInput) =>
+        parseFolio(await send(`/api/stay/bookings/${id}/folio/extras`, 'POST', body)),
+      ...done(),
+    }),
+    correct: useMutation({
+      mutationFn: async (body: FolioCorrectionInput) =>
+        parseFolio(await send(`/api/stay/bookings/${id}/folio/corrections`, 'POST', body)),
+      ...done(),
+    }),
+    pay: useMutation({
+      mutationFn: async (body: StayPaymentInput) =>
+        parseFolio(await send(`/api/stay/bookings/${id}/folio/payments`, 'POST', body)),
+      ...done(true),
+    }),
+    checkOut: useMutation({
+      mutationFn: async (body: CheckOutInput) =>
+        parseFolio(await send(`/api/stay/bookings/${id}/check-out`, 'POST', body)),
+      ...done(true),
+    }),
+    noShow: useMutation({
+      mutationFn: async (body: NoShowInput) => {
+        const r = await send(`/api/stay/bookings/${id}/no-show`, 'POST', body);
+        return r ? bookingSchema.parse(r) : null;
+      },
+      ...done(true),
     }),
   };
 }

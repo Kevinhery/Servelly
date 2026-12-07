@@ -485,10 +485,14 @@ function HotelHoursForm() {
   const errorText = useErrorText();
   const { data } = useStaySettings();
   const { saveSettings } = useStayMutation();
-  const [edit, setEdit] = useState<{ checkIn: string; checkOut: string } | null>(null);
+  const [edit, setEdit] = useState<{ checkIn: string; checkOut: string; limit: string } | null>(
+    null,
+  );
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   if (!data) return null;
-  const value = edit ?? data;
+  const value = edit ?? { ...data, limit: toMoneyInput(data.roomChargeLimit, 'USD') };
+  // E19 (règle 5) — plafond « porté sur la chambre » par séjour, en dollars
+  const limit = parseMoneyInput(value.limit, 'USD');
   return (
     <section className={`${cardCls} flex flex-wrap items-end gap-3 p-4`} data-testid="hotel-hours">
       <h3 className="mr-auto text-lg font-semibold">{t('stay.rates.hours')}</h3>
@@ -512,22 +516,36 @@ function HotelHoursForm() {
           onChange={(e) => setEdit({ ...value, checkOut: e.target.value })}
         />
       </label>
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        {t('stay.rates.roomChargeLimit')}
+        <input
+          className={`${fit} w-32`}
+          inputMode="decimal"
+          data-testid="hotel-room-charge-limit"
+          value={value.limit}
+          onChange={(e) => setEdit({ ...value, limit: e.target.value })}
+        />
+      </label>
       <button
         type="button"
         className={primaryBtn}
         data-testid="hotel-hours-save"
-        disabled={!edit || saveSettings.isPending}
+        disabled={!edit || limit === null || saveSettings.isPending}
         onClick={() =>
           edit &&
-          saveSettings.mutate(edit, {
-            onSuccess: (r) => {
-              if (r) {
-                setEdit(null);
-                setMessage({ ok: true, text: t('stay.rates.saved') });
-              }
+          limit !== null &&
+          saveSettings.mutate(
+            { checkIn: edit.checkIn, checkOut: edit.checkOut, roomChargeLimit: limit },
+            {
+              onSuccess: (r) => {
+                if (r) {
+                  setEdit(null);
+                  setMessage({ ok: true, text: t('stay.rates.saved') });
+                }
+              },
+              onError: (err) => setMessage({ ok: false, text: errorText(err) }),
             },
-            onError: (err) => setMessage({ ok: false, text: errorText(err) }),
-          })
+          )
         }
       >
         {t('catalog.save')}

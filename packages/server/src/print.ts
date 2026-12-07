@@ -78,6 +78,8 @@ export const TEXT_FR = {
     cheque: 'Chèque',
     voucher: "Bon d'achat",
     credit: 'Crédit client',
+    room: 'Porté sur la chambre',
+    deposit: 'Acompte',
   } as Record<string, string>,
   operators: { mpesa: 'M-Pesa', airtel: 'Airtel Money', orange: 'Orange Money' } as Record<
     string,

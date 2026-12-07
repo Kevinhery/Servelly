@@ -15,6 +15,8 @@ import {
   roomRateWeekday,
   roomType,
   stayDeposit,
+  stayFolioLine,
+  stayPayment,
 } from '../schema';
 
 export type RoomTypeRow = typeof roomType.$inferSelect;
@@ -26,6 +28,8 @@ export type StayDepositRow = typeof stayDeposit.$inferSelect;
 export type NegotiatedRateRow = typeof negotiatedRate.$inferSelect;
 export type RoomRateSeasonRow = typeof roomRateSeason.$inferSelect;
 export type RoomRateWeekdayRow = typeof roomRateWeekday.$inferSelect;
+export type StayFolioLineRow = typeof stayFolioLine.$inferSelect;
+export type StayPaymentRow = typeof stayPayment.$inferSelect;
 
 export function listRoomTypes(db: Db): RoomTypeRow[] {
   return db
@@ -234,16 +238,103 @@ export function forfeitsBetween(db: Db, from: string, to: string): StayDepositRo
 }
 
 /** Règle 4 du passage — horaires de l'hôtel (ligne de l'établissement) */
-export function hotelHoursRow(db: Db): { id: string; checkIn: string; checkOut: string } | null {
+export function hotelHoursRow(
+  db: Db,
+): { id: string; checkIn: string; checkOut: string; roomChargeLimit: number } | null {
   return (
     db
       .select({
         id: establishment.id,
         checkIn: establishment.hotelCheckIn,
         checkOut: establishment.hotelCheckOut,
+        roomChargeLimit: establishment.roomChargeLimit,
       })
       .from(establishment)
       .where(isNull(establishment.deletedAt))
       .get() ?? null
   );
+}
+
+// ——— Note de chambre et règlements (E19) ———
+
+export function folioLinesOf(db: Db, bookingId: string): StayFolioLineRow[] {
+  return db
+    .select()
+    .from(stayFolioLine)
+    .where(and(eq(stayFolioLine.bookingId, bookingId), isNull(stayFolioLine.deletedAt)))
+    .orderBy(asc(stayFolioLine.createdAt), asc(stayFolioLine.id))
+    .all();
+}
+
+export function stayPaymentsOf(db: Db, bookingId: string): StayPaymentRow[] {
+  return db
+    .select()
+    .from(stayPayment)
+    .where(eq(stayPayment.bookingId, bookingId))
+    .orderBy(asc(stayPayment.createdAt), asc(stayPayment.seq))
+    .all();
+}
+
+export function nextStayPaymentSeq(db: Db, series: string): number {
+  const last = db
+    .select({ seq: stayPayment.seq })
+    .from(stayPayment)
+    .where(eq(stayPayment.series, series))
+    .orderBy(desc(stayPayment.seq))
+    .limit(1)
+    .get();
+  return (last?.seq ?? 0) + 1;
+}
+
+/** Règlements de la note encaissés dans ces caisses (hors acomptes déduits) */
+export function stayPaymentsOfSessions(db: Db, sessionIds: readonly string[]): StayPaymentRow[] {
+  if (sessionIds.length === 0) return [];
+  return db
+    .select()
+    .from(stayPayment)
+    .where(inArray(stayPayment.cashSessionId, [...sessionIds]))
+    .orderBy(asc(stayPayment.createdAt))
+    .all();
+}
+
+/** Règle 10 — recette de l'hôtel : lignes portées entre deux instants (hors tickets) */
+export function folioLinesBetween(db: Db, from: string, to: string): StayFolioLineRow[] {
+  return db
+    .select()
+    .from(stayFolioLine)
+    .where(
+      and(
+        isNull(stayFolioLine.deletedAt),
+        gte(stayFolioLine.createdAt, from),
+        lt(stayFolioLine.createdAt, to),
+      ),
+    )
+    .orderBy(asc(stayFolioLine.createdAt))
+    .all();
+}
+
+/** Règle 10 — acomptes déduits au départ entre deux instants */
+export function depositsAppliedBetween(db: Db, from: string, to: string): StayPaymentRow[] {
+  return db
+    .select()
+    .from(stayPayment)
+    .where(
+      and(
+        eq(stayPayment.method, 'deposit'),
+        gte(stayPayment.createdAt, from),
+        lt(stayPayment.createdAt, to),
+      ),
+    )
+    .orderBy(asc(stayPayment.createdAt))
+    .all();
+}
+
+/** Règle 5 — séjours en cours (clients présents) */
+export function checkedInBookings(db: Db): BookingRow[] {
+  return db
+    .select()
+    .from(booking)
+    .where(and(isNull(booking.deletedAt), eq(booking.status, 'checked_in')))
+    .orderBy(asc(booking.arrival))
+    .all();
 }
