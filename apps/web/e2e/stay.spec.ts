@@ -160,6 +160,44 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     await expect(page.getByTestId('booking-error')).toContainText('déjà réservée');
   });
 
+  test('connexion et menus propres à chaque module', async ({ page }) => {
+    await page.goto('/pos');
+    // Table : l'équipe du restaurant d'abord, l'hôtel replié
+    await page.getByTestId('login-module-table').click();
+    await expect(page.getByTestId('login-team').getByTestId('user-tile-Caissier')).toBeVisible();
+    await expect(page.getByTestId('user-tile-Réception')).toHaveCount(0);
+    // Stay : l'équipe de l'hôtel, le gérant en tête
+    await page.getByTestId('login-module-stay').click();
+    await expect(page.getByTestId('login-team-title')).toHaveText(/hôtel/i);
+    const team = page.getByTestId('login-team');
+    await expect(team.locator('[data-testid^="user-tile-"]').first()).toHaveAttribute('data-testid', 'user-tile-Gérant');
+    await expect(team.getByTestId('user-tile-Réception')).toBeVisible();
+    await expect(page.getByTestId('user-tile-Caissier')).toHaveCount(0);
+    await page.getByTestId('login-others-toggle').click();
+    await expect(page.getByTestId('login-others').getByTestId('user-tile-Caissier')).toBeVisible();
+
+    await page.getByTestId('user-tile-Gérant').click();
+    for (const d of '1111') await page.getByRole('button', { name: d, exact: true }).click();
+    await page.getByRole('button', { name: 'Valider' }).click();
+    await expect(page.getByTestId('current-user')).toHaveText('Gérant');
+    // Stay : seulement l'hôtel
+    await page.getByTestId('nav-home').click();
+    await expect(page.getByTestId('hotel-home')).toBeVisible();
+    for (const id of ['floor', 'bar', 'kitchen', 'catalog', 'stock', 'purchases', 'customers', 'reports']) {
+      await expect(page.getByTestId(`nav-${id}`)).toHaveCount(0);
+    }
+    await expect(page.getByTestId('nav-planning')).toBeVisible();
+    // Un écran d'un autre module renvoie au planning
+    await page.goto('/pos/catalog');
+    await expect(page.getByTestId('planning-page')).toBeVisible();
+    // Bar : pas d'hôtel ni de plan de salle
+    await page.getByTestId('module-bar').click();
+    await expect(page.getByTestId('nav-planning')).toHaveCount(0);
+    await expect(page.getByTestId('nav-floor')).toHaveCount(0);
+    await expect(page.getByTestId('nav-catalog')).toBeVisible();
+    await page.getByTestId('module-stay').click();
+  });
+
   test('le ménage marque une chambre sale puis libre', async ({ page }) => {
     await loginAs(page, 'Ménage', '6666');
     await page.getByTestId('nav-rooms').click();

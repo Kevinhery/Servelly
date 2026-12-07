@@ -1,6 +1,6 @@
 import type { Profile } from '@restokasa/shared';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { RequireAuth } from '../auth/session';
 import { loadDevice } from '../devices/token';
 import { KitchenPage } from '../kitchen/KitchenPage';
@@ -21,6 +21,9 @@ import { ReportsPage } from '../reports/ReportsPage';
 import { PlanningPage } from '../stay/PlanningPage';
 import { RoomsPage } from '../stay/RoomsPage';
 import { GuestsPage } from '../stay/GuestsPage';
+import { HotelHomePage } from '../stay/HotelHomePage';
+import { sectionInModule } from '../components/nav';
+import { startSection, useUiStore } from '../store';
 import { HomePage } from './HomePage';
 
 /** Profils réservés au personnel connecté (borne et menu QR liés à l'appareil en E11). */
@@ -62,7 +65,12 @@ function KdsDeviceScreen({ station }: { station: string }) {
 
 function KitchenScreen({ station }: { station: string }) {
   const navigate = useNavigate();
-  return <KitchenPage station={station} onStation={(slug) => navigate(`/kds/${slug}`, { replace: true })} />;
+  return (
+    <KitchenPage
+      station={station}
+      onStation={(slug) => navigate(`/kds/${slug}`, { replace: true })}
+    />
+  );
 }
 
 /** /kds/:station — tablette cuisine appairée, sinon personnel avec le droit */
@@ -92,6 +100,11 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
   const { tableToken } = useParams();
   const staff = STAFF_PROFILES.includes(profile);
   const title = t(`profiles.${profile}`);
+  const module = useUiStore((s) => s.module);
+  // Chaque module n'ouvre que ses écrans : sinon, écran de départ du module
+  if (staff && section && !sectionInModule(section, module)) {
+    return <Navigate to={`/${profile}/${startSection(module)}`} replace />;
+  }
   const page = (
     <Layout title={title} nav={staff}>
       {staff ? (
@@ -126,6 +139,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
             <GuestsPage />
           ) : section === 'kitchen' ? (
             <StaffKitchen />
+          ) : module === 'stay' ? (
+            <HotelHomePage />
           ) : (
             <HomePage />
           )}

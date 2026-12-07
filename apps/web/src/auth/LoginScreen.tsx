@@ -12,6 +12,7 @@ import { PIN_LENGTH, PinPad } from '../components/PinPad';
 import { Logo } from '../brand/Logo';
 import { ServerStatus } from '../components/Layout';
 import { MODULE_ICONS } from '../components/Sidebar';
+import { roleInModule } from '../components/nav';
 import { LanguageSwitch, ThemeSwitch } from '../components/Switches';
 import { useModuleVisible } from '../licence/licence';
 import { useUiStore } from '../store';
@@ -108,9 +109,7 @@ function ModuleTiles() {
             <span className="flex flex-col leading-tight">
               <span className="text-xs font-semibold opacity-80">{t('app.name')}</span>
               <span className="text-sm font-extrabold">{t(`modules.${m}`)}</span>
-              <span className="text-xs opacity-80">
-                {t(`login.moduleHint.${m}`)}
-              </span>
+              <span className="text-xs opacity-80">{t(`login.moduleHint.${m}`)}</span>
             </span>
           </button>
         );
@@ -137,6 +136,34 @@ export function LoginScreen({ title }: { title?: string }) {
   const errorText = useAuthErrorText();
   const [selected, setSelected] = useState<LoginUser | null>(null);
   const [pin, setPin] = useState('');
+  const module = useUiStore((s) => s.module);
+  const [showOthers, setShowOthers] = useState(false);
+  // Toucher un autre module replie de nouveau les « autres utilisateurs »
+  useEffect(() => setShowOthers(false), [module]);
+  // L'équipe du module choisi d'abord (le gérant en tête), les autres repliés
+  const all = users.data ?? [];
+  const team = all
+    .filter((u) => roleInModule(u.role, module))
+    .sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner'));
+  const others = all.filter((u) => !roleInModule(u.role, module));
+  const tile = (u: LoginUser) => (
+    <button
+      key={u.id}
+      type="button"
+      data-testid={`user-tile-${u.name}`}
+      className="flex min-h-14 items-center gap-2.5 rounded-xl border border-line bg-page p-2 text-left transition-colors hover:border-primary active:scale-95"
+      onClick={() => {
+        login.reset();
+        setSelected(u);
+      }}
+    >
+      <Avatar user={u} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-sm font-bold">{u.name}</span>
+        <span className="text-xs text-muted">{t(`roles.${u.role}`)}</span>
+      </span>
+    </button>
+  );
 
   const login = useMutation({
     mutationFn: async (body: LoginRequest) =>
@@ -213,26 +240,41 @@ export function LoginScreen({ title }: { title?: string }) {
                 <h2 className="text-2xl font-extrabold">{t('auth.whoAreYou')}</h2>
                 <p className="text-sm text-muted">{t('login.pickName')}</p>
               </div>
-              <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
-                {users.data?.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    data-testid={`user-tile-${u.name}`}
-                    className="flex min-h-14 items-center gap-2.5 rounded-xl border border-line bg-page p-2 text-left transition-colors hover:border-primary active:scale-95"
-                    onClick={() => {
-                      login.reset();
-                      setSelected(u);
-                    }}
-                  >
-                    <Avatar user={u} />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-bold">{u.name}</span>
-                      <span className="text-xs text-muted">{t(`roles.${u.role}`)}</span>
-                    </span>
-                  </button>
-                ))}
+              <p
+                className="w-full text-xs font-semibold tracking-wide text-accent-ink uppercase"
+                data-testid="login-team-title"
+              >
+                {t(`login.team.${module}`)}
+              </p>
+              <div
+                className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2"
+                data-testid="login-team"
+              >
+                {team.map(tile)}
               </div>
+              {others.length > 0 && (
+                <div className="flex w-full flex-col gap-2">
+                  <button
+                    type="button"
+                    aria-expanded={showOthers}
+                    data-testid="login-others-toggle"
+                    className="min-h-10 self-start rounded-xl px-2 text-sm font-semibold text-muted underline hover:text-ink"
+                    onClick={() => setShowOthers(!showOthers)}
+                  >
+                    {showOthers
+                      ? t('login.hideOthers')
+                      : t('login.showOthers', { count: others.length })}
+                  </button>
+                  {showOthers && (
+                    <div
+                      className="grid w-full grid-cols-1 gap-2 opacity-80 sm:grid-cols-2"
+                      data-testid="login-others"
+                    >
+                      {others.map(tile)}
+                    </div>
+                  )}
+                </div>
+              )}
               <p className="text-sm text-muted">{t('auth.badgeHint')}</p>
             </>
           ) : (

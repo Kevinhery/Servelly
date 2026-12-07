@@ -1,4 +1,13 @@
-import { ArrowRight, ConciergeBell, Package, Receipt, Search } from './icons';
+import {
+  ArrowRight,
+  CalendarDays,
+  ConciergeBell,
+  DoorOpen,
+  IdCard,
+  Package,
+  Receipt,
+  Search,
+} from './icons';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -10,13 +19,14 @@ import { useFloor } from '../floor/api';
 import { CoversDialog, useOpenTicket } from '../floor/FloorService';
 import { NewOrderDialog } from '../sales/NewOrder';
 import { useOpenTickets } from '../sales/api';
+import { localDay, useGuests, usePlanning } from '../stay/api';
 import { useUiStore } from '../store';
 import { visibleNav } from './nav';
 import { useProfileBase } from './Sidebar';
 
 interface Result {
   key: string;
-  kind: 'product' | 'table' | 'ticket' | 'screen';
+  kind: 'product' | 'table' | 'ticket' | 'screen' | 'room' | 'guest' | 'booking';
   label: string;
   hint?: string;
   icon: ReactNode;
@@ -29,7 +39,8 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 /**
  * F16.6 — recherche générale de la barre du haut, sur tous les écrans :
  * produits (nom ou code-barres), tables, additions et onglets ouverts, écrans
- * du menu. Tout est cherché dans les données déjà chargées : aucun réseau.
+ * du menu. Dans Stay : chambres, clients de l'hôtel et réservations.
+ * Tout est cherché sur le serveur local : aucun accès à Internet.
  */
 export function GlobalSearch() {
   const { t, i18n } = useTranslation();
@@ -37,7 +48,11 @@ export function GlobalSearch() {
   const module = useUiStore((s) => s.module);
   const navigate = useNavigate();
   const base = useProfileBase();
-  const sell = can('pos.sell');
+  const stay = module === 'stay';
+  // Plats, tables et additions : seulement dans Table et Bar
+  const sell = can('pos.sell') && !stay;
+  const book = stay && can('stay.book');
+  const seeRooms = stay && (book || can('room.status'));
   const { data: catalog } = useCatalog();
   const { data: floor } = useFloor();
   const { data: tickets = [] } = useOpenTickets();
@@ -48,6 +63,8 @@ export function GlobalSearch() {
   const [newOrderFor, setNewOrderFor] = useState<string | null>(null);
   const [coversFor, setCoversFor] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { data: planning } = usePlanning(localDay(), 30, seeRooms);
+  const { data: guests = [] } = useGuests(query.trim(), book && query.trim().length > 0);
 
   const close = () => {
     setOpen(false);
@@ -110,6 +127,50 @@ export function GlobalSearch() {
           })),
       );
     }
+    if (seeRooms && planning) {
+      out.push(
+        ...planning.rooms
+          .filter((rm) => norm(rm.number).includes(q))
+          .slice(0, MAX_PER_KIND)
+          .map<Result>((rm) => ({
+            key: `room-${rm.id}`,
+            kind: 'room',
+            label: t('stay.home.roomLabel', { number: rm.number }),
+            hint: t(`stay.roomStatus.${rm.status}`),
+            icon: <DoorOpen size={20} aria-hidden="true" />,
+            run: () => void navigate(`${base}/rooms`),
+          })),
+      );
+    }
+    if (book) {
+      out.push(
+        ...guests.slice(0, MAX_PER_KIND).map<Result>((g) => ({
+          key: `guest-${g.id}`,
+          kind: 'guest',
+          label: g.name,
+          hint: g.phone ?? g.company ?? '',
+          icon: <IdCard size={20} aria-hidden="true" />,
+          run: () => void navigate(`${base}/guests`),
+        })),
+      );
+      out.push(
+        ...(planning?.bookings ?? [])
+          .filter(
+            (b) =>
+              b.status !== 'cancelled' &&
+              (norm(b.number).includes(q) || norm(b.guestName).includes(q)),
+          )
+          .slice(0, MAX_PER_KIND)
+          .map<Result>((b) => ({
+            key: `booking-${b.id}`,
+            kind: 'booking',
+            label: `${b.number} · ${b.guestName}`,
+            hint: b.kind === 'passage' ? `${b.arrival} ${b.startTime ?? ''}` : b.arrival,
+            icon: <CalendarDays size={20} aria-hidden="true" />,
+            run: () => void navigate(`${base}/planning`),
+          })),
+      );
+    }
     out.push(
       ...visibleNav(can, module)
         .filter((item) => item.to !== undefined && norm(t(`nav.${item.id}`)).includes(q))
@@ -122,7 +183,24 @@ export function GlobalSearch() {
         })),
     );
     return out;
-  }, [query, sell, catalog, floor, tickets, can, module, base, t, i18n.language, goTo, navigate]);
+  }, [
+    query,
+    sell,
+    catalog,
+    floor,
+    tickets,
+    can,
+    module,
+    base,
+    t,
+    i18n.language,
+    goTo,
+    navigate,
+    seeRooms,
+    book,
+    planning,
+    guests,
+  ]);
 
   const pick = (r: Result) => {
     close();
@@ -161,7 +239,7 @@ export function GlobalSearch() {
         aria-expanded={open && results.length > 0}
         aria-controls="global-search-results"
         aria-label={t('search.label')}
-        placeholder={t('search.placeholder')}
+        placeholder={t(stay ? 'search.placeholderStay' : 'search.placeholder')}
         className={`${inputCls} glass-input min-h-10! rounded-full pl-10 text-sm!`}
         value={query}
         onChange={(e) => {

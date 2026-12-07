@@ -689,7 +689,15 @@
       "table": "Restaurant",
       "bar": "Bar and lounge",
       "stay": "Hotel"
-    }
+    },
+    "team": {
+      "table": "Restaurant team",
+      "bar": "Bar team",
+      "stay": "Hotel team"
+    },
+    "showOthers_one": "Other users ({{count}})",
+    "showOthers_other": "Other users ({{count}})",
+    "hideOthers": "Hide other users"
   },
   "newOrder": {
     "title": "New order",
@@ -705,8 +713,12 @@
       "product": "Product",
       "table": "Table",
       "ticket": "Open bill",
-      "screen": "Screen"
-    }
+      "screen": "Screen",
+      "room": "Room",
+      "guest": "Hotel guest",
+      "booking": "Booking"
+    },
+    "placeholderStay": "Search a room, a guest, a booking…"
   },
   "notifications": {
     "title_one": "Notifications: {{count}}",
@@ -1542,6 +1554,23 @@
       "tooLong": "12 hours at most",
       "roomRequired": "choose a room",
       "pickRoom": "Choose a room"
+    },
+    "home": {
+      "title": "Hotel home",
+      "openPlanning": "Open the planning",
+      "tonight": "Occupied tonight",
+      "occupancy": "Occupancy: {{percent}}%",
+      "rooms": "rooms",
+      "arrivals": "Today's arrivals",
+      "departures": "Today's departures",
+      "passages": "Today's short stays",
+      "noArrivals": "No arrivals expected today.",
+      "noDepartures": "No departures expected today.",
+      "noPassages": "No short stays today.",
+      "toAssign": "to assign",
+      "dirtyRooms_one": "{{count}} room to clean",
+      "dirtyRooms_other": "{{count}} rooms to clean",
+      "roomLabel": "Room {{number}}"
     }
   }
 }

@@ -689,7 +689,15 @@
       "table": "Restaurant",
       "bar": "Bar et lounge",
       "stay": "Hôtel"
-    }
+    },
+    "team": {
+      "table": "Équipe du restaurant",
+      "bar": "Équipe du bar",
+      "stay": "Équipe de l'hôtel"
+    },
+    "showOthers_one": "Autres utilisateurs ({{count}})",
+    "showOthers_other": "Autres utilisateurs ({{count}})",
+    "hideOthers": "Masquer les autres utilisateurs"
   },
   "newOrder": {
     "title": "Nouvelle commande",
@@ -705,8 +713,12 @@
       "product": "Produit",
       "table": "Table",
       "ticket": "Addition ouverte",
-      "screen": "Écran"
-    }
+      "screen": "Écran",
+      "room": "Chambre",
+      "guest": "Client de l'hôtel",
+      "booking": "Réservation"
+    },
+    "placeholderStay": "Rechercher une chambre, un client, une réservation…"
   },
   "notifications": {
     "title_one": "Notifications : {{count}}",
@@ -1542,6 +1554,23 @@
       "tooLong": "12 heures au plus",
       "roomRequired": "choisissez une chambre",
       "pickRoom": "Choisir une chambre"
+    },
+    "home": {
+      "title": "Accueil de l'hôtel",
+      "openPlanning": "Ouvrir le planning",
+      "tonight": "Occupées cette nuit",
+      "occupancy": "Taux d'occupation : {{percent}} %",
+      "rooms": "chambres",
+      "arrivals": "Arrivées du jour",
+      "departures": "Départs du jour",
+      "passages": "Passages du jour",
+      "noArrivals": "Aucune arrivée prévue aujourd'hui.",
+      "noDepartures": "Aucun départ prévu aujourd'hui.",
+      "noPassages": "Aucun passage aujourd'hui.",
+      "toAssign": "à attribuer",
+      "dirtyRooms_one": "{{count}} chambre à nettoyer",
+      "dirtyRooms_other": "{{count}} chambres à nettoyer",
+      "roomLabel": "Chambre {{number}}"
     }
   }
 }

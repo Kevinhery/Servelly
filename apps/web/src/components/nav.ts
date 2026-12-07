@@ -37,11 +37,15 @@ export interface NavItem {
   permission?: PermissionKey;
   /** Chemin relatif au profil (/pos, /waiter, /admin) ; absent = bientôt disponible */
   to?: string;
-  /** Module où l'entrée apparaît ; absent = tous */
-  module?: AppModule;
+  /** Modules où l'entrée apparaît ; absent = tous */
+  modules?: readonly AppModule[];
   /** Entrée principale, gardée dans la barre du bas sur téléphone */
   primary?: boolean;
 }
+
+/** Restaurant et bar partagent la vente, le catalogue, le stock et les rapports de ventes */
+const SALES: readonly AppModule[] = ['table', 'bar'];
+const STAY: readonly AppModule[] = ['stay'];
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', group: 'service', icon: House, to: '', primary: true },
@@ -51,7 +55,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: LayoutGrid,
     permission: 'pos.sell',
     to: 'floor',
-    module: 'table',
+    modules: ['table'],
     primary: true,
   },
   {
@@ -60,7 +64,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Wine,
     permission: 'pos.sell',
     to: 'bar',
-    module: 'bar',
+    modules: ['bar'],
     primary: true,
   },
   {
@@ -69,6 +73,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: BarChart3,
     permission: 'report.view',
     to: 'dashboard',
+    modules: SALES,
     primary: true,
   },
   {
@@ -77,6 +82,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: ListChecks,
     permission: 'catalog.manage',
     to: 'catalog',
+    modules: SALES,
     primary: true,
   },
   {
@@ -85,19 +91,43 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: ConciergeBell,
     permission: 'product.availability',
     to: 'catalog?tab=availability',
+    modules: SALES,
   },
-  { id: 'kitchen', group: 'service', icon: ChefHat, permission: 'kitchen.view', to: 'kitchen' },
+  {
+    id: 'kitchen',
+    group: 'service',
+    icon: ChefHat,
+    permission: 'kitchen.view',
+    to: 'kitchen',
+    modules: ['table'],
+  },
   // E10 — rapports ; sans report.view, un serveur n'y voit que ses ventes et sa commission
-  { id: 'reports', group: 'cash', icon: ChartSpline, to: 'reports' },
+  // Rapports de ventes : Table et Bar ; les rapports de l'hôtel arrivent en E20
+  { id: 'reports', group: 'cash', icon: ChartSpline, to: 'reports', modules: SALES },
   { id: 'cashClose', group: 'cash', icon: Vault, permission: 'payment.take', to: 'cash' },
-  { id: 'customers', group: 'manage', icon: Users, permission: 'customer.manage', to: 'customers' },
-  { id: 'stock', group: 'manage', icon: Boxes, permission: 'stock.manage', to: 'stock' },
+  {
+    id: 'customers',
+    group: 'manage',
+    icon: Users,
+    permission: 'customer.manage',
+    to: 'customers',
+    modules: SALES,
+  },
+  {
+    id: 'stock',
+    group: 'manage',
+    icon: Boxes,
+    permission: 'stock.manage',
+    to: 'stock',
+    modules: SALES,
+  },
   {
     id: 'purchases',
     group: 'manage',
     icon: ShoppingBasket,
     permission: 'stock.manage',
     to: 'purchases',
+    modules: SALES,
   },
   // E18 — hôtel : planning (écran de départ), chambres et ménage, clients
   {
@@ -106,11 +136,26 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarDays,
     permission: 'stay.book',
     to: 'planning',
-    module: 'stay',
+    modules: STAY,
     primary: true,
   },
-  { id: 'rooms', group: 'service', icon: DoorOpen, permission: 'room.status', to: 'rooms', module: 'stay', primary: true },
-  { id: 'guests', group: 'manage', icon: IdCard, permission: 'stay.book', to: 'guests', module: 'stay' },
+  {
+    id: 'rooms',
+    group: 'service',
+    icon: DoorOpen,
+    permission: 'room.status',
+    to: 'rooms',
+    modules: STAY,
+    primary: true,
+  },
+  {
+    id: 'guests',
+    group: 'manage',
+    icon: IdCard,
+    permission: 'stay.book',
+    to: 'guests',
+    modules: STAY,
+  },
   { id: 'users', group: 'admin', icon: UserCog, permission: 'users.manage' },
   { id: 'settings', group: 'admin', icon: Settings, permission: 'settings.manage', to: 'settings' },
 ];
@@ -119,7 +164,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
 export function visibleNav(can: (key: PermissionKey) => boolean, module: AppModule): NavItem[] {
   return NAV_ITEMS.filter(
     (item) =>
-      (!item.permission || can(item.permission)) && (!item.module || item.module === module),
+      (!item.permission || can(item.permission)) &&
+      (!item.modules || item.modules.includes(module)),
   ).filter(
     // « Disponibilités » fait doublon avec le catalogue pour qui peut le gérer
     (item) => !(item.id === 'availability' && can('catalog.manage')),
@@ -132,4 +178,34 @@ export function groupedNav(items: NavItem[]): Array<{ group: NavGroup; items: Na
     group,
     items: items.filter((i) => i.group === group),
   })).filter((g) => g.items.length > 0);
+}
+
+/**
+ * Écrans de chaque module (adresse /pos/<écran>) : un écran d'un autre module
+ * renvoie à l'écran de départ du module courant. L'accueil, la caisse et les
+ * réglages sont communs ; l'addition appartient à Table et Bar.
+ */
+export function sectionInModule(section: string, module: AppModule): boolean {
+  if (section === 'ticket') return SALES.includes(module);
+  const item = NAV_ITEMS.find((i) => i.to !== undefined && i.to.split('?')[0] === section);
+  return !item?.modules || item.modules.includes(module);
+}
+
+/**
+ * Connexion — rôles mis en avant pour chaque module. Le gérant apparaît
+ * partout ; un choix par personne viendra avec la gestion des utilisateurs (E12).
+ */
+const ROLE_MODULES: Record<string, readonly AppModule[]> = {
+  owner: ['table', 'bar', 'stay'],
+  cashier: SALES,
+  waiter: SALES,
+  storekeeper: SALES,
+  kiosk: SALES,
+  kitchen: ['table'],
+  receptionist: STAY,
+  housekeeping: STAY,
+};
+
+export function roleInModule(role: string, module: AppModule): boolean {
+  return ROLE_MODULES[role]?.includes(module) ?? true;
 }
