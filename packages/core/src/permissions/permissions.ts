@@ -103,13 +103,7 @@ export const ROLE_TEMPLATES: Readonly<Record<Role, readonly PermissionKey[]>> = 
   storekeeper: ['stock.manage'],
   kiosk: [],
   // E18 — hôtel : la réception encaisse les séjours ; le ménage ne change que l'état des chambres
-  receptionist: [
-    'payment.take',
-    'cash.close',
-    'stay.book',
-    'room.status',
-    'guest.id_view',
-  ],
+  receptionist: ['payment.take', 'cash.close', 'stay.book', 'room.status', 'guest.id_view'],
   housekeeping: ['room.status'],
 };
 
