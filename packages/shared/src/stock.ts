@@ -150,6 +150,7 @@ export const STOCK_MOVEMENT_TYPES = [
   'transfer_out',
   'inventory_adjust',
   'return',
+  'supplier_return',
 ] as const;
 export const stockMovementViewSchema = z.object({
   id: z.string(),

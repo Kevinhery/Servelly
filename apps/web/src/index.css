@@ -285,3 +285,36 @@ body {
     animation: none;
   }
 }
+
+/* E9 — pages A4 imprimées depuis le navigateur (bon de commande, relevé client) */
+.print-sheet {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+  body > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-size: 11pt;
+  }
+  .print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .print-sheet th,
+  .print-sheet td {
+    border-bottom: 1px solid #999;
+    padding: 4px 6px;
+    text-align: left;
+  }
+  .print-sheet .num {
+    text-align: right;
+  }
+}

@@ -93,6 +93,8 @@ export const STOCK_MOVEMENT_TYPES = [
   'inventory_adjust',
   /** Avoir : marchandise remise en stock */
   'return',
+  /** E9 — retour au fournisseur (négatif) */
+  'supplier_return',
 ] as const;
 export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number];
 

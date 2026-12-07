@@ -467,6 +467,17 @@ export function registerPrinting(
     return { ok: true };
   });
 
+  // E9 — en-tête des pages A4 (bon de commande, relevé client)
+  app.get('/api/establishment', { preHandler: auth.requireAuth }, async () => {
+    const { establishment: est } = printSettingsRows(deps.db, print.stationId);
+    return {
+      name: est?.name ?? 'Servelly',
+      address: est?.address ?? null,
+      rccm: est?.rccm ?? null,
+      taxId: est?.taxId ?? null,
+    };
+  });
+
   // F14.3 — réglages d'impression : imprimante du poste, largeur, en-tête et pied de page
   const manage = { preHandler: auth.requirePermission('settings.manage') };
   const current = (): PrintingSettings => {

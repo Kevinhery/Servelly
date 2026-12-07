@@ -112,7 +112,7 @@ export interface StockService {
   ): void;
 }
 
-function insertMovement(
+export function insertMovement(
   tx: BusinessTx,
   item: StockItemRow,
   values: {

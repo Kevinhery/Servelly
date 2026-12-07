@@ -127,6 +127,13 @@
       "when": 1796639540990,
       "tag": "0017_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796642370015,
+      "tag": "0018_purchases",
+      "breakpoints": true
     }
   ]
 }

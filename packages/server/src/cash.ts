@@ -46,6 +46,7 @@ import {
   outflowsOfSessions,
   paidTicketsBetween,
   paymentsOfSessions,
+  settlementsOfSessions,
   tableNameOf,
   userNameOf,
   verifyZChain,
@@ -110,6 +111,31 @@ export interface CashOptions {
 const cashSessionRequired = () =>
   new AppError(409, 'CASH_SESSION_REQUIRED', 'errors.cashSessionRequired');
 
+/**
+ * Règle 3 (E5) — résumé des espèces de caisses. E9 (règle 8) : les règlements
+ * d'ardoise encaissés comptent comme des paiements de la caisse.
+ */
+export function sessionsCashSummary(d: Db, sessions: readonly CashSessionRow[]): CashSummary {
+  const ids = sessions.map((s) => s.id);
+  const float = { CDF: 0, USD: 0 };
+  for (const s of sessions) {
+    float.CDF += s.floatCdf;
+    float.USD += s.floatUsd;
+  }
+  const settlements = settlementsOfSessions(d, ids).map((x) => ({
+    method: x.method,
+    currency: x.currency,
+    amount: x.amount,
+    changeCdf: 0,
+    changeUsd: 0,
+  }));
+  return cashSummary(
+    float,
+    [...paymentsOfSessions(d, ids), ...settlements],
+    outflowsOfSessions(d, ids),
+  );
+}
+
 export function registerCash(app: FastifyInstance, options: CashOptions): void {
   const { db, auth, realtime } = options;
   const now = options.now ?? (() => new Date());
@@ -136,15 +162,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
       return { method: m, amount, inCdf: indicativeCdf(amount, rate) };
     });
 
-  const summaryOf = (d: Db, sessions: CashSessionRow[]) => {
-    const ids = sessions.map((s) => s.id);
-    const float = { CDF: 0, USD: 0 };
-    for (const s of sessions) {
-      float.CDF += s.floatCdf;
-      float.USD += s.floatUsd;
-    }
-    return cashSummary(float, paymentsOfSessions(d, ids), outflowsOfSessions(d, ids));
-  };
+  const summaryOf = sessionsCashSummary;
 
   const sessionView = (
     d: Db,
@@ -211,6 +229,12 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
     }
     revenue.CDF -= credited.CDF;
     revenue.USD -= credited.USD;
+    const settled = { CDF: 0, USD: 0 };
+    const settlementRows = settlementsOfSessions(
+      d,
+      sessions.map((s) => s.id),
+    );
+    for (const x of settlementRows) settled[x.currency] += x.amount;
     return {
       kind,
       number,
@@ -223,6 +247,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         revenue,
         revenueInCdf: indicativeCdf(revenue, rate),
         creditNotes: { count: notes.length, amount: credited },
+        settlements: { count: settlementRows.length, amount: settled },
       },
       byMethod: byMethodView(summary, rate),
       cash: summary.cash,
@@ -327,6 +352,14 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
           { label: "Chiffre d'affaires", value: pair(r.sales.revenue), bold: true },
           ...(r.sales.revenueInCdf !== null
             ? [{ label: 'Équivalent indicatif', value: money(r.sales.revenueInCdf, 'CDF') }]
+            : []),
+          ...(r.sales.settlements?.count
+            ? [
+                {
+                  label: `Règlements de comptes clients (${r.sales.settlements.count})`,
+                  value: pair(r.sales.settlements.amount),
+                },
+              ]
             : []),
         ],
       },

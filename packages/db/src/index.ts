@@ -13,3 +13,4 @@ export * from './repositories/cash';
 export * from './repositories/kitchen';
 export * from './repositories/licence';
 export * from './repositories/stock';
+export * from './repositories/purchases';

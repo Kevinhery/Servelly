@@ -220,11 +220,11 @@ Réf. F8.1–F8.8
 
 Réf. F9.1–F9.4, F10.1, F10.2, F10.4
 
-- [ ] Fournisseurs et produits fournis avec prix
-- [ ] Bons de commande imprimables (S) ; réceptions complètes/partielles → stock + CMP
-- [ ] Factures et dettes fournisseurs (S)
-- [ ] Fiches clients, ardoise avec plafond, règlements, relevé imprimable
-- [ ] Historique des consommations (S)
+- [x] Fournisseurs et produits fournis avec prix
+- [x] Bons de commande imprimables (S) ; réceptions complètes/partielles → stock + CMP
+- [x] Factures et dettes fournisseurs (S)
+- [x] Fiches clients, ardoise avec plafond, règlements, relevé imprimable
+- [x] Historique des consommations (S)
 
 ## E10 — Rapports et tableau de bord
 

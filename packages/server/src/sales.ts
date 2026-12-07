@@ -30,6 +30,7 @@ import {
   comboSlot,
   diningTable,
   discount,
+  customer,
   findLive,
   findOpenTicketForTable,
   findTicket,
@@ -62,6 +63,7 @@ import {
   voidLineSchema,
   mergeTicketSchema,
   moveTicketSchema,
+  ticketCustomerSchema,
   ticketNoteSchema,
   openTicketSchema,
   splitPreviewSchema,
@@ -189,6 +191,7 @@ function summaryFields(t: TicketRow & { waiterName: string }) {
     status: t.status,
     openedAt: t.openedAt,
     ownerStationId: t.ownerStationId,
+    customerId: t.customerId,
   };
 }
 
@@ -629,6 +632,26 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
         entityId: t.id,
         before: { note: t.note },
         after: { note: next },
+      });
+    });
+    changed(id);
+    return detail(id);
+  });
+
+  // E9 (règle 10) — client rattaché à l'addition (historique, fidélité plus tard)
+  app.post('/api/tickets/:id/customer', sell, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { customerId } = ticketCustomerSchema.parse(request.body);
+    write(request, (tx) => {
+      const t = editable(tx, id);
+      if (customerId && !findLive(tx.db, customer, customerId)) throw invalidReference('customerId');
+      tx.update(ticket, t.id, { customerId });
+      tx.audit({
+        action: 'ticket.customer',
+        entity: 'ticket',
+        entityId: t.id,
+        before: { customerId: t.customerId },
+        after: { customerId },
       });
     });
     changed(id);

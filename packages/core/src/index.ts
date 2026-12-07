@@ -10,3 +10,4 @@ export * from './payment/payment';
 export * from './cash/cash';
 export * from './licence/licence';
 export * from './stock/stock';
+export * from './purchases/purchases';

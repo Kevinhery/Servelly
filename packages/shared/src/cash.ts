@@ -125,6 +125,8 @@ export const cashReportSchema = z.object({
     revenue: perCurrency,
     revenueInCdf: z.number().int().nullable(),
     creditNotes: z.object({ count: z.number().int(), amount: perCurrency }),
+    /** E9 — règlements d'ardoises encaissés (hors chiffre d'affaires) */
+    settlements: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
   }),
   byMethod: z.array(methodTotalSchema),
   cash: cashBreakdownSchema,

@@ -47,6 +47,8 @@ export const ticket = sqliteTable(
     ownerStationId: text('owner_station_id').notNull(),
     /** Ticket fusionné dans un autre (F2.9) */
     mergedIntoId: text('merged_into_id'),
+    /** E9 (règle 10) — client rattaché à l'addition (sans lien de clé : la table client est définie après) */
+    customerId: text('customer_id'),
   },
   (t) => [
     uniqueIndex('ticket_series_seq_unique').on(t.series, t.seq),

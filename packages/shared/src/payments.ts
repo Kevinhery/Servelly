@@ -116,6 +116,9 @@ export type Checkout = z.infer<typeof checkoutSchema>;
 export const customerInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   phone: z.string().trim().max(30).nullable().default(null),
+  /** E9 (règle 7) — société et NIF */
+  company: z.string().trim().max(80).nullable().default(null),
+  nif: z.string().trim().max(40).nullable().default(null),
   creditLimitCdf: z.number().int().min(0).max(1_000_000_000).default(0),
   note: z.string().trim().max(200).nullable().default(null),
 });
@@ -124,6 +127,8 @@ export const customerSchema = z.object({
   id: z.string(),
   name: z.string(),
   phone: z.string().nullable(),
+  company: z.string().nullable(),
+  nif: z.string().nullable(),
   creditLimitCdf: z.number(),
   note: z.string().nullable(),
   debt: perCurrency,

@@ -11,9 +11,10 @@ import {
   type ComboItemInput,
   type TicketDetail,
 } from '@restokasa/shared';
-import { LayoutGrid, NotebookPen, Plus, Search } from '../components/icons';
+import { LayoutGrid, NotebookPen, Plus, Search, Users } from '../components/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { checkoutKey, useCheckout } from '../payments/api';
+import { checkoutKey, useCheckout, useCustomers } from '../payments/api';
+import { api } from '../api';
 import { FamilyIconView } from '../catalog/familyIcons';
 import { useCatalog } from '../catalog/api';
 import { InHeader } from '../components/HeaderSlot';
@@ -22,7 +23,7 @@ import { PaidView } from '../payments/PaidView';
 import { inputCls, secondaryBtn, useErrorText } from '../catalog/ui';
 import { useFloor } from '../floor/api';
 import { ComboDialog, ProductDialog } from './ItemDialog';
-import { useSalesMutations, useTicket } from './api';
+import { ticketKey, useSalesMutations, useTicket } from './api';
 import { PrintBillButton } from '../printing/PrintButtons';
 import { TicketActions } from './TicketActions';
 import { BillDiscountDialog, LineDialog } from './TicketEdit';
@@ -431,7 +432,9 @@ function PhoneTicketBar({
         type="button"
         className="flex min-h-10 min-w-0 flex-1 flex-col items-start text-left"
         onClick={() =>
-          document.querySelector('[data-testid="ticket-panel"]')?.scrollIntoView({ behavior: 'smooth' })
+          document
+            .querySelector('[data-testid="ticket-panel"]')
+            ?.scrollIntoView({ behavior: 'smooth' })
         }
       >
         <span className="truncate text-sm font-bold">{title}</span>
@@ -446,7 +449,9 @@ function PhoneTicketBar({
         onClick={onSend}
         data-testid="phone-ticket-send"
       >
-        {ticket.pendingCount > 0 ? t('order.send', { count: ticket.pendingCount }) : t('order.allSent')}
+        {ticket.pendingCount > 0
+          ? t('order.send', { count: ticket.pendingCount })
+          : t('order.allSent')}
       </button>
     </div>
   );
@@ -562,6 +567,7 @@ function TicketPanel({
         {lines.length === 0 && <li className="py-6 text-center text-muted">{t('order.empty')}</li>}
       </ul>
       <TicketNote ticket={ticket} />
+      <TicketCustomer ticket={ticket} />
 
       <div className="flex flex-col gap-1 border-t border-line pt-3 text-base">
         <h3 className="text-base font-semibold text-muted">{t('order.summary')}</h3>
@@ -665,6 +671,59 @@ function TicketPanel({
         <BillDiscountDialog ticket={ticket} onClose={() => setBillDiscount(false)} />
       )}
     </aside>
+  );
+}
+
+/** E9 (règle 10) — client rattaché à l'addition (historique ; fidélité plus tard) */
+function TicketCustomer({ ticket }: { ticket: TicketDetail }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const errorText = useErrorText();
+  const { data: customers = [] } = useCustomers();
+  const [error, setError] = useState<string | null>(null);
+  if (customers.length === 0 && !ticket.customerId) return null;
+  const change = async (customerId: string) => {
+    setError(null);
+    try {
+      await api(`/api/tickets/${ticket.id}/customer`, {
+        method: 'POST',
+        body: { customerId: customerId || null },
+      });
+      void qc.invalidateQueries({ queryKey: ticketKey(ticket.id) });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="relative">
+        <span className="sr-only">{t('order.customer')}</span>
+        <Users
+          size={18}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+        />
+        <select
+          className={`${inputCls} bg-sunken pr-10 text-base`}
+          value={ticket.customerId ?? ''}
+          onChange={(e) => void change(e.target.value)}
+          data-testid="ticket-customer"
+        >
+          <option value="">{t('order.noCustomer')}</option>
+          {customers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+              {c.company ? ` · ${c.company}` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && (
+        <p role="alert" className="text-sm text-danger-ink">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

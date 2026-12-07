@@ -60,6 +60,8 @@ const PRINCIPAL_ONLY: RegExp[] = [
   /^\/api\/uploads/,
   // E8 — articles, fiches, dépôts et inventaires : sur le principal (les mouvements partout)
   /^\/api\/stock\/(items|recipes|warehouses|inventories)/,
+  // E9 — fournisseurs, commandes, réceptions, factures et paiements : sur le principal
+  /^\/api\/purchases\//,
 ];
 
 export function isPrincipalOnly(method: string, path: string): boolean {
@@ -81,10 +83,22 @@ export function eventsFor(result: ApplyResult): RealtimeEvent[] {
   if (any('dining_table', 'zone', 'ticket')) events.push({ type: 'floor.changed' });
   for (const ticketId of result.ticketIds) events.push({ type: 'ticket.changed', ticketId });
   if (any('order_line', 'ticket')) events.push({ type: 'kitchen.changed' });
-  if (any('payment', 'cash_session', 'cash_outflow', 'cash_close', 'business_day', 'z_report')) {
+  if (
+    any('payment', 'cash_session', 'cash_outflow', 'cash_close', 'business_day', 'z_report',
+      'customer_settlement')
+  ) {
     events.push({ type: 'cash.changed' });
   }
   if (any('exchange_rate')) events.push({ type: 'rate.changed' });
+  if (any('stock_movement', 'stock_item', 'inventory', 'inventory_count')) {
+    events.push({ type: 'stock.changed' });
+  }
+  if (
+    any('supplier', 'supplier_product', 'purchase_order', 'goods_receipt', 'supplier_invoice',
+      'supplier_payment', 'customer_settlement', 'customer_ledger')
+  ) {
+    events.push({ type: 'purchases.changed' });
+  }
   return events;
 }
 

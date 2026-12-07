@@ -307,5 +307,7 @@ export const realtimeEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cash.changed') }),
   // E8 — stock modifié (mouvements, articles, inventaire)
   z.object({ type: z.literal('stock.changed') }),
+  // E9 — fournisseurs, commandes, réceptions, factures, comptes clients
+  z.object({ type: z.literal('purchases.changed') }),
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

@@ -30,6 +30,8 @@ import { registerSetup, type SetupOptions } from './setup';
 import { registerLicence, type LicenceOptions } from './licence';
 import { registerUploads } from './upload';
 import { createStockService, registerStock } from './stock';
+import { registerPurchases } from './purchases';
+import { registerCustomers } from './customers';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -286,6 +288,20 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     auth,
     realtime,
   });
+
+  // E9 — achats, fournisseurs et comptes clients
+  for (const register of [registerPurchases, registerCustomers]) {
+    register(app, {
+      print,
+      onPrintQueued: kickQueue,
+      db: options.db,
+      stationId: options.stationId,
+      hlc,
+      ...nowOption,
+      auth,
+      realtime,
+    });
+  }
 
   registerKitchen(app, {
     db: options.db,

@@ -367,3 +367,7 @@ interface FiscalDevice {
 | 2026-12-07 | E8 : marge = prix HT (TVA retirée du prix TTC) − coût de la fiche ; coûts dans l'autre devise convertis au taux du jour ; alerte dans la cloche sous le seuil, proposition arrondie à l'unité d'achat supérieure pour revenir au niveau voulu (2 × seuil si non réglé) | Règles 9 et 10 |
 
 _Ajouter une ligne à chaque nouvelle décision structurante._
+| 2026-12-07 | E9 — réceptions, retours, factures, paiements fournisseurs, historique des prix et règlements clients en ajout seul (déclencheurs SQL, migration 0018) ; une réception se corrige par un retour fournisseur (mouvement `supplier_return`). |
+| 2026-12-07 | E9 — dette fournisseur = factures − paiements par devise, sans conversion ; nouveau droit `supplier.pay` (gérant) ; paiement « espèces de la caisse » = sortie de caisse liée. |
+| 2026-12-07 | E9 — règlement d'ardoise dans `customer_settlement` (et non `payment`, lié à un ticket) ; compté dans la caisse et le rapport X/Z, hors chiffre d'affaires ; converti au taux du jour, arrondi en faveur de l'établissement, refusé au-delà de la dette. |
+| 2026-12-07 | E9 — `ticket.customer_id` : client rattaché à toute addition (rempli aussi par une vente à crédit) ; pages A4 imprimées par le navigateur (`PrintSheet`). |

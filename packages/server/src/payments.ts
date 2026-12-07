@@ -364,6 +364,8 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
             paymentId: row.id,
             creditNoteId: null,
           });
+          // E9 (règle 10) — la vente à crédit rattache le client à l'addition
+          if (!t.customerId) tx.update(ticket, id, { customerId: input.customerId as string });
         }
         tx.audit({
           action: 'payment.add',
@@ -428,6 +430,8 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
     id: c.id,
     name: c.name,
     phone: c.phone,
+    company: c.company,
+    nif: c.nif,
     creditLimitCdf: c.creditLimitCdf,
     note: c.note,
     debt: customerDebt(db, c.id),

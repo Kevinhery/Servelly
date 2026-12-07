@@ -58,6 +58,11 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
     case 'stock.changed':
       void client.invalidateQueries({ queryKey: ['stock'] });
       break;
+    case 'purchases.changed':
+      // E9 — fournisseurs, commandes, réceptions, comptes clients
+      void client.invalidateQueries({ queryKey: ['purchases'] });
+      void client.invalidateQueries({ queryKey: CUSTOMERS_KEY });
+      break;
     case 'kitchen.changed':
       void client.invalidateQueries({ queryKey: KITCHEN_KEY });
       break;

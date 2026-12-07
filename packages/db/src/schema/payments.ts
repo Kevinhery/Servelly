@@ -34,6 +34,9 @@ export const customer = sqliteTable('customer', {
   ...commonColumns,
   name: text('name').notNull(),
   phone: text('phone'),
+  /** E9 (règle 7) — société et NIF pour les factures */
+  company: text('company'),
+  nif: text('nif'),
   /** Plafond de crédit en francs (0 = pas de crédit) */
   creditLimitCdf: integer('credit_limit_cdf').notNull().default(0),
   note: text('note'),
@@ -146,6 +149,8 @@ export const customerLedger = sqliteTable(
     ticketId: text('ticket_id').references(() => ticket.id),
     paymentId: text('payment_id').references(() => payment.id),
     creditNoteId: text('credit_note_id').references(() => creditNote.id),
+    /** E9 — règlement à la caisse (table customer_settlement) */
+    settlementId: text('settlement_id'),
   },
   (t) => [index('customer_ledger_customer_idx').on(t.customerId)],
 );

@@ -95,6 +95,8 @@ export const ticketSummarySchema = z.object({
   status: z.enum(['open', 'bill_requested', 'paid', 'void']),
   openedAt: z.string(),
   ownerStationId: z.string(),
+  /** E9 — client rattaché à l'addition */
+  customerId: z.string().nullable().default(null),
   net: perCurrency,
   /** Articles saisis mais pas encore envoyés */
   pendingCount: z.number(),
@@ -117,6 +119,8 @@ export const moveTicketSchema = z.object({ tableId: z.string() });
 /** Note libre de l'addition (vide = retirée) */
 export const ticketNoteSchema = z.object({ note: z.string().trim().max(200) });
 export type TicketNoteInput = z.infer<typeof ticketNoteSchema>;
+/** E9 (règle 10) — client rattaché à une addition (null = aucun) */
+export const ticketCustomerSchema = z.object({ customerId: z.string().min(1).nullable() });
 export type MoveTicketInput = z.infer<typeof moveTicketSchema>;
 
 /** F2.8 — transférer des articles vers une autre addition ou une table */
