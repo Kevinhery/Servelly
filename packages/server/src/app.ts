@@ -33,6 +33,7 @@ import { createStockService, registerStock } from './stock';
 import { registerPurchases } from './purchases';
 import { registerCustomers } from './customers';
 import { registerReports } from './reports';
+import { registerStay } from './stay';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -307,6 +308,16 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
 
   // E10 — rapports
   registerReports(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    auth,
+    realtime,
+  });
+
+  // E18 — hôtel : chambres, clients, réservations, planning
+  registerStay(app, {
     db: options.db,
     stationId: options.stationId,
     hlc,

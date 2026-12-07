@@ -1,0 +1,352 @@
+/**
+ * E18 (règles 6 et 8, F19.4) — fiche de réservation : client (existant ou
+ * nouveau), dates, chambre précise ou type, personnes, source, note ;
+ * annulation avec motif obligatoire.
+ */
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BOOKING_SOURCES, type Booking, type BookingSource, type Guest, type Planning } from '@restokasa/shared';
+import { useCan } from '../auth/store';
+import { Field, Modal, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import { dayDiff, shiftDay, useGuests, useStayMutation } from './api';
+import { BOOKING_STATUS_STYLE } from './ui';
+
+export type BookingDraft =
+  | { booking: Booking }
+  | { booking?: undefined; arrival: string; departure: string; roomId: string | null };
+
+export function BookingDialog({
+  draft,
+  planning,
+  onClose,
+}: {
+  draft: BookingDraft;
+  planning: Planning;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const can = useCan();
+  const existing = draft.booking;
+  const editable = (!existing || existing.status === 'confirmed') && can('stay.book');
+  const { saveBooking, saveGuest, cancelBooking } = useStayMutation();
+
+  const initialRoom = existing ? existing.roomId : draft.roomId;
+  const roomById = new Map(planning.rooms.map((r) => [r.id, r]));
+  const [guest, setGuest] = useState<{ id: string; name: string } | null>(
+    existing ? { id: existing.guestId, name: existing.guestName } : null,
+  );
+  const [newGuest, setNewGuest] = useState<{ name: string; phone: string } | null>(null);
+  const [search, setSearch] = useState('');
+  const [roomId, setRoomId] = useState<string | null>(initialRoom);
+  const [roomTypeId, setRoomTypeId] = useState(
+    existing?.roomTypeId ??
+      (initialRoom ? roomById.get(initialRoom)?.roomTypeId : planning.roomTypes[0]?.id) ??
+      '',
+  );
+  const [arrival, setArrival] = useState(existing?.arrival ?? (draft.booking ? '' : draft.arrival));
+  const [departure, setDeparture] = useState(existing?.departure ?? (draft.booking ? '' : draft.departure));
+  const [adults, setAdults] = useState(existing?.adults ?? 1);
+  const [children, setChildren] = useState(existing?.children ?? 0);
+  const [source, setSource] = useState<BookingSource>(existing?.source ?? 'direct');
+  const [note, setNote] = useState(existing?.note ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
+  const { data: guests } = useGuests(search, editable && !guest && !newGuest && Boolean(search.trim()));
+
+  const nights = arrival && departure ? dayDiff(arrival, departure) : 0;
+  const roomsOfType = planning.rooms.filter((r) => r.roomTypeId === roomTypeId);
+  const busy = saveBooking.isPending || saveGuest.isPending || cancelBooking.isPending;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      let guestId = guest?.id ?? null;
+      if (!guestId && newGuest) {
+        const created = await saveGuest.mutateAsync({
+          body: { name: newGuest.name, phone: newGuest.phone || null },
+        });
+        if (!created) return;
+        guestId = created.id;
+        setGuest({ id: created.id, name: created.name });
+        setNewGuest(null);
+      }
+      if (!guestId) {
+        setError(t('stay.booking.guestRequired'));
+        return;
+      }
+      const saved = await saveBooking.mutateAsync({
+        ...(existing ? { id: existing.id } : {}),
+        body: { guestId, roomTypeId, roomId, arrival, departure, adults, children, source, note: note || null },
+      });
+      if (saved) onClose();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  const confirmCancel = async () => {
+    if (!existing) return;
+    setError(null);
+    try {
+      const done = await cancelBooking.mutateAsync({ id: existing.id, reason });
+      if (done) onClose();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  const title = existing ? `${t('stay.booking.title')} ${existing.number}` : t('stay.booking.new');
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} data-testid="booking-dialog">
+        {existing && (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className={`rounded-lg px-2 py-0.5 text-xs font-semibold ${BOOKING_STATUS_STYLE[existing.status]}`}>
+              {t(`stay.status.${existing.status}`)}
+            </span>
+            {existing.cancelReason && (
+              <span className="text-muted">{t('stay.booking.cancelledFor', { reason: existing.cancelReason })}</span>
+            )}
+          </p>
+        )}
+
+        {/* Client */}
+        <fieldset className="flex flex-col gap-2" disabled={!editable}>
+          <legend className="mb-1 text-base font-medium">{t('stay.booking.guest')}</legend>
+          {guest ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2">
+              <strong data-testid="booking-guest">{guest.name}</strong>
+              {editable && (
+                <button type="button" className={secondaryBtn} onClick={() => setGuest(null)}>
+                  {t('stay.booking.changeGuest')}
+                </button>
+              )}
+            </div>
+          ) : newGuest ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                className={inputCls}
+                placeholder={t('stay.guest.name')}
+                aria-label={t('stay.guest.name')}
+                data-testid="booking-guest-name"
+                value={newGuest.name}
+                onChange={(e) => setNewGuest({ ...newGuest, name: e.target.value })}
+                required
+              />
+              <input
+                className={inputCls}
+                placeholder={t('stay.guest.phone')}
+                aria-label={t('stay.guest.phone')}
+                value={newGuest.phone}
+                onChange={(e) => setNewGuest({ ...newGuest, phone: e.target.value })}
+              />
+              <button type="button" className={`${secondaryBtn} sm:col-span-2`} onClick={() => setNewGuest(null)}>
+                {t('stay.booking.pickExisting')}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="flex gap-2">
+                <input
+                  className={inputCls}
+                  placeholder={t('stay.guest.search')}
+                  aria-label={t('stay.guest.search')}
+                  data-testid="booking-guest-search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className={`${secondaryBtn} whitespace-nowrap`}
+                  data-testid="booking-guest-new"
+                  onClick={() => setNewGuest({ name: search, phone: '' })}
+                >
+                  {t('stay.guest.new')}
+                </button>
+              </div>
+              {search.trim() && (
+                <GuestChoices guests={guests ?? []} onPick={(g) => setGuest({ id: g.id, name: g.name })} />
+              )}
+            </>
+          )}
+        </fieldset>
+
+        <fieldset className="grid gap-3 sm:grid-cols-2" disabled={!editable}>
+          <Field label={t('stay.booking.arrival')}>
+            <input
+              type="date"
+              className={inputCls}
+              data-testid="booking-arrival"
+              value={arrival}
+              onChange={(e) => {
+                const v = e.target.value;
+                // Garde la durée du séjour quand on change l'arrivée
+                if (v && arrival && departure) setDeparture(shiftDay(v, Math.max(1, nights)));
+                setArrival(v);
+              }}
+              required
+            />
+          </Field>
+          <Field label={t('stay.booking.departure')}>
+            <input
+              type="date"
+              className={inputCls}
+              data-testid="booking-departure"
+              min={arrival ? shiftDay(arrival, 1) : undefined}
+              value={departure}
+              onChange={(e) => setDeparture(e.target.value)}
+              required
+            />
+          </Field>
+          <p className="text-sm text-muted sm:col-span-2" data-testid="booking-nights">
+            {nights > 0 ? t('stay.nights', { count: nights }) : t('stay.booking.datesHint')}
+          </p>
+          <Field label={t('stay.booking.roomType')}>
+            <select
+              className={inputCls}
+              data-testid="booking-room-type"
+              value={roomTypeId}
+              onChange={(e) => {
+                setRoomTypeId(e.target.value);
+                if (roomId && roomById.get(roomId)?.roomTypeId !== e.target.value) setRoomId(null);
+              }}
+            >
+              {planning.roomTypes.map((tp) => (
+                <option key={tp.id} value={tp.id}>
+                  {tp.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t('stay.booking.room')}>
+            <select
+              className={inputCls}
+              data-testid="booking-room"
+              value={roomId ?? ''}
+              onChange={(e) => setRoomId(e.target.value || null)}
+            >
+              <option value="">{t('stay.booking.anyRoom')}</option>
+              {roomsOfType.map((r) => (
+                <option key={r.id} value={r.id} disabled={r.status === 'out_of_service'}>
+                  {r.number}
+                  {r.floor ? ` · ${r.floor}` : ''}
+                  {r.status === 'out_of_service' ? ` · ${t('stay.roomStatus.out_of_service')}` : ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t('stay.booking.adults')}>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              className={inputCls}
+              value={adults}
+              onChange={(e) => setAdults(Math.max(1, Number(e.target.value) || 1))}
+            />
+          </Field>
+          <Field label={t('stay.booking.children')}>
+            <input
+              type="number"
+              min={0}
+              max={20}
+              className={inputCls}
+              value={children}
+              onChange={(e) => setChildren(Math.max(0, Number(e.target.value) || 0))}
+            />
+          </Field>
+          <Field label={t('stay.booking.source')}>
+            <select className={inputCls} value={source} onChange={(e) => setSource(e.target.value as BookingSource)}>
+              {BOOKING_SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`stay.source.${s}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t('stay.booking.note')}>
+            <input className={inputCls} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        </fieldset>
+
+        {error && (
+          <p role="alert" className="text-sm font-medium text-danger-ink" data-testid="booking-error">
+            {error}
+          </p>
+        )}
+
+        {cancelling ? (
+          <div className="flex flex-col gap-2 rounded-xl border border-danger/40 bg-danger-soft p-3">
+            <Field label={t('stay.booking.cancelReason')}>
+              <input
+                className={inputCls}
+                data-testid="booking-cancel-reason"
+                value={reason}
+                autoFocus
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={dangerBtn}
+                data-testid="booking-cancel-confirm"
+                disabled={reason.trim().length < 3 || busy}
+                onClick={() => void confirmCancel()}
+              >
+                {t('stay.booking.cancelConfirm')}
+              </button>
+              <button type="button" className={secondaryBtn} onClick={() => setCancelling(false)}>
+                {t('stay.booking.keep')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          editable && (
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className={`${primaryBtn} min-h-12`} disabled={busy} data-testid="booking-save">
+                {t('stay.booking.save')}
+              </button>
+              {existing && (
+                <button
+                  type="button"
+                  className={secondaryBtn}
+                  data-testid="booking-cancel"
+                  onClick={() => setCancelling(true)}
+                >
+                  {t('stay.booking.cancel')}
+                </button>
+              )}
+            </div>
+          )
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+function GuestChoices({ guests, onPick }: { guests: Guest[]; onPick: (g: Guest) => void }) {
+  const { t } = useTranslation();
+  if (guests.length === 0) return <p className="text-sm text-muted">{t('stay.guest.none')}</p>;
+  return (
+    <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+      {guests.slice(0, 20).map((g) => (
+        <li key={g.id}>
+          <button
+            type="button"
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 text-left hover:bg-sunken"
+            data-testid={`guest-pick-${g.name}`}
+            onClick={() => onPick(g)}
+          >
+            <span className="font-medium">{g.name}</span>
+            <span className="text-xs text-muted">{[g.phone, g.company].filter(Boolean).join(' · ')}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

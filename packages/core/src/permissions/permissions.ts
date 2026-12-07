@@ -55,11 +55,30 @@ export const PERMISSION_KEYS = [
   'audit.verify',
   /** Écran cuisine / bar */
   'kitchen.view',
+  /** E18 — chambres, types de chambre et tarifs de l'hôtel */
+  'stay.manage',
+  /** E18 — réservations et fiches clients de l'hôtel */
+  'stay.book',
+  /** E18 — changer le prix d'une nuit à la main (motif obligatoire) */
+  'stay.price_override',
+  /** E18 — changer l'état d'une chambre (ménage) */
+  'room.status',
+  /** E18 (F19.13) — voir et modifier la pièce d'identité d'un client de l'hôtel */
+  'guest.id_view',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
-export const ROLES = ['owner', 'cashier', 'waiter', 'kitchen', 'storekeeper', 'kiosk'] as const;
+export const ROLES = [
+  'owner',
+  'cashier',
+  'waiter',
+  'kitchen',
+  'storekeeper',
+  'kiosk',
+  'receptionist',
+  'housekeeping',
+] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Droits par défaut de chaque rôle (modèles modifiables par utilisateur). */
@@ -70,6 +89,15 @@ export const ROLE_TEMPLATES: Readonly<Record<Role, readonly PermissionKey[]>> = 
   kitchen: ['kitchen.view', 'product.availability'],
   storekeeper: ['stock.manage'],
   kiosk: [],
+  // E18 — hôtel : la réception encaisse les séjours ; le ménage ne change que l'état des chambres
+  receptionist: [
+    'payment.take',
+    'cash.close',
+    'stay.book',
+    'room.status',
+    'guest.id_view',
+  ],
+  housekeeping: ['room.status'],
 };
 
 export interface PermissionOverride {

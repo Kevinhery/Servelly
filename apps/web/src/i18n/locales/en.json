@@ -140,7 +140,12 @@
     "settlementExceedsDebt": "The amount is more than the customer owes. No advance payments.",
     "operatorRequired": "Choose the Mobile Money operator.",
     "zNotFound": "This cash day (Z) does not exist or is not closed yet.",
-    "invalidPeriod": "Choose a period: dates or cash days."
+    "invalidPeriod": "Choose a period: dates or cash days.",
+    "bookingOverlap": "This room is already booked on these dates (booking {{number}}).",
+    "noRoomAvailable": "No room of this type is free on these dates.",
+    "roomOutOfService": "Room {{room}} is out of service: it cannot be booked.",
+    "invalidStayDates": "Departure must be after arrival (366 nights at most).",
+    "bookingLocked": "This booking can no longer be changed."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -172,7 +177,9 @@
     "waiter": "Waiter",
     "kitchen": "Kitchen",
     "storekeeper": "Storekeeper",
-    "kiosk": "Kiosk"
+    "kiosk": "Kiosk",
+    "receptionist": "Reception",
+    "housekeeping": "Housekeeping"
   },
   "approval": {
     "title": "Manager approval",
@@ -204,7 +211,12 @@
     "customer_manage": "Manage customers and credit limits",
     "day_emergency_open": "Emergency day opening",
     "stock_inventory_validate": "Approve a stock count",
-    "supplier_pay": "Record supplier invoices and payments"
+    "supplier_pay": "Record supplier invoices and payments",
+    "stay_manage": "Manage hotel rooms and rates",
+    "stay_book": "Hotel bookings and guests",
+    "stay_price_override": "Change the price of a night",
+    "room_status": "Change a room's status",
+    "guest_id_view": "See hotel guests' ID documents"
   },
   "home": {
     "hello": "Hello {{name}}",
@@ -628,7 +640,10 @@
       "admin": "Administration"
     },
     "purchases": "Purchasing",
-    "reports": "Reports"
+    "reports": "Reports",
+    "planning": "Planning",
+    "rooms": "Rooms",
+    "guests": "Hotel guests"
   },
   "modules": {
     "choose": "Module",
@@ -662,7 +677,7 @@
   "login": {
     "headlineStart": "Serve better,",
     "headlineHighlight": "manage simply",
-    "intro": "Point of sale and management for your restaurant, your bar and soon your hotel, even without Internet.",
+    "intro": "Point of sale and management for your restaurant, your bar and your hotel, even without Internet.",
     "pickName": "Tap your name, then enter your PIN.",
     "offline": "Staff sign-in works without Internet.",
     "moduleHint": {
@@ -1341,5 +1356,110 @@
     "commission": "Commission",
     "rates": "Commission rates",
     "rateOf": "{{name}}’s commission rate"
+  },
+  "stay": {
+    "nights_one": "{{count}} night",
+    "nights_other": "{{count}} nights",
+    "status": {
+      "confirmed": "Confirmed",
+      "checked_in": "Checked in",
+      "checked_out": "Checked out",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
+    },
+    "roomStatus": {
+      "free": "Free",
+      "occupied": "Occupied",
+      "dirty": "Dirty",
+      "out_of_service": "Out of service"
+    },
+    "source": {
+      "direct": "Direct",
+      "phone": "Phone",
+      "agency": "Agency",
+      "other": "Other"
+    },
+    "planning": {
+      "title": "Planning",
+      "subtitle": "Rooms and bookings day by day",
+      "today": "Today",
+      "previous": "Previous period",
+      "next": "Next period",
+      "from": "First day shown",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "room": "Room",
+      "unassigned": "To assign",
+      "unassignedHint": "Booked by type",
+      "noRooms": "No rooms yet. The manager adds them in “Rooms”.",
+      "bookCell": "Book room {{room}} on {{date}}",
+      "dragHint": "Drag a booking to move it, pull its right edge to change the departure."
+    },
+    "booking": {
+      "new": "New booking",
+      "title": "Booking",
+      "guest": "Guest",
+      "changeGuest": "Change",
+      "pickExisting": "Pick an existing guest",
+      "guestRequired": "Pick or create the guest.",
+      "arrival": "Arrival",
+      "departure": "Departure",
+      "datesHint": "Pick the arrival and departure dates.",
+      "roomType": "Room type",
+      "room": "Room",
+      "anyRoom": "Assign later",
+      "adults": "Adults",
+      "children": "Children",
+      "source": "Source",
+      "note": "Note",
+      "save": "Save booking",
+      "cancel": "Cancel booking",
+      "cancelReason": "Reason for cancelling",
+      "cancelConfirm": "Confirm cancellation",
+      "keep": "Keep the booking",
+      "cancelledFor": "Reason: {{reason}}"
+    },
+    "rooms": {
+      "title": "Rooms",
+      "subtitle": "Room status for housekeeping and reception",
+      "tabs": {
+        "board": "Status",
+        "manage": "Manage rooms"
+      },
+      "statusOf": "Room {{room}}",
+      "types": "Room types",
+      "newType": "New type",
+      "typeName": "Type name",
+      "list": "Rooms",
+      "newRoom": "New room",
+      "roomTitle": "Room {{room}}",
+      "number": "Number",
+      "floor": "Floor",
+      "capacity": "Guests",
+      "amenities": "Amenities",
+      "amenitiesHint": "Amenities (separated by commas)",
+      "persons_one": "{{count}} guest",
+      "persons_other": "{{count}} guests",
+      "count_one": "{{count}} room",
+      "count_other": "{{count}} rooms"
+    },
+    "guest": {
+      "title": "Hotel guests",
+      "subtitle": "Guest records and ID documents",
+      "new": "New guest",
+      "search": "Name, phone or company",
+      "none": "No guest found.",
+      "name": "Name",
+      "phone": "Phone",
+      "email": "Email",
+      "nationality": "Nationality",
+      "company": "Company",
+      "idDocument": "ID document",
+      "idType": "Document type",
+      "idNumber": "Document number",
+      "idRecorded": "ID recorded",
+      "idHidden": "You are not allowed to see or enter the ID document.",
+      "idHiddenRecorded": "An ID document is recorded. You are not allowed to see it."
+    }
   }
 }

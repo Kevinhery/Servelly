@@ -25,6 +25,8 @@ export const ROLE_COLORS: Record<LoginUser['role'], string> = {
   kitchen: 'bg-tile-rose',
   storekeeper: 'bg-tile-violet',
   kiosk: 'bg-brand-slate',
+  receptionist: 'bg-tile-teal',
+  housekeeping: 'bg-tile-amber',
 };
 
 export function useLoginUsers() {
@@ -77,7 +79,7 @@ function Avatar({ user, size = 'md' }: { user: LoginUser; size?: 'md' | 'lg' }) 
 
 /**
  * Tuiles des modules (F16.5) : elles choisissent le module de départ.
- * Stay reste « Bientôt » jusqu'à E18 ; les licences arrivent en E15.
+ * Table, Bar et Stay (E18) ; seuls les modules sous licence apparaissent (E15).
  */
 function ModuleTiles() {
   const { t } = useTranslation();
@@ -93,15 +95,13 @@ function ModuleTiles() {
     >
       {shown.map((m) => {
         const Icon = MODULE_ICONS[m];
-        const soon = m === 'stay';
         return (
           <button
             key={m}
             type="button"
-            disabled={soon}
             aria-pressed={m === module}
             data-testid={`login-module-${m}`}
-            onClick={() => !soon && setModule(m)}
+            onClick={() => setModule(m)}
             className="flex min-h-20 flex-col items-start justify-between gap-1.5 rounded-xl border-2 border-line bg-surface p-3 text-left shadow-sm transition-colors disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
           >
             <Icon size={22} aria-hidden="true" />
@@ -109,7 +109,7 @@ function ModuleTiles() {
               <span className="text-xs font-semibold opacity-80">{t('app.name')}</span>
               <span className="text-sm font-extrabold">{t(`modules.${m}`)}</span>
               <span className="text-xs opacity-80">
-                {soon ? t('nav.soon') : t(`login.moduleHint.${m}`)}
+                {t(`login.moduleHint.${m}`)}
               </span>
             </span>
           </button>

@@ -62,6 +62,9 @@ const PRINCIPAL_ONLY: RegExp[] = [
   /^\/api\/stock\/(items|recipes|warehouses|inventories)/,
   // E9 — fournisseurs, commandes, réceptions, factures et paiements : sur le principal
   /^\/api\/purchases\//,
+  // E18 — hôtel : chambres, tarifs, clients et réservations sur le principal (pas de
+  // chevauchement possible) ; seul l'état d'une chambre (ménage) se change partout
+  /^\/api\/stay\/(?!rooms\/[^/]+\/status)/,
 ];
 
 export function isPrincipalOnly(method: string, path: string): boolean {
@@ -98,6 +101,9 @@ export function eventsFor(result: ApplyResult): RealtimeEvent[] {
       'supplier_payment', 'customer_settlement', 'customer_ledger')
   ) {
     events.push({ type: 'purchases.changed' });
+  }
+  if (any('room_type', 'room', 'hotel_guest', 'booking')) {
+    events.push({ type: 'stay.changed' });
   }
   return events;
 }

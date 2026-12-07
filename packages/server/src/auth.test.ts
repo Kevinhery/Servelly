@@ -71,7 +71,7 @@ describe('F12.1 connexion par PIN et badge', () => {
   it('liste les utilisateurs actifs sans aucune donnée sensible', async () => {
     const res = await app.inject('/api/auth/users');
     expect(res.body).not.toMatch(/argon2|pinHash|badge/i);
-    expect(Object.keys(users).sort()).toEqual(['Caissier', 'Gérant', 'Serveur', 'Serveuse']);
+    expect(Object.keys(users).sort()).toEqual(['Caissier', 'Gérant', 'Ménage', 'Réception', 'Serveur', 'Serveuse']);
   });
 
   it('PIN correct → jeton, droits du rôle et délai de verrouillage', async () => {

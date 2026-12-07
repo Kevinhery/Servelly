@@ -10,6 +10,7 @@
  *
  * PIN de démo (à changer en production) :
  *   Gérant 1111 · Caissier 2222 (badge 900000000002) · Serveur 3333 · Serveuse 4444
+ *   E18 (hôtel) : Réception 5555 · Ménage 6666, 2 types et 8 chambres
  */
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,8 @@ import type { USER_ROLES } from './schema';
 import {
   combo,
   diningTable,
+  room,
+  roomType,
   comboChoice,
   comboSlot,
   establishment,
@@ -66,6 +69,7 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
     seedDemoFloor(db, ctx);
     seedDemoRate(db, ctx);
     seedDemoStock(db, ctx);
+    await seedDemoStay(db, ctx);
     return { created: added };
   }
 
@@ -112,7 +116,54 @@ export async function seedDemo(db: Db): Promise<{ created: boolean }> {
   seedDemoFloor(db, ctx);
   seedDemoRate(db, ctx);
   seedDemoStock(db, ctx);
+  await seedDemoStay(db, ctx);
   return { created: true };
+}
+
+/** E18 — utilisateurs de l'hôtel (PIN de démo) */
+export const DEMO_STAY_USERS: ReadonlyArray<{ name: string; role: (typeof USER_ROLES)[number]; pin: string }> = [
+  { name: 'Réception', role: 'receptionist', pin: '5555' },
+  { name: 'Ménage', role: 'housekeeping', pin: '6666' },
+];
+
+/** E18 — réception, ménage, types de chambre et chambres de démonstration */
+async function seedDemoStay(db: Db, ctx: Parameters<typeof withTransaction>[1]): Promise<void> {
+  const users = db.select({ role: user.role }).from(user).all();
+  const missing = DEMO_STAY_USERS.filter((u) => !users.some((x) => x.role === u.role));
+  const hashes = await Promise.all(missing.map((u) => hashPin(u.pin)));
+  const seedRooms = db.select().from(roomType).all().length === 0;
+  if (missing.length === 0 && !seedRooms) return;
+  withTransaction(db, ctx, (tx) => {
+    missing.forEach((u, i) => {
+      const created = tx.insert(user, { name: u.name, role: u.role, pinHash: hashes[i] as string });
+      tx.audit({
+        action: 'user.create',
+        entity: 'user',
+        entityId: created.id,
+        after: { name: created.name, role: created.role },
+      });
+    });
+    if (!seedRooms) return;
+    const types = [
+      { name: 'Standard', capacity: 2, color: 'sky', sortOrder: 1 },
+      { name: 'Suite', capacity: 3, color: 'violet', sortOrder: 2 },
+    ].map((t) => tx.insert(roomType, t));
+    const [standard, suite] = types as [(typeof types)[number], (typeof types)[number]];
+    const layout: ReadonlyArray<[string, string, string, number, string[]]> = [
+      ['101', standard.id, '1er étage', 2, ['Climatisation', 'TV']],
+      ['102', standard.id, '1er étage', 2, ['Climatisation', 'TV']],
+      ['103', standard.id, '1er étage', 2, ['Ventilateur']],
+      ['104', standard.id, '1er étage', 2, ['Climatisation']],
+      ['201', standard.id, '2e étage', 2, ['Climatisation', 'TV', 'Balcon']],
+      ['202', standard.id, '2e étage', 2, ['Climatisation', 'TV']],
+      ['203', suite.id, '2e étage', 3, ['Climatisation', 'TV', 'Minibar', 'Salon']],
+      ['301', suite.id, '3e étage', 4, ['Climatisation', 'TV', 'Minibar', 'Balcon']],
+    ];
+    layout.forEach(([number, roomTypeId, floor, capacity, amenities], i) => {
+      tx.insert(room, { number, roomTypeId, floor, capacity, amenities: JSON.stringify(amenities), sortOrder: i });
+    });
+    tx.audit({ action: 'room.seed', entity: 'room', after: { rooms: layout.length } });
+  });
 }
 
 /** Icônes des familles de démo (F16.6) */

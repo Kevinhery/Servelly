@@ -57,13 +57,13 @@ function NavEntry({ item, base }: { item: NavItem; base: string }) {
   );
 }
 
-export const MODULE_ICONS: Record<AppModule | 'stay', IconType> = {
+export const MODULE_ICONS: Record<AppModule, IconType> = {
   table: ConciergeBell,
   bar: Wine,
   stay: BedDouble,
 };
 
-/** Bascule Table / Bar ; Stay annoncé (E18). */
+/** Bascule Table / Bar / Stay (E18). */
 export function ModuleSwitch() {
   const { t } = useTranslation();
   const { module, setModule } = useUiStore();
@@ -92,16 +92,14 @@ export function ModuleSwitch() {
     >
       {shown.map((m) => {
         const Icon = MODULE_ICONS[m];
-        const soon = m === 'stay';
         return (
           <button
             key={m}
             type="button"
             aria-pressed={m === module}
-            disabled={soon}
-            title={soon ? t('nav.soon') : t(`modules.${m}`)}
+            title={t(`modules.${m}`)}
             data-testid={`module-${m}`}
-            onClick={() => !soon && choose(m)}
+            onClick={() => choose(m)}
             className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg border border-line text-[0.7rem] font-bold text-muted disabled:opacity-40 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary"
           >
             <Icon size={16} aria-hidden="true" />

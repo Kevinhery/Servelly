@@ -71,6 +71,12 @@ import {
   faQrcode,
   faTv,
   faXmark,
+  faBroom,
+  faCalendarDays,
+  faDoorOpen,
+  faIdCard,
+  faChevronLeft,
+  faChevronRight,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
@@ -165,3 +171,10 @@ export const Check = fa(faCheck);
 export const QrCode = fa(faQrcode);
 export const Tv = fa(faTv);
 export const X = fa(faXmark);
+// E18 — hôtel
+export const Broom = fa(faBroom);
+export const CalendarDays = fa(faCalendarDays);
+export const DoorOpen = fa(faDoorOpen);
+export const IdCard = fa(faIdCard);
+export const ChevronLeft = fa(faChevronLeft);
+export const ChevronRight = fa(faChevronRight);

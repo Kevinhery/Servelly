@@ -10,7 +10,8 @@
     "./permissions": "./src/permissions/permissions.ts",
     "./permissions-public": "./src/permissions/public.ts",
     "./pricing": "./src/pricing/pricing.ts",
-    "./combo": "./src/pricing/combo.ts"
+    "./combo": "./src/pricing/combo.ts",
+    "./stay": "./src/stay/stay.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",

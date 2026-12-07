@@ -39,6 +39,15 @@ describe('F12.2 rôles et droits', () => {
     expect(isPermissionKey('inexistant')).toBe(false);
   });
 
+  it('E18 : la réception réserve et voit la pièce, le ménage ne change que les chambres', () => {
+    const reception = effectivePermissions('receptionist');
+    expect(reception).toContain('stay.book');
+    expect(reception).toContain('guest.id_view');
+    expect(reception).not.toContain('stay.manage');
+    expect(reception).not.toContain('stay.price_override');
+    expect(effectivePermissions('housekeeping')).toEqual(['room.status']);
+  });
+
   it('chaque modèle ne contient que des droits connus', () => {
     for (const keys of Object.values(ROLE_TEMPLATES)) {
       for (const k of keys) expect(isPermissionKey(k)).toBe(true);

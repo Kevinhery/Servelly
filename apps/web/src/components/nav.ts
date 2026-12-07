@@ -6,6 +6,9 @@ import type { PermissionKey } from '@restokasa/shared';
 import {
   BarChart3,
   Boxes,
+  CalendarDays,
+  DoorOpen,
+  IdCard,
   ChartSpline,
   ChefHat,
   ConciergeBell,
@@ -96,6 +99,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     permission: 'stock.manage',
     to: 'purchases',
   },
+  // E18 — hôtel : planning (écran de départ), chambres et ménage, clients
+  {
+    id: 'planning',
+    group: 'service',
+    icon: CalendarDays,
+    permission: 'stay.book',
+    to: 'planning',
+    module: 'stay',
+    primary: true,
+  },
+  { id: 'rooms', group: 'service', icon: DoorOpen, permission: 'room.status', to: 'rooms', module: 'stay', primary: true },
+  { id: 'guests', group: 'manage', icon: IdCard, permission: 'stay.book', to: 'guests', module: 'stay' },
   { id: 'users', group: 'admin', icon: UserCog, permission: 'users.manage' },
   { id: 'settings', group: 'admin', icon: Settings, permission: 'settings.manage', to: 'settings' },
 ];

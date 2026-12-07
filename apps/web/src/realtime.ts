@@ -63,6 +63,9 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
       void client.invalidateQueries({ queryKey: ['purchases'] });
       void client.invalidateQueries({ queryKey: CUSTOMERS_KEY });
       break;
+    case 'stay.changed':
+      void client.invalidateQueries({ queryKey: ['stay'] });
+      break;
     case 'kitchen.changed':
       void client.invalidateQueries({ queryKey: KITCHEN_KEY });
       break;

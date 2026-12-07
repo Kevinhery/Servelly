@@ -24,6 +24,9 @@ const SECTIONS: readonly Section[] = [
   'purchases',
   'customers',
   'reports',
+  'planning',
+  'rooms',
+  'guests',
 ];
 
 initUi();

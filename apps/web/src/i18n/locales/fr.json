@@ -140,7 +140,12 @@
     "settlementExceedsDebt": "Le montant dépasse la dette du client. Pas d’avance possible.",
     "operatorRequired": "Choisissez l’opérateur Mobile Money.",
     "zNotFound": "Cette journée de caisse (Z) n’existe pas ou n’est pas encore clôturée.",
-    "invalidPeriod": "Choisissez une période : des dates ou des journées de caisse."
+    "invalidPeriod": "Choisissez une période : des dates ou des journées de caisse.",
+    "bookingOverlap": "Cette chambre est déjà réservée sur ces dates (réservation {{number}}).",
+    "noRoomAvailable": "Plus aucune chambre de ce type n'est libre sur ces dates.",
+    "roomOutOfService": "La chambre {{room}} est hors service : elle ne peut pas être réservée.",
+    "invalidStayDates": "Le départ doit être après l'arrivée (366 nuits au plus).",
+    "bookingLocked": "Cette réservation ne peut plus être modifiée."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -172,7 +177,9 @@
     "waiter": "Serveur",
     "kitchen": "Cuisine",
     "storekeeper": "Magasinier",
-    "kiosk": "Borne"
+    "kiosk": "Borne",
+    "receptionist": "Réception",
+    "housekeeping": "Ménage"
   },
   "approval": {
     "title": "Validation responsable",
@@ -204,7 +211,12 @@
     "customer_manage": "Gérer les clients et leurs plafonds",
     "day_emergency_open": "Ouverture de secours d’une journée",
     "stock_inventory_validate": "Valider un inventaire",
-    "supplier_pay": "Saisir les factures et payer les fournisseurs"
+    "supplier_pay": "Saisir les factures et payer les fournisseurs",
+    "stay_manage": "Gérer les chambres et les tarifs de l'hôtel",
+    "stay_book": "Réservations et clients de l'hôtel",
+    "stay_price_override": "Changer le prix d'une nuit",
+    "room_status": "Changer l'état d'une chambre",
+    "guest_id_view": "Voir la pièce d'identité des clients de l'hôtel"
   },
   "home": {
     "hello": "Bonjour {{name}}",
@@ -628,7 +640,10 @@
       "admin": "Administration"
     },
     "purchases": "Achats",
-    "reports": "Rapports"
+    "reports": "Rapports",
+    "planning": "Planning",
+    "rooms": "Chambres",
+    "guests": "Clients de l'hôtel"
   },
   "modules": {
     "choose": "Module",
@@ -662,7 +677,7 @@
   "login": {
     "headlineStart": "Servez mieux,",
     "headlineHighlight": "gérez simplement",
-    "intro": "La caisse et la gestion de votre restaurant, de votre bar et bientôt de votre hôtel, même sans Internet.",
+    "intro": "La caisse et la gestion de votre restaurant, de votre bar et de votre hôtel, même sans Internet.",
     "pickName": "Touchez votre nom, puis tapez votre code PIN.",
     "offline": "La connexion du personnel fonctionne sans Internet.",
     "moduleHint": {
@@ -1341,5 +1356,110 @@
     "commission": "Commission",
     "rates": "Taux de commission",
     "rateOf": "Taux de commission de {{name}}"
+  },
+  "stay": {
+    "nights_one": "{{count}} nuit",
+    "nights_other": "{{count}} nuits",
+    "status": {
+      "confirmed": "Confirmée",
+      "checked_in": "Arrivée",
+      "checked_out": "Partie",
+      "cancelled": "Annulée",
+      "no_show": "Non présentée"
+    },
+    "roomStatus": {
+      "free": "Libre",
+      "occupied": "Occupée",
+      "dirty": "Sale",
+      "out_of_service": "Hors service"
+    },
+    "source": {
+      "direct": "Direct",
+      "phone": "Téléphone",
+      "agency": "Agence",
+      "other": "Autre"
+    },
+    "planning": {
+      "title": "Planning",
+      "subtitle": "Chambres et réservations jour par jour",
+      "today": "Aujourd'hui",
+      "previous": "Période précédente",
+      "next": "Période suivante",
+      "from": "Premier jour affiché",
+      "days_one": "{{count}} jour",
+      "days_other": "{{count}} jours",
+      "room": "Chambre",
+      "unassigned": "À attribuer",
+      "unassignedHint": "Réservées par type",
+      "noRooms": "Aucune chambre. Le gérant les ajoute dans « Chambres ».",
+      "bookCell": "Réserver la chambre {{room}} le {{date}}",
+      "dragHint": "Glissez une réservation pour la déplacer, tirez son bord droit pour changer le départ."
+    },
+    "booking": {
+      "new": "Nouvelle réservation",
+      "title": "Réservation",
+      "guest": "Client",
+      "changeGuest": "Changer",
+      "pickExisting": "Choisir un client existant",
+      "guestRequired": "Choisissez ou créez le client.",
+      "arrival": "Arrivée",
+      "departure": "Départ",
+      "datesHint": "Choisissez les dates d'arrivée et de départ.",
+      "roomType": "Type de chambre",
+      "room": "Chambre",
+      "anyRoom": "À attribuer plus tard",
+      "adults": "Adultes",
+      "children": "Enfants",
+      "source": "Source",
+      "note": "Note",
+      "save": "Enregistrer la réservation",
+      "cancel": "Annuler la réservation",
+      "cancelReason": "Motif de l'annulation",
+      "cancelConfirm": "Confirmer l'annulation",
+      "keep": "Garder la réservation",
+      "cancelledFor": "Motif : {{reason}}"
+    },
+    "rooms": {
+      "title": "Chambres",
+      "subtitle": "État des chambres pour le ménage et la réception",
+      "tabs": {
+        "board": "États",
+        "manage": "Gérer les chambres"
+      },
+      "statusOf": "Chambre {{room}}",
+      "types": "Types de chambre",
+      "newType": "Nouveau type",
+      "typeName": "Nom du type",
+      "list": "Chambres",
+      "newRoom": "Nouvelle chambre",
+      "roomTitle": "Chambre {{room}}",
+      "number": "Numéro",
+      "floor": "Étage",
+      "capacity": "Personnes",
+      "amenities": "Équipements",
+      "amenitiesHint": "Équipements (séparés par des virgules)",
+      "persons_one": "{{count}} personne",
+      "persons_other": "{{count}} personnes",
+      "count_one": "{{count}} chambre",
+      "count_other": "{{count}} chambres"
+    },
+    "guest": {
+      "title": "Clients de l'hôtel",
+      "subtitle": "Fiches des clients et pièce d'identité",
+      "new": "Nouveau client",
+      "search": "Nom, téléphone ou société",
+      "none": "Aucun client trouvé.",
+      "name": "Nom",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "nationality": "Nationalité",
+      "company": "Société",
+      "idDocument": "Pièce d'identité",
+      "idType": "Type de pièce",
+      "idNumber": "Numéro de pièce",
+      "idRecorded": "Pièce enregistrée",
+      "idHidden": "Vous n'avez pas le droit de voir ni de saisir la pièce d'identité.",
+      "idHiddenRecorded": "Une pièce est enregistrée. Vous n'avez pas le droit de la voir."
+    }
   }
 }

@@ -31,7 +31,12 @@ test.describe('E4c — menu latéral, modules et interrupteurs', () => {
     await expect(page).toHaveURL(/\/pos\/bar$/);
     await expect(page.getByTestId('bar-page')).toBeVisible();
     await expect(sidebar.getByTestId('nav-floor')).toHaveCount(0);
-    await expect(sidebar.getByTestId('module-stay')).toBeDisabled();
+    // E18 — module Hôtel : écran de départ = planning
+    await sidebar.getByTestId('module-stay').click();
+    await expect(page).toHaveURL(/\/pos\/planning$/);
+    await expect(page.getByTestId('planning-page')).toBeVisible();
+    await sidebar.getByTestId('module-bar').click();
+    await expect(page).toHaveURL(/\/pos\/bar$/);
 
     await sidebar.getByTestId('module-table').click();
     await expect(page).toHaveURL(/\/pos\/floor$/);

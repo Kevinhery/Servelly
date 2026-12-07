@@ -12,3 +12,4 @@ export * from './licence/licence';
 export * from './stock/stock';
 export * from './purchases/purchases';
 export * from './reports/reports';
+export * from './stay/stay';

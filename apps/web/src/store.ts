@@ -5,8 +5,8 @@ export type Theme = 'light' | 'dark';
 /** F16.6 — effets visuels : automatique (selon la machine), complets ou légers */
 export type Effects = 'auto' | 'full' | 'light';
 /** Module actif (F17.4) ; Stay arrivera en E18, les licences en E15. */
-export type AppModule = 'table' | 'bar';
-export const MODULES: readonly AppModule[] = ['table', 'bar'];
+export type AppModule = 'table' | 'bar' | 'stay';
+export const MODULES: readonly AppModule[] = ['table', 'bar', 'stay'];
 
 const STORAGE_KEY = 'restokasa.ui';
 
@@ -112,7 +112,7 @@ export function initUi(): void {
   document.documentElement.lang = language;
 }
 
-/** Écran de départ du module (chemin relatif au profil) : plan de salle ou comptoir. */
-export function startSection(module: AppModule): 'floor' | 'bar' {
-  return module === 'bar' ? 'bar' : 'floor';
+/** Écran de départ du module (chemin relatif au profil) : plan de salle, comptoir ou planning. */
+export function startSection(module: AppModule): 'floor' | 'bar' | 'planning' {
+  return module === 'bar' ? 'bar' : module === 'stay' ? 'planning' : 'floor';
 }

@@ -170,11 +170,11 @@ describe('PIN', () => {
 });
 
 describe('seed de démonstration', () => {
-  it('crée établissement, poste et 4 utilisateurs, une seule fois', async () => {
+  it('crée établissement, poste et 6 utilisateurs (dont réception et ménage), une seule fois', async () => {
     const { seedDemo } = await import('./seed');
     expect(await seedDemo(h.db)).toEqual({ created: true });
     expect(await seedDemo(h.db)).toEqual({ created: false });
-    expect(h.db.select().from(user).all()).toHaveLength(4);
+    expect(h.db.select().from(user).all()).toHaveLength(6);
     const audit = h.db.select().from(auditLog).all();
     expect(audit.some((a) => (a.afterJson ?? '').includes('argon2'))).toBe(false);
     expect(verifyAuditChain(h.db).ok).toBe(true);

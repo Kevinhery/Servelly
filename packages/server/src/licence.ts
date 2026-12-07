@@ -154,9 +154,16 @@ export function registerLicence(app: FastifyInstance, options: LicenceOptions): 
 
   // Règle 6 : plus de nouvelle vente dans un module en lecture seule (ou non acheté)
   app.addHook('preHandler', async (request) => {
-    if (request.method !== 'POST' || request.url.split('?')[0] !== '/api/tickets') return;
-    const type = (request.body as { type?: unknown } | null)?.type;
-    const needed = typeof type === 'string' ? MODULES_FOR[type] : undefined;
+    if (request.method !== 'POST') return;
+    const path = request.url.split('?')[0];
+    let needed: LicenceModule[] | undefined;
+    if (path === '/api/tickets') {
+      const type = (request.body as { type?: unknown } | null)?.type;
+      needed = typeof type === 'string' ? MODULES_FOR[type] : undefined;
+    } else if (path === '/api/stay/bookings') {
+      // E18 — nouvelle réservation : module Stay acheté (ou démonstration)
+      needed = ['stay'];
+    }
     if (!needed) return; // la validation de la route répondra
     const states = readLicence(db, now()).modules;
     const usable = needed.some((m) => {
