@@ -44,6 +44,7 @@ export const LOCAL_ONLY_TABLES: ReadonlySet<string> = new Set([
   'sync_conflict',
   'station_config',
   'cloud_credential',
+  'cloud_upload',
 ]);
 
 /** Tables synchronisées, par nom SQL (toutes celles qui ont une colonne `id`) */

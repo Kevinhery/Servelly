@@ -45,6 +45,8 @@ import {
   useVerifyZ,
   useZReports,
 } from './api';
+import { DayBlockedActions, UploadCard } from './uploads';
+import { ApiError } from '../api';
 
 type Cur = 'CDF' | 'USD';
 type PerCurrency = { CDF: number; USD: number };
@@ -206,6 +208,14 @@ function OpenCash() {
         {t('cash.open')}
       </button>
       <Message error={open.isError ? errorText(open.error) : null} />
+      {/* E16 — clôture d'hier pas encore envoyée : Réessayer ou ouverture de secours */}
+      {open.error instanceof ApiError && open.error.messageKey === 'errors.dayUploadPending' && (
+        <DayBlockedActions
+          onUnblocked={() => {
+            if (floatCdf !== null && floatUsd !== null) open.mutate({ floatCdf, floatUsd });
+          }}
+        />
+      )}
     </form>
   );
 }
@@ -832,6 +842,7 @@ export function CashPage() {
         <section className="flex flex-col gap-3" data-testid="day-section">
           <h3 className="text-lg font-bold">{t('cash.day')}</h3>
           <DayReport />
+          <UploadCard />
           <ZList />
         </section>
       )}

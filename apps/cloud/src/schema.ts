@@ -3,7 +3,7 @@
  * Chaque donnée appartient à un compte : toute requête filtre par compte
  * (F17.7, isolation).
  */
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const account = pgTable(
   'account',
@@ -53,6 +53,8 @@ export const stationActivation = pgTable(
       .references(() => establishment.id),
     label: text('label').notNull(),
     tokenHash: text('token_hash').notNull(),
+    /** E16 — clé de vérification des envois signés (dérivée du jeton) */
+    signingKey: text('signing_key').notNull().default(''),
     activatedAt: timestamp('activated_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
@@ -79,4 +81,54 @@ export const coupon = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (t) => [index('coupon_establishment_idx').on(t.establishmentId)],
+);
+
+/**
+ * E16 — changements reçus des postes (F18.1), en ajout seul. Un même
+ * changement reçu deux fois n'est gardé qu'une fois (F18.2).
+ */
+export const uploadedChange = pgTable(
+  'uploaded_change',
+  {
+    establishmentId: uuid('establishment_id')
+      .notNull()
+      .references(() => establishment.id),
+    changeId: text('change_id').notNull(),
+    stationActivationId: uuid('station_activation_id')
+      .notNull()
+      .references(() => stationActivation.id),
+    seq: bigint('seq', { mode: 'number' }).notNull(),
+    tableName: text('table_name').notNull(),
+    rowId: text('row_id').notNull(),
+    op: text('op').notNull(),
+    rowJson: text('row_json').notNull(),
+    hlc: text('hlc').notNull(),
+    originStationId: text('origin_station_id').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uploaded_change_unique').on(t.establishmentId, t.changeId),
+    index('uploaded_change_row_idx').on(t.establishmentId, t.tableName, t.rowId),
+  ],
+);
+
+/** E16 — accusés des rapports Z reçus (F18.3) */
+export const zReceipt = pgTable(
+  'z_receipt',
+  {
+    id: uuid('id').primaryKey(),
+    establishmentId: uuid('establishment_id')
+      .notNull()
+      .references(() => establishment.id),
+    zNumber: integer('z_number').notNull(),
+    zId: text('z_id').notNull(),
+    zHash: text('z_hash').notNull(),
+    businessDate: text('business_date').notNull(),
+    uptoSeq: bigint('upto_seq', { mode: 'number' }).notNull(),
+    stationActivationId: uuid('station_activation_id')
+      .notNull()
+      .references(() => stationActivation.id),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('z_receipt_unique').on(t.establishmentId, t.zNumber)],
 );

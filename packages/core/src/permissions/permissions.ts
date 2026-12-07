@@ -33,6 +33,8 @@ export const PERMISSION_KEYS = [
   'cash.close',
   /** Clôture générale de la journée */
   'cash.close_all',
+  /** F18.6 — ouvrir une journée sans accusé de l'envoi précédent (secours) */
+  'day.emergency_open',
   /** Voir les rapports et le tableau de bord gérant */
   'report.view',
   /** Modifier le catalogue et les prix */

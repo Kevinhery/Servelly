@@ -34,3 +34,14 @@ test.describe('E15 — compte Servelly', () => {
     await expect(page.getByTestId('licence-banner').getByRole('link')).toHaveCount(0);
   });
 });
+
+test.describe('E16 — envoi des clôtures', () => {
+  test('poste non activé : rien à envoyer, aucun bandeau d’envoi, ouverture libre', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('nav-cashClose').click();
+    const card = page.getByTestId('upload-card');
+    await expect(card).toContainText('Poste non activé');
+    await expect(page.getByTestId('upload-banner')).toHaveCount(0);
+    await expect(page.getByTestId('upload-reminder')).toHaveCount(0);
+  });
+});

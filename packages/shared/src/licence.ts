@@ -96,6 +96,8 @@ export const cloudActivateSchema = z.object({
   stationLabel: z.string().trim().min(1).max(120),
 });
 export const cloudActivateResponseSchema = z.object({
+  /** E16 — identifiant du poste en ligne (signature des envois) */
+  stationId: z.string(),
   stationToken: z.string(),
   establishment: cloudEstablishmentSchema,
 });

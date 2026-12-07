@@ -2,17 +2,24 @@
  * Client du serveur Servelly en ligne (E15, règle 8 : seul code autorisé à
  * joindre Internet, et seulement l'adresse du serveur Servelly).
  */
+import { gzipSync } from 'node:zlib';
 import {
   cloudActivateResponseSchema,
   cloudRedeemResponseSchema,
   cloudSessionResponseSchema,
+  cloudUploadChangesResponseSchema,
+  cloudZResponseSchema,
   type CloudActivateResponse,
   type CloudRedeemResponse,
   type CloudSessionResponse,
+  type CloudZ,
+  type CloudZResponse,
   type OwnerLoginRequest,
   type SignupRequest,
+  type SyncChange,
 } from '@restokasa/shared';
 import type { z } from 'zod';
+import { GZIP_CONTENT_TYPE, SIGNATURE_HEADER, STATION_HEADER, signBody, signingKeyOf } from './signing';
 
 /**
  * Adresse provisoire : Nygma n'a pas encore de nom de domaine (2026-12-07).
@@ -26,11 +33,11 @@ export function cloudUrl(): string {
 
 export type CloudFetch = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string },
+  init: { method: string; headers: Record<string, string>; body?: string | Uint8Array },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
 const defaultFetch: CloudFetch = async (url, init) => {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
   return { status: res.status, json: () => res.json() as Promise<unknown> };
 };
 
@@ -44,6 +51,12 @@ export class CloudError extends Error {
   }
 }
 
+/** Identité du poste activé, pour signer les envois */
+export interface StationCredential {
+  stationId: string;
+  stationToken: string;
+}
+
 export interface CloudLink {
   readonly baseUrl: string;
   signup(input: SignupRequest): Promise<CloudSessionResponse>;
@@ -53,28 +66,25 @@ export interface CloudLink {
     input: { establishmentId: string; stationLabel: string },
   ): Promise<CloudActivateResponse>;
   redeem(stationToken: string, code: string): Promise<CloudRedeemResponse>;
+  /** E16 — un lot de changements (compressé, signé) */
+  uploadChanges(cred: StationCredential, changes: SyncChange[]): Promise<{ received: number; duplicates: number }>;
+  /** E16 — le Z, après ses changements ; renvoie l'accusé */
+  sendZ(cred: StationCredential, z: CloudZ): Promise<CloudZResponse>;
 }
 
 export function createCloudLink(options: { baseUrl?: string; fetch?: CloudFetch } = {}): CloudLink {
   const baseUrl = (options.baseUrl ?? cloudUrl()).replace(/\/+$/, '');
   const doFetch = options.fetch ?? defaultFetch;
 
-  async function call<T>(
+  async function send<T>(
     path: string,
-    body: unknown,
+    body: string | Uint8Array,
+    headers: Record<string, string>,
     schema: z.ZodType<T>,
-    token?: string,
   ): Promise<T> {
     let res: { status: number; json(): Promise<unknown> };
     try {
-      res = await doFetch(`${baseUrl}${path}`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(token ? { authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(body),
-      });
+      res = await doFetch(`${baseUrl}${path}`, { method: 'POST', headers, body });
     } catch {
       throw new CloudError(0, 'CLOUD_UNREACHABLE');
     }
@@ -88,11 +98,40 @@ export function createCloudLink(options: { baseUrl?: string; fetch?: CloudFetch 
     return parsed.data;
   }
 
+  const call = <T>(path: string, body: unknown, schema: z.ZodType<T>, token?: string) =>
+    send(
+      path,
+      JSON.stringify(body),
+      { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      schema,
+    );
+
+  const signed = <T>(cred: StationCredential, path: string, body: string | Uint8Array, contentType: string, schema: z.ZodType<T>) =>
+    send(
+      path,
+      body,
+      {
+        'content-type': contentType,
+        [STATION_HEADER]: cred.stationId,
+        [SIGNATURE_HEADER]: signBody(signingKeyOf(cred.stationToken), body),
+      },
+      schema,
+    );
+
   return {
     baseUrl,
     signup: (input) => call('/v1/accounts', input, cloudSessionResponseSchema),
     login: (input) => call('/v1/sessions', input, cloudSessionResponseSchema),
     activate: (token, input) => call('/v1/activations', input, cloudActivateResponseSchema, token),
     redeem: (token, code) => call('/v1/coupons/redeem', { code }, cloudRedeemResponseSchema, token),
+    uploadChanges: (cred, changes) =>
+      signed(
+        cred,
+        '/v1/uploads/changes',
+        gzipSync(JSON.stringify({ changes })),
+        GZIP_CONTENT_TYPE,
+        cloudUploadChangesResponseSchema,
+      ),
+    sendZ: (cred, zr) => signed(cred, '/v1/uploads/z', JSON.stringify(zr), 'application/json', cloudZResponseSchema),
   };
 }

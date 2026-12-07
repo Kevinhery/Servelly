@@ -11,6 +11,7 @@ import { BottomNav, Sidebar } from './Sidebar';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
 import { syncLabel, useSyncStatus } from '../sync/StationsSettings';
 import { LicenceBanner } from '../licence/licence';
+import { UploadBanner, UploadReminder } from '../cash/uploads';
 
 export function ServerStatus() {
   const { t } = useTranslation();
@@ -123,6 +124,9 @@ export function Layout({
           </header>
           {/* E15 — non activé, fin d'abonnement proche, grâce, lecture seule */}
           {withNav && <LicenceBanner />}
+          {/* E16 — clôture pas encore envoyée en ligne ; rappel au gérant */}
+          {withNav && <UploadBanner />}
+          {withNav && <UploadReminder />}
           <main
             className={`flex flex-1 flex-col items-center gap-4 p-4 text-center lg:p-6 ${
               withNav ? 'justify-start pb-24 md:pb-6' : 'justify-center'

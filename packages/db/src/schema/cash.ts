@@ -29,6 +29,8 @@ export const businessDay = sqliteTable(
       .references(() => user.id),
     closedAt: text('closed_at'),
     closedBy: text('closed_by').references(() => user.id),
+    /** F18.6 — journée ouverte en secours (envoi de la veille sans accusé) : motif */
+    emergencyReason: text('emergency_reason'),
   },
   (t) => [
     uniqueIndex('business_day_number_unique').on(t.number),

@@ -34,6 +34,8 @@ export const establishment = sqliteTable('establishment', {
   receiptFooter: text('receipt_footer'),
   /** Largeur du papier : 58 ou 80 mm */
   paperWidth: integer('paper_width').notNull().default(80),
+  /** F18.8 — rappel au gérant tant qu'un envoi attend (heures) */
+  uploadReminderHours: integer('upload_reminder_hours').notNull().default(2),
 });
 
 /** Poste (PC caisse, téléphone, écran cuisine, borne). */

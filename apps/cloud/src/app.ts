@@ -10,7 +10,9 @@ import { hash, verify } from '@node-rs/argon2';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
-import { COUPON_PUBLIC_KEY, verifyCoupon } from '@restokasa/cloud-link';
+import { COUPON_PUBLIC_KEY, signingKeyOf, verifyCoupon } from '@restokasa/cloud-link';
+import { CloudAppError } from './errors';
+import { registerUploads } from './uploads';
 import { uuidv7 } from '@restokasa/core';
 import {
   APP_NAME,
@@ -24,14 +26,7 @@ import {
 import type { CloudDb } from './db';
 import { account, coupon, establishment, ownerSession, stationActivation } from './schema';
 
-export class CloudAppError extends Error {
-  constructor(
-    readonly statusCode: number,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
+export { CloudAppError };
 
 export interface CloudAppOptions {
   db: CloudDb;
@@ -168,13 +163,17 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     // Établissement d'un autre compte : même réponse qu'inexistant (F17.7)
     if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
     const token = newToken();
+    const stationId = uuidv7();
     await db.insert(stationActivation).values({
-      id: uuidv7(),
+      id: stationId,
       establishmentId: est.id,
       label: input.stationLabel,
       tokenHash: sha256(token),
+      signingKey: signingKeyOf(token),
     });
-    return reply.status(201).send({ stationToken: token, establishment: { id: est.id, name: est.name } });
+    return reply
+      .status(201)
+      .send({ stationId, stationToken: token, establishment: { id: est.id, name: est.name } });
   });
 
   // F17.9 — contrôle en ligne d'un coupon saisi sur la caisse (usage unique)
@@ -198,6 +197,9 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     }
     return { status: 'ok', reason: null };
   });
+
+  // E16 — réception des clôtures (changements + Z), envois signés par le poste
+  await app.register(async (scope) => registerUploads(scope, { db, now }));
 
   return app;
 }

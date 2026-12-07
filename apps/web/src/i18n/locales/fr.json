@@ -126,7 +126,11 @@
     "couponInvalid": "Ce code n’est pas un coupon Servelly valable. Vérifiez qu’il est complet.",
     "couponOtherEstablishment": "Ce coupon a été émis pour un autre établissement.",
     "couponExpired": "Ce coupon est déjà arrivé à sa fin.",
-    "moduleReadOnly": "L’abonnement de ce module est terminé : vous pouvez consulter, mais plus ouvrir de nouvelle vente."
+    "moduleReadOnly": "L’abonnement de ce module est terminé : vous pouvez consulter, mais plus ouvrir de nouvelle vente.",
+    "dayUploadPending": "La clôture d'hier n'est pas encore envoyée en ligne. Vérifiez Internet puis touchez « Réessayer ».",
+    "dayAlreadyOpen": "La journée est déjà ouverte.",
+    "emergencyNotNeeded": "Toutes les clôtures sont envoyées : l'ouverture normale est possible.",
+    "emergencyNotAllowed": "Deux clôtures ne sont pas encore envoyées : l'ouverture de secours n'est plus possible. Rétablissez Internet puis touchez « Réessayer »."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -187,7 +191,8 @@
     "exchange_rate_set": "Saisir le taux du jour",
     "credit_over_limit": "Dépasser le plafond de crédit d'un client",
     "credit_note_create": "Faire un avoir",
-    "customer_manage": "Gérer les clients et leurs plafonds"
+    "customer_manage": "Gérer les clients et leurs plafonds",
+    "day_emergency_open": "Ouverture de secours d’une journée"
   },
   "home": {
     "hello": "Bonjour {{name}}",
@@ -659,7 +664,9 @@
     "print_one": "1 impression n'est pas sortie",
     "print_other": "{{count}} impressions ne sont pas sorties",
     "kitchen_one": "{{station}} : {{count}} commande en attente",
-    "kitchen_other": "{{station}} : {{count}} commandes en attente"
+    "kitchen_other": "{{station}} : {{count}} commandes en attente",
+    "upload_one": "1 clôture pas encore envoyée en ligne",
+    "upload_other": "{{count}} clôtures pas encore envoyées en ligne"
   },
   "homeV2": {
     "categories": "Catégories",
@@ -909,5 +916,34 @@
       "grace_other": "{{modules}} : abonnement terminé depuis {{count}} jours. Renouvelez pour continuer à vendre.",
       "readonly": "{{modules}} : abonnement terminé, lecture seule. Saisissez un nouveau coupon."
     }
+  },
+  "upload": {
+    "title": "Envoi des clôtures en ligne",
+    "demo": "Poste non activé : les clôtures restent sur ce poste.",
+    "allSent": "Toutes les clôtures sont envoyées.",
+    "lastAck": "Dernière clôture reçue en ligne : n° {{number}} du {{date}}.",
+    "none": "Aucune clôture envoyée pour le moment.",
+    "pendingItem": "Clôture n° {{number}} du {{date}} : pas encore envoyée",
+    "lastAttempt": "dernier essai à {{time}}",
+    "sending": "Envoi en cours…",
+    "waiting": "Pas d'Internet pour le moment. Nouvel essai automatique chaque minute.",
+    "retry": "Réessayer",
+    "blocked": "La nouvelle journée s'ouvrira dès que la clôture sera reçue en ligne.",
+    "emergencyDay": "Journée ouverte en secours : la clôture d'hier partira dès qu'Internet revient.",
+    "emergencyOpen": "Ouverture de secours",
+    "emergencyTitle": "Ouvrir la journée sans Internet",
+    "emergencyHint": "À utiliser seulement en cas de panne. Le motif et le nom du gérant sont gardés dans le journal. Ce n'est possible qu'une fois tant que la clôture n'est pas envoyée.",
+    "reason": "Motif",
+    "reasonPlaceholder": "Exemple : panne Internet dans le quartier",
+    "emergencyConfirm": "Ouvrir en secours",
+    "reminderLabel": "Rappel au gérant toutes les",
+    "reminderHours_one": "{{count}} heure",
+    "reminderHours_other": "{{count}} heures",
+    "banner_one": "La clôture du {{date}} n'est pas encore envoyée en ligne. Elle partira dès qu'Internet revient.",
+    "banner_other": "{{count}} clôtures ne sont pas encore envoyées en ligne. Elles partiront dès qu'Internet revient.",
+    "bannerLink": "Voir",
+    "reminderTitle": "Clôture pas encore envoyée",
+    "reminderText": "La clôture du {{date}} n'est pas encore arrivée en ligne. Vérifiez la connexion Internet du poste principal. Sans cet envoi, la prochaine journée ne pourra pas s'ouvrir.",
+    "reminderOk": "J'ai compris"
   }
 }

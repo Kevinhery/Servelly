@@ -87,7 +87,9 @@ import { toCoreDiscount, toCoreLine } from './sales';
  */
 export type DayOpenGate = (
   previous: BusinessDayRow | undefined,
-) => { ok: true } | { ok: false; messageKey: string };
+) =>
+  | { ok: true; emergency?: { reason: string; approvedBy: string | null } }
+  | { ok: false; messageKey: string };
 
 export interface CashOptions {
   db: Db;
@@ -101,6 +103,8 @@ export interface CashOptions {
   dayOpenGate?: DayOpenGate;
   /** E7 (règle 8) — postes secondaires qui n'ont pas encore tout envoyé */
   unsyncedStations?: () => string[];
+  /** E16 — Z scellé : lancer son envoi en ligne */
+  onDayClosed?: (zReportId: string) => void;
 }
 
 const cashSessionRequired = () =>
@@ -377,6 +381,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
             openedBy: userId,
             closedAt: null,
             closedBy: null,
+            emergencyReason: check.emergency?.reason ?? null,
           });
           tx.audit({
             action: 'day.open',
@@ -384,6 +389,16 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
             entityId: day.id,
             after: { number: day.number },
           });
+          // F18.6 — ouverture de secours : motif et responsable tracés
+          if (check.emergency) {
+            tx.audit({
+              action: 'day.emergency_open',
+              entity: 'business_day',
+              entityId: day.id,
+              reason: check.emergency.reason,
+              after: { number: day.number, approvedBy: check.emergency.approvedBy },
+            });
+          }
         }
         const s = tx.insert(cashSession, {
           businessDayId: day.id,
@@ -606,6 +621,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
       });
       const view = zView(findZReport(db, zId) as ZReportRow);
       if (options.print?.printReport(reportData(view.report, { hash: view.hash }), zId)) queued();
+      options.onDayClosed?.(zId);
       changed();
       return reply.status(201).send(view);
     },

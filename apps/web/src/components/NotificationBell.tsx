@@ -1,4 +1,4 @@
-import { Bell, BellRing, ChefHat, Clock, HandCoins, Percent, Printer } from './icons';
+import { Bell, BellRing, ChefHat, Clock, HandCoins, Percent, Printer, Vault } from './icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -12,6 +12,7 @@ import { usePrintJobs } from '../printing/SettingsPage';
 import { useKitchen } from '../kitchen/KitchenPage';
 import { useOpenTickets } from '../sales/api';
 import { useProfileBase } from './Sidebar';
+import { hasPending, useUploadStatus } from '../cash/uploads';
 
 /** Une addition ouverte depuis plus longtemps que ce seuil est signalée */
 const LONG_OPEN_MINUTES = 120;
@@ -34,7 +35,7 @@ function ticketLabel(t: TFunction, x: TicketSummary, floor?: FloorResponse) {
  * F16.6 — cloche des notifications de la barre du haut. Elle montre ce qui
  * demande une action maintenant, calculé à partir des données du poste :
  * taux du jour pas saisi, additions demandées, additions ouvertes depuis
- * longtemps. commandes en attente par poste (E6). Plus tard : ruptures (E8), rappels d'envoi (E16).
+ * longtemps. commandes en attente par poste (E6). Plus tard : ruptures (E8). Clôtures pas encore envoyées en ligne (E16).
  */
 export function NotificationBell() {
   const { t } = useTranslation();
@@ -47,6 +48,7 @@ export function NotificationBell() {
   const can = useCan();
   // E6 — commandes en attente par poste (le caissier qui tient le bar les voit ici)
   const { data: kitchen } = useKitchen('tout', can('kitchen.view'));
+  const { data: uploads } = useUploadStatus();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const ref = useRef<HTMLDivElement>(null);
@@ -74,6 +76,16 @@ export function NotificationBell() {
       icon: <Percent size={20} aria-hidden="true" />,
       text: t('notifications.rate'),
       to: base,
+    });
+  }
+  // E16 — clôtures pas encore envoyées en ligne
+  if (hasPending(uploads)) {
+    notices.push({
+      id: 'upload',
+      tone: 'danger',
+      icon: <Vault size={20} aria-hidden="true" />,
+      text: t('notifications.upload', { count: uploads.pending.length }),
+      ...(can('payment.take') ? { to: `${base}/cash` } : {}),
     });
   }
   // E5 — impressions qui ne sortent pas (imprimante éteinte, papier vide)

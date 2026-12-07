@@ -148,7 +148,7 @@ Réf. F16.5, F16.6
 Réf. F16.6, F1.1, F1.2 — corrections de Nygma du 6 décembre 2026 sur la maquette, 4 points validés le même jour
 
 - [x] Recherche générale toujours visible dans la barre du haut : produits, tables, additions et onglets ouverts, écrans du menu
-- [x] Cloche des notifications dans la barre du haut : taux du jour non saisi, additions demandées, additions ouvertes depuis longtemps (plus tard : cuisine E6, rappels d'envoi E16, ruptures E8)
+- [x] Cloche des notifications dans la barre du haut : taux du jour non saisi, additions demandées, additions ouvertes depuis longtemps (plus tard : cuisine E6, ruptures E8) ; rappels d'envoi des clôtures (E16) faits
 - [x] Accueil, bloc « Catégories » : grandes cartes à icône, sous-catégories en petits boutons, produits de la catégorie choisie
 - [x] Accueil, bloc « Nos suggestions pour vous » : plats du jour cochés par le gérant (nouvelle case sur le produit, migration), sinon les meilleures ventes des 7 derniers jours ; « + Ajouter » démarre une commande
 - [x] Accueil, bloc « Rapports en temps réel » : courbe des ventes par heure et répartition par moyen de paiement, en SVG embarqué, sans bibliothèque (droit report.view)
@@ -300,13 +300,13 @@ Réf. F17.1–F17.4, F17.7, F16.5, NF1.1, NF6
 
 Réf. F18.1–F18.7
 
-- [ ] Paquet de journée à la clôture Z : tickets, paiements, avoirs, stock, audit, Z (depuis l'outbox)
-- [ ] Envoi chiffré, signé, idempotent, repris après coupure ; accusé de réception (empreinte du Z) gardé
-- [ ] Blocage de l'ouverture de journée sans accusé de la clôture précédente
-- [ ] Écran « Envoi en attente d'Internet » + bouton « Réessayer » + envoi automatique au retour
-- [ ] Ouverture de secours d'une journée avec PIN du gérant et motif, tracée, jamais deux jours de suite (F18.6)
-- [ ] Rappels tant qu'un envoi attend : bandeau permanent + notification au gérant toutes les 2 h, sur la caisse et le téléphone (F18.8)
-- [ ] Tests : coupure pendant l'envoi, double envoi, ouverture refusée puis acceptée (R9)
+- [x] Paquet de journée à la clôture Z : tickets, paiements, avoirs, stock, audit, Z (depuis l'outbox)
+- [x] Envoi chiffré, signé, idempotent, repris après coupure ; accusé de réception (empreinte du Z) gardé
+- [x] Blocage de l'ouverture de journée sans accusé de la clôture précédente
+- [x] Écran « Envoi en attente d'Internet » + bouton « Réessayer » + envoi automatique au retour
+- [x] Ouverture de secours d'une journée avec PIN du gérant et motif, tracée, jamais deux jours de suite (F18.6)
+- [x] Rappels tant qu'un envoi attend : bandeau permanent + notification au gérant toutes les 2 h, sur la caisse et le téléphone (F18.8)
+- [x] Tests : coupure pendant l'envoi, double envoi, ouverture refusée puis acceptée (R9)
 
 **Terminé quand :** le test R9 passe en automatique.
 

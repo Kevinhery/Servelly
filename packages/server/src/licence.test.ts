@@ -27,7 +27,7 @@ const toCloud: CloudFetch = async (url, init) => {
     method: init.method as 'POST',
     url: url.replace(/^https?:\/\/[^/]+/, ''),
     headers: init.headers,
-    ...(init.body ? { payload: init.body } : {}),
+    ...(init.body ? { payload: typeof init.body === 'string' ? init.body : Buffer.from(init.body) } : {}),
   });
   return { status: res.statusCode, json: async () => res.json() as unknown };
 };

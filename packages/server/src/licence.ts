@@ -227,7 +227,7 @@ export function registerLicence(app: FastifyInstance, options: LicenceOptions): 
         activatedAt: at,
       });
       // Jeton du poste : table locale, jamais synchronisée
-      saveCloudCredential(tx.db, activated.stationToken, link().baseUrl, at);
+      saveCloudCredential(tx.db, activated.stationToken, link().baseUrl, at, activated.stationId);
       tx.audit({
         action: input.mode === 'signup' ? 'licence.signup' : 'licence.activate',
         entity: 'activation',

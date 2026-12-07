@@ -28,6 +28,7 @@ import { createSyncClient, registerMultiStation, type SyncClient, type SyncFetch
 import { startAnnouncer } from './discovery';
 import { registerSetup, type SetupOptions } from './setup';
 import { registerLicence, type LicenceOptions } from './licence';
+import { registerUploads } from './upload';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -78,7 +79,10 @@ export interface ServerOptions {
     intervalMs?: number | false;
   };
   /** E15 — serveur Servelly en ligne (client, clé des coupons, relance) — injectable pour les tests */
-  cloud?: Pick<LicenceOptions, 'cloud' | 'couponPublicKey' | 'recheckIntervalMs'>;
+  cloud?: Pick<LicenceOptions, 'cloud' | 'couponPublicKey' | 'recheckIntervalMs'> & {
+    /** E16 — reprise automatique de l'envoi des clôtures (ms) ; `false` pour la couper */
+    uploadIntervalMs?: number | false;
+  };
 }
 
 /** Champs jamais écrits dans les journaux (CLAUDE.md §5). */
@@ -178,15 +182,27 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     app.addHook('onClose', async () => stop());
   }
   // E15 — compte Servelly, activation, coupons ; nouvelles ventes selon la licence
+  const { uploadIntervalMs, ...cloudOptions } = options.cloud ?? {};
   registerLicence(app, {
     db: options.db,
     stationId: options.stationId,
     hlc,
     auth,
     ...nowOption,
-    ...(options.cloud ?? {}),
+    ...cloudOptions,
     // Seul le principal confirme les coupons en ligne
     ...(role !== 'principal' || options.role === null ? { recheckIntervalMs: false as const } : {}),
+  });
+  // E16 — envoi des clôtures en ligne ; ouverture de journée selon l'accusé
+  const uploads = registerUploads(app, {
+    db: options.db,
+    stationId: options.stationId,
+    role: options.role === null ? 'secondary' : role,
+    hlc,
+    auth,
+    ...nowOption,
+    ...(cloudOptions.cloud ? { cloud: cloudOptions.cloud } : {}),
+    ...(uploadIntervalMs !== undefined ? { intervalMs: uploadIntervalMs } : {}),
   });
   // E6 — codes d'appairage, appareils, révocation
   registerDevices(app, {
@@ -276,10 +292,9 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     // E7 — seul le principal ouvre la journée ; un secondaire attend qu'elle lui arrive
     ...(role === 'secondary'
       ? { dayOpenGate: () => ({ ok: false as const, messageKey: 'errors.dayNotOpenOnPrincipal' }) }
-      : options.dayOpenGate
-        ? { dayOpenGate: options.dayOpenGate }
-        : {}),
+      : { dayOpenGate: options.dayOpenGate ?? uploads.gate }),
     unsyncedStations: multi.unsyncedStations,
+    onDayClosed: uploads.onDayClosed,
   });
 
   // « Vérifier le journal » (ARCHITECTURE §5) — action protégée

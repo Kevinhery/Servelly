@@ -126,7 +126,11 @@
     "couponInvalid": "This is not a valid Servelly coupon. Check that it is complete.",
     "couponOtherEstablishment": "This coupon was issued for another establishment.",
     "couponExpired": "This coupon has already ended.",
-    "moduleReadOnly": "This module’s subscription has ended: you can look, but not open new sales."
+    "moduleReadOnly": "This module’s subscription has ended: you can look, but not open new sales.",
+    "dayUploadPending": "Yesterday's closing has not been sent online yet. Check the Internet, then tap “Retry”.",
+    "dayAlreadyOpen": "The day is already open.",
+    "emergencyNotNeeded": "All closings are sent: you can open the day normally.",
+    "emergencyNotAllowed": "Two closings are not sent yet: emergency opening is no longer possible. Restore the Internet, then tap “Retry”."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -187,7 +191,8 @@
     "exchange_rate_set": "Enter today's rate",
     "credit_over_limit": "Exceed a customer's credit limit",
     "credit_note_create": "Issue a credit note",
-    "customer_manage": "Manage customers and credit limits"
+    "customer_manage": "Manage customers and credit limits",
+    "day_emergency_open": "Emergency day opening"
   },
   "home": {
     "hello": "Hello {{name}}",
@@ -659,7 +664,9 @@
     "print_one": "1 print did not come out",
     "print_other": "{{count}} prints did not come out",
     "kitchen_one": "{{station}}: {{count}} order waiting",
-    "kitchen_other": "{{station}}: {{count}} orders waiting"
+    "kitchen_other": "{{station}}: {{count}} orders waiting",
+    "upload_one": "1 closing not sent online yet",
+    "upload_other": "{{count}} closings not sent online yet"
   },
   "homeV2": {
     "categories": "Categories",
@@ -909,5 +916,34 @@
       "grace_other": "{{modules}}: subscription ended {{count}} days ago. Renew to keep selling.",
       "readonly": "{{modules}}: subscription ended, read only. Enter a new coupon."
     }
+  },
+  "upload": {
+    "title": "Sending closings online",
+    "demo": "Station not activated: closings stay on this station.",
+    "allSent": "All closings are sent.",
+    "lastAck": "Last closing received online: no. {{number}} of {{date}}.",
+    "none": "No closing sent yet.",
+    "pendingItem": "Closing no. {{number}} of {{date}}: not sent yet",
+    "lastAttempt": "last try at {{time}}",
+    "sending": "Sending…",
+    "waiting": "No Internet right now. Trying again every minute.",
+    "retry": "Retry",
+    "blocked": "The new day will open as soon as the closing is received online.",
+    "emergencyDay": "Day opened in emergency mode: yesterday's closing will be sent as soon as the Internet is back.",
+    "emergencyOpen": "Emergency opening",
+    "emergencyTitle": "Open the day without Internet",
+    "emergencyHint": "Only for outages. The reason and the manager's name are kept in the log. Possible only once while the closing is not sent.",
+    "reason": "Reason",
+    "reasonPlaceholder": "Example: Internet outage in the area",
+    "emergencyConfirm": "Open in emergency mode",
+    "reminderLabel": "Remind the manager every",
+    "reminderHours_one": "{{count}} hour",
+    "reminderHours_other": "{{count}} hours",
+    "banner_one": "The closing of {{date}} is not sent online yet. It will go as soon as the Internet is back.",
+    "banner_other": "{{count}} closings are not sent online yet. They will go as soon as the Internet is back.",
+    "bannerLink": "See",
+    "reminderTitle": "Closing not sent yet",
+    "reminderText": "The closing of {{date}} has not reached the server yet. Check the main station's Internet connection. Without it, the next day cannot open.",
+    "reminderOk": "Got it"
   }
 }
