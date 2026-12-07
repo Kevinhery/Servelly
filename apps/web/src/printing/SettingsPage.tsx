@@ -21,6 +21,7 @@ import { PageHeader } from '../components/PageHeader';
 import { PRINT_JOBS_KEY } from './PrintButtons';
 import { DevicesSettings } from '../devices/DevicesSettings';
 import { StationsSettings } from '../sync/StationsSettings';
+import { LicenceSettings } from '../licence/licence';
 
 const SETTINGS_KEY = ['settings', 'printing'] as const;
 
@@ -285,6 +286,7 @@ export function SettingsPage() {
         subtitle={t('settings.subtitle')}
         icon={Settings}
       />
+      <LicenceSettings />
       <StationPrinting />
       <PrepPrinting />
       <PendingPrints />

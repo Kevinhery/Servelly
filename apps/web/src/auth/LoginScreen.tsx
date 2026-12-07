@@ -13,6 +13,7 @@ import { Logo } from '../brand/Logo';
 import { ServerStatus } from '../components/Layout';
 import { MODULE_ICONS } from '../components/Sidebar';
 import { LanguageSwitch, ThemeSwitch } from '../components/Switches';
+import { useModuleVisible } from '../licence/licence';
 import { useUiStore } from '../store';
 import { useAuthStore } from './store';
 
@@ -81,9 +82,16 @@ function Avatar({ user, size = 'md' }: { user: LoginUser; size?: 'md' | 'lg' }) 
 function ModuleTiles() {
   const { t } = useTranslation();
   const { module, setModule } = useUiStore();
+  // E15 (F17.5) — seuls les modules sous licence apparaissent
+  const visible = useModuleVisible();
+  const shown = (['table', 'bar', 'stay'] as const).filter((m) => visible(m));
   return (
-    <div role="group" aria-label={t('modules.choose')} className="grid grid-cols-3 gap-2">
-      {(['table', 'bar', 'stay'] as const).map((m) => {
+    <div
+      role="group"
+      aria-label={t('modules.choose')}
+      className={`grid gap-2 ${shown.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}
+    >
+      {shown.map((m) => {
         const Icon = MODULE_ICONS[m];
         const soon = m === 'stay';
         return (

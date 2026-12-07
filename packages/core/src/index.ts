@@ -8,3 +8,4 @@ export * from './pricing/combo';
 export * from './ticket/ticket';
 export * from './payment/payment';
 export * from './cash/cash';
+export * from './licence/licence';

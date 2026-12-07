@@ -1,0 +1,285 @@
+/**
+ * E15 — compte Servelly, activation du poste principal et licences par
+ * module (F17.3, F17.5, F17.9, F17.10 ; règles validées par Nygma le 2026-12-07).
+ *
+ * - Sans activation : mode démonstration, tous les modules (règle 10).
+ * - Activation : connexion (ou création) du compte titulaire, une seule fois,
+ *   par `@restokasa/cloud-link` — le seul code qui joint Internet (règle 8).
+ * - Coupon : vérifié hors ligne (signature), puis confirmé en ligne dès que
+ *   possible ; un refus en ligne le retire (règles 3 et 4).
+ * - Lecture seule après la grâce, décidée à l'ouverture de journée : on ne
+ *   peut plus ouvrir de nouvelle vente dans le module (règle 6).
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  CloudError,
+  createCloudLink,
+  normalizeCouponCode,
+  verifyCoupon,
+  type CloudLink,
+} from '@restokasa/cloud-link';
+import {
+  isModuleUsable,
+  moduleStates,
+  type HybridLogicalClock,
+  type LicenceGrant,
+  type LicenceModule,
+} from '@restokasa/core';
+import {
+  activation,
+  couponsToConfirm,
+  currentActivation,
+  findLicenceCoupon,
+  licenceCoupon,
+  listLicenceCoupons,
+  openBusinessDay,
+  readCloudCredential,
+  saveCloudCredential,
+  stationName,
+  withTransaction,
+  type Db,
+  type LicenceCouponRow,
+} from '@restokasa/db';
+import {
+  activateRequestSchema,
+  couponCodeSchema,
+  type CloudSessionResponse,
+  type LicenceResponse,
+  type LicensedModule,
+} from '@restokasa/shared';
+import type { AuthApi } from './auth';
+import { AppError } from './errors';
+
+export interface LicenceOptions {
+  db: Db;
+  stationId: string;
+  hlc: HybridLogicalClock;
+  auth: AuthApi;
+  now?: () => Date;
+  /** Client du serveur en ligne (injectable pour les tests) */
+  cloud?: CloudLink;
+  /** Clé publique des coupons (tests) */
+  couponPublicKey?: string;
+  /** Nouvel essai de confirmation en ligne des coupons (ms) ; `false` pour couper */
+  recheckIntervalMs?: number | false;
+}
+
+function grants(db: Db): Array<LicenceGrant & { row: LicenceCouponRow }> {
+  return listLicenceCoupons(db).map((row) => ({
+      row,
+      modules: row.modules.split(',').filter(Boolean) as LicenceModule[],
+      expiresOn: row.expiresOn,
+      rejected: row.rejectedReason !== null,
+    }));
+}
+
+function openDayStart(db: Db): Date | null {
+  const day = openBusinessDay(db);
+  return day ? new Date(day.openedAt) : null;
+}
+
+/** État des licences, calculé à partir des données (synchronisées vers les secondaires) */
+export function readLicence(db: Db, now: Date): LicenceResponse {
+  const act = currentActivation(db);
+  const g = grants(db);
+  const modules = moduleStates({
+    activated: act !== null,
+    grants: g,
+    now,
+    dayOpenedAt: openDayStart(db),
+  });
+  return {
+    mode: act ? 'activated' : 'demo',
+    establishment: act
+      ? {
+          cloudId: act.cloudEstablishmentId,
+          name: act.establishmentName,
+          accountEmail: act.accountEmail,
+          activatedAt: act.activatedAt,
+        }
+      : null,
+    modules: modules.map((m) => ({ ...m, module: m.module as LicensedModule })),
+    coupons: g.map(({ row }) => ({
+      id: row.id,
+      couponId: row.couponId,
+      modules: row.modules.split(',').filter(Boolean) as LicensedModule[],
+      expiresOn: row.expiresOn,
+      appliedAt: row.createdAt,
+      verifiedOnlineAt: row.verifiedOnlineAt,
+      rejectedReason: row.rejectedReason,
+    })),
+    pendingOnlineCheck: g.filter((x) => !x.row.verifiedOnlineAt && !x.row.rejectedReason).length,
+  };
+}
+
+/** Modules à vérifier pour ouvrir une vente : table → Table ; onglet → Bar ; comptoir → l'un des deux */
+const MODULES_FOR: Record<string, LicenceModule[]> = {
+  table: ['table'],
+  tab: ['bar'],
+  counter: ['table', 'bar'],
+};
+
+function cloudFailure(err: unknown): AppError {
+  if (!(err instanceof CloudError)) return new AppError(502, 'CLOUD_ERROR', 'errors.cloudError');
+  switch (err.code) {
+    case 'CLOUD_UNREACHABLE':
+      return new AppError(503, 'CLOUD_UNREACHABLE', 'errors.cloudUnreachable');
+    case 'INVALID_CREDENTIALS':
+      return new AppError(401, 'CLOUD_INVALID_CREDENTIALS', 'errors.cloudInvalidCredentials');
+    case 'TOO_MANY_ATTEMPTS':
+      return new AppError(429, 'CLOUD_TOO_MANY_ATTEMPTS', 'errors.cloudTooManyAttempts');
+    case 'EMAIL_TAKEN':
+      return new AppError(409, 'CLOUD_EMAIL_TAKEN', 'errors.cloudEmailTaken');
+    case 'ESTABLISHMENT_NOT_FOUND':
+      return new AppError(404, 'CLOUD_ESTABLISHMENT_NOT_FOUND', 'errors.cloudEstablishmentNotFound');
+    default:
+      return new AppError(502, 'CLOUD_ERROR', 'errors.cloudError');
+  }
+}
+
+export function registerLicence(app: FastifyInstance, options: LicenceOptions): { recheck(): Promise<void> } {
+  const { db, auth } = options;
+  const now = options.now ?? (() => new Date());
+  let cloud = options.cloud ?? null;
+  const link = () => (cloud ??= createCloudLink());
+  const ctx = (request: FastifyRequest | null) => ({
+    stationId: options.stationId,
+    userId: request?.auth?.user.id ?? null,
+    hlc: options.hlc,
+    now,
+  });
+  const manage = { preHandler: auth.requirePermission('settings.manage') };
+
+  app.get('/api/licence', async (): Promise<LicenceResponse> => readLicence(db, now()));
+
+  // Règle 6 : plus de nouvelle vente dans un module en lecture seule (ou non acheté)
+  app.addHook('preHandler', async (request) => {
+    if (request.method !== 'POST' || request.url.split('?')[0] !== '/api/tickets') return;
+    const type = (request.body as { type?: unknown } | null)?.type;
+    const needed = typeof type === 'string' ? MODULES_FOR[type] : undefined;
+    if (!needed) return; // la validation de la route répondra
+    const states = readLicence(db, now()).modules;
+    const usable = needed.some((m) => {
+      const s = states.find((x) => x.module === m);
+      return s ? isModuleUsable(s.status) : false;
+    });
+    if (!usable) throw new AppError(403, 'MODULE_READ_ONLY', 'errors.moduleReadOnly', { modules: needed });
+  });
+
+  /** Confirme en ligne les coupons pas encore vérifiés (silencieux sans Internet) */
+  async function recheck(): Promise<void> {
+    const cred = readCloudCredential(db);
+    if (!cred) return;
+    for (const c of couponsToConfirm(db)) {
+      let result;
+      try {
+        result = await link().redeem(cred.stationToken, c.code);
+      } catch {
+        return; // pas d'Internet : on réessaiera plus tard
+      }
+      withTransaction(db, ctx(null), (tx) => {
+        if (result.status === 'ok') {
+          tx.update(licenceCoupon, c.id, { verifiedOnlineAt: now().toISOString() });
+        } else {
+          tx.update(licenceCoupon, c.id, { rejectedReason: result.reason ?? 'REJECTED' });
+          tx.audit({
+            action: 'licence.coupon.rejected',
+            entity: 'licence_coupon',
+            entityId: c.id,
+            after: { couponId: c.couponId, reason: result.reason },
+          });
+        }
+      });
+    }
+  }
+
+  // F17.3 — activation du poste principal (Internet requis une seule fois)
+  app.post('/api/licence/activate', manage, async (request) => {
+    if (currentActivation(db)) throw new AppError(409, 'ALREADY_ACTIVATED', 'errors.alreadyActivated');
+    const input = activateRequestSchema.parse(request.body);
+    let session: CloudSessionResponse;
+    try {
+      session = input.mode === 'signup' ? await link().signup(input.account) : await link().login(input);
+    } catch (err) {
+      throw cloudFailure(err);
+    }
+    const wanted = input.mode === 'login' ? input.establishmentId : undefined;
+    const est = wanted
+      ? session.establishments.find((e) => e.id === wanted)
+      : session.establishments.length === 1
+        ? session.establishments[0]
+        : undefined;
+    // Plusieurs établissements : le titulaire choisit
+    if (!est) return { choose: session.establishments };
+    const label = stationName(db, options.stationId) ?? options.stationId;
+    let activated;
+    try {
+      activated = await link().activate(session.token, { establishmentId: est.id, stationLabel: label });
+    } catch (err) {
+      throw cloudFailure(err);
+    }
+    const at = now().toISOString();
+    withTransaction(db, ctx(request), (tx) => {
+      const row = tx.insert(activation, {
+        cloudEstablishmentId: activated.establishment.id,
+        establishmentName: activated.establishment.name,
+        accountEmail: session.account.email,
+        activatedAt: at,
+      });
+      // Jeton du poste : table locale, jamais synchronisée
+      saveCloudCredential(tx.db, activated.stationToken, link().baseUrl, at);
+      tx.audit({
+        action: input.mode === 'signup' ? 'licence.signup' : 'licence.activate',
+        entity: 'activation',
+        entityId: row.id,
+        after: { establishment: activated.establishment.name, email: session.account.email },
+      });
+    });
+    return readLicence(db, now());
+  });
+
+  // F17.9 — saisie d'un coupon : vérifié sans Internet, confirmé en ligne si possible
+  app.post('/api/licence/coupons', manage, async (request) => {
+    const act = currentActivation(db);
+    if (!act) throw new AppError(409, 'NOT_ACTIVATED', 'errors.licenceNotActivated');
+    const { code } = couponCodeSchema.parse(request.body);
+    const checked = verifyCoupon(code, options.couponPublicKey);
+    if (!checked.ok) throw new AppError(400, 'COUPON_INVALID', 'errors.couponInvalid');
+    const p = checked.payload;
+    if (p.establishmentId !== act.cloudEstablishmentId) {
+      throw new AppError(400, 'COUPON_OTHER_ESTABLISHMENT', 'errors.couponOtherEstablishment');
+    }
+    if (p.expiresOn < now().toISOString().slice(0, 10)) {
+      throw new AppError(400, 'COUPON_EXPIRED', 'errors.couponExpired');
+    }
+    const known = findLicenceCoupon(db, p.couponId);
+    if (!known) {
+      withTransaction(db, ctx(request), (tx) => {
+        const row = tx.insert(licenceCoupon, {
+          couponId: p.couponId,
+          code: normalizeCouponCode(code),
+          modules: p.modules.join(','),
+          expiresOn: p.expiresOn,
+          verifiedOnlineAt: null,
+          rejectedReason: null,
+        });
+        tx.audit({
+          action: 'licence.coupon',
+          entity: 'licence_coupon',
+          entityId: row.id,
+          after: { couponId: p.couponId, modules: p.modules, expiresOn: p.expiresOn },
+        });
+      });
+    }
+    await recheck();
+    return readLicence(db, now());
+  });
+
+  if (options.recheckIntervalMs !== false) {
+    const timer = setInterval(() => void recheck().catch(() => undefined), options.recheckIntervalMs ?? 30 * 60_000);
+    timer.unref();
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
+
+  return { recheck };
+}

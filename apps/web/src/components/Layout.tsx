@@ -10,6 +10,7 @@ import { NotificationBell } from './NotificationBell';
 import { BottomNav, Sidebar } from './Sidebar';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
 import { syncLabel, useSyncStatus } from '../sync/StationsSettings';
+import { LicenceBanner } from '../licence/licence';
 
 export function ServerStatus() {
   const { t } = useTranslation();
@@ -120,6 +121,8 @@ export function Layout({
               <LanguageSwitch />
             </div>
           </header>
+          {/* E15 — non activé, fin d'abonnement proche, grâce, lecture seule */}
+          {withNav && <LicenceBanner />}
           <main
             className={`flex flex-1 flex-col items-center gap-4 p-4 text-center lg:p-6 ${
               withNav ? 'justify-start pb-24 md:pb-6' : 'justify-center'

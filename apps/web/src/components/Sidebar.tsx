@@ -3,12 +3,14 @@
  * droits, verrouillage. Sur téléphone, barre en bas avec les entrées principales.
  */
 import { BedDouble, ConciergeBell, Lock, Wine, type IconType } from './icons';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { lock } from '../auth/session';
 import { useCan } from '../auth/store';
 import { LogoMark } from '../brand/Logo';
-import { startSection, useUiStore, type AppModule } from '../store';
+import { useModuleVisible } from '../licence/licence';
+import { MODULES, startSection, useUiStore, type AppModule } from '../store';
 import { groupedNav, visibleNav, type NavItem } from './nav';
 
 /** Racine du profil courant : /pos, /waiter ou /admin. */
@@ -68,19 +70,27 @@ export function ModuleSwitch() {
   const navigate = useNavigate();
   const base = useProfileBase();
   const { pathname } = useLocation();
+  const visible = useModuleVisible();
   const choose = (next: AppModule) => {
     if (next === module) return;
     setModule(next);
     // Sur une addition, on reste dessus : rien n'est perdu ; ailleurs, écran de départ du module
     if (!pathname.includes('/ticket/')) navigate(`${base}/${startSection(next)}`);
   };
+  // E15 — module retenu mais non acheté : bascule sur un module sous licence
+  const fallback = MODULES.find((m) => visible(m));
+  useEffect(() => {
+    if (!visible(module) && fallback) setModule(fallback);
+  }, [module, fallback, visible, setModule]);
+  // E15 (F17.5) — seuls les modules sous licence apparaissent
+  const shown = (['table', 'bar', 'stay'] as const).filter((m) => visible(m));
   return (
     <div
       role="group"
       aria-label={t('modules.choose')}
-      className="grid grid-cols-1 gap-1 lg:grid-cols-3"
+      className={`grid grid-cols-1 gap-1 ${shown.length >= 3 ? 'lg:grid-cols-3' : shown.length === 2 ? 'lg:grid-cols-2' : ''}`}
     >
-      {(['table', 'bar', 'stay'] as const).map((m) => {
+      {shown.map((m) => {
         const Icon = MODULE_ICONS[m];
         const soon = m === 'stay';
         return (

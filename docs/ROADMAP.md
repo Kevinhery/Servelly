@@ -283,16 +283,16 @@ Réf. NF6, livrables L2, L3, L5, L7 ; tests R1–R8
 
 Réf. F17.1–F17.4, F17.7, F16.5, NF1.1, NF6
 
-- [ ] `apps/cloud` : serveur en ligne (Fastify + PostgreSQL), comptes isolés, HTTPS
-- [ ] Création de compte (nom, e-mail, mot de passe argon2id, activité) et connexion du titulaire
-- [ ] Établissements ; licences par module (Table, Bar, Stay) et offres combinées
-- [ ] Coupon d'activation signé (établissement, modules, date de fin), vérifié sans Internet, usage unique contrôlé en ligne ; saisie du coupon dans l'appli
-- [ ] Outil d'émission des coupons pour le fournisseur après paiement Mobile Money
-- [ ] Fin d'abonnement : alerte 15 jours avant, grâce de 7 jours, puis module en lecture seule à l'ouverture de journée suivante
-- [ ] Activation du poste principal avec le compte (jeton de poste signé, Internet une seule fois)
-- [ ] Module `packages/cloud-link` : seul code autorisé à appeler Internet ; Electron n'ouvre Internet que pour lui
-- [ ] Le sélecteur de module (E4c) n'affiche que les modules sous licence
-- [ ] Tests : isolation entre comptes, activation, coupon falsifié ou déjà utilisé refusé
+- [x] `apps/cloud` : serveur en ligne (Fastify + PostgreSQL), comptes isolés, HTTPS (PGlite en local et en test ; HTTPS par l'hébergeur, pas encore choisi ; adresse provisoire)
+- [x] Création de compte (nom, e-mail, mot de passe argon2id, activité) et connexion du titulaire (vérification de l'e-mail plus tard)
+- [x] Établissements ; licences par module (Table, Bar, Stay) et offres combinées
+- [x] Coupon d'activation signé (établissement, modules, date de fin), vérifié sans Internet, usage unique contrôlé en ligne ; saisie du coupon dans l'appli (QR code plus tard)
+- [x] Outil d'émission des coupons pour le fournisseur après paiement Mobile Money (`pnpm --filter @restokasa/cloud coupon`)
+- [x] Fin d'abonnement : alerte 15 jours avant, grâce de 7 jours, puis module en lecture seule à l'ouverture de journée suivante
+- [x] Activation du poste principal avec le compte (jeton de poste aléatoire, Internet une seule fois)
+- [x] Module `packages/cloud-link` : seul code autorisé à appeler Internet ; Electron n'ouvre Internet que pour lui
+- [x] Le sélecteur de module (E4c) n'affiche que les modules sous licence
+- [x] Tests : isolation entre comptes, activation, coupon falsifié ou déjà utilisé refusé
 
 **Terminé quand :** on crée un compte, on active un poste principal avec un coupon Table + Bar, Stay reste masqué, puis tout le service marche Internet coupé.
 

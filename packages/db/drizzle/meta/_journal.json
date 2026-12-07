@@ -106,6 +106,13 @@
       "when": 1796595472162,
       "tag": "0014_multistation",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796631748779,
+      "tag": "0015_licence",
+      "breakpoints": true
     }
   ]
 }

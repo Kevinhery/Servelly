@@ -7,3 +7,4 @@ export * from './payments';
 export * from './printing';
 export * from './cash';
 export * from './devices';
+export * from './licence';

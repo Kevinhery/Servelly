@@ -1,0 +1,122 @@
+/**
+ * E15 — compte Servelly en ligne, licences par module et coupons
+ * (F17.1–F17.10, règles validées par Nygma le 2026-12-07).
+ */
+import { z } from 'zod';
+
+/** Modules vendus séparément (F17.5) */
+export const LICENSED_MODULES = ['table', 'bar', 'stay'] as const;
+export type LicensedModule = (typeof LICENSED_MODULES)[number];
+export const licensedModuleSchema = z.enum(LICENSED_MODULES);
+
+export const ACTIVITIES = ['restaurant', 'bar', 'hotel'] as const;
+export const activitySchema = z.enum(ACTIVITIES);
+
+/** Préfixe des coupons (version 1 du format) */
+export const COUPON_PREFIX = 'SVL1-';
+
+/**
+ * État d'un module :
+ * - `demo` : poste non activé, tout est ouvert (règle 10) ;
+ * - `active` / `expiring` (moins de 15 jours) / `grace` (fin dépassée, 7 jours) ;
+ * - `readonly` : grâce finie, effectif à l'ouverture de journée suivante ;
+ * - `unlicensed` : module non acheté, masqué.
+ */
+export const MODULE_STATUSES = ['demo', 'active', 'expiring', 'grace', 'readonly', 'unlicensed'] as const;
+export type ModuleStatus = (typeof MODULE_STATUSES)[number];
+
+export const moduleLicenceSchema = z.object({
+  module: licensedModuleSchema,
+  status: z.enum(MODULE_STATUSES),
+  /** Dernier jour couvert (AAAA-MM-JJ) */
+  expiresOn: z.string().nullable(),
+  /** Jours restants avant la fin (négatif pendant la grâce) */
+  daysLeft: z.number().int().nullable(),
+});
+export type ModuleLicence = z.infer<typeof moduleLicenceSchema>;
+
+export const licenceCouponViewSchema = z.object({
+  id: z.string(),
+  couponId: z.string(),
+  modules: z.array(licensedModuleSchema),
+  expiresOn: z.string(),
+  appliedAt: z.string(),
+  verifiedOnlineAt: z.string().nullable(),
+  rejectedReason: z.string().nullable(),
+});
+export type LicenceCouponView = z.infer<typeof licenceCouponViewSchema>;
+
+/** Réponse de GET /api/licence */
+export const licenceResponseSchema = z.object({
+  mode: z.enum(['demo', 'activated']),
+  establishment: z
+    .object({ cloudId: z.string(), name: z.string(), accountEmail: z.string(), activatedAt: z.string() })
+    .nullable(),
+  modules: z.array(moduleLicenceSchema),
+  coupons: z.array(licenceCouponViewSchema),
+  /** Coupons pas encore confirmés en ligne */
+  pendingOnlineCheck: z.number().int(),
+});
+export type LicenceResponse = z.infer<typeof licenceResponseSchema>;
+
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email())
+  .refine((v) => v.length <= 200);
+const password = z.string().min(8).max(200);
+
+/** Création du compte Servelly (F17.1) */
+export const signupSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email,
+  password,
+  activity: activitySchema,
+  establishmentName: z.string().trim().min(2).max(120),
+});
+export type SignupRequest = z.infer<typeof signupSchema>;
+
+export const ownerLoginSchema = z.object({ email, password: z.string().min(1).max(200) });
+export type OwnerLoginRequest = z.infer<typeof ownerLoginSchema>;
+
+export const cloudEstablishmentSchema = z.object({ id: z.string(), name: z.string() });
+export type CloudEstablishment = z.infer<typeof cloudEstablishmentSchema>;
+
+/** Réponse du serveur en ligne à la création du compte ou à la connexion */
+export const cloudSessionResponseSchema = z.object({
+  token: z.string(),
+  account: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  establishments: z.array(cloudEstablishmentSchema),
+});
+export type CloudSessionResponse = z.infer<typeof cloudSessionResponseSchema>;
+
+export const cloudActivateSchema = z.object({
+  establishmentId: z.string().min(1),
+  stationLabel: z.string().trim().min(1).max(120),
+});
+export const cloudActivateResponseSchema = z.object({
+  stationToken: z.string(),
+  establishment: cloudEstablishmentSchema,
+});
+export type CloudActivateResponse = z.infer<typeof cloudActivateResponseSchema>;
+
+export const couponCodeSchema = z.object({ code: z.string().trim().min(10).max(400) });
+
+export const cloudRedeemResponseSchema = z.object({
+  status: z.enum(['ok', 'rejected']),
+  reason: z.string().nullable(),
+});
+export type CloudRedeemResponse = z.infer<typeof cloudRedeemResponseSchema>;
+
+/** Activation depuis la caisse : connexion OU création du compte, puis choix de l'établissement */
+export const activateRequestSchema = z.union([
+  z.object({ mode: z.literal('login'), email, password: z.string().min(1).max(200), establishmentId: z.string().optional() }),
+  z.object({ mode: z.literal('signup'), account: signupSchema }),
+]);
+export type ActivateRequest = z.infer<typeof activateRequestSchema>;
+
+/** Réponse quand le compte a plusieurs établissements : le choix est demandé */
+export const activateChoiceSchema = z.object({
+  choose: z.array(cloudEstablishmentSchema),
+});

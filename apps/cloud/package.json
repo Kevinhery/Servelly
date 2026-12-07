@@ -1,0 +1,34 @@
+{
+  "name": "@restokasa/cloud",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serveur Servelly en ligne (E15) : comptes, établissements, activation des postes, coupons",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "coupon": "tsx src/coupon-cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@node-rs/argon2": "^2.2.2",
+    "@restokasa/cloud-link": "workspace:*",
+    "@restokasa/core": "workspace:*",
+    "@restokasa/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15"
+  }
+}

@@ -54,6 +54,8 @@ const PRINCIPAL_ONLY: RegExp[] = [
   /^\/api\/devices\/pairing/,
   /^\/api\/devices\/[^/]+\/revoke/,
   /^\/api\/cash\/day\/close/,
+  // E15 — activation et coupons : seulement sur le poste principal
+  /^\/api\/licence/,
 ];
 
 export function isPrincipalOnly(method: string, path: string): boolean {

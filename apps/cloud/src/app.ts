@@ -1,0 +1,203 @@
+/**
+ * Serveur Servelly en ligne (E15) : création de compte (F17.1), connexion du
+ * titulaire, activation du poste principal (F17.3), contrôle en ligne de
+ * l'usage unique des coupons (F17.9). Données isolées par compte (F17.7).
+ *
+ * Le HTTPS est assuré par l'hébergement (proxy devant ce serveur).
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { hash, verify } from '@node-rs/argon2';
+import { and, eq, gt, isNull } from 'drizzle-orm';
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
+import { ZodError } from 'zod';
+import { COUPON_PUBLIC_KEY, verifyCoupon } from '@restokasa/cloud-link';
+import { uuidv7 } from '@restokasa/core';
+import {
+  APP_NAME,
+  cloudActivateSchema,
+  couponCodeSchema,
+  ownerLoginSchema,
+  signupSchema,
+  type CloudRedeemResponse,
+  type CloudSessionResponse,
+} from '@restokasa/shared';
+import type { CloudDb } from './db';
+import { account, coupon, establishment, ownerSession, stationActivation } from './schema';
+
+export class CloudAppError extends Error {
+  constructor(
+    readonly statusCode: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+export interface CloudAppOptions {
+  db: CloudDb;
+  /** Clé publique des coupons (JWK « x ») ; par défaut celle de Servelly */
+  couponPublicKey?: string;
+  now?: () => Date;
+  logger?: boolean;
+}
+
+/** Paramètres OWASP argon2id, comme les PIN de la caisse */
+const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
+const SESSION_MS = 30 * 60 * 1000;
+const MAX_FAILURES = 5;
+const LOCK_MS = 5 * 60 * 1000;
+
+export const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+const newToken = () => randomBytes(32).toString('base64url');
+
+function bearer(request: FastifyRequest): string {
+  const h = request.headers.authorization ?? '';
+  const m = /^Bearer\s+(\S+)$/i.exec(h);
+  if (!m?.[1]) throw new CloudAppError(401, 'UNAUTHORIZED');
+  return m[1];
+}
+
+export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyInstance> {
+  const { db } = options;
+  const now = options.now ?? (() => new Date());
+  const publicKey = options.couponPublicKey ?? COUPON_PUBLIC_KEY;
+  const app = Fastify({ logger: options.logger ?? false, bodyLimit: 64 * 1024 });
+
+  // Erreurs : jamais de détail interne renvoyé
+  app.setErrorHandler((err: FastifyError | Error, request, reply) => {
+    if (err instanceof CloudAppError) return reply.status(err.statusCode).send({ error: { code: err.code } });
+    if (err instanceof ZodError) return reply.status(400).send({ error: { code: 'VALIDATION' } });
+    const status = 'statusCode' in err && typeof err.statusCode === 'number' ? err.statusCode : 500;
+    if (status < 500) return reply.status(status).send({ error: { code: 'BAD_REQUEST' } });
+    request.log.error({ err }, 'erreur inattendue');
+    return reply.status(500).send({ error: { code: 'INTERNAL' } });
+  });
+
+  // Trop d'essais de mot de passe : blocage temporaire par e-mail
+  const failures = new Map<string, { count: number; until: number }>();
+
+  async function openSession(accountId: string): Promise<CloudSessionResponse> {
+    const token = newToken();
+    await db.insert(ownerSession).values({
+      tokenHash: sha256(token),
+      accountId,
+      expiresAt: new Date(now().getTime() + SESSION_MS),
+    });
+    const [acc] = await db.select().from(account).where(eq(account.id, accountId));
+    const ests = await db
+      .select({ id: establishment.id, name: establishment.name })
+      .from(establishment)
+      .where(eq(establishment.accountId, accountId));
+    if (!acc) throw new CloudAppError(404, 'ACCOUNT_NOT_FOUND');
+    return { token, account: { id: acc.id, name: acc.name, email: acc.email }, establishments: ests };
+  }
+
+  async function sessionAccount(request: FastifyRequest): Promise<string> {
+    const [s] = await db
+      .select()
+      .from(ownerSession)
+      .where(and(eq(ownerSession.tokenHash, sha256(bearer(request))), gt(ownerSession.expiresAt, now())));
+    if (!s) throw new CloudAppError(401, 'UNAUTHORIZED');
+    return s.accountId;
+  }
+
+  async function stationOf(request: FastifyRequest) {
+    const [s] = await db
+      .select()
+      .from(stationActivation)
+      .where(and(eq(stationActivation.tokenHash, sha256(bearer(request))), isNull(stationActivation.revokedAt)));
+    if (!s) throw new CloudAppError(401, 'UNAUTHORIZED');
+    await db.update(stationActivation).set({ lastSeenAt: now() }).where(eq(stationActivation.id, s.id));
+    return s;
+  }
+
+  app.get('/v1/health', async () => ({ status: 'ok', app: APP_NAME, time: now().toISOString() }));
+
+  // F17.1 — création du compte et de son premier établissement
+  app.post('/v1/accounts', async (request, reply) => {
+    const input = signupSchema.parse(request.body);
+    const [existing] = await db.select({ id: account.id }).from(account).where(eq(account.email, input.email));
+    if (existing) throw new CloudAppError(409, 'EMAIL_TAKEN');
+    const accountId = uuidv7();
+    const passwordHash = await hash(input.password, ARGON);
+    try {
+      await db.transaction(async (tx) => {
+        await tx.insert(account).values({
+          id: accountId,
+          name: input.name,
+          email: input.email,
+          passwordHash,
+          activity: input.activity,
+        });
+        await tx
+          .insert(establishment)
+          .values({ id: uuidv7(), accountId, name: input.establishmentName });
+      });
+    } catch {
+      // Deux créations simultanées avec le même e-mail : l'index unique tranche
+      throw new CloudAppError(409, 'EMAIL_TAKEN');
+    }
+    return reply.status(201).send(await openSession(accountId));
+  });
+
+  // Connexion du titulaire (e-mail + mot de passe)
+  app.post('/v1/sessions', async (request) => {
+    const input = ownerLoginSchema.parse(request.body);
+    const f = failures.get(input.email);
+    if (f && f.until > now().getTime()) throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
+    const [acc] = await db.select().from(account).where(eq(account.email, input.email));
+    const ok = acc ? await verify(acc.passwordHash, input.password) : false;
+    if (!acc || !ok) {
+      // Un blocage écoulé remet le compteur à zéro
+      const count = (f && f.until === 0 ? f.count : 0) + 1;
+      failures.set(input.email, { count, until: count >= MAX_FAILURES ? now().getTime() + LOCK_MS : 0 });
+      throw new CloudAppError(401, 'INVALID_CREDENTIALS');
+    }
+    failures.delete(input.email);
+    return openSession(acc.id);
+  });
+
+  // F17.3 — activation du poste principal d'un établissement DU compte
+  app.post('/v1/activations', async (request, reply) => {
+    const accountId = await sessionAccount(request);
+    const input = cloudActivateSchema.parse(request.body);
+    const [est] = await db
+      .select()
+      .from(establishment)
+      .where(and(eq(establishment.id, input.establishmentId), eq(establishment.accountId, accountId)));
+    // Établissement d'un autre compte : même réponse qu'inexistant (F17.7)
+    if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
+    const token = newToken();
+    await db.insert(stationActivation).values({
+      id: uuidv7(),
+      establishmentId: est.id,
+      label: input.stationLabel,
+      tokenHash: sha256(token),
+    });
+    return reply.status(201).send({ stationToken: token, establishment: { id: est.id, name: est.name } });
+  });
+
+  // F17.9 — contrôle en ligne d'un coupon saisi sur la caisse (usage unique)
+  app.post('/v1/coupons/redeem', async (request): Promise<CloudRedeemResponse> => {
+    const station = await stationOf(request);
+    const { code } = couponCodeSchema.parse(request.body);
+    const checked = verifyCoupon(code, publicKey);
+    if (!checked.ok) return { status: 'rejected', reason: checked.error };
+    const p = checked.payload;
+    if (p.establishmentId !== station.establishmentId) {
+      return { status: 'rejected', reason: 'COUPON_OTHER_ESTABLISHMENT' };
+    }
+    const [c] = await db.select().from(coupon).where(eq(coupon.id, p.couponId));
+    if (!c || c.establishmentId !== station.establishmentId) return { status: 'rejected', reason: 'COUPON_UNKNOWN' };
+    if (c.revokedAt) return { status: 'rejected', reason: 'COUPON_REVOKED' };
+    if (!c.redeemedAt) {
+      await db
+        .update(coupon)
+        .set({ redeemedAt: now(), redeemedBy: station.id })
+        .where(and(eq(coupon.id, c.id), isNull(coupon.redeemedAt)));
+    }
+    return { status: 'ok', reason: null };
+  });
+
+  return app;
+}

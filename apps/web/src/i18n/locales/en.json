@@ -114,7 +114,19 @@
     "principalUnreachable": "Main station not found at this address. Check the network and the address.",
     "notAStationCode": "This code is not for linking a till. On the main station, create a “Secondary till” code.",
     "pairingExpired": "This code is no longer valid (already used or older than 10 minutes). Ask the manager for a new QR code.",
-    "nothingToPrepare": "This order is already ready."
+    "nothingToPrepare": "This order is already ready.",
+    "cloudUnreachable": "No Internet connection. Check the connection and try again.",
+    "cloudInvalidCredentials": "Wrong e-mail or password.",
+    "cloudTooManyAttempts": "Too many attempts. Try again in 5 minutes.",
+    "cloudEmailTaken": "A Servelly account already uses this e-mail. Choose “I already have an account”.",
+    "cloudEstablishmentNotFound": "This establishment is not in your account.",
+    "cloudError": "The Servelly server is not answering properly. Try again later.",
+    "alreadyActivated": "This station is already activated.",
+    "licenceNotActivated": "Activate the station with your Servelly account first.",
+    "couponInvalid": "This is not a valid Servelly coupon. Check that it is complete.",
+    "couponOtherEstablishment": "This coupon was issued for another establishment.",
+    "couponExpired": "This coupon has already ended.",
+    "moduleReadOnly": "This module’s subscription has ended: you can look, but not open new sales."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -845,5 +857,57 @@
     "join": "Link this station",
     "restarting": "Setup complete. The station is restarting…",
     "done": "Setup complete. Restart the application."
+  },
+  "licence": {
+    "title": "Servelly account",
+    "demoHint": "This station is not activated yet: it runs in demo mode. Create your account (or sign in), then enter the coupon you received after paying.",
+    "activatedFor": "Station activated for “{{name}}” ({{email}}).",
+    "internetOnce": "Internet is needed only once, to activate.",
+    "mode": {
+      "signup": "Create my account",
+      "login": "I already have an account"
+    },
+    "fields": {
+      "name": "Your name",
+      "establishment": "Establishment name",
+      "activity": "Business",
+      "email": "E-mail",
+      "password": "Password (at least 8 characters)"
+    },
+    "activities": {
+      "restaurant": "Restaurant",
+      "bar": "Bar or lounge",
+      "hotel": "Hotel"
+    },
+    "createAndActivate": "Create the account and activate",
+    "loginAndActivate": "Sign in and activate",
+    "chooseEstablishment": "Your account has several establishments. Which one is this?",
+    "couponLabel": "Activation coupon",
+    "couponHint": "Paste the code received by SMS or WhatsApp. It is checked without Internet.",
+    "applyCoupon": "Apply the coupon",
+    "couponApplied": "Coupon saved.",
+    "couponRejected": "A coupon was refused by Servelly and no longer counts. Contact your supplier.",
+    "pendingOnline_one": "1 coupon will be confirmed online when Internet is back.",
+    "pendingOnline_other": "{{count}} coupons will be confirmed online when Internet is back.",
+    "until": "until {{date}}",
+    "status": {
+      "demo": "Demo",
+      "active": "Active",
+      "expiring": "Ending soon",
+      "grace": "Ended, grace period",
+      "readonly": "Read only",
+      "unlicensed": "Not subscribed"
+    },
+    "activateLink": "Activate",
+    "renewLink": "Enter a coupon",
+    "banner": {
+      "demo": "Not activated: demo mode.",
+      "unlicensed": "No module subscribed: enter your coupon.",
+      "expiring_one": "{{modules}}: the subscription ends tomorrow ({{date}}).",
+      "expiring_other": "{{modules}}: the subscription ends in {{count}} days ({{date}}).",
+      "grace_one": "{{modules}}: subscription ended 1 day ago. Renew to keep selling.",
+      "grace_other": "{{modules}}: subscription ended {{count}} days ago. Renew to keep selling.",
+      "readonly": "{{modules}}: subscription ended, read only. Enter a new coupon."
+    }
   }
 }

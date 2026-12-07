@@ -27,6 +27,7 @@ import { createRealtimeHub, type RealtimeHub } from './realtime';
 import { createSyncClient, registerMultiStation, type SyncClient, type SyncFetch } from './sync';
 import { startAnnouncer } from './discovery';
 import { registerSetup, type SetupOptions } from './setup';
+import { registerLicence, type LicenceOptions } from './licence';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -76,6 +77,8 @@ export interface ServerOptions {
     /** Boucle d'échange (ms) ; `false` pour la couper (tests) */
     intervalMs?: number | false;
   };
+  /** E15 — serveur Servelly en ligne (client, clé des coupons, relance) — injectable pour les tests */
+  cloud?: Pick<LicenceOptions, 'cloud' | 'couponPublicKey' | 'recheckIntervalMs'>;
 }
 
 /** Champs jamais écrits dans les journaux (CLAUDE.md §5). */
@@ -174,6 +177,17 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     });
     app.addHook('onClose', async () => stop());
   }
+  // E15 — compte Servelly, activation, coupons ; nouvelles ventes selon la licence
+  registerLicence(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    auth,
+    ...nowOption,
+    ...(options.cloud ?? {}),
+    // Seul le principal confirme les coupons en ligne
+    ...(role !== 'principal' || options.role === null ? { recheckIntervalMs: false as const } : {}),
+  });
   // E6 — codes d'appairage, appareils, révocation
   registerDevices(app, {
     db: options.db,

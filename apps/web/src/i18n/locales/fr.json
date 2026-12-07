@@ -114,7 +114,19 @@
     "principalUnreachable": "Poste principal introuvable à cette adresse. Vérifiez le réseau et l'adresse.",
     "notAStationCode": "Ce code ne sert pas à relier une caisse. Sur le poste principal, créez un code « Caisse secondaire ».",
     "pairingExpired": "Ce code n'est plus valable (déjà utilisé ou plus de 10 minutes). Demandez un nouveau QR code au gérant.",
-    "nothingToPrepare": "Cette commande est déjà prête."
+    "nothingToPrepare": "Cette commande est déjà prête.",
+    "cloudUnreachable": "Pas de connexion à Internet. Vérifiez la connexion et réessayez.",
+    "cloudInvalidCredentials": "E-mail ou mot de passe incorrect.",
+    "cloudTooManyAttempts": "Trop d’essais. Réessayez dans 5 minutes.",
+    "cloudEmailTaken": "Un compte Servelly existe déjà avec cet e-mail. Choisissez « J’ai déjà un compte ».",
+    "cloudEstablishmentNotFound": "Cet établissement n’existe pas dans votre compte.",
+    "cloudError": "Le serveur Servelly ne répond pas correctement. Réessayez plus tard.",
+    "alreadyActivated": "Ce poste est déjà activé.",
+    "licenceNotActivated": "Activez d’abord le poste avec votre compte Servelly.",
+    "couponInvalid": "Ce code n’est pas un coupon Servelly valable. Vérifiez qu’il est complet.",
+    "couponOtherEstablishment": "Ce coupon a été émis pour un autre établissement.",
+    "couponExpired": "Ce coupon est déjà arrivé à sa fin.",
+    "moduleReadOnly": "L’abonnement de ce module est terminé : vous pouvez consulter, mais plus ouvrir de nouvelle vente."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -845,5 +857,57 @@
     "join": "Relier ce poste",
     "restarting": "Installation terminée. Le poste redémarre…",
     "done": "Installation terminée. Redémarrez l'application."
+  },
+  "licence": {
+    "title": "Compte Servelly",
+    "demoHint": "Ce poste n’est pas encore activé : il fonctionne en mode démonstration. Créez votre compte (ou connectez-vous), puis saisissez le coupon reçu après votre paiement.",
+    "activatedFor": "Poste activé pour « {{name}} » ({{email}}).",
+    "internetOnce": "Internet est nécessaire une seule fois, pour l’activation.",
+    "mode": {
+      "signup": "Créer mon compte",
+      "login": "J’ai déjà un compte"
+    },
+    "fields": {
+      "name": "Votre nom",
+      "establishment": "Nom de l’établissement",
+      "activity": "Activité",
+      "email": "E-mail",
+      "password": "Mot de passe (8 caractères minimum)"
+    },
+    "activities": {
+      "restaurant": "Restaurant",
+      "bar": "Bar ou lounge",
+      "hotel": "Hôtel"
+    },
+    "createAndActivate": "Créer le compte et activer",
+    "loginAndActivate": "Se connecter et activer",
+    "chooseEstablishment": "Votre compte a plusieurs établissements. Lequel est ici ?",
+    "couponLabel": "Coupon d’activation",
+    "couponHint": "Collez le code reçu par SMS ou WhatsApp. Il est vérifié sans Internet.",
+    "applyCoupon": "Valider le coupon",
+    "couponApplied": "Coupon enregistré.",
+    "couponRejected": "Un coupon a été refusé par Servelly : il ne compte plus. Contactez votre fournisseur.",
+    "pendingOnline_one": "1 coupon sera confirmé en ligne au retour d’Internet.",
+    "pendingOnline_other": "{{count}} coupons seront confirmés en ligne au retour d’Internet.",
+    "until": "jusqu’au {{date}}",
+    "status": {
+      "demo": "Démonstration",
+      "active": "Actif",
+      "expiring": "Bientôt terminé",
+      "grace": "Terminé, délai de grâce",
+      "readonly": "Lecture seule",
+      "unlicensed": "Non souscrit"
+    },
+    "activateLink": "Activer",
+    "renewLink": "Saisir un coupon",
+    "banner": {
+      "demo": "Non activé : mode démonstration.",
+      "unlicensed": "Aucun module souscrit : saisissez votre coupon.",
+      "expiring_one": "{{modules}} : l’abonnement se termine demain ({{date}}).",
+      "expiring_other": "{{modules}} : l’abonnement se termine dans {{count}} jours ({{date}}).",
+      "grace_one": "{{modules}} : abonnement terminé depuis 1 jour. Renouvelez pour continuer à vendre.",
+      "grace_other": "{{modules}} : abonnement terminé depuis {{count}} jours. Renouvelez pour continuer à vendre.",
+      "readonly": "{{modules}} : abonnement terminé, lecture seule. Saisissez un nouveau coupon."
+    }
   }
 }
