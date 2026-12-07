@@ -138,7 +138,9 @@
     "rateRequired": "Saisissez d’abord le taux du jour pour convertir entre francs et dollars.",
     "noDebt": "Ce client ne doit rien dans cette devise.",
     "settlementExceedsDebt": "Le montant dépasse la dette du client. Pas d’avance possible.",
-    "operatorRequired": "Choisissez l’opérateur Mobile Money."
+    "operatorRequired": "Choisissez l’opérateur Mobile Money.",
+    "zNotFound": "Cette journée de caisse (Z) n’existe pas ou n’est pas encore clôturée.",
+    "invalidPeriod": "Choisissez une période : des dates ou des journées de caisse."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -590,7 +592,20 @@
     "average": "Ticket moyen",
     "open_one": "{{count}} addition ouverte",
     "open_other": "{{count}} additions ouvertes",
-    "byMethod": "Encaissé par mode"
+    "byMethod": "Encaissé par mode",
+    "hourly": "Ventes par heure",
+    "hourlyLegend": "Trait plein : aujourd’hui · pointillés : le même jour la semaine dernière (équivalent en francs)",
+    "lastDays_one": "Dernier jour",
+    "lastDays_other": "{{count}} derniers jours",
+    "alerts": {
+      "title": "À surveiller",
+      "lowStock_one": "{{count}} article sous le seuil : {{names}}",
+      "lowStock_other": "{{count}} articles sous le seuil : {{names}}",
+      "staleCash": "La caisse de {{name}} est encore ouverte depuis le {{date}}.",
+      "lateUploads_one": "{{count}} clôture n’est pas encore envoyée en ligne.",
+      "lateUploads_other": "{{count}} clôtures ne sont pas encore envoyées en ligne.",
+      "overdueInvoice": "Facture {{number}} de {{supplier}} échue le {{date}}."
+    }
   },
   "nav": {
     "home": "Accueil",
@@ -612,7 +627,8 @@
       "manage": "Gestion",
       "admin": "Administration"
     },
-    "purchases": "Achats"
+    "purchases": "Achats",
+    "reports": "Rapports"
   },
   "modules": {
     "choose": "Module",
@@ -1227,5 +1243,103 @@
       "bill_requested": "addition demandée",
       "void": "annulée"
     }
+  },
+  "reports": {
+    "title": "Rapports",
+    "subtitle": "Ventes, remises, meilleures ventes, stock et commissions",
+    "tabs": {
+      "sales": "Ventes",
+      "discounts": "Remises et annulations",
+      "products": "Meilleures ventes",
+      "stock": "Stock",
+      "commissions": "Commissions"
+    },
+    "exportPdf": "Télécharger en PDF",
+    "exportXlsx": "Télécharger en Excel",
+    "exportFailed": "Le fichier n’a pas pu être préparé. Réessayez.",
+    "presets": {
+      "today": "Aujourd’hui",
+      "yesterday": "Hier",
+      "week": "7 derniers jours",
+      "month": "Ce mois",
+      "year": "Cette année"
+    },
+    "period": "Période",
+    "byDates": "Par dates",
+    "byZ": "Par journées de caisse",
+    "from": "Du",
+    "to": "Au",
+    "zFrom": "De la journée",
+    "zTo": "À la journée",
+    "station": "Poste",
+    "waiter": "Serveur",
+    "family": "Famille",
+    "hours": "Heures",
+    "hourFrom": "À partir de",
+    "hourTo": "Jusqu’à",
+    "method": "Mode de paiement",
+    "all": "Tous",
+    "empty": "Rien sur cette période.",
+    "netTtc": "Ventes TTC",
+    "netHt": "Ventes HT",
+    "inCdf": "soit {{amount}} au taux de chaque paiement",
+    "tickets": "Tickets payés",
+    "discountsAndCredits": "Remises",
+    "credited": "Avoirs : {{amount}}",
+    "perDay": "Ventes par jour (équivalent en francs)",
+    "byMethod": "Encaissé par mode",
+    "breakdowns": {
+      "byProduct": "Par produit",
+      "byFamily": "Par famille",
+      "byWaiter": "Par serveur",
+      "byStation": "Par poste",
+      "byDay": "Par jour",
+      "byHour": "Par heure",
+      "byTax": "Par TVA"
+    },
+    "label": "Libellé",
+    "quantity": "Quantité",
+    "cdfEquivalent": "Équivalent FC",
+    "margin": "Marge HT (FC)",
+    "none": "Sans famille",
+    "noRecipe": "sans fiche",
+    "kinds": {
+      "discount": "Remises",
+      "free": "Offerts",
+      "void_before_send": "Annulés avant envoi",
+      "void_after_send": "Annulés après envoi"
+    },
+    "count_one": "{{count}} fois",
+    "count_other": "{{count}} fois",
+    "date": "Date",
+    "type": "Type",
+    "ticket": "Ticket",
+    "item": "Article",
+    "amount": "Montant",
+    "reason": "Motif",
+    "by": "Fait par",
+    "approvedBy": "Validé par",
+    "cancelled": "annulée",
+    "wholeBill": "Toute l’addition",
+    "rankings": {
+      "topByQuantity": "Les plus vendus (quantité)",
+      "topByRevenue": "Les plus vendus (chiffre)",
+      "flopByQuantity": "Les moins vendus (quantité)",
+      "flopByRevenue": "Les moins vendus (chiffre)"
+    },
+    "stockValue": "Valeur du stock à la fin de la période",
+    "stockAt": "Stock au {{date}}",
+    "value": "Valeur",
+    "movements": "Mouvements de la période",
+    "differences": "Écarts d’inventaire",
+    "expected": "Théorique",
+    "counted": "Compté",
+    "difference": "Écart",
+    "commissionInfo": "Pour information : pourcentage des ventes TTC du serveur, remises et avoirs déduits, offerts exclus, arrondi vers le bas.",
+    "rate": "Taux",
+    "sales": "Ventes TTC",
+    "commission": "Commission",
+    "rates": "Taux de commission",
+    "rateOf": "Taux de commission de {{name}}"
   }
 }

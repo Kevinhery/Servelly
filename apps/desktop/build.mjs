@@ -47,6 +47,11 @@ await build({
 // Migrations SQL
 cpSync(join(here, '../../packages/db/drizzle'), join(out, 'drizzle'), { recursive: true });
 
+// E10 — polices standard de pdfkit (lues à côté de main.cjs une fois empaqueté)
+const pdfkitMain = createRequire(join(here, '../../packages/server/package.json')).resolve('pdfkit');
+cpSync(join(dirname(pdfkitMain), 'data'), join(out, 'data'), { recursive: true });
+cpSync(join(dirname(pdfkitMain), 'data'), join(here, '.cache', 'data'), { recursive: true });
+
 // Interface web compilée (pnpm --filter @restokasa/web build)
 const webDist = join(here, '../web/dist');
 if (!existsSync(webDist)) {

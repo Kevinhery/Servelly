@@ -17,6 +17,7 @@ import { StockPage } from '../stock/StockPage';
 import { PurchasesPage } from '../purchases/PurchasesPage';
 import { CustomersPage } from '../customers/CustomersPage';
 import { CashPage } from '../cash/CashPage';
+import { ReportsPage } from '../reports/ReportsPage';
 import { HomePage } from './HomePage';
 
 /** Profils réservés au personnel connecté (borne et menu QR liés à l'appareil en E11). */
@@ -33,7 +34,8 @@ export type Section =
   | 'kitchen'
   | 'stock'
   | 'purchases'
-  | 'customers';
+  | 'customers'
+  | 'reports';
 
 /** Écran cuisine dans le menu du personnel : poste choisi dans l'adresse (?station=) */
 function StaffKitchen() {
@@ -108,6 +110,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
             <PurchasesPage />
           ) : section === 'customers' ? (
             <CustomersPage />
+          ) : section === 'reports' ? (
+            <ReportsPage />
           ) : section === 'kitchen' ? (
             <StaffKitchen />
           ) : (

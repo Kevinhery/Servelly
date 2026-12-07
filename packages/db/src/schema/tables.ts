@@ -68,6 +68,8 @@ export const user = sqliteTable(
     failedPinCount: integer('failed_pin_count').notNull().default(0),
     /** F12.1 — bloqué jusqu'à (ISO 8601) */
     lockedUntil: text('locked_until'),
+    /** F12.4 (E10, règle 10) — commission en points de base (500 = 5 %), 0 par défaut */
+    commissionBp: integer('commission_bp').notNull().default(0),
   },
   (t) => [
     uniqueIndex('user_badge_code_unique')

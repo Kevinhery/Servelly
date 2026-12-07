@@ -32,6 +32,7 @@ import { registerUploads } from './upload';
 import { createStockService, registerStock } from './stock';
 import { registerPurchases } from './purchases';
 import { registerCustomers } from './customers';
+import { registerReports } from './reports';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -253,6 +254,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     print,
     write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
     onQueued: kickQueue,
+    ...nowOption,
   });
 
   // E8 — stock et fiches techniques ; déduction à la vente
@@ -302,6 +304,16 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       realtime,
     });
   }
+
+  // E10 — rapports
+  registerReports(app, {
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    auth,
+    realtime,
+  });
 
   registerKitchen(app, {
     db: options.db,

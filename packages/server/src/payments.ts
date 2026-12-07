@@ -70,6 +70,7 @@ import {
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
 import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
+import { dashboardAlerts, dashboardCharts } from './reports';
 import { toCoreDiscount, toCoreLine } from './sales';
 import { AppError } from './errors';
 import type { StockService } from './stock';
@@ -727,6 +728,8 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         hourlyCdf,
         topProducts: productSalesBetween(db, from, to, 5),
         averageTableMinutes,
+        charts: dashboardCharts(db, n),
+        alerts: dashboardAlerts(db, n),
       };
     },
   );

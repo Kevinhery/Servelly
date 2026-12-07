@@ -109,3 +109,5 @@ export * from './licence';
 export * from './upload';
 export * from './stock';
 export * from './purchases';
+export * from './reports';
+export * from './dashboard';

@@ -230,12 +230,12 @@ Réf. F9.1–F9.4, F10.1, F10.2, F10.4
 
 Réf. F13.1–F13.6, F1.2, F1.4, F12.4
 
-- [ ] Rapports de ventes (période, poste, serveur, produit, famille, heure, mode de paiement)
-- [ ] Remises/offerts/annulations ; top/flop et marges (S) ; stock et écarts
-- [ ] Export PDF et Excel pour **chaque** rapport
-- [ ] Tableau de bord gérant avec graphiques (S) et alertes
-- [ ] Ventes et commissions par serveur (S)
-- [ ] Test de performance : 1 million de lignes, rapport annuel < 3 s
+- [x] Rapports de ventes (période par dates ou par Z, poste, serveur, produit, famille, heure, mode de paiement ; TTC et HT ; CDF et USD séparés + équivalent FC au taux de chaque paiement)
+- [x] Remises/offerts/annulations (avant et après envoi, motif, auteur, validation) ; top/flop et marges au coût du moment de la vente (« sans fiche ») ; stock à une date, mouvements et écarts d'inventaire
+- [x] Export PDF (A4) et Excel pour **chaque** rapport, générés sur place
+- [x] Tableau de bord gérant : ventes par heure comparées à la semaine dernière, 7 et 30 jours, répartition par mode ; alertes (stock bas, caisse de la veille ouverte, clôtures non envoyées, factures fournisseurs échues). L'alerte « sauvegarde en retard » viendra en E14
+- [x] Ventes et commissions par serveur (taux réglé par le gérant ; un serveur ne voit que ses ventes et sa commission)
+- [x] Test de performance : 1 million de lignes, rapport annuel < 3 s (`reports.perf.test.ts`)
 
 ## E11 — Réservations, kiosque et menu QR
 

@@ -31,6 +31,15 @@ async function main(): Promise<void> {
     url: '/api/auth/login',
     payload: { userId: owner?.id, pin: '1111' },
   });
+  // E10 — export PDF : vérifie que les polices de pdfkit sont bien embarquées
+  const token = (login.json() as { token?: string }).token ?? '';
+  const day = new Date();
+  const from = new Date(day.getFullYear(), day.getMonth(), day.getDate()).toISOString();
+  const to = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).toISOString();
+  const pdf = await app.inject({
+    url: `/api/reports/sales/export?format=pdf&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    headers: { authorization: `Bearer ${token}` },
+  });
   await app.close();
   close();
   const ok =
@@ -38,9 +47,11 @@ async function main(): Promise<void> {
     health.json().database === 'ok' &&
     pos.statusCode === 200 &&
     pos.body.includes('<div id="root">') &&
-    login.statusCode === 200;
+    login.statusCode === 200 &&
+    pdf.statusCode === 200 &&
+    pdf.rawPayload.subarray(0, 5).toString() === '%PDF-';
   console.warn(
-    `Electron ${process.versions['electron'] ?? '?'} — health ${health.statusCode}, /pos ${pos.statusCode}, connexion ${login.statusCode}`,
+    `Electron ${process.versions['electron'] ?? '?'} — health ${health.statusCode}, /pos ${pos.statusCode}, connexion ${login.statusCode}, PDF ${pdf.statusCode}`,
   );
   if (!ok) {
     console.error('Test de fumée en échec');

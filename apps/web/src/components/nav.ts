@@ -6,6 +6,7 @@ import type { PermissionKey } from '@restokasa/shared';
 import {
   BarChart3,
   Boxes,
+  ChartSpline,
   ChefHat,
   ConciergeBell,
   House,
@@ -83,6 +84,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: 'catalog?tab=availability',
   },
   { id: 'kitchen', group: 'service', icon: ChefHat, permission: 'kitchen.view', to: 'kitchen' },
+  // E10 — rapports ; sans report.view, un serveur n'y voit que ses ventes et sa commission
+  { id: 'reports', group: 'cash', icon: ChartSpline, to: 'reports' },
   { id: 'cashClose', group: 'cash', icon: Vault, permission: 'payment.take', to: 'cash' },
   { id: 'customers', group: 'manage', icon: Users, permission: 'customer.manage', to: 'customers' },
   { id: 'stock', group: 'manage', icon: Boxes, permission: 'stock.manage', to: 'stock' },

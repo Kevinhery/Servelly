@@ -10,16 +10,19 @@ export function AreaChart({
   labels,
   height = 160,
   ariaLabel,
+  compare,
 }: {
   values: number[];
   labels: string[];
   height?: number;
   ariaLabel: string;
+  /** Série de comparaison (ex. même jour la semaine dernière), en pointillés */
+  compare?: number[];
 }) {
   const gid = useId();
   const w = 600;
   const pad = 8;
-  const max = Math.max(1, ...values);
+  const max = Math.max(1, ...values, ...(compare ?? []));
   const step = values.length > 1 ? (w - pad * 2) / (values.length - 1) : 0;
   const pts = values.map((v, i) => ({
     x: pad + i * step,
@@ -57,6 +60,23 @@ export function AreaChart({
           />
         ))}
         <path d={area} fill={`url(#${gid})`} />
+        {compare && compare.length === values.length && (
+          <path
+            d={compare
+              .map((v, i) => {
+                const x = pad + i * step;
+                const y = height - pad - (v / max) * (height - pad * 2);
+                return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`;
+              })
+              .join(' ')}
+            fill="none"
+            stroke="var(--sv-muted)"
+            strokeWidth="2"
+            strokeDasharray="6 5"
+            vectorEffect="non-scaling-stroke"
+            data-testid="chart-compare"
+          />
+        )}
         <path
           d={line}
           fill="none"

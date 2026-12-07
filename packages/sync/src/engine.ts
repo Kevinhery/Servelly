@@ -45,6 +45,9 @@ export const LOCAL_ONLY_TABLES: ReadonlySet<string> = new Set([
   'station_config',
   'cloud_credential',
   'cloud_upload',
+  // E10 — projection des ventes, recalculée sur chaque poste
+  'sale_line',
+  'sale_day_total',
 ]);
 
 /** Tables synchronisées, par nom SQL (toutes celles qui ont une colonne `id`) */

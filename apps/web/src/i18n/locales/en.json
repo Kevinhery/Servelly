@@ -138,7 +138,9 @@
     "rateRequired": "Enter today’s exchange rate first to convert between francs and dollars.",
     "noDebt": "This customer owes nothing in this currency.",
     "settlementExceedsDebt": "The amount is more than the customer owes. No advance payments.",
-    "operatorRequired": "Choose the Mobile Money operator."
+    "operatorRequired": "Choose the Mobile Money operator.",
+    "zNotFound": "This cash day (Z) does not exist or is not closed yet.",
+    "invalidPeriod": "Choose a period: dates or cash days."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -590,7 +592,20 @@
     "average": "Average bill",
     "open_one": "{{count}} open bill",
     "open_other": "{{count}} open bills",
-    "byMethod": "Taken by method"
+    "byMethod": "Taken by method",
+    "hourly": "Sales per hour",
+    "hourlyLegend": "Solid line: today · dashed: same day last week (franc equivalent)",
+    "lastDays_one": "Last day",
+    "lastDays_other": "Last {{count}} days",
+    "alerts": {
+      "title": "To watch",
+      "lowStock_one": "{{count}} item below threshold: {{names}}",
+      "lowStock_other": "{{count}} items below threshold: {{names}}",
+      "staleCash": "{{name}}’s cash drawer is still open since {{date}}.",
+      "lateUploads_one": "{{count}} closing is not sent online yet.",
+      "lateUploads_other": "{{count}} closings are not sent online yet.",
+      "overdueInvoice": "Invoice {{number}} from {{supplier}} was due on {{date}}."
+    }
   },
   "nav": {
     "home": "Home",
@@ -612,7 +627,8 @@
       "manage": "Management",
       "admin": "Administration"
     },
-    "purchases": "Purchasing"
+    "purchases": "Purchasing",
+    "reports": "Reports"
   },
   "modules": {
     "choose": "Module",
@@ -1227,5 +1243,103 @@
       "bill_requested": "bill requested",
       "void": "void"
     }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Sales, discounts, best sellers, stock and commissions",
+    "tabs": {
+      "sales": "Sales",
+      "discounts": "Discounts and voids",
+      "products": "Best sellers",
+      "stock": "Stock",
+      "commissions": "Commissions"
+    },
+    "exportPdf": "Download as PDF",
+    "exportXlsx": "Download as Excel",
+    "exportFailed": "The file could not be prepared. Try again.",
+    "presets": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Last 7 days",
+      "month": "This month",
+      "year": "This year"
+    },
+    "period": "Period",
+    "byDates": "By dates",
+    "byZ": "By cash days",
+    "from": "From",
+    "to": "To",
+    "zFrom": "From day",
+    "zTo": "To day",
+    "station": "Station",
+    "waiter": "Waiter",
+    "family": "Family",
+    "hours": "Hours",
+    "hourFrom": "From",
+    "hourTo": "Until",
+    "method": "Payment method",
+    "all": "All",
+    "empty": "Nothing in this period.",
+    "netTtc": "Sales incl. tax",
+    "netHt": "Sales excl. tax",
+    "inCdf": "i.e. {{amount}} at each payment’s rate",
+    "tickets": "Paid bills",
+    "discountsAndCredits": "Discounts",
+    "credited": "Credit notes: {{amount}}",
+    "perDay": "Sales per day (franc equivalent)",
+    "byMethod": "Received by method",
+    "breakdowns": {
+      "byProduct": "By product",
+      "byFamily": "By family",
+      "byWaiter": "By waiter",
+      "byStation": "By station",
+      "byDay": "By day",
+      "byHour": "By hour",
+      "byTax": "By VAT"
+    },
+    "label": "Label",
+    "quantity": "Quantity",
+    "cdfEquivalent": "FC equivalent",
+    "margin": "Margin excl. tax (FC)",
+    "none": "No family",
+    "noRecipe": "no recipe",
+    "kinds": {
+      "discount": "Discounts",
+      "free": "Free items",
+      "void_before_send": "Voided before sending",
+      "void_after_send": "Voided after sending"
+    },
+    "count_one": "{{count}} time",
+    "count_other": "{{count}} times",
+    "date": "Date",
+    "type": "Type",
+    "ticket": "Bill",
+    "item": "Item",
+    "amount": "Amount",
+    "reason": "Reason",
+    "by": "Done by",
+    "approvedBy": "Approved by",
+    "cancelled": "cancelled",
+    "wholeBill": "Whole bill",
+    "rankings": {
+      "topByQuantity": "Best sellers (quantity)",
+      "topByRevenue": "Best sellers (revenue)",
+      "flopByQuantity": "Worst sellers (quantity)",
+      "flopByRevenue": "Worst sellers (revenue)"
+    },
+    "stockValue": "Stock value at the end of the period",
+    "stockAt": "Stock on {{date}}",
+    "value": "Value",
+    "movements": "Movements in the period",
+    "differences": "Inventory differences",
+    "expected": "Expected",
+    "counted": "Counted",
+    "difference": "Difference",
+    "commissionInfo": "For information: percentage of the waiter’s sales incl. tax, after discounts and credit notes, free items excluded, rounded down.",
+    "rate": "Rate",
+    "sales": "Sales incl. tax",
+    "commission": "Commission",
+    "rates": "Commission rates",
+    "rateOf": "{{name}}’s commission rate"
   }
 }

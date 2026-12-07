@@ -43,7 +43,7 @@ import { formatTotals } from '../sales/OrderScreen';
 import { useUiStore } from '../store';
 
 /** Couleur de chaque moyen de paiement dans les graphiques (jetons du thème) */
-const METHOD_STYLE: Record<
+export const METHOD_STYLE: Record<
   (typeof PAYMENT_METHOD_VALUES)[number],
   { color: string; icon: IconType }
 > = {

@@ -421,6 +421,7 @@ export function registerPrinting(
     print: PrintService;
     write: Writer;
     onQueued?: () => void;
+    now?: () => Date;
   },
 ) {
   const { auth, print } = deps;
@@ -461,7 +462,8 @@ export function registerPrinting(
 
   app.post('/api/print/jobs/:id/retry', { preHandler: auth.requireAuth }, async (request) => {
     const { id } = idParams.parse(request.params);
-    const job = retryPrintJob(deps.db, id);
+    // Horloge du serveur (injectable) : la relance est due tout de suite
+    const job = retryPrintJob(deps.db, id, (deps.now ?? (() => new Date()))());
     if (!job) throw new AppError(404, 'NOT_FOUND', 'errors.notFound');
     deps.onQueued?.();
     return { ok: true };

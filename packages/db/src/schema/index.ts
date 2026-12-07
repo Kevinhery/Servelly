@@ -10,3 +10,4 @@ export * from './devices';
 export * from './licence';
 export * from './stock';
 export * from './purchases';
+export * from './reports';

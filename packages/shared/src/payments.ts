@@ -2,6 +2,7 @@
  * Encaissement (E4) : schémas partagés client/serveur.
  */
 import { z } from 'zod';
+import { dashboardAlertsSchema, dashboardChartsSchema } from './dashboard';
 
 /** F3.2 — taux saisi par le gérant, en texte (« 2850 » ou « 2850,5 ») pour éviter les flottants */
 export const setExchangeRateSchema = z.object({
@@ -181,6 +182,9 @@ export const dashboardSchema = z.object({
   topProducts: z.array(z.object({ productId: z.string(), name: z.string(), quantity: z.number() })),
   /** F16.6 — temps moyen d'une table, de l'ouverture au paiement (minutes) */
   averageTableMinutes: z.number().nullable(),
+  /** E10 (règle 9) — graphiques et alertes */
+  charts: dashboardChartsSchema,
+  alerts: dashboardAlertsSchema,
 });
 export type Dashboard = z.infer<typeof dashboardSchema>;
 
