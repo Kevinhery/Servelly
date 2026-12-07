@@ -339,7 +339,7 @@ Réf. F19.1–F19.4, F19.13, F17.4
 
 Réf. F19.5–F19.8
 
-- [ ] Arrivée : fiche client, attribution de chambre, fiche de police imprimable
+- [x] Arrivée : fiche client, attribution de chambre, fiche de police imprimable
 - [ ] Folio (note de chambre) en ajout seul : nuitées, extras, acomptes
 - [ ] « Porter sur la chambre » depuis Table et Bar (mode de paiement, droit, plafond)
 - [ ] Départ : facture de séjour, encaissement multi-devises (F3), note partagée (S), avoir pour toute correction

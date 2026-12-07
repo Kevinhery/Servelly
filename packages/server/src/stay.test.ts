@@ -750,3 +750,62 @@ describe('E18 passage : chambre prise quelques heures', () => {
     expect((await passage({ startTime: '14:00', endTime: '17:00' })).statusCode).toBe(201);
   });
 });
+
+describe('E19 règle 1 : arrivée', () => {
+  const checkIn = (id: string, body: Record<string, unknown> = {}, name = 'Réception') =>
+    post(`/api/stay/bookings/${id}/check-in`, body, name);
+  const withId = async (guestId: string) =>
+    put(`/api/stay/guests/${guestId}`, {
+      name: 'Mme Kabila',
+      idDocument: { type: 'Passeport', number: 'OP1234567' },
+    });
+
+  it('pièce obligatoire ; la chambre passe occupée ; journal', async () => {
+    const b = (
+      await newBooking({ roomId: roomNo('101').id, arrival: '2026-12-07', departure: '2026-12-09' })
+    ).json() as Booking;
+    expect((await checkIn(b.id, {}, 'Ménage')).statusCode).toBe(403);
+    expect((await checkIn(b.id)).json()).toMatchObject({ error: { code: 'GUEST_ID_REQUIRED' } });
+    expect((await withId(b.guestId)).statusCode).toBe(200);
+    const res = await checkIn(b.id);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'checked_in', roomId: roomNo('101').id });
+    expect((res.json() as Booking).checkedInAt).toBeTruthy();
+    const p = await getPlanning();
+    expect(p.rooms.find((r) => r.number === '101')?.status).toBe('occupied');
+    expect(
+      h.db
+        .select()
+        .from(auditLog)
+        .all()
+        .some((a) => a.action === 'booking.check_in'),
+    ).toBe(true);
+    // Une seule fois ; une réservation arrivée ne se modifie plus
+    expect((await checkIn(b.id)).statusCode).toBe(409);
+  });
+
+  it('pas avant le jour prévu ; « par type » : choisir une chambre libre du même type', async () => {
+    const early = (
+      await newBooking({ roomId: roomNo('101').id, arrival: '2026-12-09', departure: '2026-12-10' })
+    ).json() as Booking;
+    await withId(early.guestId);
+    expect((await checkIn(early.id)).json()).toMatchObject({
+      error: { code: 'CHECK_IN_TOO_EARLY' },
+    });
+
+    const byType = (
+      await newBooking({ arrival: '2026-12-07', departure: '2026-12-08' })
+    ).json() as Booking;
+    await withId(byType.guestId);
+    expect((await checkIn(byType.id)).json()).toMatchObject({ error: { code: 'ROOM_REQUIRED' } });
+    expect((await checkIn(byType.id, { roomId: roomNo('301').id })).json()).toMatchObject({
+      error: { code: 'ROOM_TYPE_MISMATCH' },
+    });
+    await put(`/api/stay/rooms/${roomNo('102').id}/status`, { status: 'dirty' }, 'Ménage');
+    expect((await checkIn(byType.id, { roomId: roomNo('102').id })).json()).toMatchObject({
+      error: { code: 'ROOM_NOT_READY' },
+    });
+    const ok = await checkIn(byType.id, { roomId: roomNo('103').id });
+    expect(ok.json()).toMatchObject({ status: 'checked_in', roomId: roomNo('103').id });
+  });
+});

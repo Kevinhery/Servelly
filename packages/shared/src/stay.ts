@@ -154,6 +154,10 @@ export const bookingCancelSchema = z.object({
   depositAction: z.enum(['refund', 'keep']).optional(),
 });
 
+/** E19 — arrivée : chambre précise (à choisir si la réservation était « par type ») */
+export const checkInSchema = z.object({ roomId: id.nullable().default(null) });
+export type CheckInInput = z.input<typeof checkInSchema>;
+
 export const bookingSchema = z.object({
   id: z.string(),
   number: z.string(),
@@ -180,6 +184,9 @@ export const bookingSchema = z.object({
   kind: z.enum(BOOKING_KINDS),
   startTime: z.string().nullable(),
   endTime: z.string().nullable(),
+  /** E19 — arrivée et départ effectifs */
+  checkedInAt: z.string().nullable(),
+  checkedOutAt: z.string().nullable(),
 });
 export type Booking = z.infer<typeof bookingSchema>;
 

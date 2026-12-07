@@ -241,6 +241,11 @@ export function useStayMutation() {
       },
       ...opts,
     }),
+    checkIn: useMutation({
+      mutationFn: async ({ id, roomId }: { id: string; roomId: string | null }) =>
+        parseBooking(await send(`/api/stay/bookings/${id}/check-in`, 'POST', { roomId })),
+      ...opts,
+    }),
     addDeposit: useMutation({
       mutationFn: ({ id, body }: { id: string; body: DepositInput }) =>
         send(`/api/stay/bookings/${id}/deposits`, 'POST', body),

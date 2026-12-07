@@ -150,7 +150,13 @@
     "invalidPassage": "Short stay times are wrong: the end must come after the start, 12 hours at most.",
     "passageRoomRequired": "For a short stay, choose a room.",
     "noPassage": "This room type has no short stay price. The manager can add it in the rates.",
-    "invalidHotelHours": "Check-out time must be before check-in time."
+    "invalidHotelHours": "Check-out time must be before check-in time.",
+    "checkInTooEarly": "Check-in is only possible from the planned arrival day.",
+    "checkInTooLate": "The departure date has passed: change the booking dates first.",
+    "roomRequired": "Choose a room.",
+    "roomTypeMismatch": "Choose a room of the booked type, or change the booking first.",
+    "roomNotReady": "Room {{room}} is not ready (dirty, occupied or out of service).",
+    "guestIdRequired": "The guest's ID document is required to check in."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -1571,6 +1577,26 @@
       "dirtyRooms_one": "{{count}} room to clean",
       "dirtyRooms_other": "{{count}} rooms to clean",
       "roomLabel": "Room {{number}}"
+    },
+    "checkIn": {
+      "open": "Check in",
+      "title": "Guest check-in",
+      "confirm": "Record check-in",
+      "idRequired": "An ID document is required to check in."
+    },
+    "police": {
+      "print": "Print police form",
+      "title": "Police registration form",
+      "name": "Full name",
+      "birth": "Date and place of birth",
+      "profession": "Occupation",
+      "address": "Home address",
+      "room": "Room",
+      "persons": "Number of guests",
+      "comingFrom": "Coming from",
+      "goingTo": "Going to",
+      "guestSignature": "Guest signature",
+      "hotelSignature": "Hotel stamp"
     }
   }
 }

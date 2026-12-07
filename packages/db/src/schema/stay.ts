@@ -185,6 +185,12 @@ export const booking = sqliteTable(
     startTime: text('start_time'),
     /** Passage : heure de fin « HH:MM » le jour de départ (le lendemain après minuit) */
     endTime: text('end_time'),
+    /** E19 — arrivée (check-in) : quand et par qui */
+    checkedInAt: text('checked_in_at'),
+    checkedInBy: text('checked_in_by').references(() => user.id),
+    /** E19 — départ (check-out) */
+    checkedOutAt: text('checked_out_at'),
+    checkedOutBy: text('checked_out_by').references(() => user.id),
   },
   (t) => [
     uniqueIndex('booking_seq_unique').on(t.seq),

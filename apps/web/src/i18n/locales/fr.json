@@ -150,7 +150,13 @@
     "invalidPassage": "Heures du passage incorrectes : la fin doit venir après le début, 12 heures au plus.",
     "passageRoomRequired": "Pour un passage, choisissez une chambre.",
     "noPassage": "Ce type de chambre n'a pas de prix de passage. Le gérant peut l'ajouter dans les tarifs.",
-    "invalidHotelHours": "L'heure de départ doit être avant l'heure d'arrivée."
+    "invalidHotelHours": "L'heure de départ doit être avant l'heure d'arrivée.",
+    "checkInTooEarly": "L'arrivée ne peut se faire qu'à partir du jour prévu.",
+    "checkInTooLate": "La date de départ est passée : modifiez d'abord les dates de la réservation.",
+    "roomRequired": "Choisissez une chambre.",
+    "roomTypeMismatch": "Choisissez une chambre du type réservé, ou modifiez d'abord la réservation.",
+    "roomNotReady": "La chambre {{room}} n'est pas prête (sale, occupée ou hors service).",
+    "guestIdRequired": "La pièce d'identité du client est obligatoire pour l'arrivée."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -1571,6 +1577,26 @@
       "dirtyRooms_one": "{{count}} chambre à nettoyer",
       "dirtyRooms_other": "{{count}} chambres à nettoyer",
       "roomLabel": "Chambre {{number}}"
+    },
+    "checkIn": {
+      "open": "Arrivée",
+      "title": "Arrivée du client",
+      "confirm": "Enregistrer l'arrivée",
+      "idRequired": "La pièce d'identité est obligatoire pour l'arrivée."
+    },
+    "police": {
+      "print": "Imprimer la fiche de police",
+      "title": "Fiche de police",
+      "name": "Nom et prénom",
+      "birth": "Date et lieu de naissance",
+      "profession": "Profession",
+      "address": "Adresse habituelle",
+      "room": "Chambre",
+      "persons": "Nombre de personnes",
+      "comingFrom": "Venant de",
+      "goingTo": "Allant à",
+      "guestSignature": "Signature du client",
+      "hotelSignature": "Cachet de l'hôtel"
     }
   }
 }

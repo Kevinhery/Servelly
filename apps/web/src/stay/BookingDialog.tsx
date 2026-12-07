@@ -24,7 +24,16 @@ import {
   secondaryBtn,
   useErrorText,
 } from '../catalog/ui';
-import { dayDiff, shiftDay, useBookingDetail, useGuests, useQuote, useStayMutation } from './api';
+import { CheckInPanel, PoliceSheet } from './CheckIn';
+import {
+  dayDiff,
+  localDay,
+  shiftDay,
+  useBookingDetail,
+  useGuests,
+  useQuote,
+  useStayMutation,
+} from './api';
 import { BookingMoney, QuoteLine } from './BookingMoney';
 import { BOOKING_STATUS_STYLE, passageLength } from './ui';
 
@@ -50,11 +59,13 @@ export function BookingDialog({
   const { t } = useTranslation();
   const errorText = useErrorText();
   const can = useCan();
-  const existing = draft.booking;
+  // Fiche à jour après une action (arrivée…) : la réservation relue au serveur
+  const { data: detail } = useBookingDetail(draft.booking?.id ?? null);
+  const existing = detail?.booking ?? draft.booking;
   const editable = (!existing || existing.status === 'confirmed') && can('stay.book');
   const { saveBooking, saveGuest, cancelBooking } = useStayMutation();
 
-  const initialRoom = existing ? existing.roomId : draft.roomId;
+  const initialRoom = draft.booking ? draft.booking.roomId : draft.roomId;
   const roomById = new Map(planning.rooms.map((r) => [r.id, r]));
   const [guest, setGuest] = useState<{ id: string; name: string } | null>(
     existing ? { id: existing.guestId, name: existing.guestName } : null,
@@ -82,9 +93,10 @@ export function BookingDialog({
   const [note, setNote] = useState(existing?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [printPolice, setPrintPolice] = useState(false);
   const [reason, setReason] = useState('');
   const [depositAction, setDepositAction] = useState<'refund' | 'keep' | null>(null);
-  const { data: detail } = useBookingDetail(existing?.id ?? null);
   const { data: guests } = useGuests(
     search,
     editable && !guest && !newGuest && Boolean(search.trim()),
@@ -457,7 +469,28 @@ export function BookingDialog({
           </p>
         )}
 
-        {cancelling ? (
+        {existing && existing.status === 'checked_in' && (
+          <button
+            type="button"
+            className={`${secondaryBtn} self-start`}
+            data-testid="booking-police"
+            onClick={() => setPrintPolice(true)}
+          >
+            {t('stay.police.print')}
+          </button>
+        )}
+
+        {checkingIn && existing ? (
+          <CheckInPanel
+            booking={existing}
+            planning={planning}
+            onDone={() => {
+              setCheckingIn(false);
+              setPrintPolice(true);
+            }}
+            onCancel={() => setCheckingIn(false)}
+          />
+        ) : cancelling ? (
           <div className="flex flex-col gap-2 rounded-xl border border-danger/40 bg-danger-soft p-3">
             <Field label={t('stay.booking.cancelReason')}>
               <input
@@ -511,6 +544,16 @@ export function BookingDialog({
               >
                 {t('stay.booking.save')}
               </button>
+              {existing && localDay() >= existing.arrival && (
+                <button
+                  type="button"
+                  className={`${primaryBtn} min-h-12`}
+                  data-testid="booking-check-in"
+                  onClick={() => setCheckingIn(true)}
+                >
+                  {t('stay.checkIn.open')}
+                </button>
+              )}
               {existing && (
                 <button
                   type="button"
@@ -525,6 +568,9 @@ export function BookingDialog({
           )
         )}
       </form>
+      {printPolice && existing?.status === 'checked_in' && (
+        <PoliceSheet booking={existing} planning={planning} onDone={() => setPrintPolice(false)} />
+      )}
     </Modal>
   );
 }

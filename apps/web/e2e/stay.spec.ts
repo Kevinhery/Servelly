@@ -198,6 +198,38 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     await page.getByTestId('module-stay').click();
   });
 
+  test('E19 : arrivée avec pièce d’identité, chambre occupée, fiche de police', async ({ page }) => {
+    // La boîte d'impression du navigateur est remplacée : on garde le texte imprimé
+    await page.addInitScript(() => {
+      window.print = () => {
+        (window as unknown as { printed?: string }).printed =
+          document.querySelector('[data-testid="print-sheet"]')?.textContent ?? '';
+      };
+    });
+    await loginAs(page, 'Réception', '5555');
+    await page.getByTestId('nav-planning').click();
+    await page.getByTestId('planning-range-7').click();
+    await page.getByTestId(`cell-202-${day(0)}`).click();
+    await page.getByTestId('booking-guest-new').click();
+    await page.getByTestId('booking-guest-name').fill('Mme Lukusa');
+    await page.getByTestId('booking-save').click();
+    await expect(page.getByTestId('booking-dialog')).toBeHidden();
+
+    await page.getByTestId('planning-row-202').getByText('Mme Lukusa').click();
+    await page.getByTestId('booking-check-in').click();
+    await expect(page.getByTestId('check-in-confirm')).toBeDisabled();
+    await page.getByTestId('check-in-id-type').fill('Carte d’électeur');
+    await page.getByTestId('check-in-id-number').fill('CE-778899');
+    await page.getByTestId('check-in-confirm').click();
+    await expect(page.getByTestId('booking-police')).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printed?: string }).printed ?? ''))
+      .toContain('CE-778899');
+    await page.getByRole('button', { name: 'Fermer' }).click();
+    await page.getByTestId('nav-rooms').click();
+    await expect(page.getByTestId('room-card-202')).toHaveAttribute('data-status', 'occupied');
+  });
+
   test('le ménage marque une chambre sale puis libre', async ({ page }) => {
     await loginAs(page, 'Ménage', '6666');
     await page.getByTestId('nav-rooms').click();

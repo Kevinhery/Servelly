@@ -99,6 +99,7 @@ import {
   bookingCancelSchema,
   bookingInputSchema,
   bookingMoveSchema,
+  checkInSchema,
   depositInputSchema,
   formatMoney,
   guestInputSchema,
@@ -428,6 +429,8 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       kind: b.kind,
       startTime: b.startTime,
       endTime: b.endTime,
+      checkedInAt: b.checkedInAt,
+      checkedOutAt: b.checkedOutAt,
     }));
   };
   const bookingView = (d: Db, id: string): Booking => {
@@ -921,6 +924,80 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
       });
     }
     return update(request, id, move);
+  });
+
+  /** Jour local de l'établissement « AAAA-MM-JJ » */
+  const today = () => {
+    const d = now();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  /**
+   * E19 règle 1 — arrivée : à partir du jour prévu, sur une chambre précise du
+   * type réservé, libre (ni sale, ni occupée, ni hors service), pièce
+   * d'identité du client obligatoire. La chambre passe « occupée ».
+   */
+  app.post('/api/stay/bookings/:id/check-in', book, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const input = checkInSchema.parse(request.body ?? {});
+    write(request, (tx) => {
+      const before = findLive(tx.db, booking, id);
+      if (!before) throw notFound();
+      if (before.status !== 'confirmed') throw bookingLocked();
+      const day = today();
+      if (day < before.arrival)
+        throw new AppError(409, 'CHECK_IN_TOO_EARLY', 'errors.checkInTooEarly');
+      const last = before.kind === 'passage' ? before.departure : addDays(before.departure, -1);
+      if (day > last) throw new AppError(409, 'CHECK_IN_TOO_LATE', 'errors.checkInTooLate');
+      const roomId = input.roomId ?? before.roomId;
+      if (!roomId) throw new AppError(400, 'ROOM_REQUIRED', 'errors.roomRequired');
+      const r = findLive(tx.db, room, roomId);
+      if (!r) throw invalidReference('roomId');
+      if (r.roomTypeId !== before.roomTypeId) {
+        throw new AppError(409, 'ROOM_TYPE_MISMATCH', 'errors.roomTypeMismatch');
+      }
+      if (r.status !== 'free') {
+        throw new AppError(409, 'ROOM_NOT_READY', 'errors.roomNotReady', {
+          room: r.number,
+          status: r.status,
+        });
+      }
+      if (roomId !== before.roomId) {
+        checkPlace(
+          tx,
+          {
+            roomTypeId: before.roomTypeId,
+            roomId,
+            arrival: before.arrival,
+            departure: before.departure,
+            kind: before.kind,
+            startTime: before.startTime,
+            endTime: before.endTime,
+          },
+          id,
+        );
+      }
+      const g = findLive(tx.db, hotelGuest, before.guestId);
+      if (!g?.idType?.trim() || !g.idNumber?.trim()) {
+        throw new AppError(409, 'GUEST_ID_REQUIRED', 'errors.guestIdRequired');
+      }
+      const updated = tx.update(booking, id, {
+        status: 'checked_in',
+        roomId,
+        checkedInAt: now().toISOString(),
+        checkedInBy: request.auth?.user.id ?? null,
+      });
+      tx.update(room, roomId, { status: 'occupied' });
+      tx.audit({
+        action: 'booking.check_in',
+        entity: 'booking',
+        entityId: id,
+        before: bookingAudit(before),
+        after: { ...bookingAudit(updated), room: r.number },
+      });
+    });
+    changed();
+    return bookingView(db, id);
   });
 
   app.post('/api/stay/bookings/:id/cancel', book, async (request) => {
