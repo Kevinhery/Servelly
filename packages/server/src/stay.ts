@@ -156,6 +156,7 @@ const roomView = (r: RoomRow): Room => ({
   capacity: r.capacity,
   amenities: parseAmenities(r.amenities),
   status: r.status,
+  statusReason: r.statusReason,
   note: r.note,
   sortOrder: r.sortOrder,
 });
@@ -692,18 +693,22 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
     { preHandler: auth.requirePermission('room.status') },
     async (request) => {
       const { id } = idParams.parse(request.params);
-      const { status } = roomStatusInputSchema.parse(request.body);
+      const { status, reason } = roomStatusInputSchema.parse(request.body);
       const row = write(request, (tx) => {
         const before = findLive(tx.db, room, id);
         if (!before) throw notFound();
         if (before.status === status) return before;
-        const updated = tx.update(room, id, { status });
+        const updated = tx.update(room, id, {
+          status,
+          statusReason: status === 'out_of_service' ? reason : null,
+        });
         tx.audit({
           action: 'room.status',
           entity: 'room',
           entityId: id,
           before: { status: before.status },
           after: { status, approvedBy: approvedBy(request) },
+          reason: status === 'out_of_service' ? reason : null,
         });
         return updated;
       });
@@ -1184,10 +1189,17 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
 
   const settingsView = (d: Db): StaySettings => {
     const h = hotelHours(d);
+    const row = hotelHoursRow(d);
     return {
       checkIn: formatClock(h.checkIn),
       checkOut: formatClock(h.checkOut),
-      roomChargeLimit: hotelHoursRow(d)?.roomChargeLimit ?? 10000,
+      roomChargeLimit: row?.roomChargeLimit ?? 10000,
+      stayTax: {
+        mode: row?.stayTaxMode ?? 'off',
+        amount: row?.stayTaxAmount ?? 0,
+        currency: row?.stayTaxCurrency ?? 'USD',
+      },
+      invoiceNotes: row?.invoiceNotes ?? '',
     };
   };
 
@@ -1210,6 +1222,10 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
         hotelCheckIn: input.checkIn,
         hotelCheckOut: input.checkOut,
         roomChargeLimit: input.roomChargeLimit,
+        stayTaxMode: input.stayTax.mode,
+        stayTaxAmount: input.stayTax.amount,
+        stayTaxCurrency: input.stayTax.currency,
+        invoiceNotes: input.invoiceNotes,
       });
       tx.audit({
         action: 'settings.stay_hours',
@@ -1219,6 +1235,12 @@ export function registerStay(app: FastifyInstance, options: StayOptions): void {
           checkIn: row.checkIn,
           checkOut: row.checkOut,
           roomChargeLimit: row.roomChargeLimit,
+          stayTax: {
+            mode: row.stayTaxMode,
+            amount: row.stayTaxAmount,
+            currency: row.stayTaxCurrency,
+          },
+          invoiceNotes: row.invoiceNotes,
         },
         after: input,
       });

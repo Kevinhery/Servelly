@@ -34,7 +34,7 @@ import { registerPurchases } from './purchases';
 import { registerCustomers } from './customers';
 import { registerReports } from './reports';
 import { registerStay } from './stay';
-import { registerFolio } from './folio';
+import { folioPoster, registerFolio } from './folio';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -341,6 +341,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   registerCash(app, {
     print,
     onPrintQueued: kickQueue,
+    nightAudit: folioPoster(options.now ?? (() => new Date())).nightAudit,
     db: options.db,
     stationId: options.stationId,
     hlc,

@@ -307,7 +307,22 @@ describe('E18 réservations', () => {
   });
 
   it('chambre hors service et dates invalides : refusées', async () => {
-    await put(`/api/stay/rooms/${roomNo('104').id}/status`, { status: 'out_of_service' }, 'Ménage');
+    // E20 (règle 7) — hors service : motif obligatoire, gardé sur la chambre
+    expect(
+      (
+        await put(
+          `/api/stay/rooms/${roomNo('104').id}/status`,
+          { status: 'out_of_service' },
+          'Ménage',
+        )
+      ).statusCode,
+    ).toBe(400);
+    const out = await put(
+      `/api/stay/rooms/${roomNo('104').id}/status`,
+      { status: 'out_of_service', reason: 'Fuite d’eau' },
+      'Ménage',
+    );
+    expect(out.json()).toMatchObject({ status: 'out_of_service', statusReason: 'Fuite d’eau' });
     const res = await newBooking({
       roomId: roomNo('104').id,
       arrival: '2026-12-10',
@@ -716,6 +731,8 @@ describe('E18 passage : chambre prise quelques heures', () => {
       checkIn: '14:00',
       checkOut: '12:00',
       roomChargeLimit: 10000,
+      stayTax: { mode: 'off', amount: 0, currency: 'USD' },
+      invoiceNotes: '',
     });
     expect(
       (await put('/api/stay/settings', { checkIn: '13:00', checkOut: '11:00' })).statusCode,
@@ -726,7 +743,7 @@ describe('E18 passage : chambre prise quelques heures', () => {
     ).toBe(400);
     expect(
       (await put('/api/stay/settings', { checkIn: '13:00', checkOut: '11:00' }, 'Gérant')).json(),
-    ).toEqual({ checkIn: '13:00', checkOut: '11:00', roomChargeLimit: 10000 });
+    ).toMatchObject({ checkIn: '13:00', checkOut: '11:00', roomChargeLimit: 10000 });
     // La nuitée occupe désormais la chambre de 13 h : un passage 12 h – 13 h passe, 12 h – 13 h 30 non
     const room = roomNo('101').id;
     await newBooking({ roomId: room, arrival: '2026-12-10', departure: '2026-12-11' });

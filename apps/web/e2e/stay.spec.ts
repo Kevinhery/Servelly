@@ -334,10 +334,34 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     await page.getByTestId('room-card-103').click();
     await page.getByTestId('room-status-dirty').click();
     await expect(page.getByTestId('room-card-103')).toHaveAttribute('data-status', 'dirty');
+    // E20 (règle 6) — la chambre sale apparaît dans « À faire » ; un appui la rend libre
+    await page.getByTestId('rooms-todo-103').click();
+    await expect(page.getByTestId('room-card-103')).toHaveAttribute('data-status', 'free');
+    await expect(page.getByTestId('rooms-todo-103')).toHaveCount(0);
+    // E20 (règle 7) — hors service : motif demandé
+    await page.getByTestId('room-card-103').click();
+    await page.getByTestId('room-status-out_of_service').click();
+    await expect(page.getByTestId('room-out-confirm')).toBeDisabled();
+    await page.getByTestId('room-out-reason').fill('Climatiseur en panne');
+    await page.getByTestId('room-out-confirm').click();
+    await expect(page.getByTestId('room-card-103')).toHaveAttribute(
+      'data-status',
+      'out_of_service',
+    );
+    await expect(page.getByTestId('room-card-103')).toContainText('Climatiseur en panne');
     await page.getByTestId('room-card-103').click();
     await page.getByTestId('room-status-free').click();
     await expect(page.getByTestId('room-card-103')).toHaveAttribute('data-status', 'free');
     // Le ménage ne voit ni le planning ni les clients
     await expect(page.getByTestId('nav-planning')).toHaveCount(0);
+  });
+
+  test('E20 : le gérant voit le rapport de l’hôtel', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('nav-rooms').click();
+    await page.getByTestId('rooms-tab-report').click();
+    await expect(page.getByTestId('stay-report-occupancy')).toContainText('%');
+    await expect(page.getByTestId('stay-report-adr')).toBeVisible();
+    await expect(page.getByTestId('stay-report-revpar')).toBeVisible();
   });
 });

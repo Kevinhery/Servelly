@@ -351,10 +351,10 @@ Réf. F19.5–F19.8
 
 Réf. F19.9–F19.12, F18
 
-- [ ] Clôture de nuit liée au Z : nuitées postées une seule fois, envoi en ligne (F18)
-- [ ] Ménage sur téléphone : chambres à faire, état propre / sale / hors service (S)
-- [ ] Rapports : occupation, prix moyen par nuit, revenu par chambre disponible, arrivées et départs (S)
-- [ ] Taxes de séjour et mentions hôtelières configurables (S)
+- [x] Clôture de nuit liée au Z : nuitées postées une seule fois, envoi en ligne (F18)
+- [x] Ménage sur téléphone : chambres à faire, état propre / sale / hors service (S)
+- [x] Rapports : occupation, prix moyen par nuit, revenu par chambre disponible, arrivées et départs (S)
+- [x] Taxes de séjour et mentions hôtelières configurables (S)
 
 **Terminé quand :** relancer la clôture de nuit ne compte jamais une nuitée deux fois (test) et le rapport d'occupation est juste sur un mois de démonstration.
 

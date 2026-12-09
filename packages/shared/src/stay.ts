@@ -56,7 +56,16 @@ export const roomInputSchema = z.object({
 });
 export type RoomInput = z.input<typeof roomInputSchema>;
 
-export const roomStatusInputSchema = z.object({ status: z.enum(ROOM_STATUSES) });
+/** E20 (règle 7) — hors service : motif obligatoire */
+export const roomStatusInputSchema = z
+  .object({
+    status: z.enum(ROOM_STATUSES),
+    reason: z.string().trim().max(200).nullable().default(null),
+  })
+  .refine((v) => v.status !== 'out_of_service' || (v.reason ?? '').length >= 3, {
+    path: ['reason'],
+    message: 'reason_required',
+  });
 
 export const roomTypeSchema = z.object({
   id: z.string(),
@@ -78,6 +87,8 @@ export const roomSchema = z.object({
   capacity: z.number(),
   amenities: z.array(z.string()),
   status: z.enum(ROOM_STATUSES),
+  /** E20 (règle 7) — motif de la mise hors service */
+  statusReason: z.string().nullable(),
   note: z.string().nullable(),
   sortOrder: z.number(),
 });
@@ -349,6 +360,16 @@ export const staySettingsSchema = z.object({
   checkOut: clockSchema,
   /** E19 (règle 5) — plafond « porté sur la chambre » par séjour, en cents de $ */
   roomChargeLimit: z.number().int().min(0).max(100_000_000).default(10000),
+  /** E20 (règle 11) — taxe de séjour, montant fixe chaque nuit (désactivée par défaut) */
+  stayTax: z
+    .object({
+      mode: z.enum(['off', 'room', 'person']),
+      amount: z.number().int().min(0).max(1_000_000_000),
+      currency: CURRENCY,
+    })
+    .default({ mode: 'off', amount: 0, currency: 'USD' }),
+  /** E20 (règle 12) — mentions libres en bas de la facture du séjour */
+  invoiceNotes: z.string().max(1000).default(''),
 });
 export type StaySettings = z.infer<typeof staySettingsSchema>;
 
@@ -360,6 +381,7 @@ export const FOLIO_LINE_KINDS = [
   'extra_hours',
   'room_charge',
   'correction',
+  'tax',
 ] as const;
 export type FolioLineKind = (typeof FOLIO_LINE_KINDS)[number];
 
@@ -485,3 +507,29 @@ export const inHouseSchema = z.array(
   }),
 );
 export type InHouse = z.infer<typeof inHouseSchema>;
+
+// ——— E20 : rapports de l'hôtel ———
+
+export const stayReportQuerySchema = z
+  .object({ from: stayDateSchema, to: stayDateSchema })
+  .refine((q) => q.from < q.to, { path: ['to'], message: 'invalid_range' });
+
+export const stayReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  rooms: z.number(),
+  days: z.number(),
+  available: z.number(),
+  sold: z.number(),
+  /** Points de base : 10 000 = 100 % */
+  occupancyBp: z.number(),
+  revenue: perCurrency,
+  averageRate: perCurrency,
+  revPar: perCurrency,
+  passages: z.object({ count: z.number(), revenue: perCurrency }),
+  arrivals: z.number(),
+  departures: z.number(),
+  byDay: z.array(z.object({ date: z.string(), sold: z.number() })),
+  rateScaled: z.number().nullable(),
+});
+export type StayReport = z.infer<typeof stayReportSchema>;

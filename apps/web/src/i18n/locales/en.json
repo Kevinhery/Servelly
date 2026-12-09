@@ -164,7 +164,8 @@
     "roomNotInHouse": "This guest is not staying at the hotel.",
     "roomBillClosed": "The guest has left: refund in cash.",
     "exceedsRoomCharge": "The credit note is more than what was charged to the room.",
-    "noShowTooEarly": "A no-show can be marked from the day after the planned arrival."
+    "noShowTooEarly": "A no-show can be marked from the day after the planned arrival.",
+    "invalidRange": "The chosen period is not valid."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -1465,7 +1466,8 @@
       "tabs": {
         "board": "Status",
         "manage": "Manage rooms",
-        "rates": "Rates"
+        "rates": "Rates",
+        "report": "Reports"
       },
       "statusOf": "Room {{room}}",
       "types": "Room types",
@@ -1482,7 +1484,13 @@
       "persons_one": "{{count}} guest",
       "persons_other": "{{count}} guests",
       "count_one": "{{count}} room",
-      "count_other": "{{count}} rooms"
+      "count_other": "{{count}} rooms",
+      "todo": "To do",
+      "todoEmpty": "Nothing to do for now.",
+      "markClean": "Mark clean",
+      "leavingToday": "Leaving today",
+      "outReason": "Reason for taking it out of service",
+      "outConfirm": "Take out of service"
     },
     "guest": {
       "title": "Hotel guests",
@@ -1560,7 +1568,15 @@
       "hours": "Hotel times",
       "checkIn": "Overnight check-in",
       "checkOut": "Overnight check-out",
-      "roomChargeLimit": "Room charge limit per stay ($)"
+      "roomChargeLimit": "Room charge limit per stay ($)",
+      "taxMode": "Tourist tax",
+      "tax": {
+        "off": "Off",
+        "room": "Per room per night",
+        "person": "Per person per night"
+      },
+      "taxAmount": "Amount",
+      "invoiceNotes": "Notes at the bottom of the stay invoice"
     },
     "kind": {
       "night": "Overnight",
@@ -1645,7 +1661,22 @@
       "surplusIn": "Give back the extra deposit in",
       "confirmDeparture": "Confirm departure",
       "printInvoice": "Print the invoice",
-      "invoice": "STAY INVOICE"
+      "invoice": "STAY INVOICE",
+      "taxLine_one": "Tourist tax",
+      "taxLine_other": "Tourist tax ({{count}} people)"
+    },
+    "report": {
+      "month": "Month",
+      "occupancy": "Occupancy rate",
+      "sold": "{{sold}} nights sold out of {{available}}",
+      "averageRate": "Average rate per night",
+      "perNight": "night revenue ÷ nights sold",
+      "revPar": "Revenue per available room",
+      "perRoom": "night revenue ÷ (rooms × days)",
+      "revenue": "Night revenue",
+      "passages": "Short stays: {{count}} ({{amount}})",
+      "moves": "{{arrivals}} arrivals and {{departures}} departures this month.",
+      "byDay": "Rooms occupied per night"
     }
   }
 }

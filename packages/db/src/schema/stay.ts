@@ -98,6 +98,8 @@ export const room = sqliteTable(
     /** Équipements : liste JSON de libellés (« Climatisation », « TV »…) */
     amenities: text('amenities').notNull().default('[]'),
     status: text('status', { enum: ROOM_STATUSES }).notNull().default('free'),
+    /** E20 (règle 7) — motif d'une mise hors service */
+    statusReason: text('status_reason'),
     note: text('note'),
     sortOrder: integer('sort_order').notNull().default(0),
   },

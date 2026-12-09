@@ -31,6 +31,8 @@ import {
   pendingCharges,
   PaymentError,
   settleTicket,
+  stayReport,
+  daysBetween,
   totalInCdf,
   type FolioLineLike,
   type Money,
@@ -51,6 +53,10 @@ import {
   findLive,
   findTicket,
   folioLinesOf,
+  folioLinesOfBookings,
+  bookingsBetween,
+  listRooms,
+  hotelHoursRow,
   hotelGuest,
   nextStayPaymentSeq,
   nightsOfBookings,
@@ -74,6 +80,8 @@ import {
   folioExtraInputSchema,
   formatMoney,
   stayPaymentInputSchema,
+  stayReportQuerySchema,
+  type StayReport,
   type Folio,
   type InHouse,
   type FolioLine,
@@ -107,32 +115,21 @@ const lineLike = (r: StayFolioLineRow): FolioLineLike => ({
 export const localDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export function registerFolio(app: FastifyInstance, options: StayOptions): void {
-  const { db, auth, realtime } = options;
-  const now = options.now ?? (() => new Date());
-  const write = createWriter({ db, stationId: options.stationId, hlc: options.hlc, now });
-  const book = { preHandler: auth.requirePermission('stay.book') };
-  const today = () => localDay(now());
-  const rateNow = (d: Db) => currentExchangeRate(d, now())?.rateScaled ?? null;
-  const money = (amount: number, currency: 'CDF' | 'USD') => formatMoney(amount, currency, 'fr');
-  const date = (iso: string) => options.print?.formatDate(new Date(iso)) ?? iso;
-  const uidOf = (request: FastifyRequest) => request.auth?.user.id as string;
-  const steps = (d: Db) => {
-    const est = d.select().from(establishment).get();
-    return { CDF: est?.cashRoundingCdf ?? 50, USD: est?.cashRoundingUsd ?? 100 };
-  };
-  const changed = (cash = false) => {
-    realtime.broadcast({ type: 'stay.changed' });
-    if (cash) realtime.broadcast({ type: 'cash.changed' });
-  };
-
-  // ——— Calculs ———
-
-  /** Règles 3, 8 et 9 — ce qui manque sur la note pour un départ maintenant */
-  const pendingOf = (d: Db, b: BookingRow, lines: StayFolioLineRow[]): PendingCharge[] => {
+/**
+ * E19 (règles 3, 8, 9) et E20 (règles 1, 2, 11) — ce qui manque sur une note
+ * et son report : nuits passées (une seule fois), heures en plus d'un
+ * passage, taxe de séjour avec chaque nuit.
+ */
+export function folioPoster(now: () => Date) {
+  const pendingOf = (
+    d: Db,
+    b: BookingRow,
+    lines: StayFolioLineRow[],
+    opts: { departureDay?: string; extraHours?: boolean } = {},
+  ): PendingCharge[] => {
     if (b.status !== 'checked_in') return [];
     let extraHours;
-    if (b.kind === 'passage' && b.endTime) {
+    if (b.kind === 'passage' && b.endTime && opts.extraHours !== false) {
       const t = findLive(d, roomType, b.roomTypeId);
       extraHours = {
         // Heure locale de l'établissement
@@ -142,24 +139,40 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
         currency: t?.currency ?? b.currency,
       };
     }
+    const est = hotelHoursRow(d);
+    const tax =
+      est && est.stayTaxMode !== 'off' && est.stayTaxAmount > 0
+        ? {
+            amount: est.stayTaxAmount,
+            currency: est.stayTaxCurrency,
+            quantity: est.stayTaxMode === 'person' ? b.adults + b.children : 1,
+          }
+        : undefined;
     return pendingCharges({
       stay: b,
       nights: nightsOfBookings(d, [b.id]),
       lines: lines.map(lineLike),
-      departureDay: today(),
+      departureDay: opts.departureDay ?? localDay(now()),
       extraHours,
+      tax,
     });
   };
 
   const pendingLabel = (p: PendingCharge, b: BookingRow) => {
     if (p.kind === 'extra_hours') return `Heures en plus (${p.quantity})`;
+    if (p.kind === 'tax') return `Taxe de séjour du ${p.date ?? ''}`;
     if (b.kind === 'passage') return `Passage ${b.startTime ?? ''}–${b.endTime ?? ''}`;
     return `Nuit du ${p.date ?? ''}`;
   };
 
-  /** Porte sur la note les nuits passées et les heures en plus (une seule fois) */
-  const postPending = (tx: BusinessTx, b: BookingRow, uid: string) => {
-    const pending = pendingOf(tx.db, b, folioLinesOf(tx.db, b.id));
+  /** Porte sur la note ce qui manque (une seule fois) ; renvoie les lignes ajoutées */
+  const postPending = (
+    tx: BusinessTx,
+    b: BookingRow,
+    uid: string,
+    opts: { departureDay?: string; extraHours?: boolean } = {},
+  ): PendingCharge[] => {
+    const pending = pendingOf(tx.db, b, folioLinesOf(tx.db, b.id), opts);
     for (const p of pending) {
       tx.insert(stayFolioLine, {
         bookingId: b.id,
@@ -186,7 +199,59 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
         after: { number: b.number, lines: pending },
       });
     }
+    return pending;
   };
+
+  /**
+   * E20 règles 1 et 2 — clôture de nuit, dans la transaction du Z : chaque
+   * client présent reçoit la nuit du jour de la journée clôturée (et sa taxe),
+   * un passage son bloc ; jamais deux fois. Renvoie le nombre de lignes portées.
+   */
+  const nightAudit = (tx: BusinessTx, businessDay: string, uid: string): number => {
+    let count = 0;
+    for (const b of checkedInBookings(tx.db)) {
+      count += postPending(tx, b, uid, {
+        departureDay: addDay(businessDay),
+        extraHours: false,
+      }).length;
+    }
+    if (count > 0) {
+      tx.audit({
+        action: 'stay.night_audit',
+        entity: 'business_day',
+        entityId: businessDay,
+        after: { day: businessDay, lines: count },
+      });
+    }
+    return count;
+  };
+
+  return { pendingOf, pendingLabel, postPending, nightAudit };
+}
+
+export function registerFolio(app: FastifyInstance, options: StayOptions): void {
+  const { db, auth, realtime } = options;
+  const now = options.now ?? (() => new Date());
+  const write = createWriter({ db, stationId: options.stationId, hlc: options.hlc, now });
+  const book = { preHandler: auth.requirePermission('stay.book') };
+  const today = () => localDay(now());
+  const rateNow = (d: Db) => currentExchangeRate(d, now())?.rateScaled ?? null;
+  const money = (amount: number, currency: 'CDF' | 'USD') => formatMoney(amount, currency, 'fr');
+  const date = (iso: string) => options.print?.formatDate(new Date(iso)) ?? iso;
+  const uidOf = (request: FastifyRequest) => request.auth?.user.id as string;
+  const steps = (d: Db) => {
+    const est = d.select().from(establishment).get();
+    return { CDF: est?.cashRoundingCdf ?? 50, USD: est?.cashRoundingUsd ?? 100 };
+  };
+  const changed = (cash = false) => {
+    realtime.broadcast({ type: 'stay.changed' });
+    if (cash) realtime.broadcast({ type: 'cash.changed' });
+  };
+
+  // ——— Calculs ———
+
+  /** Règles 3, 8 et 9 — ce qui manque sur la note pour un départ maintenant */
+  const { pendingOf, pendingLabel, postPending } = folioPoster(now);
 
   /**
    * Règles 6 et 7 — ce qui vient en déduction de la note : acomptes encore
@@ -335,6 +400,86 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
           charged: roomCharged(db, b.id),
         }))
         .sort((a, b) => a.roomNumber.localeCompare(b.roomNumber, 'fr', { numeric: true }));
+    },
+  );
+
+  // ——— E20 (règles 8 à 10) : rapports de l'hôtel ———
+
+  app.get(
+    '/api/stay/report',
+    {
+      preHandler: [
+        auth.requireAuth,
+        async (request: FastifyRequest) => {
+          const perms = request.auth?.permissions ?? [];
+          if (!perms.includes('report.view') && !perms.includes('stay.manage')) {
+            auth.ensurePermission(request, 'report.view');
+          }
+        },
+      ],
+    },
+    async (request): Promise<StayReport> => {
+      const q = stayReportQuerySchema.parse(request.query);
+      if (daysBetween(q.from, q.to) > 366) {
+        throw new AppError(400, 'INVALID_RANGE', 'errors.invalidRange');
+      }
+      const day = today();
+      const stays = bookingsBetween(db, q.from, q.to).filter(
+        (b) => b.status === 'checked_in' || b.status === 'checked_out',
+      );
+      const byId = new Map(stays.map((b) => [b.id, b]));
+      const nightStays = stays.filter((b) => b.kind === 'night');
+      const passageStays = stays.filter((b) => b.kind === 'passage');
+      // Nuits vendues : séjour terminé, ou client présent jusqu'à cette nuit
+      const nights = nightsOfBookings(
+        db,
+        nightStays.map((b) => b.id),
+      ).filter((n) => byId.get(n.bookingId)?.status === 'checked_out' || n.date <= day);
+      const lines = folioLinesOfBookings(
+        db,
+        stays.map((b) => b.id),
+      );
+      const lineById = new Map(lines.map((l) => [l.id, l]));
+      const revenue: { date: string; currency: 'CDF' | 'USD'; amount: number }[] = [];
+      const passageRevenue = ZERO();
+      for (const l of lines) {
+        const orig = l.kind === 'correction' && l.correctsId ? lineById.get(l.correctsId) : l;
+        if (!orig) continue;
+        const b = byId.get(l.bookingId);
+        if (b?.kind === 'passage') {
+          if (
+            (orig.kind === 'night' || orig.kind === 'extra_hours') &&
+            b.arrival >= q.from &&
+            b.arrival < q.to
+          ) {
+            passageRevenue[l.currency] += l.amount;
+          }
+        } else if (orig.kind === 'night' && orig.date) {
+          revenue.push({ date: orig.date, currency: l.currency, amount: l.amount });
+        }
+      }
+      const figures = stayReport({
+        from: q.from,
+        to: q.to,
+        roomCount: listRooms(db).length,
+        nights,
+        revenue,
+      });
+      const within = (d: string) => d >= q.from && d < q.to;
+      return {
+        from: q.from,
+        to: q.to,
+        rooms: listRooms(db).length,
+        ...figures,
+        passages: {
+          count: passageStays.filter((b) => within(b.arrival)).length,
+          revenue: passageRevenue,
+        },
+        arrivals: nightStays.filter((b) => within(b.arrival)).length,
+        departures: nightStays.filter((b) => b.status === 'checked_out' && within(b.departure))
+          .length,
+        rateScaled: rateNow(db),
+      };
     },
   );
 

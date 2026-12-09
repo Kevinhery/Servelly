@@ -135,6 +135,8 @@ export const cashReportSchema = z.object({
     stayRevenue: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
     /** E19 — acomptes déduits des notes au départ (déjà encaissés) */
     depositsApplied: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
+    /** E20 — taxe de séjour collectée (hors chiffre d'affaires) */
+    stayTax: z.object({ count: z.number().int(), amount: perCurrency }).optional(),
   }),
   byMethod: z.array(methodTotalSchema),
   cash: cashBreakdownSchema,

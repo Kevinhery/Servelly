@@ -31,6 +31,8 @@ export const FOLIO_LINE_KINDS = [
   'room_charge',
   /** Correction d'une ligne (négative, motif et droit obligatoires) */
   'correction',
+  /** E20 (règle 11) — taxe de séjour portée avec chaque nuit (hors chiffre d'affaires) */
+  'tax',
 ] as const;
 export type FolioLineKind = (typeof FOLIO_LINE_KINDS)[number];
 
@@ -92,7 +94,7 @@ export function startedHoursAfter(plannedEndMs: number, actualMs: number): numbe
 }
 
 export interface PendingCharge {
-  kind: 'night' | 'extra_hours';
+  kind: 'night' | 'extra_hours' | 'tax';
   date: string | null;
   quantity: number;
   unitPrice: number;
@@ -111,6 +113,8 @@ export function pendingCharges(input: {
   departureDay: string;
   /** Passage : fin prévue et départ réel (ms), prix de l'heure en plus */
   extraHours?: { plannedEndMs: number; actualMs: number; price: number; currency: Currency };
+  /** E20 (règle 11) — taxe de séjour portée avec chaque nuit (quantité : 1 chambre ou nb de personnes) */
+  tax?: { amount: number; currency: Currency; quantity: number };
 }): PendingCharge[] {
   const posted = new Set(input.lines.filter((l) => l.kind === 'night').map((l) => l.date));
   const out: PendingCharge[] = nightsToCharge(input.stay, input.nights, input.departureDay)
@@ -122,6 +126,18 @@ export function pendingCharges(input: {
       unitPrice: n.price,
       currency: n.currency,
     }));
+  const tax = input.tax;
+  if (input.stay.kind === 'night' && tax && tax.amount > 0 && tax.quantity > 0) {
+    for (const n of out.filter((c) => c.kind === 'night')) {
+      out.push({
+        kind: 'tax',
+        date: n.date,
+        quantity: tax.quantity,
+        unitPrice: tax.amount,
+        currency: tax.currency,
+      });
+    }
+  }
   const x = input.extraHours;
   if (input.stay.kind === 'passage' && x && x.price > 0) {
     const due = startedHoursAfter(x.plannedEndMs, x.actualMs);

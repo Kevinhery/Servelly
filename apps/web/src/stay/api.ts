@@ -14,6 +14,7 @@ import {
   ratesSchema,
   roomSchema,
   staySettingsSchema,
+  stayReportSchema,
   type BookingInput,
   type BookingMove,
   type CheckOutInput,
@@ -157,8 +158,8 @@ export function useStayMutation() {
       ...opts,
     }),
     setRoomStatus: useMutation({
-      mutationFn: ({ id, status }: { id: string; status: RoomStatus }) =>
-        send(`/api/stay/rooms/${id}/status`, 'PUT', { status }),
+      mutationFn: ({ id, status, reason }: { id: string; status: RoomStatus; reason?: string }) =>
+        send(`/api/stay/rooms/${id}/status`, 'PUT', { status, reason: reason ?? null }),
       ...opts,
     }),
     saveGuest: useMutation({
@@ -321,4 +322,14 @@ export function useFolioMutation(id: string) {
       ...done(true),
     }),
   };
+}
+
+/** E20 (règles 8 à 10) — rapport de l'hôtel sur [from, to[ */
+export function useStayReport(from: string, to: string) {
+  return useQuery({
+    queryKey: [...STAY_KEY, 'report', from, to],
+    queryFn: async () =>
+      stayReportSchema.parse(await api(`/api/stay/report?from=${from}&to=${to}`)),
+    placeholderData: (prev) => prev,
+  });
 }

@@ -164,7 +164,8 @@
     "roomNotInHouse": "Ce client n'est pas présent à l'hôtel.",
     "roomBillClosed": "Le client est parti : remboursez en espèces.",
     "exceedsRoomCharge": "L'avoir dépasse ce qui a été porté sur la chambre.",
-    "noShowTooEarly": "La non-présentation se note à partir du lendemain de l'arrivée prévue."
+    "noShowTooEarly": "La non-présentation se note à partir du lendemain de l'arrivée prévue.",
+    "invalidRange": "La période choisie n'est pas valide."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -1465,7 +1466,8 @@
       "tabs": {
         "board": "États",
         "manage": "Gérer les chambres",
-        "rates": "Tarifs"
+        "rates": "Tarifs",
+        "report": "Rapports"
       },
       "statusOf": "Chambre {{room}}",
       "types": "Types de chambre",
@@ -1482,7 +1484,13 @@
       "persons_one": "{{count}} personne",
       "persons_other": "{{count}} personnes",
       "count_one": "{{count}} chambre",
-      "count_other": "{{count}} chambres"
+      "count_other": "{{count}} chambres",
+      "todo": "À faire",
+      "todoEmpty": "Rien à faire pour l'instant.",
+      "markClean": "Marquer propre",
+      "leavingToday": "Départ aujourd'hui",
+      "outReason": "Motif de la mise hors service",
+      "outConfirm": "Mettre hors service"
     },
     "guest": {
       "title": "Clients de l'hôtel",
@@ -1560,7 +1568,15 @@
       "hours": "Horaires de l'hôtel",
       "checkIn": "Arrivée des nuitées",
       "checkOut": "Départ des nuitées",
-      "roomChargeLimit": "Plafond « chambre » par séjour ($)"
+      "roomChargeLimit": "Plafond « chambre » par séjour ($)",
+      "taxMode": "Taxe de séjour",
+      "tax": {
+        "off": "Désactivée",
+        "room": "Par chambre et par nuit",
+        "person": "Par personne et par nuit"
+      },
+      "taxAmount": "Montant",
+      "invoiceNotes": "Mentions en bas de la facture du séjour"
     },
     "kind": {
       "night": "Nuitée",
@@ -1645,7 +1661,22 @@
       "surplusIn": "Rendre le surplus d'acompte en",
       "confirmDeparture": "Confirmer le départ",
       "printInvoice": "Imprimer la facture",
-      "invoice": "FACTURE DE SÉJOUR"
+      "invoice": "FACTURE DE SÉJOUR",
+      "taxLine_one": "Taxe de séjour",
+      "taxLine_other": "Taxe de séjour ({{count}} personnes)"
+    },
+    "report": {
+      "month": "Mois",
+      "occupancy": "Taux d'occupation",
+      "sold": "{{sold}} nuits vendues sur {{available}}",
+      "averageRate": "Prix moyen par nuit",
+      "perNight": "recette des nuits ÷ nuits vendues",
+      "revPar": "Revenu par chambre disponible",
+      "perRoom": "recette des nuits ÷ (chambres × jours)",
+      "revenue": "Recette des nuits",
+      "passages": "Passages : {{count}} ({{amount}})",
+      "moves": "{{arrivals}} arrivées et {{departures}} départs sur le mois.",
+      "byDay": "Chambres occupées par nuit"
     }
   }
 }

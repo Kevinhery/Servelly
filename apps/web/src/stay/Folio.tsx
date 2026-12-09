@@ -19,7 +19,7 @@ import { Field, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../cata
 import { PrintSheet } from '../components/PrintSheet';
 import { CustomerPicker } from '../payments/CheckoutDialog';
 import { SheetHeader } from '../purchases/PurchasesPage';
-import { useFolio, useFolioMutation, useGuest } from './api';
+import { useFolio, useFolioMutation, useGuest, useStaySettings } from './api';
 
 type Cur = 'CDF' | 'USD';
 type PayMethod = 'cash' | 'mobile_money' | 'card' | 'credit';
@@ -50,6 +50,7 @@ function useLineLabel() {
           });
     }
     if (l.kind === 'extra_hours') return t('stay.folio.extraHoursLine', { count: l.quantity });
+    if (l.kind === 'tax') return t('stay.folio.taxLine', { count: l.quantity });
     if (l.kind === 'room_charge' && l.ticketNumber && l.amount > 0) {
       return t('stay.folio.roomChargeLine', { number: l.ticketNumber });
     }
@@ -634,6 +635,7 @@ function InvoiceSheet({
   const money = useMoney();
   const label = useLineLabel();
   const { data: guest } = useGuest(booking.guestId);
+  const { data: settings } = useStaySettings();
   const room = planning.rooms.find((r) => r.id === booking.roomId);
   const day = (d: string) =>
     new Date(`${d}T12:00:00Z`).toLocaleDateString(i18n.language, {
@@ -698,6 +700,11 @@ function InvoiceSheet({
         {folio.rateScaled !== null &&
           ` · ${t('pay.rate', { rate: (folio.rateScaled / 10_000).toLocaleString(i18n.language) })}`}
       </p>
+      {settings?.invoiceNotes && (
+        <p style={{ marginTop: '10mm', whiteSpace: 'pre-line', fontSize: '9pt' }}>
+          {settings.invoiceNotes}
+        </p>
+      )}
     </PrintSheet>
   );
 }

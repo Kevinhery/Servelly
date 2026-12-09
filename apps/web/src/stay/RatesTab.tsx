@@ -485,14 +485,30 @@ function HotelHoursForm() {
   const errorText = useErrorText();
   const { data } = useStaySettings();
   const { saveSettings } = useStayMutation();
-  const [edit, setEdit] = useState<{ checkIn: string; checkOut: string; limit: string } | null>(
-    null,
-  );
+  const [edit, setEdit] = useState<{
+    checkIn: string;
+    checkOut: string;
+    limit: string;
+    taxMode: 'off' | 'room' | 'person';
+    tax: string;
+    taxCurrency: 'CDF' | 'USD';
+    notes: string;
+  } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   if (!data) return null;
-  const value = edit ?? { ...data, limit: toMoneyInput(data.roomChargeLimit, 'USD') };
+  const value = edit ?? {
+    checkIn: data.checkIn,
+    checkOut: data.checkOut,
+    limit: toMoneyInput(data.roomChargeLimit, 'USD'),
+    taxMode: data.stayTax.mode,
+    tax: toMoneyInput(data.stayTax.amount, data.stayTax.currency),
+    taxCurrency: data.stayTax.currency,
+    notes: data.invoiceNotes,
+  };
   // E19 (règle 5) — plafond « porté sur la chambre » par séjour, en dollars
   const limit = parseMoneyInput(value.limit, 'USD');
+  // E20 (règle 11) — taxe de séjour, montant fixe par nuit
+  const tax = parseMoneyInput(value.tax || '0', value.taxCurrency);
   return (
     <section className={`${cardCls} flex flex-wrap items-end gap-3 p-4`} data-testid="hotel-hours">
       <h3 className="mr-auto text-lg font-semibold">{t('stay.rates.hours')}</h3>
@@ -526,16 +542,75 @@ function HotelHoursForm() {
           onChange={(e) => setEdit({ ...value, limit: e.target.value })}
         />
       </label>
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        {t('stay.rates.taxMode')}
+        <select
+          className={`${fit} w-44`}
+          data-testid="hotel-tax-mode"
+          value={value.taxMode}
+          onChange={(e) =>
+            setEdit({ ...value, taxMode: e.target.value as 'off' | 'room' | 'person' })
+          }
+        >
+          {(['off', 'room', 'person'] as const).map((m) => (
+            <option key={m} value={m}>
+              {t(`stay.rates.tax.${m}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {value.taxMode !== 'off' && (
+        <>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            {t('stay.rates.taxAmount')}
+            <input
+              className={`${fit} w-28`}
+              inputMode="decimal"
+              data-testid="hotel-tax-amount"
+              value={value.tax}
+              onChange={(e) => setEdit({ ...value, tax: e.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            {t('stay.money.currency')}
+            <select
+              className={`${fit} w-24`}
+              value={value.taxCurrency}
+              onChange={(e) => setEdit({ ...value, taxCurrency: e.target.value as 'CDF' | 'USD' })}
+            >
+              <option value="USD">USD</option>
+              <option value="CDF">CDF</option>
+            </select>
+          </label>
+        </>
+      )}
+      <label className="flex w-full flex-col gap-1 text-sm font-medium">
+        {t('stay.rates.invoiceNotes')}
+        <textarea
+          className={`${fit} min-h-16 w-full`}
+          data-testid="hotel-invoice-notes"
+          value={value.notes}
+          maxLength={1000}
+          onChange={(e) => setEdit({ ...value, notes: e.target.value })}
+        />
+      </label>
       <button
         type="button"
         className={primaryBtn}
         data-testid="hotel-hours-save"
-        disabled={!edit || limit === null || saveSettings.isPending}
+        disabled={!edit || limit === null || tax === null || saveSettings.isPending}
         onClick={() =>
           edit &&
           limit !== null &&
+          tax !== null &&
           saveSettings.mutate(
-            { checkIn: edit.checkIn, checkOut: edit.checkOut, roomChargeLimit: limit },
+            {
+              checkIn: edit.checkIn,
+              checkOut: edit.checkOut,
+              roomChargeLimit: limit,
+              stayTax: { mode: edit.taxMode, amount: tax, currency: edit.taxCurrency },
+              invoiceNotes: edit.notes,
+            },
             {
               onSuccess: (r) => {
                 if (r) {

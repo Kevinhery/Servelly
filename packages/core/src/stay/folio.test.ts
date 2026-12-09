@@ -141,3 +141,22 @@ describe('E19 règles 2, 6 et 7 : solde', () => {
     expect(s.overpaidMicro).toBe(0n);
   });
 });
+
+describe('E20 règle 11 : taxe de séjour', () => {
+  it('une ligne de taxe avec chaque nuit portée, jamais pour un passage', () => {
+    const tax = { amount: 100, currency: 'USD' as const, quantity: 2 };
+    const due = pendingCharges({ stay, nights, lines: [], departureDay: '2026-12-12', tax });
+    expect(due.filter((d) => d.kind === 'tax')).toEqual([
+      { kind: 'tax', date: '2026-12-10', quantity: 2, unitPrice: 100, currency: 'USD' },
+      { kind: 'tax', date: '2026-12-11', quantity: 2, unitPrice: 100, currency: 'USD' },
+    ]);
+    const p = pendingCharges({
+      stay: { kind: 'passage', departure: '2026-12-10' },
+      nights: nights.slice(0, 1),
+      lines: [],
+      departureDay: '2026-12-10',
+      tax,
+    });
+    expect(p.some((d) => d.kind === 'tax')).toBe(false);
+  });
+});

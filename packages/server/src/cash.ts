@@ -50,6 +50,8 @@ import {
   depositsOfSessions,
   depositsAppliedBetween,
   folioLinesBetween,
+  stayFolioLine,
+  findLive,
   forfeitsBetween,
   stayPaymentsOfSessions,
   tableNameOf,
@@ -59,6 +61,7 @@ import {
   zReport,
   type BusinessDayRow,
   type CashSessionRow,
+  type BusinessTx,
   type Db,
   type TicketContent,
   type ZReportRow,
@@ -111,6 +114,8 @@ export interface CashOptions {
   unsyncedStations?: () => string[];
   /** E16 — Z scellé : lancer son envoi en ligne */
   onDayClosed?: (zReportId: string) => void;
+  /** E20 (règles 1 et 2) — clôture de nuit de l'hôtel, dans la transaction du Z */
+  nightAudit?: (tx: BusinessTx, businessDay: string, userId: string) => number;
 }
 
 const cashSessionRequired = () =>
@@ -272,11 +277,19 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
     revenue.USD += forfeited.USD;
     // E19 (règle 10) — nuits, extras et heures en plus : recette quand ils sont portés
     // (les tickets portés sur la chambre sont déjà dans les ventes)
-    const stayLines = folioLinesBetween(d, day.openedAt, to).filter(
-      (l) => l.kind !== 'room_charge',
-    );
+    // E20 (règle 11) — la taxe de séjour (et ses corrections) reste hors chiffre d'affaires
+    const dayLines = folioLinesBetween(d, day.openedAt, to);
+    const isTax = (l: (typeof dayLines)[number]) =>
+      l.kind === 'tax' ||
+      (l.kind === 'correction' &&
+        l.correctsId !== null &&
+        findLive(d, stayFolioLine, l.correctsId)?.kind === 'tax');
+    const stayLines = dayLines.filter((l) => l.kind !== 'room_charge' && !isTax(l));
+    const taxLines = dayLines.filter(isTax);
     const stayRevenue = { CDF: 0, USD: 0 };
     for (const l of stayLines) stayRevenue[l.currency] += l.amount;
+    const stayTax = { CDF: 0, USD: 0 };
+    for (const l of taxLines) stayTax[l.currency] += l.amount;
     revenue.CDF += stayRevenue.CDF;
     revenue.USD += stayRevenue.USD;
     const appliedRows = depositsAppliedBetween(d, day.openedAt, to);
@@ -299,6 +312,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         forfeitedDeposits: { count: forfeitRows.length, amount: forfeited },
         stayRevenue: { count: stayLines.length, amount: stayRevenue },
         depositsApplied: { count: appliedRows.length, amount: applied },
+        stayTax: { count: taxLines.length, amount: stayTax },
       },
       byMethod: byMethodView(summary, rate),
       cash: summary.cash,
@@ -433,6 +447,14 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
                 {
                   label: `Acomptes hôtel reçus (${r.sales.deposits.count})`,
                   value: pair(r.sales.deposits.amount),
+                },
+              ]
+            : []),
+          ...(r.sales.stayTax?.count
+            ? [
+                {
+                  label: `Taxe de séjour collectée (${r.sales.stayTax.count})`,
+                  value: pair(r.sales.stayTax.amount),
                 },
               ]
             : []),
@@ -689,6 +711,13 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
             users: openSessions.map((s) => s.userName),
           });
         }
+        // E20 — clôture de nuit : la nuit du jour est portée avant de calculer le Z
+        const opened = new Date(day.openedAt);
+        options.nightAudit?.(
+          tx,
+          `${opened.getFullYear()}-${String(opened.getMonth() + 1).padStart(2, '0')}-${String(opened.getDate()).padStart(2, '0')}`,
+          userId,
+        );
         const last = lastZReport(tx.db);
         const number = (last?.number ?? 0) + 1;
         const report = {

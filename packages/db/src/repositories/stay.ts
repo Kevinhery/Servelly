@@ -238,9 +238,16 @@ export function forfeitsBetween(db: Db, from: string, to: string): StayDepositRo
 }
 
 /** Règle 4 du passage — horaires de l'hôtel (ligne de l'établissement) */
-export function hotelHoursRow(
-  db: Db,
-): { id: string; checkIn: string; checkOut: string; roomChargeLimit: number } | null {
+export function hotelHoursRow(db: Db): {
+  id: string;
+  checkIn: string;
+  checkOut: string;
+  roomChargeLimit: number;
+  stayTaxMode: 'off' | 'room' | 'person';
+  stayTaxAmount: number;
+  stayTaxCurrency: 'CDF' | 'USD';
+  invoiceNotes: string;
+} | null {
   return (
     db
       .select({
@@ -248,6 +255,10 @@ export function hotelHoursRow(
         checkIn: establishment.hotelCheckIn,
         checkOut: establishment.hotelCheckOut,
         roomChargeLimit: establishment.roomChargeLimit,
+        stayTaxMode: establishment.stayTaxMode,
+        stayTaxAmount: establishment.stayTaxAmount,
+        stayTaxCurrency: establishment.stayTaxCurrency,
+        invoiceNotes: establishment.invoiceNotes,
       })
       .from(establishment)
       .where(isNull(establishment.deletedAt))
@@ -336,5 +347,15 @@ export function checkedInBookings(db: Db): BookingRow[] {
     .from(booking)
     .where(and(isNull(booking.deletedAt), eq(booking.status, 'checked_in')))
     .orderBy(asc(booking.arrival))
+    .all();
+}
+
+/** E20 — lignes de note de plusieurs séjours (rapports) */
+export function folioLinesOfBookings(db: Db, bookingIds: readonly string[]): StayFolioLineRow[] {
+  if (bookingIds.length === 0) return [];
+  return db
+    .select()
+    .from(stayFolioLine)
+    .where(and(inArray(stayFolioLine.bookingId, [...bookingIds]), isNull(stayFolioLine.deletedAt)))
     .all();
 }

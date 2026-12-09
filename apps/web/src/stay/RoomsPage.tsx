@@ -5,7 +5,13 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ROOM_STATUSES, type Room, type RoomStatus, type RoomType } from '@restokasa/shared';
+import {
+  ROOM_STATUSES,
+  type Booking,
+  type Room,
+  type RoomStatus,
+  type RoomType,
+} from '@restokasa/shared';
 import { useCan } from '../auth/store';
 import {
   Field,
@@ -21,9 +27,10 @@ import { DoorOpen, Plus } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { localDay, usePlanning, useStayMutation } from './api';
 import { RatesTab } from './RatesTab';
+import { StayReportTab } from './StayReport';
 import { ROOM_STATUS_STYLE } from './ui';
 
-type Tab = 'board' | 'manage' | 'rates';
+type Tab = 'board' | 'manage' | 'rates' | 'report';
 
 export function RoomsPage() {
   const { t } = useTranslation();
@@ -40,7 +47,7 @@ export function RoomsPage() {
       />
       {manage && (
         <div role="tablist" className="flex flex-wrap gap-2">
-          {(['board', 'manage', 'rates'] as const).map((value) => (
+          {(['board', 'manage', 'rates', 'report'] as const).map((value) => (
             <button
               key={value}
               type="button"
@@ -57,35 +64,68 @@ export function RoomsPage() {
       )}
       {!data ? (
         <p className="text-sm text-muted">{t('catalog.loading')}</p>
+      ) : tab === 'report' && manage ? (
+        <StayReportTab />
       ) : tab === 'rates' && manage ? (
         <RatesTab types={data.roomTypes} />
       ) : tab === 'manage' && manage ? (
         <ManageRooms rooms={data.rooms} types={data.roomTypes} />
       ) : (
-        <StatusBoard rooms={data.rooms} types={data.roomTypes} />
+        <StatusBoard rooms={data.rooms} types={data.roomTypes} bookings={data.bookings} />
       )}
     </div>
   );
 }
 
-function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
+function StatusBoard({
+  rooms,
+  types,
+  bookings,
+}: {
+  rooms: Room[];
+  types: RoomType[];
+  bookings: Booking[];
+}) {
   const { t } = useTranslation();
   const can = useCan();
   const errorText = useErrorText();
   const { setRoomStatus } = useStayMutation();
   const [open, setOpen] = useState<Room | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // E20 (règle 7) — hors service : motif demandé avant d'enregistrer
+  const [outReason, setOutReason] = useState<string | null>(null);
+  // E20 (règle 5) — à faire : chambres sales, puis départs du jour
+  const today = localDay();
+  const leaving = new Set(
+    bookings
+      .filter((b) => b.status === 'checked_in' && b.departure === today && b.roomId)
+      .map((b) => b.roomId as string),
+  );
+  const todo = [
+    ...rooms.filter((r) => r.status === 'dirty'),
+    ...rooms.filter((r) => r.status === 'occupied' && leaving.has(r.id)),
+  ];
   const typeName = new Map(types.map((tp) => [tp.id, tp.name]));
   const counts = Object.fromEntries(
     ROOM_STATUSES.map((s) => [s, rooms.filter((r) => r.status === s).length]),
   );
   const floors = [...new Set(rooms.map((r) => r.floor ?? ''))];
 
-  const choose = (room: Room, status: RoomStatus) => {
+  const choose = (room: Room, status: RoomStatus, reason?: string) => {
     setError(null);
+    if (status === 'out_of_service' && reason === undefined) {
+      setOutReason('');
+      return;
+    }
     setRoomStatus.mutate(
-      { id: room.id, status },
-      { onSuccess: () => setOpen(null), onError: (err) => setError(errorText(err)) },
+      { id: room.id, status, ...(reason !== undefined ? { reason } : {}) },
+      {
+        onSuccess: () => {
+          setOpen(null);
+          setOutReason(null);
+        },
+        onError: (err) => setError(errorText(err)),
+      },
     );
   };
 
@@ -93,6 +133,36 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
     return <p className={`${cardCls} p-4 text-sm text-muted`}>{t('stay.planning.noRooms')}</p>;
   return (
     <>
+      {can('room.status') && (
+        <section className={`${cardCls} flex flex-col gap-2 p-4`} data-testid="rooms-todo">
+          <h3 className="text-base font-semibold">
+            {t('stay.rooms.todo')}{' '}
+            <span className="rounded-full bg-sunken px-2 text-sm">{todo.length}</span>
+          </h3>
+          {todo.length === 0 ? (
+            <p className="text-sm text-muted">{t('stay.rooms.todoEmpty')}</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {todo.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  data-testid={`rooms-todo-${r.number}`}
+                  onClick={() => (r.status === 'dirty' ? choose(r, 'free') : setOpen(r))}
+                  className={`flex min-h-14 items-center gap-2 rounded-2xl border-2 px-4 text-base font-semibold ${ROOM_STATUS_STYLE[r.status].card}`}
+                >
+                  <span className="text-xl font-extrabold">{r.number}</span>
+                  <span className="text-sm">
+                    {r.status === 'dirty'
+                      ? t('stay.rooms.markClean')
+                      : t('stay.rooms.leavingToday')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <div className="flex flex-wrap gap-3 text-sm">
         {ROOM_STATUSES.map((s) => (
           <span key={s} className="flex items-center gap-1.5" data-testid={`rooms-count-${s}`}>
@@ -125,6 +195,9 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
                     />
                     {t(`stay.roomStatus.${r.status}`)}
                   </span>
+                  {r.status === 'out_of_service' && r.statusReason && (
+                    <span className="text-xs text-muted">{r.statusReason}</span>
+                  )}
                 </button>
               ))}
           </div>
@@ -133,8 +206,33 @@ function StatusBoard({ rooms, types }: { rooms: Room[]; types: RoomType[] }) {
       {open && (
         <Modal
           title={t('stay.rooms.statusOf', { room: open.number })}
-          onClose={() => setOpen(null)}
+          onClose={() => {
+            setOpen(null);
+            setOutReason(null);
+          }}
         >
+          {outReason !== null && (
+            <div className="mb-3 flex flex-col gap-2" data-testid="room-out-reason-form">
+              <Field label={t('stay.rooms.outReason')}>
+                <input
+                  className={inputCls}
+                  autoFocus
+                  data-testid="room-out-reason"
+                  value={outReason}
+                  onChange={(e) => setOutReason(e.target.value)}
+                />
+              </Field>
+              <button
+                type="button"
+                className={dangerBtn}
+                data-testid="room-out-confirm"
+                disabled={outReason.trim().length < 3 || setRoomStatus.isPending}
+                onClick={() => choose(open, 'out_of_service', outReason.trim())}
+              >
+                {t('stay.rooms.outConfirm')}
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             {ROOM_STATUSES.map((s) => (
               <button

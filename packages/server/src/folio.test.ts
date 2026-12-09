@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HybridLogicalClock } from '@restokasa/core';
 import {
   auditLog,
   customerDebt,
@@ -7,6 +8,7 @@ import {
   seedDemo,
   stayFolioLine,
   verifyAuditChain,
+  withTransaction,
   type DatabaseHandle,
 } from '@restokasa/db';
 import type {
@@ -26,6 +28,7 @@ import type {
   TicketDetail,
 } from '@restokasa/shared';
 import { buildServer } from './app';
+import { folioPoster } from './folio';
 
 /** E19 — note de chambre, règlements, départ, porté sur la chambre, non-présentation */
 let h: DatabaseHandle;
@@ -607,5 +610,140 @@ describe('E19 règle 11 : non-présentation', () => {
       await app.inject({ url: '/api/cash/day', headers: as('Gérant') })
     ).json() as CashDayResponse;
     expect(x.report?.sales.forfeitedDeposits).toEqual({ count: 1, amount: { CDF: 0, USD: 2000 } });
+  });
+});
+
+describe('E20 règles 1 à 3 et 11 : clôture de nuit liée au Z', () => {
+  const closeAll = async () => {
+    for (const name of ['Réception', 'Gérant', 'Caissier']) {
+      await post('/api/cash/close', { counts: { CDF: [], USD: [] } }, name);
+    }
+    const z = await post('/api/cash/day/close', {}, 'Gérant');
+    expect(z.statusCode).toBe(201);
+    return z.json() as { report: CashDayResponse['report'] & object };
+  };
+  const nights = () =>
+    h.db
+      .select()
+      .from(stayFolioLine)
+      .all()
+      .filter((l) => l.kind === 'night')
+      .map((l) => l.date);
+
+  it('chaque Z porte la nuit du jour, jamais deux fois ; la taxe suit, hors chiffre d’affaires', async () => {
+    // Taxe de séjour : 1 $ par personne et par nuit
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/api/stay/settings',
+          headers: as('Gérant'),
+          payload: {
+            checkIn: '14:00',
+            checkOut: '12:00',
+            roomChargeLimit: 10000,
+            stayTax: { mode: 'person', amount: 100, currency: 'USD' },
+            invoiceNotes: 'Merci de votre visite',
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+    const b = await stayIn({
+      roomId: roomNo('101').id,
+      arrival: '2026-12-07',
+      departure: '2026-12-10',
+      adults: 2,
+    });
+    await at(new Date(2026, 11, 7, 23, 30));
+    const z1 = await closeAll();
+    expect(nights()).toEqual(['2026-12-07']);
+    expect(z1.report.sales.stayRevenue).toEqual({ count: 1, amount: { CDF: 0, USD: 5000 } });
+    expect(z1.report.sales.stayTax).toEqual({ count: 1, amount: { CDF: 0, USD: 200 } });
+    expect(z1.report.sales.revenue.USD).toBe(5000);
+
+    // Relancer la clôture de nuit du même jour ne porte rien de plus
+    const audit = folioPoster(() => clock).nightAudit;
+    const again = withTransaction(
+      h.db,
+      { stationId: 'P1', userId: null, hlc: new HybridLogicalClock('P1') },
+      (tx) => audit(tx, '2026-12-07', users.find((u) => u.name === 'Gérant')?.id as string),
+    );
+    expect(again).toBe(0);
+    expect(nights()).toEqual(['2026-12-07']);
+
+    // Jour suivant : nouvelle journée, le Z porte la nuit du 8
+    await at(new Date(2026, 11, 8, 8, 0));
+    for (const name of ['Réception', 'Gérant', 'Caissier']) {
+      expect(
+        (await post('/api/cash/sessions', { floatCdf: 0, floatUsd: 0 }, name)).statusCode,
+      ).toBe(201);
+    }
+    await at(new Date(2026, 11, 8, 23, 0));
+    await closeAll();
+    expect(nights()).toEqual(['2026-12-07', '2026-12-08']);
+
+    // Départ le 10 : seule la nuit du 9 manque
+    await at(new Date(2026, 11, 10, 10, 0));
+    for (const name of ['Réception', 'Gérant', 'Caissier']) {
+      await post('/api/cash/sessions', { floatCdf: 0, floatUsd: 0 }, name);
+    }
+    const f = await folio(b.id);
+    expect(f.lines.filter((l) => l.pending).map((l) => [l.kind, l.date])).toEqual([
+      ['night', '2026-12-09'],
+      ['tax', '2026-12-09'],
+    ]);
+    expect(f.charges).toEqual({ CDF: 0, USD: 15_600 });
+    await post(`/api/stay/bookings/${b.id}/folio/payments`, {
+      method: 'card',
+      currency: 'USD',
+      amount: 15_600,
+    });
+    expect(((await post(`/api/stay/bookings/${b.id}/check-out`, {})).json() as Folio).status).toBe(
+      'checked_out',
+    );
+    expect(nights()).toEqual(['2026-12-07', '2026-12-08', '2026-12-09']);
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+  });
+});
+
+describe('E20 règles 8 à 10 : rapport de l’hôtel', () => {
+  it('occupation, prix moyen et revenu par chambre disponible sur le mois', async () => {
+    const b = await stayIn({
+      roomId: roomNo('101').id,
+      arrival: '2026-12-07',
+      departure: '2026-12-09',
+    });
+    await at(new Date(2026, 11, 9, 10, 0));
+    for (const name of ['Réception']) {
+      await post('/api/cash/sessions', { floatCdf: 0, floatUsd: 0 }, name);
+    }
+    await post(`/api/stay/bookings/${b.id}/folio/payments`, {
+      method: 'card',
+      currency: 'USD',
+      amount: 10_000,
+    });
+    await post(`/api/stay/bookings/${b.id}/check-out`, {});
+    const url = '/api/stay/report?from=2026-12-01&to=2027-01-01';
+    expect((await app.inject({ url, headers: as('Réception') })).statusCode).toBe(403);
+    const r = (await app.inject({ url, headers: as('Gérant') })).json() as {
+      rooms: number;
+      available: number;
+      sold: number;
+      occupancyBp: number;
+      averageRate: { USD: number };
+      revPar: { USD: number };
+      arrivals: number;
+      departures: number;
+    };
+    expect(r).toMatchObject({
+      rooms: 8,
+      available: 248,
+      sold: 2,
+      occupancyBp: 81,
+      averageRate: { USD: 5000 },
+      revPar: { USD: 40 },
+      arrivals: 1,
+      departures: 1,
+    });
   });
 });
