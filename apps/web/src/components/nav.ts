@@ -58,6 +58,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     modules: ['table'],
     primary: true,
   },
+  // E11 — réservations de tables (module Table seulement)
+  {
+    id: 'reservations',
+    group: 'service',
+    icon: CalendarDays,
+    permission: 'reservation.manage',
+    to: 'reservations',
+    modules: ['table'],
+  },
   {
     id: 'bar',
     group: 'service',

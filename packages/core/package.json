@@ -11,7 +11,8 @@
     "./permissions-public": "./src/permissions/public.ts",
     "./pricing": "./src/pricing/pricing.ts",
     "./combo": "./src/pricing/combo.ts",
-    "./stay": "./src/stay/stay.ts"
+    "./stay": "./src/stay/stay.ts",
+    "./reservation": "./src/reservation/reservation.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",

@@ -73,6 +73,7 @@ import {
   type TicketSummary,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
+import { seatReservation } from './reservations';
 import type { PrintService } from './print';
 import { approvedBy, createWriter, idParams, invalidReference, notFound } from './crud';
 import { AppError } from './errors';
@@ -288,6 +289,11 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
         entityId: row.id,
         after: { number: row.number, type: row.type, tableId: row.tableId, covers: row.covers },
       });
+      // E11 (règle 3) — installer une réservation sur cette table
+      if (input.type === 'table' && input.reservationId) {
+        const table = findLive(tx.db, diningTable, input.tableId) as { id: string; name: string };
+        seatReservation(tx, input.reservationId, table, row.id, now());
+      }
       return row;
     });
     changed(created.id);
@@ -644,7 +650,8 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
     const { customerId } = ticketCustomerSchema.parse(request.body);
     write(request, (tx) => {
       const t = editable(tx, id);
-      if (customerId && !findLive(tx.db, customer, customerId)) throw invalidReference('customerId');
+      if (customerId && !findLive(tx.db, customer, customerId))
+        throw invalidReference('customerId');
       tx.update(ticket, t.id, { customerId });
       tx.audit({
         action: 'ticket.customer',
@@ -840,7 +847,8 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
       };
       reverse(line);
       // E8 (règle 4) — déjà envoyé : remis en stock ou perdu (perte notée avec le motif)
-      if (sent) options.stock?.afterVoid(tx, content, voided, input.stockOutcome, input.reason ?? 'void');
+      if (sent)
+        options.stock?.afterVoid(tx, content, voided, input.stockOutcome, input.reason ?? 'void');
       tx.audit({
         action: sent ? 'line.void_after_send' : 'line.remove',
         entity: 'order_line',

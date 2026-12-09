@@ -34,6 +34,7 @@ import { registerPurchases } from './purchases';
 import { registerCustomers } from './customers';
 import { registerReports } from './reports';
 import { registerStay } from './stay';
+import { registerReservations } from './reservations';
 import { folioPoster, registerFolio } from './folio';
 
 declare module 'fastify' {
@@ -329,6 +330,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     realtime,
   };
   registerStay(app, stayOptions);
+  // E11 — réservations de tables
+  registerReservations(app, stayOptions);
   registerFolio(app, stayOptions);
 
   registerKitchen(app, {

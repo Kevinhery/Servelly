@@ -165,7 +165,10 @@
     "roomBillClosed": "The guest has left: refund in cash.",
     "exceedsRoomCharge": "The credit note is more than what was charged to the room.",
     "noShowTooEarly": "A no-show can be marked from the day after the planned arrival.",
-    "invalidRange": "The chosen period is not valid."
+    "invalidRange": "The chosen period is not valid.",
+    "reservationLocked": "This reservation can no longer be changed.",
+    "reservationOverCapacity": "Table {{table}} only seats {{capacity}}.",
+    "tableReserved": "Table {{table}} is already reserved for this service ({{name}}, {{time}})."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -239,7 +242,8 @@
     "guest_id_view": "See hotel guests' ID documents",
     "payment_room": "Charge a ticket to a hotel guest's room",
     "room_charge_over_limit": "Go over the room charge limit",
-    "folio_correct": "Correct a line of the room bill"
+    "folio_correct": "Correct a line of the room bill",
+    "reservation_manage": "Manage table reservations"
   },
   "home": {
     "hello": "Hello {{name}}",
@@ -421,7 +425,8 @@
     "states": {
       "free": "Free",
       "open": "Occupied",
-      "bill_requested": "Bill requested"
+      "bill_requested": "Bill requested",
+      "reserved": "Reserved"
     }
   },
   "order": {
@@ -668,7 +673,8 @@
     "reports": "Reports",
     "planning": "Planning",
     "rooms": "Rooms",
-    "guests": "Hotel guests"
+    "guests": "Hotel guests",
+    "reservations": "Reservations"
   },
   "modules": {
     "choose": "Module",
@@ -1678,5 +1684,42 @@
       "moves": "{{arrivals}} arrivals and {{departures}} departures this month.",
       "byDay": "Rooms occupied per night"
     }
+  },
+  "reservations": {
+    "title": "Reservations",
+    "subtitle": "Reserved tables by day, lunch and dinner",
+    "new": "New reservation",
+    "editTitle": "Edit reservation",
+    "today": "Today",
+    "services": {
+      "lunch": "Lunch",
+      "dinner": "Dinner"
+    },
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "none": "No reservations.",
+    "tableShort": "Table {{table}}",
+    "noTable": "No table",
+    "phases": {
+      "upcoming": "Upcoming",
+      "holding": "Table held",
+      "no_show": "No-show",
+      "seated": "Seated",
+      "cancelled": "Cancelled"
+    },
+    "seat": "Seat",
+    "edit": "Edit",
+    "date": "Day",
+    "time": "Time",
+    "covers": "People",
+    "name": "Name",
+    "phone": "Phone",
+    "table": "Table",
+    "note": "Note",
+    "confirmOver": "Reserve anyway",
+    "cancel": "Cancel reservation",
+    "save": "Save",
+    "seatTitle": "Table {{table}} reserved",
+    "openAnyway": "Open for other guests"
   }
 }

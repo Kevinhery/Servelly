@@ -165,7 +165,10 @@
     "roomBillClosed": "Le client est parti : remboursez en espèces.",
     "exceedsRoomCharge": "L'avoir dépasse ce qui a été porté sur la chambre.",
     "noShowTooEarly": "La non-présentation se note à partir du lendemain de l'arrivée prévue.",
-    "invalidRange": "La période choisie n'est pas valide."
+    "invalidRange": "La période choisie n'est pas valide.",
+    "reservationLocked": "Cette réservation ne peut plus être modifiée.",
+    "reservationOverCapacity": "La table {{table}} n'a que {{capacity}} places.",
+    "tableReserved": "La table {{table}} est déjà réservée pour ce service ({{name}}, {{time}})."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -239,7 +242,8 @@
     "guest_id_view": "Voir la pièce d'identité des clients de l'hôtel",
     "payment_room": "Porter un ticket sur la chambre d'un client de l'hôtel",
     "room_charge_over_limit": "Dépasser le plafond « porté sur la chambre »",
-    "folio_correct": "Corriger une ligne de la note de chambre"
+    "folio_correct": "Corriger une ligne de la note de chambre",
+    "reservation_manage": "Gérer les réservations de tables"
   },
   "home": {
     "hello": "Bonjour {{name}}",
@@ -421,7 +425,8 @@
     "states": {
       "free": "Libre",
       "open": "Occupée",
-      "bill_requested": "Addition demandée"
+      "bill_requested": "Addition demandée",
+      "reserved": "Réservée"
     }
   },
   "order": {
@@ -668,7 +673,8 @@
     "reports": "Rapports",
     "planning": "Planning",
     "rooms": "Chambres",
-    "guests": "Clients de l'hôtel"
+    "guests": "Clients de l'hôtel",
+    "reservations": "Réservations"
   },
   "modules": {
     "choose": "Module",
@@ -1678,5 +1684,42 @@
       "moves": "{{arrivals}} arrivées et {{departures}} départs sur le mois.",
       "byDay": "Chambres occupées par nuit"
     }
+  },
+  "reservations": {
+    "title": "Réservations",
+    "subtitle": "Tables réservées par jour, midi et soir",
+    "new": "Nouvelle réservation",
+    "editTitle": "Modifier la réservation",
+    "today": "Aujourd'hui",
+    "services": {
+      "lunch": "Midi",
+      "dinner": "Soir"
+    },
+    "people_one": "{{count}} personne",
+    "people_other": "{{count}} personnes",
+    "none": "Aucune réservation.",
+    "tableShort": "Table {{table}}",
+    "noTable": "Sans table",
+    "phases": {
+      "upcoming": "À venir",
+      "holding": "Table tenue",
+      "no_show": "Non venue",
+      "seated": "Installée",
+      "cancelled": "Annulée"
+    },
+    "seat": "Installer",
+    "edit": "Modifier",
+    "date": "Jour",
+    "time": "Heure",
+    "covers": "Personnes",
+    "name": "Nom",
+    "phone": "Téléphone",
+    "table": "Table",
+    "note": "Note",
+    "confirmOver": "Réserver quand même",
+    "cancel": "Annuler la réservation",
+    "save": "Enregistrer",
+    "seatTitle": "Table {{table}} réservée",
+    "openAnyway": "Ouvrir pour d'autres clients"
   }
 }

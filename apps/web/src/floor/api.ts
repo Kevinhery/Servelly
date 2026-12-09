@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { floorResponseSchema, type FloorResponse, type TableInput } from '@restokasa/shared';
+import {
+  floorResponseSchema,
+  reservationSchema,
+  type FloorResponse,
+  type Reservation,
+  type ReservationInput,
+  type TableInput,
+} from '@restokasa/shared';
 import { api } from '../api';
 import { withApproval } from '../auth/approval';
 
@@ -38,4 +45,39 @@ export function useTableMutation() {
     onSuccess: done,
   });
   return { save, remove };
+}
+
+// ——— E11 : réservations de tables ———
+
+export const reservationsKey = (from: string, to: string) =>
+  [...FLOOR_KEY, 'reservations', from, to] as const;
+
+/** Réservations du jour (ou d'une période) ; la « phase » se recalcule chaque minute */
+export function useReservations(from: string, to: string = from, enabled = true) {
+  return useQuery({
+    queryKey: reservationsKey(from, to),
+    queryFn: async () =>
+      reservationSchema.array().parse(await api(`/api/reservations?from=${from}&to=${to}`)),
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
+export function useReservationMutation() {
+  const client = useQueryClient();
+  const done = () => client.invalidateQueries({ queryKey: FLOOR_KEY });
+  const save = useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: ReservationInput }) =>
+      api<Reservation>(id ? `/api/reservations/${id}` : '/api/reservations', {
+        method: id ? 'PUT' : 'POST',
+        body,
+      }),
+    onSuccess: done,
+  });
+  const cancel = useMutation({
+    mutationFn: (id: string) =>
+      api<Reservation>(`/api/reservations/${id}/cancel`, { method: 'POST', body: {} }),
+    onSuccess: done,
+  });
+  return { save, cancel };
 }

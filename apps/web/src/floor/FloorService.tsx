@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import type { DiningTable, FloorResponse, TicketSummary } from '@restokasa/shared';
+import type { DiningTable, FloorResponse, Reservation, TicketSummary } from '@restokasa/shared';
 import { ApiError } from '../api';
 import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
 import { useOpenTickets, useSalesMutations } from '../sales/api';
@@ -9,12 +9,17 @@ import { formatTotals } from '../sales/OrderScreen';
 import { tableStyle } from './FloorEditor';
 import { usePaidToday } from '../payments/api';
 import { useProfileBase } from '../components/Sidebar';
+import { useCan } from '../auth/store';
+import { localDay } from '../stay/api';
+import { useReservations } from './api';
 
 /** F2.2 — couleur selon l'état : libre, occupée, addition demandée */
 const STATE_CLASS = {
   free: 'bg-success border-success-strong text-white',
   open: 'bg-primary border-primary text-on-primary',
   bill_requested: 'bg-accent border-accent-ink text-on-accent',
+  // E11 (règle 3) — tenue pour une réservation, d'une heure avant à 30 min après
+  reserved: 'bg-brand-blue border-brand-blue text-white',
 } as const;
 
 /** Temps écoulé depuis l'ouverture, en minutes ou heures */
@@ -32,6 +37,16 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
   const { openTicket, error, goTo } = useOpenTicket();
   const [opening, setOpening] = useState<DiningTable | null>(null);
   const [choosing, setChoosing] = useState<TicketSummary[] | null>(null);
+  const [seating, setSeating] = useState<{ table: DiningTable; r: Reservation } | null>(null);
+  const can = useCan();
+  const { data: reservations = [] } = useReservations(
+    localDay(),
+    localDay(),
+    can('reservation.manage'),
+  );
+  const holding = new Map(
+    reservations.filter((r) => r.phase === 'holding' && r.tableId).map((r) => [r.tableId, r]),
+  );
   const now = new Date();
   const byTable = new Map(tickets.filter((x) => x.tableId).map((x) => [x.tableId, x]));
   // E7 (règle 5) — après une coupure réseau, une table peut avoir deux additions
@@ -43,7 +58,8 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
   const zoneTables = floor.tables.filter((tb) => tb.zoneId === zoneId);
   const stateOf = (tb: DiningTable): keyof typeof STATE_CLASS => {
     const tk = byTable.get(tb.id);
-    return tk ? (tk.status === 'bill_requested' ? 'bill_requested' : 'open') : 'free';
+    if (tk) return tk.status === 'bill_requested' ? 'bill_requested' : 'open';
+    return holding.has(tb.id) ? 'reserved' : 'free';
   };
 
   return (
@@ -82,9 +98,13 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
                 tb.shape === 'round' ? 'rounded-full' : 'rounded-2xl'
               }`}
               style={tableStyle(tb)}
-              onClick={() =>
-                all.length > 1 ? setChoosing(all) : tk ? goTo(tk.id) : setOpening(tb)
-              }
+              onClick={() => {
+                const r = holding.get(tb.id);
+                if (all.length > 1) setChoosing(all);
+                else if (tk) goTo(tk.id);
+                else if (r) setSeating({ table: tb, r });
+                else setOpening(tb);
+              }}
             >
               <span className="text-lg font-bold">{tb.name}</span>
               {all.length > 1 ? (
@@ -98,6 +118,10 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
                   </span>
                   <span className="text-xs leading-tight">{tk.waiterName}</span>
                 </>
+              ) : holding.get(tb.id) ? (
+                <span className="text-xs font-semibold leading-tight" data-testid="table-reserved">
+                  {holding.get(tb.id)?.time} · {holding.get(tb.id)?.name}
+                </span>
               ) : (
                 <span className="text-xs">{t('floor.seats', { count: tb.capacity })}</span>
               )}
@@ -134,6 +158,48 @@ export function FloorService({ floor, zoneId }: { floor: FloorResponse; zoneId: 
               </li>
             ))}
           </ul>
+        </Modal>
+      )}
+      {seating && (
+        <Modal
+          title={t('reservations.seatTitle', { table: seating.table.name })}
+          onClose={() => setSeating(null)}
+        >
+          <div className="flex flex-col gap-3" data-testid="seat-dialog">
+            <p className="text-base">
+              {seating.r.time} · {seating.r.name} · {t('order.covers', { count: seating.r.covers })}
+              {seating.r.phone ? ` · ${seating.r.phone}` : ''}
+            </p>
+            <button
+              type="button"
+              className={primaryBtn}
+              data-testid="seat-reservation"
+              onClick={() => {
+                const { table, r } = seating;
+                setSeating(null);
+                void openTicket({
+                  type: 'table',
+                  tableId: table.id,
+                  covers: Math.min(r.covers, 99),
+                  reservationId: r.id,
+                });
+              }}
+            >
+              {t('reservations.seat')}
+            </button>
+            <button
+              type="button"
+              className={secondaryBtn}
+              data-testid="seat-other"
+              onClick={() => {
+                const { table } = seating;
+                setSeating(null);
+                setOpening(table);
+              }}
+            >
+              {t('reservations.openAnyway')}
+            </button>
+          </div>
         </Modal>
       )}
       {opening && (

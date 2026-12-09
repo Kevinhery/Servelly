@@ -37,3 +37,37 @@ export const diningTable = sqliteTable(
     uniqueIndex('dining_table_qr_unique').on(t.qrToken),
   ],
 );
+
+/** E11 (F6.1, F6.2) — services de réservation : midi, soir */
+export const RESERVATION_SERVICES = ['lunch', 'dinner'] as const;
+export const RESERVATION_STATUSES = ['booked', 'seated', 'cancelled'] as const;
+
+/**
+ * E11 — réservation de table (module Table). « Non venue » n'est pas stocké :
+ * c'est une réservation `booked` dont l'heure est passée de 30 minutes.
+ */
+export const reservation = sqliteTable(
+  'reservation',
+  {
+    ...commonColumns,
+    /** Jour (AAAA-MM-JJ, heure locale) */
+    date: text('date').notNull(),
+    service: text('service', { enum: RESERVATION_SERVICES }).notNull(),
+    /** Heure prévue (HH:MM) */
+    time: text('time').notNull(),
+    covers: integer('covers').notNull(),
+    name: text('name').notNull(),
+    phone: text('phone'),
+    note: text('note'),
+    tableId: text('table_id').references(() => diningTable.id),
+    status: text('status', { enum: RESERVATION_STATUSES }).notNull().default('booked'),
+    /** Addition ouverte à l'installation */
+    ticketId: text('ticket_id'),
+    userId: text('user_id'),
+  },
+  (t) => [
+    // Règle 2 (une réservation active par table, service et jour) : contrôlée par le
+    // serveur, pas par un index unique, pour ne jamais bloquer la synchronisation
+    index('reservation_date_idx').on(t.date),
+  ],
+);

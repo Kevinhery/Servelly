@@ -25,6 +25,7 @@ import { HotelHomePage } from '../stay/HotelHomePage';
 import { sectionInModule } from '../components/nav';
 import { startSection, useUiStore } from '../store';
 import { HomePage } from './HomePage';
+import { ReservationsPage } from '../floor/ReservationsPage';
 
 /** Profils réservés au personnel connecté (borne et menu QR liés à l'appareil en E11). */
 const STAFF_PROFILES: readonly Profile[] = ['pos', 'waiter', 'admin'];
@@ -44,7 +45,8 @@ export type Section =
   | 'reports'
   | 'planning'
   | 'rooms'
-  | 'guests';
+  | 'guests'
+  | 'reservations';
 
 /** Écran cuisine dans le menu du personnel : poste choisi dans l'adresse (?station=) */
 function StaffKitchen() {
@@ -137,6 +139,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
             <RoomsPage />
           ) : section === 'guests' ? (
             <GuestsPage />
+          ) : section === 'reservations' ? (
+            <ReservationsPage />
           ) : section === 'kitchen' ? (
             <StaffKitchen />
           ) : module === 'stay' ? (

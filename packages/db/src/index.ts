@@ -16,3 +16,4 @@ export * from './repositories/stock';
 export * from './repositories/purchases';
 export * from './repositories/reports';
 export * from './repositories/stay';
+export * from './repositories/reservations';

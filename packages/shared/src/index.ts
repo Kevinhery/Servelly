@@ -112,3 +112,4 @@ export * from './purchases';
 export * from './reports';
 export * from './dashboard';
 export * from './stay';
+export * from './reservation';

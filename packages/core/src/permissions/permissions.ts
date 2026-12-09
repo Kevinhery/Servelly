@@ -71,6 +71,8 @@ export const PERMISSION_KEYS = [
   'room_charge.over_limit',
   /** E19 (règle 4) — corriger une ligne de la note de chambre (motif obligatoire) */
   'folio.correct',
+  /** E11 (F6.1, F6.2) — réservations de tables */
+  'reservation.manage',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -97,8 +99,9 @@ export const ROLE_TEMPLATES: Readonly<Record<Role, readonly PermissionKey[]>> = 
     'cash.close',
     'kitchen.view',
     'product.availability',
+    'reservation.manage',
   ],
-  waiter: ['pos.sell'],
+  waiter: ['pos.sell', 'reservation.manage'],
   kitchen: ['kitchen.view', 'product.availability'],
   storekeeper: ['stock.manage'],
   kiosk: [],

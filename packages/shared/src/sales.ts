@@ -14,6 +14,8 @@ export const openTicketSchema = z.discriminatedUnion('type', [
     type: z.literal('table'),
     tableId: id,
     covers: z.number().int().min(1).max(99).default(1),
+    /** E11 (règle 3) — installer une réservation : elle passe « installée » avec l'addition */
+    reservationId: id.optional(),
   }),
   z.object({ type: z.literal('counter') }),
   z.object({ type: z.literal('tab'), tabName: z.string().trim().min(1).max(40) }),
