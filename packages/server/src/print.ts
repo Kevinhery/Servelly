@@ -7,6 +7,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { mergeReceiptLines } from '@restokasa/core';
 import {
   duePrintJobs,
   enqueuePrintJob,
@@ -202,20 +203,31 @@ export function createPrintService(options: PrintServiceOptions) {
     const detail = buildTicketDetail({ ...t, waiterName: userName(t.waiterId) }, content);
     const money = (amount: number, currency: CurrencyCode) => formatMoney(amount, currency, 'fr');
 
-    const docLines: DocLine[] = detail.lines
-      .filter((l) => l.quantity > 0 && !l.parentLineId)
-      .map((l) => ({
-        quantity: l.quantity,
-        name: l.name,
-        amount: money(l.net, l.currency),
-        details: [
-          ...l.modifiers.map((m) => m.name),
-          ...detail.lines
-            .filter((c) => c.parentLineId === l.id && c.quantity > 0)
-            .map((c) => c.name),
-          ...(l.comment ? [l.comment] : []),
-        ],
-      }));
+    // Articles identiques regroupés sur une ligne (quantité totale)
+    const docLines: DocLine[] = mergeReceiptLines(
+      detail.lines
+        .filter((l) => l.quantity > 0 && !l.parentLineId)
+        .map((l) => ({
+          name: l.name,
+          unitPrice: l.unitPrice + l.modifiers.reduce((s, m) => s + m.price, 0),
+          currency: l.currency,
+          quantity: l.quantity,
+          net: l.net,
+          discounted: l.discount !== 0,
+          details: [
+            ...l.modifiers.map((m) => m.name),
+            ...detail.lines
+              .filter((c) => c.parentLineId === l.id && c.quantity > 0)
+              .map((c) => c.name),
+            ...(l.comment ? [l.comment] : []),
+          ],
+        })),
+    ).map((l) => ({
+      quantity: l.quantity,
+      name: l.name,
+      amount: money(l.net, l.currency),
+      details: l.details,
+    }));
 
     const totals: LabelValue[] = [];
     for (const c of ['CDF', 'USD'] as const) {

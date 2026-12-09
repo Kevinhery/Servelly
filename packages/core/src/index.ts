@@ -6,6 +6,7 @@ export * from './permissions/lockout';
 export * from './pricing/pricing';
 export * from './pricing/combo';
 export * from './ticket/ticket';
+export * from './ticket/receipt';
 export * from './payment/payment';
 export * from './cash/cash';
 export * from './licence/licence';
