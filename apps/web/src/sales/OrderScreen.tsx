@@ -812,5 +812,7 @@ export function useTicketTitle(
     ? t('order.tableTitle', { name: tableName ?? '' })
     : ticket.type === 'tab'
       ? t('order.tabTitle', { name: ticket.tabName })
-      : t('order.counterTitle');
+      : ticket.type === 'kiosk'
+        ? t('customerOrders.kiosk', { label: ticket.tabName ?? '' })
+        : t('order.counterTitle');
 }

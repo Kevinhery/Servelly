@@ -13,6 +13,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': SERVER,
+      // E11 — page légère du menu QR, servie par le serveur local
+      '/m/': SERVER,
       '/ws': { target: SERVER.replace('http', 'ws'), ws: true },
     },
   },

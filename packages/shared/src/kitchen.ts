@@ -59,7 +59,7 @@ export const kitchenReadySchema = z.object({
 });
 
 /** `station` (E7) : caisse secondaire reliée au principal */
-export const DEVICE_TYPE_VALUES = ['mobile', 'kds', 'station'] as const;
+export const DEVICE_TYPE_VALUES = ['mobile', 'kds', 'station', 'kiosk'] as const;
 
 export const pairingRequestSchema = z.object({
   type: z.enum(DEVICE_TYPE_VALUES),

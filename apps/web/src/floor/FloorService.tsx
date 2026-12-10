@@ -258,7 +258,11 @@ export function QuickSales({ floor }: { floor: FloorResponse }) {
   const [paidOpen, setPaidOpen] = useState(false);
   const others = tickets.filter((x) => !x.tableId);
   const label = (x: TicketSummary) =>
-    x.type === 'tab' ? (x.tabName ?? '') : t('order.counterTitle');
+    x.type === 'tab'
+      ? (x.tabName ?? '')
+      : x.type === 'kiosk'
+        ? t('customerOrders.kiosk', { label: x.tabName ?? '' })
+        : t('order.counterTitle');
 
   return (
     <div className="flex flex-col gap-3">
@@ -386,7 +390,9 @@ function PaidTodayDialog({
       ? t('order.tableTitle', { name: floor.tables.find((tb) => tb.id === x.tableId)?.name ?? '' })
       : x.type === 'tab'
         ? t('order.tabTitle', { name: x.tabName })
-        : t('order.counterTitle');
+        : x.type === 'kiosk'
+          ? t('customerOrders.kiosk', { label: x.tabName ?? '' })
+          : t('order.counterTitle');
   return (
     <Modal title={t('pay.paidToday')} onClose={onClose}>
       <ul className="flex flex-col gap-2" data-testid="paid-list">

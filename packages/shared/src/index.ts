@@ -113,3 +113,5 @@ export * from './reports';
 export * from './dashboard';
 export * from './stay';
 export * from './reservation';
+export * from './customer-order';
+export * from './menu-page-text';

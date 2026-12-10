@@ -80,7 +80,7 @@ describe('F12.1 connexion par PIN et badge', () => {
     const body = res.json() as LoginResponse;
     expect(body.token.length).toBeGreaterThan(30);
     expect(body.user.role).toBe('waiter');
-    expect(body.permissions).toEqual(['pos.sell']);
+    expect(body.permissions).toEqual(['pos.sell', 'reservation.manage']);
     expect(body.autoLockSeconds).toBe(120);
     expect(auditActions()).toContain('login');
   });

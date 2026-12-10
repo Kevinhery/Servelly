@@ -196,8 +196,213 @@ function summaryFields(t: TicketRow & { waiterName: string }) {
   };
 }
 
+type AddItemsParsed = ReturnType<typeof addItemsSchema.parse>;
+
 const outOfStock = (name: string) =>
   new AppError(409, 'OUT_OF_STOCK', 'errors.outOfStock', { name });
+
+/**
+ * Ouvre une addition dans la transaction donnée (table libre exigée).
+ * E11 : aussi pour une commande de la borne acceptée (type `kiosk`, prénom
+ * ou numéro du client dans `tabName`).
+ */
+export function openTicketRow(
+  tx: BusinessTx,
+  input:
+    | { type: 'table'; tableId: string; covers: number }
+    | { type: 'counter' }
+    | { type: 'tab'; tabName: string }
+    | { type: 'kiosk'; tabName: string },
+  waiterId: string,
+  stationId: string,
+  at: Date,
+): TicketRow {
+  let zoneId: string | null = null;
+  if (input.type === 'table') {
+    const table = findLive(tx.db, diningTable, input.tableId);
+    if (!table) throw invalidReference('tableId');
+    const busy = findOpenTicketForTable(tx.db, table.id);
+    if (busy) {
+      throw new AppError(409, 'TABLE_BUSY', 'errors.tableBusy', { ticketId: busy.id });
+    }
+    zoneId = table.zoneId;
+  }
+  const series = stationSeries(tx.db, stationId);
+  const seq = nextTicketSeq(tx.db, series);
+  const row = tx.insert(ticket, {
+    number: formatTicketNumber(series, seq),
+    series,
+    seq,
+    type: input.type,
+    tableId: input.type === 'table' ? input.tableId : null,
+    zoneId,
+    tabName: input.type === 'tab' || input.type === 'kiosk' ? input.tabName : null,
+    waiterId,
+    covers: input.type === 'table' ? input.covers : 1,
+    status: 'open',
+    openedAt: at.toISOString(),
+    ownerStationId: stationId,
+  });
+  tx.audit({
+    action: 'ticket.open',
+    entity: 'ticket',
+    entityId: row.id,
+    after: { number: row.number, type: row.type, tableId: row.tableId, covers: row.covers },
+  });
+  return row;
+}
+
+/**
+ * F2.5 / F2.6 / F2.7 — ajoute des articles à une addition dans la transaction
+ * donnée (prix figés ici, côté serveur). Utilisé par la caisse et, en E11, par
+ * l'acceptation des commandes du menu QR et de la borne.
+ */
+export function addTicketItems(
+  tx: BusinessTx,
+  t: TicketRow,
+  items: AddItemsParsed['items'],
+  userId: string | null,
+  moment: Date,
+): void {
+  const at = localMoment(moment);
+  const added: { name: string; quantity: number }[] = [];
+
+  const insertProductLine = (
+    productId: string,
+    variantId: string | null,
+    quantity: number,
+    extra: {
+      comment: string | null;
+      course: number;
+      parentLineId?: string;
+      unitPrice?: number;
+    },
+  ) => {
+    const p = findLive(tx.db, product, productId);
+    if (!p) throw invalidReference('productId');
+    if (!p.available) throw outOfStock(p.name);
+    const variant = variantId ? findLive(tx.db, productVariant, variantId) : undefined;
+    if (variantId && variant?.productId !== p.id) throw invalidReference('variantId');
+    const tax = findLive(tx.db, taxRate, p.taxRateId);
+    // Prix figé : zone du ticket + heure de saisie (F7.4)
+    const unitPrice =
+      extra.unitPrice ??
+      resolvePrice({
+        basePrice: variant?.price ?? p.basePrice,
+        currency: p.currency,
+        rules: listPriceRules(tx.db, p.id),
+        variantId: variant?.id ?? null,
+        zoneId: t.zoneId,
+        at,
+      }).price.amount;
+    const line = tx.insert(orderLine, {
+      ticketId: t.id,
+      productId: p.id,
+      variantId: variant?.id ?? null,
+      comboId: null,
+      parentLineId: extra.parentLineId ?? null,
+      name: variant ? `${p.name} (${variant.name})` : p.name,
+      quantity,
+      unitPrice,
+      currency: p.currency,
+      taxRateBp: tax?.rateBp ?? 0,
+      course: extra.course,
+      comment: extra.comment,
+      prepStationId: p.prepStationId,
+      kitchenStatus: 'pending',
+      userId,
+    });
+    added.push({ name: line.name, quantity });
+    return { line, product: p };
+  };
+
+  for (const item of items) {
+    if ('comboId' in item) {
+      // F7.3 — formule : ligne à prix fixe + un article par choix
+      const c = findLive(tx.db, combo, item.comboId);
+      if (!c) throw invalidReference('comboId');
+      if (!c.available) throw outOfStock(c.name);
+      const slots = listLiveBy(tx.db, comboSlot, comboSlot.comboId, c.id);
+      const choices = item.choiceIds.map((cid) => {
+        const ch = findLive(tx.db, comboChoice, cid);
+        if (!ch || !slots.some((s) => s.id === ch.slotId)) throw invalidReference('choiceIds');
+        return ch;
+      });
+      for (const s of slots) {
+        const n = choices.filter((ch) => ch.slotId === s.id).length;
+        if (n < s.minSelect || n > s.maxSelect) {
+          throw new AppError(400, 'COMBO_INCOMPLETE', 'errors.comboIncomplete', {
+            slot: s.name,
+          });
+        }
+      }
+      const parent = tx.insert(orderLine, {
+        ticketId: t.id,
+        productId: null,
+        variantId: null,
+        comboId: c.id,
+        parentLineId: null,
+        name: c.name,
+        quantity: item.quantity,
+        unitPrice: c.price,
+        currency: c.currency,
+        // TVA répartie sur les articles au prorata (core/allocateComboPrice)
+        taxRateBp: 0,
+        course: item.course,
+        comment: item.comment,
+        prepStationId: null,
+        kitchenStatus: 'pending',
+        userId,
+      });
+      added.push({ name: c.name, quantity: item.quantity });
+      for (const ch of choices) {
+        insertProductLine(ch.productId, ch.variantId, item.quantity, {
+          comment: null,
+          course: item.course,
+          parentLineId: parent.id,
+          unitPrice: ch.supplement,
+        });
+      }
+      continue;
+    }
+
+    const { line, product: p } = insertProductLine(item.productId, item.variantId, item.quantity, {
+      comment: item.comment,
+      course: item.course,
+    });
+    // F2.6 — suppléments : seulement ceux des groupes proposés pour ce produit
+    const links = listLiveBy(tx.db, productModifierGroup, productModifierGroup.productId, p.id);
+    const chosen = item.modifierIds.map((mid) => {
+      const m = findLive(tx.db, modifier, mid);
+      if (!m || !links.some((l) => l.groupId === m.groupId)) throw invalidReference('modifierIds');
+      return m;
+    });
+    for (const link of links) {
+      const g = findLive(tx.db, modifierGroup, link.groupId);
+      if (!g) continue;
+      const n = chosen.filter((m) => m.groupId === g.id).length;
+      if (n < g.minSelect || (g.maxSelect !== null && n > g.maxSelect)) {
+        throw new AppError(400, 'MODIFIERS_REQUIRED', 'errors.modifiersRequired', {
+          group: g.name,
+        });
+      }
+    }
+    for (const m of chosen) {
+      tx.insert(orderLineModifier, {
+        lineId: line.id,
+        modifierId: m.id,
+        name: m.name,
+        price: m.price,
+      });
+    }
+  }
+  tx.audit({
+    action: 'ticket.add_items',
+    entity: 'ticket',
+    entityId: t.id,
+    after: { items: added },
+  });
+}
 
 export function registerSales(app: FastifyInstance, options: SalesOptions): void {
   const { db, auth, realtime } = options;
@@ -257,38 +462,7 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
     const input = openTicketSchema.parse(request.body);
     const waiterId = (request.auth as NonNullable<FastifyRequest['auth']>).user.id;
     const created = write(request, (tx) => {
-      let zoneId: string | null = null;
-      if (input.type === 'table') {
-        const table = findLive(tx.db, diningTable, input.tableId);
-        if (!table) throw invalidReference('tableId');
-        const busy = findOpenTicketForTable(tx.db, table.id);
-        if (busy) {
-          throw new AppError(409, 'TABLE_BUSY', 'errors.tableBusy', { ticketId: busy.id });
-        }
-        zoneId = table.zoneId;
-      }
-      const series = stationSeries(tx.db, options.stationId);
-      const seq = nextTicketSeq(tx.db, series);
-      const row = tx.insert(ticket, {
-        number: formatTicketNumber(series, seq),
-        series,
-        seq,
-        type: input.type,
-        tableId: input.type === 'table' ? input.tableId : null,
-        zoneId,
-        tabName: input.type === 'tab' ? input.tabName : null,
-        waiterId,
-        covers: input.type === 'table' ? input.covers : 1,
-        status: 'open',
-        openedAt: now().toISOString(),
-        ownerStationId: options.stationId,
-      });
-      tx.audit({
-        action: 'ticket.open',
-        entity: 'ticket',
-        entityId: row.id,
-        after: { number: row.number, type: row.type, tableId: row.tableId, covers: row.covers },
-      });
+      const row = openTicketRow(tx, input, waiterId, options.stationId, now());
       // E11 (règle 3) — installer une réservation sur cette table
       if (input.type === 'table' && input.reservationId) {
         const table = findLive(tx.db, diningTable, input.tableId) as { id: string; name: string };
@@ -307,150 +481,7 @@ export function registerSales(app: FastifyInstance, options: SalesOptions): void
     const userId = request.auth?.user.id ?? null;
     write(request, (tx) => {
       const t = editable(tx, id);
-      const at = localMoment(now());
-      const added: { name: string; quantity: number }[] = [];
-
-      const insertProductLine = (
-        productId: string,
-        variantId: string | null,
-        quantity: number,
-        extra: {
-          comment: string | null;
-          course: number;
-          parentLineId?: string;
-          unitPrice?: number;
-        },
-      ) => {
-        const p = findLive(tx.db, product, productId);
-        if (!p) throw invalidReference('productId');
-        if (!p.available) throw outOfStock(p.name);
-        const variant = variantId ? findLive(tx.db, productVariant, variantId) : undefined;
-        if (variantId && variant?.productId !== p.id) throw invalidReference('variantId');
-        const tax = findLive(tx.db, taxRate, p.taxRateId);
-        // Prix figé : zone du ticket + heure de saisie (F7.4)
-        const unitPrice =
-          extra.unitPrice ??
-          resolvePrice({
-            basePrice: variant?.price ?? p.basePrice,
-            currency: p.currency,
-            rules: listPriceRules(tx.db, p.id),
-            variantId: variant?.id ?? null,
-            zoneId: t.zoneId,
-            at,
-          }).price.amount;
-        const line = tx.insert(orderLine, {
-          ticketId: t.id,
-          productId: p.id,
-          variantId: variant?.id ?? null,
-          comboId: null,
-          parentLineId: extra.parentLineId ?? null,
-          name: variant ? `${p.name} (${variant.name})` : p.name,
-          quantity,
-          unitPrice,
-          currency: p.currency,
-          taxRateBp: tax?.rateBp ?? 0,
-          course: extra.course,
-          comment: extra.comment,
-          prepStationId: p.prepStationId,
-          kitchenStatus: 'pending',
-          userId,
-        });
-        added.push({ name: line.name, quantity });
-        return { line, product: p };
-      };
-
-      for (const item of items) {
-        if ('comboId' in item) {
-          // F7.3 — formule : ligne à prix fixe + un article par choix
-          const c = findLive(tx.db, combo, item.comboId);
-          if (!c) throw invalidReference('comboId');
-          if (!c.available) throw outOfStock(c.name);
-          const slots = listLiveBy(tx.db, comboSlot, comboSlot.comboId, c.id);
-          const choices = item.choiceIds.map((cid) => {
-            const ch = findLive(tx.db, comboChoice, cid);
-            if (!ch || !slots.some((s) => s.id === ch.slotId)) throw invalidReference('choiceIds');
-            return ch;
-          });
-          for (const s of slots) {
-            const n = choices.filter((ch) => ch.slotId === s.id).length;
-            if (n < s.minSelect || n > s.maxSelect) {
-              throw new AppError(400, 'COMBO_INCOMPLETE', 'errors.comboIncomplete', {
-                slot: s.name,
-              });
-            }
-          }
-          const parent = tx.insert(orderLine, {
-            ticketId: t.id,
-            productId: null,
-            variantId: null,
-            comboId: c.id,
-            parentLineId: null,
-            name: c.name,
-            quantity: item.quantity,
-            unitPrice: c.price,
-            currency: c.currency,
-            // TVA répartie sur les articles au prorata (core/allocateComboPrice)
-            taxRateBp: 0,
-            course: item.course,
-            comment: item.comment,
-            prepStationId: null,
-            kitchenStatus: 'pending',
-            userId,
-          });
-          added.push({ name: c.name, quantity: item.quantity });
-          for (const ch of choices) {
-            insertProductLine(ch.productId, ch.variantId, item.quantity, {
-              comment: null,
-              course: item.course,
-              parentLineId: parent.id,
-              unitPrice: ch.supplement,
-            });
-          }
-          continue;
-        }
-
-        const { line, product: p } = insertProductLine(
-          item.productId,
-          item.variantId,
-          item.quantity,
-          {
-            comment: item.comment,
-            course: item.course,
-          },
-        );
-        // F2.6 — suppléments : seulement ceux des groupes proposés pour ce produit
-        const links = listLiveBy(tx.db, productModifierGroup, productModifierGroup.productId, p.id);
-        const chosen = item.modifierIds.map((mid) => {
-          const m = findLive(tx.db, modifier, mid);
-          if (!m || !links.some((l) => l.groupId === m.groupId))
-            throw invalidReference('modifierIds');
-          return m;
-        });
-        for (const link of links) {
-          const g = findLive(tx.db, modifierGroup, link.groupId);
-          if (!g) continue;
-          const n = chosen.filter((m) => m.groupId === g.id).length;
-          if (n < g.minSelect || (g.maxSelect !== null && n > g.maxSelect)) {
-            throw new AppError(400, 'MODIFIERS_REQUIRED', 'errors.modifiersRequired', {
-              group: g.name,
-            });
-          }
-        }
-        for (const m of chosen) {
-          tx.insert(orderLineModifier, {
-            lineId: line.id,
-            modifierId: m.id,
-            name: m.name,
-            price: m.price,
-          });
-        }
-      }
-      tx.audit({
-        action: 'ticket.add_items',
-        entity: 'ticket',
-        entityId: t.id,
-        after: { items: added },
-      });
+      addTicketItems(tx, t, items, userId, now());
     });
     changed(id);
     return detail(id);

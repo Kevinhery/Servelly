@@ -7,6 +7,7 @@ import { secondaryBtn } from '../catalog/ui';
 import { useFloor } from './api';
 import { FloorEditor } from './FloorEditor';
 import { FloorService } from './FloorService';
+import { QrSheetDialog } from './QrSheet';
 
 /** Plan de salle : service (E3-2) et modification (E3-1, droit settings.manage). */
 export function FloorPage() {
@@ -15,6 +16,7 @@ export function FloorPage() {
   const { data: floor, isPending, isError } = useFloor();
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [qr, setQr] = useState(false);
   const zone = floor?.zones.find((z) => z.id === zoneId) ?? floor?.zones[0];
 
   return (
@@ -24,15 +26,26 @@ export function FloorPage() {
         icon={LayoutGrid}
         actions={
           can('settings.manage') && (
-            <button
-              type="button"
-              className={secondaryBtn}
-              aria-pressed={editing}
-              onClick={() => setEditing(!editing)}
-              data-testid="floor-edit-toggle"
-            >
-              {editing ? t('floor.doneEditing') : t('floor.edit')}
-            </button>
+            <>
+              {/* E11 (règle 8) — feuille des QR codes du menu */}
+              <button
+                type="button"
+                className={secondaryBtn}
+                onClick={() => setQr(true)}
+                data-testid="floor-qr"
+              >
+                {t('qrSheet.button')}
+              </button>
+              <button
+                type="button"
+                className={secondaryBtn}
+                aria-pressed={editing}
+                onClick={() => setEditing(!editing)}
+                data-testid="floor-edit-toggle"
+              >
+                {editing ? t('floor.doneEditing') : t('floor.edit')}
+              </button>
+            </>
           )
         }
       />
@@ -66,6 +79,7 @@ export function FloorPage() {
           )}
         </>
       )}
+      {qr && <QrSheetDialog onClose={() => setQr(false)} />}
     </div>
   );
 }

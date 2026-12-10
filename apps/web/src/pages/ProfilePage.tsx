@@ -25,6 +25,7 @@ import { HotelHomePage } from '../stay/HotelHomePage';
 import { sectionInModule } from '../components/nav';
 import { startSection, useUiStore } from '../store';
 import { HomePage } from './HomePage';
+import { CustomerOrdersButton } from '../sales/CustomerOrders';
 import { ReservationsPage } from '../floor/ReservationsPage';
 
 /** Profils réservés au personnel connecté (borne et menu QR liés à l'appareil en E11). */
@@ -157,6 +158,7 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
         <p className="mt-6 text-base opacity-60">{t('placeholder.comingSoon')}</p>
       )}
       {staff && <ReadyAlerts />}
+      {staff && <CustomerOrdersButton />}
     </Layout>
   );
   // L'écran de connexion occupe tout l'écran, sans la coquille (F16.5)

@@ -241,10 +241,10 @@ Réf. F13.1–F13.6, F1.2, F1.4, F12.4
 
 Réf. F6.1, F6.2, F5.1–F5.3
 
-- [ ] Calendrier des réservations (midi/soir), attribution de table, état « réservée » sur le plan
-- [ ] Profil `/kiosk` (borne libre-service)
-- [ ] Menu QR par table `/m/:tableToken` (page légère, sans Internet)
-- [ ] Commandes client en attente de validation par un serveur
+- [x] Calendrier des réservations (midi/soir), attribution de table, état « réservée » sur le plan
+- [x] Profil `/kiosk` (borne libre-service)
+- [x] Menu QR par table `/m/:tableToken` (page légère, sans Internet)
+- [x] Commandes client en attente de validation par un serveur
 
 ## E12 — Démarrage, sauvegardes, mises à jour, exercices
 

@@ -22,6 +22,7 @@ import {
   hashDeviceToken,
   listCatalog,
   listDevices,
+  listFloor,
   station,
   touchDevice,
   type Db,
@@ -36,6 +37,7 @@ import {
   type DeviceView,
   type PairingResponse,
   type PairResponse,
+  type TableQr,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
 import { idParams, notFound, type Writer } from './crud';
@@ -54,6 +56,8 @@ const TOUCH_EVERY_MS = 60 * 1000;
 
 /** Routes ouvertes sans jeton d'appareil (vérifier la connexion, s'appairer) */
 const OPEN_PATHS = new Set(['/api/health', '/api/devices/pair']);
+/** E11 — routes du menu QR (le jeton de la table suffit) */
+export const PUBLIC_MENU_PREFIX = '/api/public/menu/';
 
 export function isLoopback(ip: string): boolean {
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
@@ -132,7 +136,14 @@ export function createDeviceGate(options: DeviceGateOptions) {
         return;
       }
     }
-    if (options.requirePairing === false || isLoopback(request.ip) || OPEN_PATHS.has(path)) return;
+    if (
+      options.requirePairing === false ||
+      isLoopback(request.ip) ||
+      OPEN_PATHS.has(path) ||
+      // E11 (règle 5) — menu QR : ouvert aux téléphones des clients, sans appairage
+      path.startsWith(PUBLIC_MENU_PREFIX)
+    )
+      return;
     throw new AppError(401, 'DEVICE_NOT_PAIRED', 'errors.deviceNotPaired');
   };
 }
@@ -144,6 +155,19 @@ export function registerDevices(app: FastifyInstance, options: DevicesOptions): 
   const pending = new Map<string, PendingPairing>();
 
   const manage = { preHandler: auth.requirePermission('settings.manage') };
+
+  // E11 (règle 8) — feuille des QR codes : adresse du menu de chaque table sur le réseau local
+  app.get('/api/floor/qr', manage, async (request): Promise<TableQr[]> => {
+    const host = request.headers.host ?? '';
+    const port = /:(\d+)$/.exec(host)?.[1] ?? String(DEFAULT_SERVER_PORT);
+    const base = lan()[0] ? `http://${lan()[0]}:${port}` : `http://${host}`;
+    return listFloor(db).map((t) => ({
+      id: t.id,
+      name: t.name,
+      zoneId: t.zoneId,
+      url: `${base}/m/${t.qrToken}`,
+    }));
+  });
 
   app.post('/api/devices/pairing', manage, async (request, reply): Promise<PairingResponse> => {
     const input = pairingRequestSchema.parse(request.body);
@@ -232,7 +256,9 @@ export function registerDevices(app: FastifyInstance, options: DevicesOptions): 
           ? `/kds/${stationName ? stationSlug(stationName) : 'tout'}`
           : row.type === 'station'
             ? '/pos'
-            : '/waiter',
+            : row.type === 'kiosk'
+              ? '/kiosk'
+              : '/waiter',
       ...(row.peerStationId ? { stationId: row.peerStationId } : {}),
     };
   });

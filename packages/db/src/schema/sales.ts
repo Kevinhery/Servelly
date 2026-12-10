@@ -148,3 +148,30 @@ export const discount = sqliteTable(
   },
   (t) => [index('discount_ticket_idx').on(t.ticketId)],
 );
+
+/** E11 (F5.1–F5.3) — commandes des clients (menu QR, borne) en attente d'un serveur */
+export const CUSTOMER_ORDER_SOURCES = ['qr', 'kiosk'] as const;
+export const CUSTOMER_ORDER_STATUSES = ['pending', 'accepted', 'refused'] as const;
+
+export const customerOrder = sqliteTable(
+  'customer_order',
+  {
+    ...commonColumns,
+    source: text('source', { enum: CUSTOMER_ORDER_SOURCES }).notNull(),
+    /** Menu QR : table du client */
+    tableId: text('table_id'),
+    /** Borne : prénom du client, ou son numéro */
+    label: text('label'),
+    /** Numéro affiché au client */
+    number: integer('number').notNull(),
+    /** Articles demandés : [{ productId, variantId, quantity }] (prix jamais repris d'ici) */
+    itemsJson: text('items_json').notNull(),
+    note: text('note'),
+    status: text('status', { enum: CUSTOMER_ORDER_STATUSES }).notNull().default('pending'),
+    ticketId: text('ticket_id'),
+    deviceId: text('device_id'),
+    handledBy: text('handled_by'),
+    reason: text('reason'),
+  },
+  (t) => [index('customer_order_status_idx').on(t.status)],
+);

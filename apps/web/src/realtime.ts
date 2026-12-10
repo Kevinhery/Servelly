@@ -63,6 +63,10 @@ export function applyRealtimeEvent(client: QueryClient, event: RealtimeEvent): v
       void client.invalidateQueries({ queryKey: ['purchases'] });
       void client.invalidateQueries({ queryKey: CUSTOMERS_KEY });
       break;
+    case 'orders.changed':
+      // E11 — commandes du menu QR et de la borne
+      void client.invalidateQueries({ queryKey: ['customer-orders'] });
+      break;
     case 'stay.changed':
       void client.invalidateQueries({ queryKey: ['stay'] });
       break;

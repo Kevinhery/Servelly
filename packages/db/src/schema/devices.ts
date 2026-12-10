@@ -10,7 +10,8 @@ import { sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { commonColumns } from './common';
 
 /** `station` (E7) : poste secondaire relié au principal */
-export const DEVICE_TYPES = ['mobile', 'kds', 'station'] as const;
+/** `kiosk` (E11) : borne libre-service, sans PIN */
+export const DEVICE_TYPES = ['mobile', 'kds', 'station', 'kiosk'] as const;
 
 export const device = sqliteTable(
   'device',

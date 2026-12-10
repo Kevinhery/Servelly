@@ -35,7 +35,7 @@ describe('F12.2 rôles et droits', () => {
       { key: 'inexistant', granted: true },
       { key: 'report.view', granted: true },
     ]);
-    expect(p).toEqual(['pos.sell', 'report.view']);
+    expect(p).toEqual(['pos.sell', 'report.view', 'reservation.manage']);
     expect(isPermissionKey('inexistant')).toBe(false);
   });
 

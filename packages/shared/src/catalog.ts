@@ -311,5 +311,7 @@ export const realtimeEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('purchases.changed') }),
   // E18 — hôtel : chambres, tarifs, clients, réservations
   z.object({ type: z.literal('stay.changed') }),
+  // E11 — commande d'un client (menu QR, borne) arrivée, acceptée ou refusée
+  z.object({ type: z.literal('orders.changed'), orderId: z.string().optional() }),
 ]);
 export type RealtimeEvent = z.infer<typeof realtimeEventSchema>;

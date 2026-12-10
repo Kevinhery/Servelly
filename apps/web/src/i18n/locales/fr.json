@@ -168,7 +168,13 @@
     "invalidRange": "La période choisie n'est pas valide.",
     "reservationLocked": "Cette réservation ne peut plus être modifiée.",
     "reservationOverCapacity": "La table {{table}} n'a que {{capacity}} places.",
-    "tableReserved": "La table {{table}} est déjà réservée pour ce service ({{name}}, {{time}})."
+    "tableReserved": "La table {{table}} est déjà réservée pour ce service ({{name}}, {{time}}).",
+    "qrUnknown": "Ce QR code ne marche plus.",
+    "orderHandled": "Cette commande a déjà été traitée.",
+    "tooManyOrders": "Trop de commandes en peu de temps. Patientez un instant.",
+    "tooManyPending": "Plusieurs commandes attendent déjà le serveur pour cette table.",
+    "kioskOnly": "Réservé à la borne libre-service.",
+    "orderEmpty": "Gardez au moins un article, ou refusez la commande."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -899,7 +905,8 @@
     "types": {
       "mobile": "Téléphone serveur",
       "kds": "Écran cuisine / bar",
-      "station": "Caisse secondaire"
+      "station": "Caisse secondaire",
+      "kiosk": "Borne libre-service"
     },
     "namePlaceholderStation": "Ex. Caisse du bar",
     "name": "Nom",
@@ -919,7 +926,8 @@
     "pairHint": "Tapez le code affiché sur la caisse, ou scannez le QR code.",
     "code": "Code d'appairage",
     "pairSubmit": "Relier",
-    "pairing": "Liaison en cours…"
+    "pairing": "Liaison en cours…",
+    "namePlaceholderKiosk": "Ex. Borne de l'entrée"
   },
   "sync": {
     "principal": "Poste principal",
@@ -1721,5 +1729,37 @@
     "save": "Enregistrer",
     "seatTitle": "Table {{table}} réservée",
     "openAnyway": "Ouvrir pour d'autres clients"
+  },
+  "customerOrders": {
+    "button_one": "{{count}} commande client",
+    "button_other": "{{count}} commandes clients",
+    "title": "Commandes des clients",
+    "kiosk": "Borne · {{label}}",
+    "accept": "Accepter",
+    "refuse": "Refuser",
+    "reason": "Motif du refus (le client le verra)"
+  },
+  "kiosk": {
+    "title": "Borne libre-service",
+    "notPaired": "Cette tablette n'est pas encore une borne. Le gérant l'appaire dans Paramètres, puis Appareils, en choisissant « Borne libre-service ».",
+    "offline": "La borne ne joint pas la caisse. Vérifiez le Wi-Fi.",
+    "all": "Tout",
+    "cart": "Ma commande",
+    "empty": "Touchez un article pour l'ajouter.",
+    "name": "Votre prénom (facultatif)",
+    "order": "Commander",
+    "payLater": "Vous paierez à la caisse une fois la commande confirmée.",
+    "pending": "Merci {{who}} ! Votre commande attend la confirmation de la caisse.",
+    "accepted": "Commande confirmée, {{who}}. Passez payer à la caisse.",
+    "refused": "Désolé {{who}}, la commande n'a pas pu être prise : {{reason}}",
+    "again": "Nouvelle commande"
+  },
+  "qrSheet": {
+    "button": "QR codes",
+    "title": "QR codes du menu",
+    "hint": "Chaque QR ouvre le menu de sa table sur le Wi-Fi de l'établissement. Les téléphones des clients doivent être connectés à ce Wi-Fi.",
+    "renew": "Changer le QR",
+    "print": "Imprimer la feuille",
+    "scan": "Scannez pour voir le menu et commander"
   }
 }

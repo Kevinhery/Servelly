@@ -26,9 +26,11 @@ export const useReadyAlerts = create<ReadyState>((set) => ({
 }));
 
 /** Petite sonnerie à deux notes, générée sur place (aucun fichier son) */
-function chime(): void {
+export function chime(): void {
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     const ctx = new Ctx();
     [880, 1320].forEach((freq, i) => {
@@ -85,7 +87,9 @@ function ReadyToast({ alert }: { alert: ReadyState['alerts'][number] }) {
       >
         <span className="text-sm font-bold">{t('kitchen.readyTitle', { where })}</span>
         {alert.station && (
-          <span className="text-xs text-muted">{t('kitchen.readyFrom', { station: alert.station })}</span>
+          <span className="text-xs text-muted">
+            {t('kitchen.readyFrom', { station: alert.station })}
+          </span>
         )}
       </button>
       <button

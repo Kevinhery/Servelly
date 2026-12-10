@@ -168,7 +168,13 @@
     "invalidRange": "The chosen period is not valid.",
     "reservationLocked": "This reservation can no longer be changed.",
     "reservationOverCapacity": "Table {{table}} only seats {{capacity}}.",
-    "tableReserved": "Table {{table}} is already reserved for this service ({{name}}, {{time}})."
+    "tableReserved": "Table {{table}} is already reserved for this service ({{name}}, {{time}}).",
+    "qrUnknown": "This QR code no longer works.",
+    "orderHandled": "This order has already been handled.",
+    "tooManyOrders": "Too many orders in a short time. Please wait a moment.",
+    "tooManyPending": "Several orders are already waiting for the waiter at this table.",
+    "kioskOnly": "Only for the self-service kiosk.",
+    "orderEmpty": "Keep at least one item, or decline the order."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -899,7 +905,8 @@
     "types": {
       "mobile": "Waiter phone",
       "kds": "Kitchen / bar screen",
-      "station": "Secondary till"
+      "station": "Secondary till",
+      "kiosk": "Self-service kiosk"
     },
     "namePlaceholderStation": "e.g. Bar till",
     "name": "Name",
@@ -919,7 +926,8 @@
     "pairHint": "Type the code shown on the till, or scan the QR code.",
     "code": "Pairing code",
     "pairSubmit": "Link",
-    "pairing": "Linking…"
+    "pairing": "Linking…",
+    "namePlaceholderKiosk": "E.g. Entrance kiosk"
   },
   "sync": {
     "principal": "Main station",
@@ -1721,5 +1729,37 @@
     "save": "Save",
     "seatTitle": "Table {{table}} reserved",
     "openAnyway": "Open for other guests"
+  },
+  "customerOrders": {
+    "button_one": "{{count}} customer order",
+    "button_other": "{{count}} customer orders",
+    "title": "Customer orders",
+    "kiosk": "Kiosk · {{label}}",
+    "accept": "Accept",
+    "refuse": "Decline",
+    "reason": "Reason (the customer will see it)"
+  },
+  "kiosk": {
+    "title": "Self-service kiosk",
+    "notPaired": "This tablet is not a kiosk yet. The manager pairs it in Settings, then Devices, choosing “Self-service kiosk”.",
+    "offline": "The kiosk cannot reach the till. Check the Wi-Fi.",
+    "all": "All",
+    "cart": "My order",
+    "empty": "Tap an item to add it.",
+    "name": "Your first name (optional)",
+    "order": "Order",
+    "payLater": "You will pay at the till once the order is confirmed.",
+    "pending": "Thank you {{who}}! Your order is waiting for the till to confirm it.",
+    "accepted": "Order confirmed, {{who}}. Please pay at the till.",
+    "refused": "Sorry {{who}}, the order could not be taken: {{reason}}",
+    "again": "New order"
+  },
+  "qrSheet": {
+    "button": "QR codes",
+    "title": "Menu QR codes",
+    "hint": "Each QR opens its table's menu on the venue's Wi-Fi. Guests' phones must be on that Wi-Fi.",
+    "renew": "Change the QR",
+    "print": "Print the sheet",
+    "scan": "Scan to see the menu and order"
   }
 }

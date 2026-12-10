@@ -1,3 +1,4 @@
+import { KioskPage } from './kiosk/KioskPage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -51,8 +52,8 @@ const router = createBrowserRouter([
   { path: '/setup', element: <SetupPage /> },
   // Appli Android : rouvre l'écran de l'appareil appairé (serveur ou cuisine)
   { path: '/device', element: <Navigate to={loadDevice()?.home ?? '/waiter'} replace /> },
-  { path: '/kiosk', element: <ProfilePage profile="kiosk" /> },
-  { path: '/m/:tableToken', element: <ProfilePage profile="menu" /> },
+  // E11 — borne libre-service (tablette appairée, sans PIN)
+  { path: '/kiosk', element: <KioskPage /> },
   { path: '*', element: <NotFoundPage /> },
 ]);
 

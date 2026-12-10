@@ -16,7 +16,15 @@ import {
 } from '@restokasa/shared';
 import { api } from '../api';
 import { useCatalog } from '../catalog/api';
-import { Field, cardCls, dangerBtn, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import {
+  Field,
+  cardCls,
+  dangerBtn,
+  inputCls,
+  primaryBtn,
+  secondaryBtn,
+  useErrorText,
+} from '../catalog/ui';
 import { QrCode, Smartphone, Tv, Vault } from '../components/icons';
 
 const DEVICES_KEY = ['devices'] as const;
@@ -53,19 +61,32 @@ function PairingCard({ pairing, onClose }: { pairing: PairingResponse; onClose: 
   const { t, i18n } = useTranslation();
   const [index, setIndex] = useState(0);
   const url = pairing.urls[index] ?? pairing.urls[0] ?? '';
-  const until = new Date(pairing.expiresAt).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
+  const until = new Date(pairing.expiresAt).toLocaleTimeString(i18n.language, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-sunken p-4" data-testid="pairing-card">
+    <div
+      className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-sunken p-4"
+      data-testid="pairing-card"
+    >
       <QrSvg text={url} />
       <p className="text-center text-sm">{t('devices.scanHint')}</p>
-      <p className="text-center text-2xl font-extrabold tracking-[0.3em]" data-testid="pairing-code">
+      <p
+        className="text-center text-2xl font-extrabold tracking-[0.3em]"
+        data-testid="pairing-code"
+      >
         {pairing.code}
       </p>
       <p className="break-all text-center text-xs text-muted" data-testid="pairing-url">
         {url}
       </p>
       {pairing.urls.length > 1 && (
-        <button type="button" className={secondaryBtn} onClick={() => setIndex((i) => (i + 1) % pairing.urls.length)}>
+        <button
+          type="button"
+          className={secondaryBtn}
+          onClick={() => setIndex((i) => (i + 1) % pairing.urls.length)}
+        >
           {t('devices.otherAddress')}
         </button>
       )}
@@ -86,7 +107,12 @@ function DeviceRow({ device, stationName }: { device: DeviceView; stationName?: 
     onSuccess: () => qc.invalidateQueries({ queryKey: DEVICES_KEY }),
   });
   const Icon = device.type === 'kds' ? Tv : device.type === 'station' ? Vault : Smartphone;
-  const seen = device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const seen = device.lastSeenAt
+    ? new Date(device.lastSeenAt).toLocaleString(i18n.language, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : '—';
   return (
     <li className="flex flex-wrap items-center gap-3 py-2" data-testid="device-row">
       <Icon className="h-5 w-5 text-muted" aria-hidden />
@@ -96,7 +122,9 @@ function DeviceRow({ device, stationName }: { device: DeviceView; stationName?: 
           {t(`devices.types.${device.type}`)}
           {stationName ? ` · ${stationName}` : ''} · {t('devices.lastSeen', { date: seen })}
         </span>
-        {revoke.isError && <span className="text-xs text-danger-ink">{errorText(revoke.error)}</span>}
+        {revoke.isError && (
+          <span className="text-xs text-danger-ink">{errorText(revoke.error)}</span>
+        )}
       </div>
       {device.revokedAt ? (
         <span className="text-sm font-semibold text-danger-ink" data-testid="device-revoked">
@@ -136,7 +164,11 @@ export function DevicesSettings() {
       pairingResponseSchema.parse(
         await api('/api/devices/pairing', {
           method: 'POST',
-          body: { type, name, prepStationId: type === 'kds' && prepStationId ? prepStationId : null },
+          body: {
+            type,
+            name,
+            prepStationId: type === 'kds' && prepStationId ? prepStationId : null,
+          },
         }),
       ),
     onSuccess: (p) => {
@@ -180,6 +212,8 @@ export function DevicesSettings() {
               <option value="kds">{t('devices.types.kds')}</option>
               {/* E7 — caisse secondaire : elle tape ce code dans son écran d'installation */}
               <option value="station">{t('devices.types.station')}</option>
+              {/* E11 — borne libre-service */}
+              <option value="kiosk">{t('devices.types.kiosk')}</option>
             </select>
           </Field>
           <Field label={t('devices.name')}>
@@ -194,7 +228,9 @@ export function DevicesSettings() {
                   ? 'devices.namePlaceholderKds'
                   : type === 'station'
                     ? 'devices.namePlaceholderStation'
-                    : 'devices.namePlaceholder',
+                    : type === 'kiosk'
+                      ? 'devices.namePlaceholderKiosk'
+                      : 'devices.namePlaceholder',
               )}
               onChange={(e) => setName(e.target.value)}
             />
@@ -216,7 +252,12 @@ export function DevicesSettings() {
               </select>
             </Field>
           )}
-          <button type="submit" className={primaryBtn} disabled={create.isPending} data-testid="device-pair">
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={create.isPending}
+            data-testid="device-pair"
+          >
             {t('devices.pair')}
           </button>
         </form>
@@ -231,7 +272,11 @@ export function DevicesSettings() {
       ) : (
         <ul className="divide-y divide-line" data-testid="device-list">
           {devices.map((d) => (
-            <DeviceRow key={d.id} device={d} stationName={stations.find((s) => s.id === d.prepStationId)?.name} />
+            <DeviceRow
+              key={d.id}
+              device={d}
+              stationName={stations.find((s) => s.id === d.prepStationId)?.name}
+            />
           ))}
         </ul>
       )}
