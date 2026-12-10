@@ -434,7 +434,7 @@ function FamilyIconPicker({ family }: { family: Family }) {
   const { save } = useCatalogMutation();
   return (
     <span className="flex items-center gap-2">
-      <FamilyIconView icon={family.icon} size={22} />
+      <FamilyIconView icon={family.icon} name={family.name} size={22} />
       <select
         className="min-h-12 rounded-xl border border-line bg-surface px-2 text-base"
         aria-label={t('catalog.iconOf', { name: family.name })}

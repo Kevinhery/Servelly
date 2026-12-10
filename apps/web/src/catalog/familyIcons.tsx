@@ -40,14 +40,45 @@ export const FAMILY_ICON_COMPONENTS: Record<FamilyIcon, IconType> = {
   menu: BookOpen,
 };
 
-/** Icône d'une catégorie ; couverts par défaut quand le gérant n'en a pas choisi. */
+/** Mots du nom qui trahissent la catégorie (fr/en), essayés dans l'ordre. */
+const NAME_HINTS: Array<[RegExp, FamilyIcon]> = [
+  [/bi[eè]re|beer/, 'beer'],
+  [/\bvins?\b|wine/, 'wine'],
+  [/cocktail|spiritueu|liqueur|whisky|spirit/, 'cocktail'],
+  [/caf[eé]|\bth[eé]\b|coffee|\btea\b/, 'coffee'],
+  [/boisson|drink|\bjus\b|soda|sucr[eé]|\beaux?\b|juice|water/, 'drink'],
+  [/dessert|g[aâ]teau|cake/, 'dessert'],
+  [/glace|ice ?cream/, 'icecream'],
+  [/grill|brochette|viande|meat/, 'grill'],
+  [/poulet|chicken/, 'chicken'],
+  [/poisson|fish/, 'fish'],
+  [/pizza/, 'pizza'],
+  [/soupe|soup/, 'soup'],
+  [/entr[eé]e|salade|starter|salad/, 'starter'],
+  [/snack|sandwich|burger/, 'snack'],
+  [/formule|menu/, 'menu'],
+];
+
+/** Icône devinée d'après le nom quand le gérant n'en a pas choisi. */
+export function guessFamilyIcon(name: string): FamilyIcon | null {
+  const n = name.toLowerCase();
+  return NAME_HINTS.find(([re]) => re.test(n))?.[1] ?? null;
+}
+
+/**
+ * Icône d'une catégorie. Sans icône choisie, on la devine d'après le nom
+ * (« Boissons » → verres) ; couverts par défaut sinon.
+ */
 export function FamilyIconView({
   icon,
+  name,
   size = 28,
 }: {
   icon: FamilyIcon | null | undefined;
+  name?: string;
   size?: number;
 }) {
-  const Icon = icon ? FAMILY_ICON_COMPONENTS[icon] : Utensils;
+  const chosen = icon ?? (name ? guessFamilyIcon(name) : null);
+  const Icon = chosen ? FAMILY_ICON_COMPONENTS[chosen] : Utensils;
   return <Icon size={size} aria-hidden="true" />;
 }

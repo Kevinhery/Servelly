@@ -350,7 +350,7 @@ function ProductGrid({
           categoryCard(
             f.id,
             f.name,
-            <FamilyIconView icon={f.icon} size={22} />,
+            <FamilyIconView icon={f.icon} name={f.name} size={22} />,
             topId === f.id,
             `family-${f.name}`,
           ),

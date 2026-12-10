@@ -218,7 +218,7 @@ function CategoriesBlock({
             }}
             data-testid={`home-family-${f.name}`}
           >
-            <FamilyIconView icon={f.icon} size={22} />
+            <FamilyIconView icon={f.icon} name={f.name} size={22} />
             {f.name}
           </button>
         ))}
