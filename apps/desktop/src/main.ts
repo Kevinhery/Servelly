@@ -212,6 +212,10 @@ function createWindow(): void {
   void win.loadURL(`http://localhost:${PORT}/pos`);
 }
 
+// Dossier de données à part (essais : base vide, sauvegardes et code de secours séparés)
+const customDataDir = process.env['RESTOKASA_DATA_DIR'];
+if (customDataDir) app.setPath('userData', customDataDir);
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
