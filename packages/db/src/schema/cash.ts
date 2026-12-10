@@ -140,3 +140,24 @@ export const zReport = sqliteTable(
     uniqueIndex('z_report_day_unique').on(t.businessDayId),
   ],
 );
+
+/**
+ * E12 (F14.1) — exercice clôturé (année civile, réponse de Nygma) : rapport
+ * annuel figé et scellé (SHA-256 chaîné à l'exercice précédent). En ajout
+ * seul ; rien n'est supprimé, les années passées restent consultables.
+ * Seul le poste principal clôture : l'index unique ne bloque pas la sync.
+ */
+export const fiscalYear = sqliteTable(
+  'fiscal_year',
+  {
+    ...commonColumns,
+    year: integer('year').notNull(),
+    reportJson: text('report_json').notNull(),
+    prevHash: text('prev_hash').notNull(),
+    hash: text('hash').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+  },
+  (t) => [uniqueIndex('fiscal_year_year_unique').on(t.year)],
+);

@@ -23,6 +23,8 @@ export const healthResponseSchema = z.object({
   role: z.enum(['principal', 'secondary']).nullable().optional(),
   database: z.enum(['ok', 'error']),
   time: z.string(),
+  /** E12 — poste principal sans établissement : l'assistant de premier démarrage s'ouvre */
+  needsWizard: z.boolean().optional(),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
@@ -115,3 +117,5 @@ export * from './stay';
 export * from './reservation';
 export * from './customer-order';
 export * from './menu-page-text';
+export * from './backup';
+export * from './wizard';

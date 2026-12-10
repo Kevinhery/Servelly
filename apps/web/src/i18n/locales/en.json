@@ -174,7 +174,25 @@
     "tooManyOrders": "Too many orders in a short time. Please wait a moment.",
     "tooManyPending": "Several orders are already waiting for the waiter at this table.",
     "kioskOnly": "Only for the self-service kiosk.",
-    "orderEmpty": "Keep at least one item, or decline the order."
+    "orderEmpty": "Keep at least one item, or decline the order.",
+    "backupStationOnly": "This is done on the main till itself.",
+    "backupDisabled": "This till does not make backups (only the main till does).",
+    "backupUnknownDrive": "This USB stick is no longer plugged in.",
+    "backupNotFound": "Backup not found.",
+    "backupWrongCode": "The recovery code does not match this backup.",
+    "backupOtherPc": "This backup comes from another PC: tick “Backup from another PC” and type its recovery code.",
+    "backupCorrupt": "This file is damaged: it cannot be restored.",
+    "updateDisabled": "Updates are installed from the Windows app on the main till.",
+    "updateNotFound": "This update file is no longer on the USB stick.",
+    "updateBadSignature": "This update file is not signed by Servelly: it is refused.",
+    "updateNotNewer": "This version is already installed (or older).",
+    "updateBadFile": "This update file is damaged.",
+    "rollbackUnavailable": "Going back to the previous version is no longer possible.",
+    "fiscalYearPrincipalOnly": "The financial year is closed on the main till.",
+    "fiscalYearClosed": "This financial year is already closed.",
+    "fiscalYear_year_not_over": "The year is not over yet.",
+    "fiscalYear_day_open": "A day of this year is still open: run its Z report first.",
+    "fiscalYear_previous_open": "Close the previous year first."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -249,7 +267,9 @@
     "payment_room": "Charge a ticket to a hotel guest's room",
     "room_charge_over_limit": "Go over the room charge limit",
     "folio_correct": "Correct a line of the room bill",
-    "reservation_manage": "Manage table reservations"
+    "reservation_manage": "Manage table reservations",
+    "backup_manage": "Backups, USB stick and restore",
+    "fiscal_year_close": "Close the financial year"
   },
   "home": {
     "hello": "Hello {{name}}",
@@ -1761,5 +1781,159 @@
     "renew": "Change the QR",
     "print": "Print the sheet",
     "scan": "Scan to see the menu and order"
+  },
+  "wizard": {
+    "title": "Welcome to Servelly",
+    "progress": "Step {{step}} of {{total}}",
+    "steps": {
+      "establishment": "Your business",
+      "money": "Money and VAT",
+      "owner": "Manager account",
+      "staff": "Your staff",
+      "floor": "Your floor"
+    },
+    "start": "Set up my business",
+    "startHint": "A few simple questions. Everything can be changed later in Settings.",
+    "demo": "Try with demo data",
+    "demoHint": "A sample bar-restaurant, to explore and train staff. Manager PIN: 1111.",
+    "next": "Next",
+    "back": "Back",
+    "create": "Create my business",
+    "remove": "Remove",
+    "defaultZone": "Dining room",
+    "est": {
+      "name": "Business name",
+      "address": "Address",
+      "phone": "Phone (printed on the receipt)",
+      "taxId": "Tax number (NIF)",
+      "rccm": "RCCM"
+    },
+    "money": {
+      "currency": "Main currency",
+      "cdf": "Congolese franc (FC)",
+      "usd": "Dollar (US$)",
+      "rate": "Today's rate: francs for 1 dollar",
+      "rateHint": "You can change it every day. Leave empty to enter it later.",
+      "rounding": "Change given in francs",
+      "noRounding": "To the franc",
+      "roundTo": "Rounded to {{value}} FC",
+      "vat": "VAT (%)"
+    },
+    "owner": {
+      "hint": "The manager has every right. Choose a 4-digit PIN only you know.",
+      "name": "Your name",
+      "pin": "PIN (4 digits)",
+      "confirm": "Type the PIN again"
+    },
+    "staff": {
+      "hint": "Add cashiers and waiters now, or later in Staff. Everyone has their own PIN.",
+      "name": "Name",
+      "role": "Role",
+      "pin": "PIN",
+      "add": "Add a person"
+    },
+    "floor": {
+      "hint": "Enter your areas and number of tables. You can place the tables on the plan later.",
+      "zone": "Area",
+      "tables": "Tables",
+      "add": "Add an area"
+    },
+    "printerHint": "Your business is created. Enter the receipt printer and print a test page (you can also do it later).",
+    "errors": {
+      "name": "Type the business name.",
+      "vat": "Type a VAT rate between 0 and 50%.",
+      "rate": "The rate must be a number of francs.",
+      "ownerName": "Type your name.",
+      "pin": "The PIN must have 4 digits.",
+      "pinConfirm": "The two PINs are not the same.",
+      "staff": "Each person needs a name and a 4-digit PIN.",
+      "samePin": "Two people have the same PIN: each needs their own.",
+      "zone": "Each area needs a name."
+    }
+  },
+  "recovery": {
+    "title": "Recovery code",
+    "explain": "This code lets you read your backups on another PC if this one breaks down or is stolen. It is shown only once.",
+    "keep": "Write it on paper and keep it somewhere safe, away from this PC. Without it, a backup cannot be read elsewhere.",
+    "noted": "I wrote this code on paper",
+    "confirm": "Done"
+  },
+  "backup": {
+    "title": "Backups",
+    "disabled": "Backups are made on the main till.",
+    "last": "Last backup: {{date}}",
+    "none": "No backup yet.",
+    "auto": "A backup is made at each Z report, and at start-up if there was none in the last 24 hours. The last 14 days are kept, then one per month for 12 months.",
+    "now": "Back up now",
+    "done": "Backup made and checked.",
+    "usbDrive": "USB stick",
+    "usb": "Copy to the USB stick",
+    "usbDone": "Backup copied to the stick: {{path}}",
+    "noUsb": "Plug in a USB stick to copy a backup to it.",
+    "list": "Backups kept on this till ({{count}})",
+    "reasons": {
+      "auto": "Automatic",
+      "z": "After the Z",
+      "manual": "Manual",
+      "update": "Before an update",
+      "restore": "Before a restore",
+      "encrypt": "Before encryption"
+    },
+    "restore": "Restore a backup",
+    "restoreHint": "The current data is backed up first. The till then restarts, and the other tills catch up.",
+    "restoreNewPc": "Restore a backup (new PC)",
+    "restoreNewPcHint": "Plug in the USB stick holding the backup, choose it and type the recovery code written down at installation.",
+    "noFile": "No backup found. Plug in the USB stick.",
+    "choose": "Backup",
+    "onUsb": "stick {{drive}}",
+    "fromOtherPc": "Backup from another PC (its recovery code is needed)",
+    "inspect": "See what it contains",
+    "infoEstablishment": "Business: {{name}}",
+    "infoLastZ": "Last Z report: no. {{number}} of {{date}}",
+    "infoNoZ": "No Z report in this backup.",
+    "infoDate": "Backup of {{date}}",
+    "warning": "Everything done on this till after this backup will be replaced.",
+    "pin": "Your manager PIN",
+    "restoreNow": "Restore and restart",
+    "restarting": "Restoring. The till is restarting…"
+  },
+  "update": {
+    "title": "Update",
+    "current": "Installed version: {{version}}",
+    "none": "To update, plug in the USB stick holding the Servelly update file.",
+    "found": "Version {{version}} found on stick {{drive}}",
+    "install": "Install",
+    "safe": "A backup is made first. If something goes wrong, the till goes back to the old version by itself.",
+    "restarting": "Version {{version}} installed. The till is restarting…",
+    "failed": "Version {{version}} could not be installed: the till goes back to the old version and restarts.",
+    "lastRolledBack": "The last update failed: the old version was put back.",
+    "rollback": "Go back to version {{version}}"
+  },
+  "fiscal": {
+    "tab": "Financial years",
+    "year": "Year",
+    "open": "in progress",
+    "closed": "closed",
+    "closedOn": "Year closed on {{date}} by {{name}}. The report below is frozen.",
+    "ready": "The year is over: it can be closed.",
+    "blockers": {
+      "year_not_over": "Year in progress: it is closed after the last Z of the year.",
+      "day_open": "A day of this year is still open: run its Z report first.",
+      "previous_open": "Close the previous year first."
+    },
+    "seal": "Seal",
+    "close": "Close year {{year}}",
+    "confirm": "The {{year}} report will be frozen and sealed. Nothing is deleted: sales and Z reports stay available.",
+    "summary": "Year {{year}}",
+    "zRange_one": "Z no. {{from}}",
+    "zRange_other": "Z no. {{from}} to {{to}} ({{count}} days)",
+    "month": "Month",
+    "tickets": "Tickets",
+    "revenue": "Revenue",
+    "revenueCdf": "In francs",
+    "total": "Total",
+    "vat": "VAT",
+    "vatAmount": "VAT: {{amount}}",
+    "payments": "Payments"
   }
 }

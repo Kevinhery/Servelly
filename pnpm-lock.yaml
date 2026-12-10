@@ -87,6 +87,9 @@ importers:
       '@node-rs/argon2':
         specifier: ^2.2.2
         version: 2.2.2
+      '@restokasa/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@restokasa/db':
         specifier: workspace:*
         version: link:../../packages/db

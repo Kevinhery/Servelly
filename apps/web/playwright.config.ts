@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4319;
+/** E12 — second serveur, base vide */
+export const WIZARD_PORT = 4321;
 const here = fileURLToPath(new URL('.', import.meta.url));
 
 // Les parcours UI tournent contre le vrai serveur local qui sert l'interface compilée
@@ -25,16 +27,31 @@ export default defineConfig({
       dependencies: ['chromium'],
     },
   ],
-  webServer: {
-    command: 'pnpm build && pnpm --filter @restokasa/server exec tsx src/main.ts',
-    url: `http://localhost:${PORT}/api/health`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: {
-      PORT: String(PORT),
-      RESTOKASA_SEED_DEMO: '1',
-      RESTOKASA_DB: join(tmpdir(), `restokasa-e2e-${Date.now()}.db`),
-      RESTOKASA_WEB_DIR: join(here, 'dist'),
+  webServer: [
+    {
+      command: 'pnpm build && pnpm --filter @restokasa/server exec tsx src/main.ts',
+      url: `http://localhost:${PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        PORT: String(PORT),
+        RESTOKASA_SEED_DEMO: '1',
+        RESTOKASA_DB: join(tmpdir(), `restokasa-e2e-${Date.now()}.db`),
+        RESTOKASA_WEB_DIR: join(here, 'dist'),
+      },
     },
-  },
+    // E12 — poste principal neuf (base vide) pour l'assistant de premier démarrage.
+    // Démarré après le premier, une fois l'interface compilée.
+    {
+      command: 'pnpm --filter @restokasa/server exec tsx src/main.ts',
+      url: `http://localhost:${WIZARD_PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        PORT: String(WIZARD_PORT),
+        RESTOKASA_DB: join(tmpdir(), `restokasa-e2e-wizard-${Date.now()}.db`),
+        RESTOKASA_WEB_DIR: join(here, 'dist'),
+      },
+    },
+  ],
 });

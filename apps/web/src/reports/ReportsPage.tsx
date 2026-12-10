@@ -26,6 +26,7 @@ import { cardCls, inputCls, primaryBtn, secondaryBtn } from '../catalog/ui';
 import { AreaChart } from '../components/charts';
 import { ClipboardList } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { FiscalYears } from './FiscalYears';
 import { formatTotals } from '../sales/OrderScreen';
 import {
   downloadReport,
@@ -60,7 +61,10 @@ function presetRange(p: Preset): { from: string; to: string } {
     case 'week':
       return { from: dateInput(day(-6)), to: dateInput(day(0)) };
     case 'month':
-      return { from: dateInput(new Date(now.getFullYear(), now.getMonth(), 1)), to: dateInput(day(0)) };
+      return {
+        from: dateInput(new Date(now.getFullYear(), now.getMonth(), 1)),
+        to: dateInput(day(0)),
+      };
     default:
       return { from: dateInput(new Date(now.getFullYear(), 0, 1)), to: dateInput(day(0)) };
   }
@@ -107,6 +111,8 @@ export function ReportsPage() {
   const tabs = can('report.view') ? ALL_TABS : OWN_TABS;
   const requested = params.get('tab') as ReportKind | null;
   const tab: ReportKind = requested && tabs.includes(requested) ? requested : 'sales';
+  // E12 (F14.1) — onglet « Exercices » : années passées et clôture annuelle
+  const years = can('report.view') && params.get('tab') === 'years';
   const [filters, setFilters] = useState<Filters>({
     mode: 'dates',
     ...presetRange('today'),
@@ -127,7 +133,11 @@ export function ReportsPage() {
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-4 text-left" data-testid="reports-page">
-      <PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} icon={ClipboardList} />
+      <PageHeader
+        title={t('reports.title')}
+        subtitle={t('reports.subtitle')}
+        icon={ClipboardList}
+      />
       <div role="tablist" className="flex flex-wrap gap-2">
         {tabs.map((value) => (
           <button
@@ -142,22 +152,52 @@ export function ReportsPage() {
             {t(`reports.tabs.${value}`)}
           </button>
         ))}
+        {can('report.view') && (
+          <button
+            role="tab"
+            type="button"
+            aria-selected={years}
+            data-testid="reports-tab-years"
+            className="min-h-10 rounded-xl border-2 border-line px-4 text-sm font-medium aria-selected:border-primary aria-selected:bg-primary aria-selected:text-on-primary"
+            onClick={() => setParams({ tab: 'years' }, { replace: true })}
+          >
+            {t('fiscal.tab')}
+          </button>
+        )}
       </div>
-      <FilterBar filters={filters} onChange={setFilters} tab={tab} />
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={secondaryBtn} data-testid="reports-pdf" onClick={() => void exportAs('pdf')}>
-          {t('reports.exportPdf')}
-        </button>
-        <button type="button" className={secondaryBtn} data-testid="reports-xlsx" onClick={() => void exportAs('xlsx')}>
-          {t('reports.exportXlsx')}
-        </button>
-        {exportError && <span className="text-sm text-danger">{t('reports.exportFailed')}</span>}
-      </div>
-      {tab === 'sales' && <SalesTab params={query} />}
-      {tab === 'discounts' && <DiscountsTab params={query} />}
-      {tab === 'products' && <ProductsTab params={query} />}
-      {tab === 'stock' && <StockTab params={query} />}
-      {tab === 'commissions' && <CommissionsTab params={query} />}
+      {years ? (
+        <FiscalYears />
+      ) : (
+        <>
+          <FilterBar filters={filters} onChange={setFilters} tab={tab} />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={secondaryBtn}
+              data-testid="reports-pdf"
+              onClick={() => void exportAs('pdf')}
+            >
+              {t('reports.exportPdf')}
+            </button>
+            <button
+              type="button"
+              className={secondaryBtn}
+              data-testid="reports-xlsx"
+              onClick={() => void exportAs('xlsx')}
+            >
+              {t('reports.exportXlsx')}
+            </button>
+            {exportError && (
+              <span className="text-sm text-danger">{t('reports.exportFailed')}</span>
+            )}
+          </div>
+          {tab === 'sales' && <SalesTab params={query} />}
+          {tab === 'discounts' && <DiscountsTab params={query} />}
+          {tab === 'products' && <ProductsTab params={query} />}
+          {tab === 'stock' && <StockTab params={query} />}
+          {tab === 'commissions' && <CommissionsTab params={query} />}
+        </>
+      )}
     </div>
   );
 }
@@ -239,7 +279,11 @@ function FilterBar({
             {(['zFrom', 'zTo'] as const).map((k) => (
               <label key={k} className="flex flex-col gap-1 text-sm">
                 <span className="text-muted">{t(`reports.${k}`)}</span>
-                <select className={inputCls} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
+                <select
+                  className={inputCls}
+                  value={f[k]}
+                  onChange={(e) => set({ [k]: e.target.value })}
+                >
                   <option value="">—</option>
                   {zDays
                     .filter((z) => z.closedAt)
@@ -257,7 +301,11 @@ function FilterBar({
           <>
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted">{t('reports.station')}</span>
-              <select className={inputCls} value={f.stationId} onChange={(e) => set({ stationId: e.target.value })}>
+              <select
+                className={inputCls}
+                value={f.stationId}
+                onChange={(e) => set({ stationId: e.target.value })}
+              >
                 <option value="">{t('reports.all')}</option>
                 {options.stations.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -286,7 +334,11 @@ function FilterBar({
             )}
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted">{t('reports.family')}</span>
-              <select className={inputCls} value={f.familyId} onChange={(e) => set({ familyId: e.target.value })}>
+              <select
+                className={inputCls}
+                value={f.familyId}
+                onChange={(e) => set({ familyId: e.target.value })}
+              >
                 <option value="">{t('reports.all')}</option>
                 {options.families.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -318,7 +370,11 @@ function FilterBar({
             </label>
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted">{t('reports.method')}</span>
-              <select className={inputCls} value={f.method} onChange={(e) => set({ method: e.target.value })}>
+              <select
+                className={inputCls}
+                value={f.method}
+                onChange={(e) => set({ method: e.target.value })}
+              >
                 <option value="">{t('reports.all')}</option>
                 {PAYMENT_METHOD_VALUES.map((m) => (
                   <option key={m} value={m}>
@@ -349,7 +405,17 @@ function Empty() {
   return <p className="text-sm text-muted">{t('reports.empty')}</p>;
 }
 
-function Stat({ label, value, sub, id }: { label: string; value: string; sub?: string; id: string }) {
+function Stat({
+  label,
+  value,
+  sub,
+  id,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  id: string;
+}) {
   return (
     <div className={`${cardCls} flex flex-col gap-1 p-4`}>
       <span className="text-sm text-muted">{label}</span>
@@ -363,7 +429,15 @@ function Stat({ label, value, sub, id }: { label: string; value: string; sub?: s
 
 // ——— Ventes (règles 1 à 4) ———
 
-const BREAKDOWNS = ['byProduct', 'byFamily', 'byWaiter', 'byStation', 'byDay', 'byHour', 'byTax'] as const;
+const BREAKDOWNS = [
+  'byProduct',
+  'byFamily',
+  'byWaiter',
+  'byStation',
+  'byDay',
+  'byHour',
+  'byTax',
+] as const;
 type Breakdown = (typeof BREAKDOWNS)[number];
 
 function SalesTab({ params }: { params: ReportParams }) {
@@ -383,7 +457,12 @@ function SalesTab({ params }: { params: ReportParams }) {
           value={formatTotals(r.total.net, locale)}
           sub={t('reports.inCdf', { amount: cdf(r.total.netInCdf) })}
         />
-        <Stat id="net-ht" label={t('reports.netHt')} value={formatTotals(r.total.netHt, locale)} sub={cdf(r.total.netHtInCdf)} />
+        <Stat
+          id="net-ht"
+          label={t('reports.netHt')}
+          value={formatTotals(r.total.netHt, locale)}
+          sub={cdf(r.total.netHtInCdf)}
+        />
         <Stat id="tickets" label={t('reports.tickets')} value={String(r.total.tickets)} />
         <Stat
           id="discounts"
@@ -414,7 +493,8 @@ function SalesTab({ params }: { params: ReportParams }) {
               <li key={m.method} className="flex justify-between gap-4">
                 <span>{t(`pay.methods.${m.method}`)}</span>
                 <span>
-                  {formatTotals(m.amount, locale)} <span className="text-muted">({cdf(m.inCdf)})</span>
+                  {formatTotals(m.amount, locale)}{' '}
+                  <span className="text-muted">({cdf(m.inCdf)})</span>
                 </span>
               </li>
             ))}
@@ -465,7 +545,9 @@ function SalesTable({ rows, withMargin }: { rows: SalesRow[]; withMargin: boolea
               <td className={tdCls}>
                 {r.label || t('reports.none')}
                 {withMargin && r.noRecipe && (
-                  <span className="ml-2 rounded bg-sunken px-1.5 py-0.5 text-xs text-muted">{t('reports.noRecipe')}</span>
+                  <span className="ml-2 rounded bg-sunken px-1.5 py-0.5 text-xs text-muted">
+                    {t('reports.noRecipe')}
+                  </span>
                 )}
               </td>
               <td className={`${tdCls} text-right`}>{r.quantity}</td>
@@ -526,14 +608,23 @@ function DiscountsTab({ params }: { params: ReportParams }) {
             <tbody>
               {r.rows.map((x, i) => (
                 <tr key={i} className="border-b border-line last:border-0">
-                  <td className={tdCls}>{new Date(x.at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</td>
+                  <td className={tdCls}>
+                    {new Date(x.at).toLocaleString(locale, {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })}
+                  </td>
                   <td className={tdCls}>
                     {t(`reports.kinds.${x.kind}`)}
-                    {x.cancelled && <span className="ml-1 text-muted">({t('reports.cancelled')})</span>}
+                    {x.cancelled && (
+                      <span className="ml-1 text-muted">({t('reports.cancelled')})</span>
+                    )}
                   </td>
                   <td className={tdCls}>{x.ticketNumber}</td>
                   <td className={tdCls}>
-                    {x.item ? `${x.quantity ? `${x.quantity} × ` : ''}${x.item}` : t('reports.wholeBill')}
+                    {x.item
+                      ? `${x.quantity ? `${x.quantity} × ` : ''}${x.item}`
+                      : t('reports.wholeBill')}
                   </td>
                   <td className={`${tdCls} text-right`}>{formatTotals(x.amount, locale)}</td>
                   <td className={tdCls}>{x.reason ?? '—'}</td>
@@ -584,9 +675,17 @@ function StockTab({ params }: { params: ReportParams }) {
   const r: StockReport = data;
   return (
     <div className="flex flex-col gap-4" data-testid="reports-stock">
-      <Stat id="stock-value" label={t('reports.stockValue')} value={formatTotals(r.value, locale)} />
+      <Stat
+        id="stock-value"
+        label={t('reports.stockValue')}
+        value={formatTotals(r.value, locale)}
+      />
       <div className={`${cardCls} overflow-x-auto p-4`}>
-        <h3 className="mb-2 font-bold">{t('reports.stockAt', { date: new Date(r.to).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) })}</h3>
+        <h3 className="mb-2 font-bold">
+          {t('reports.stockAt', {
+            date: new Date(r.to).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }),
+          })}
+        </h3>
         {r.items.length === 0 ? (
           <Empty />
         ) : (
@@ -605,7 +704,9 @@ function StockTab({ params }: { params: ReportParams }) {
                   <td className={`${tdCls} text-right`}>
                     {i.quantity} {t(`stock.units.${i.unit}`)}
                   </td>
-                  <td className={`${tdCls} text-right`}>{formatMoney(i.value, i.currency, locale)}</td>
+                  <td className={`${tdCls} text-right`}>
+                    {formatMoney(i.value, i.currency, locale)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -634,7 +735,9 @@ function StockTab({ params }: { params: ReportParams }) {
                   <td className={`${tdCls} text-right`}>
                     {m.quantity} {t(`stock.units.${m.unit}`)}
                   </td>
-                  <td className={`${tdCls} text-right`}>{formatMoney(m.value, m.currency, locale)}</td>
+                  <td className={`${tdCls} text-right`}>
+                    {formatMoney(m.value, m.currency, locale)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -665,7 +768,9 @@ function StockTab({ params }: { params: ReportParams }) {
                   <td className={`${tdCls} text-right`}>{d.expected ?? '—'}</td>
                   <td className={`${tdCls} text-right`}>{d.counted ?? '—'}</td>
                   <td className={`${tdCls} text-right`}>{d.difference}</td>
-                  <td className={`${tdCls} text-right`}>{formatMoney(d.value, d.currency, locale)}</td>
+                  <td className={`${tdCls} text-right`}>
+                    {formatMoney(d.value, d.currency, locale)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -707,9 +812,14 @@ function CommissionsTab({ params }: { params: ReportParams }) {
               {r.rows.map((x) => (
                 <tr key={x.waiterId} className="border-b border-line last:border-0">
                   <td className={tdCls}>{x.name}</td>
-                  <td className={`${tdCls} text-right`}>{(x.rateBp / 100).toLocaleString(locale)} %</td>
+                  <td className={`${tdCls} text-right`}>
+                    {(x.rateBp / 100).toLocaleString(locale)} %
+                  </td>
                   <td className={`${tdCls} text-right`}>{formatTotals(x.sales, locale)}</td>
-                  <td className={`${tdCls} text-right font-semibold`} data-testid="reports-commission">
+                  <td
+                    className={`${tdCls} text-right font-semibold`}
+                    data-testid="reports-commission"
+                  >
                     {formatTotals(x.commission, locale)}
                   </td>
                 </tr>

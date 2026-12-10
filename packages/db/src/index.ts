@@ -18,3 +18,5 @@ export * from './repositories/reports';
 export * from './repositories/stay';
 export * from './repositories/reservations';
 export * from './repositories/customer-orders';
+export * from './backup';
+export * from './wizard';

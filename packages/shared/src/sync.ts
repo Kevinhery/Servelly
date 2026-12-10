@@ -34,6 +34,8 @@ export const syncPullResponseSchema = z.object({
   changes: z.array(syncChangeSchema),
   lastSeq: z.number().int(),
   hasMore: z.boolean(),
+  /** E12 — époque de la base du principal (change après une restauration) */
+  epoch: z.string().optional(),
 });
 export type SyncPullResponse = z.infer<typeof syncPullResponseSchema>;
 

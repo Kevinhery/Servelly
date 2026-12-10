@@ -39,19 +39,25 @@ export function openDatabase(path: string, options: OpenDatabaseOptions = {}): D
     path,
     options.nativeBinding ? { nativeBinding: options.nativeBinding } : {},
   );
-  if (options.key) {
-    sqlite.pragma(`key='${options.key.replaceAll("'", "''")}'`);
-  }
-  if (path !== ':memory:') sqlite.pragma('journal_mode = WAL');
-  sqlite.pragma('synchronous = FULL');
-  sqlite.pragma('foreign_keys = ON');
-  sqlite.pragma('busy_timeout = 5000');
+  try {
+    if (options.key) {
+      sqlite.pragma(`key='${options.key.replaceAll("'", "''")}'`);
+    }
+    if (path !== ':memory:') sqlite.pragma('journal_mode = WAL');
+    sqlite.pragma('synchronous = FULL');
+    sqlite.pragma('foreign_keys = ON');
+    sqlite.pragma('busy_timeout = 5000');
 
-  const db = drizzle({ client: sqlite as never, schema });
-  if (options.migrate !== false) {
-    migrate(db, { migrationsFolder: options.migrationsFolder ?? defaultMigrationsFolder() });
+    const db = drizzle({ client: sqlite as never, schema });
+    if (options.migrate !== false) {
+      migrate(db, { migrationsFolder: options.migrationsFolder ?? defaultMigrationsFolder() });
+    }
+    return { db, sqlite, close: () => sqlite.close() };
+  } catch (e) {
+    // Mauvaise clé ou base illisible : ne pas garder le fichier ouvert
+    sqlite.close();
+    throw e;
   }
-  return { db, sqlite, close: () => sqlite.close() };
 }
 
 /** Vérifie que la base répond (route /api/health). */

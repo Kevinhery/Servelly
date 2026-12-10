@@ -174,7 +174,25 @@
     "tooManyOrders": "Trop de commandes en peu de temps. Patientez un instant.",
     "tooManyPending": "Plusieurs commandes attendent déjà le serveur pour cette table.",
     "kioskOnly": "Réservé à la borne libre-service.",
-    "orderEmpty": "Gardez au moins un article, ou refusez la commande."
+    "orderEmpty": "Gardez au moins un article, ou refusez la commande.",
+    "backupStationOnly": "Cette action se fait sur le poste principal lui-même.",
+    "backupDisabled": "Ce poste ne fait pas de sauvegardes (seul le poste principal en fait).",
+    "backupUnknownDrive": "Cette clé USB n'est plus branchée.",
+    "backupNotFound": "Sauvegarde introuvable.",
+    "backupWrongCode": "Le code de secours ne correspond pas à cette sauvegarde.",
+    "backupOtherPc": "Cette sauvegarde vient d'un autre PC : cochez « Sauvegarde d'un autre PC » et tapez son code de secours.",
+    "backupCorrupt": "Ce fichier est abîmé : il ne peut pas être restauré.",
+    "updateDisabled": "La mise à jour se fait depuis l'application Windows du poste principal.",
+    "updateNotFound": "Ce fichier de mise à jour n'est plus sur la clé USB.",
+    "updateBadSignature": "Ce fichier de mise à jour n'est pas signé par Servelly : il est refusé.",
+    "updateNotNewer": "Cette version est déjà installée (ou plus ancienne).",
+    "updateBadFile": "Ce fichier de mise à jour est abîmé.",
+    "rollbackUnavailable": "Le retour à la version précédente n'est plus possible.",
+    "fiscalYearPrincipalOnly": "L'exercice se clôture sur le poste principal.",
+    "fiscalYearClosed": "Cet exercice est déjà clôturé.",
+    "fiscalYear_year_not_over": "L'année n'est pas encore finie.",
+    "fiscalYear_day_open": "Une journée de cette année est encore ouverte : faites d'abord son rapport Z.",
+    "fiscalYear_previous_open": "Clôturez d'abord l'exercice de l'année précédente."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -249,7 +267,9 @@
     "payment_room": "Porter un ticket sur la chambre d'un client de l'hôtel",
     "room_charge_over_limit": "Dépasser le plafond « porté sur la chambre »",
     "folio_correct": "Corriger une ligne de la note de chambre",
-    "reservation_manage": "Gérer les réservations de tables"
+    "reservation_manage": "Gérer les réservations de tables",
+    "backup_manage": "Sauvegardes, clé USB et restauration",
+    "fiscal_year_close": "Clôturer l'exercice de l'année"
   },
   "home": {
     "hello": "Bonjour {{name}}",
@@ -1761,5 +1781,159 @@
     "renew": "Changer le QR",
     "print": "Imprimer la feuille",
     "scan": "Scannez pour voir le menu et commander"
+  },
+  "wizard": {
+    "title": "Bienvenue dans Servelly",
+    "progress": "Étape {{step}} sur {{total}}",
+    "steps": {
+      "establishment": "Votre établissement",
+      "money": "Argent et TVA",
+      "owner": "Compte du gérant",
+      "staff": "Votre personnel",
+      "floor": "Votre salle"
+    },
+    "start": "Configurer mon établissement",
+    "startHint": "Quelques questions simples. Tout se modifie ensuite dans Paramètres.",
+    "demo": "Essayer avec des données de démonstration",
+    "demoHint": "Un bar-restaurant fictif, pour découvrir et former le personnel. PIN du gérant : 1111.",
+    "next": "Suivant",
+    "back": "Retour",
+    "create": "Créer mon établissement",
+    "remove": "Retirer",
+    "defaultZone": "Salle",
+    "est": {
+      "name": "Nom de l'établissement",
+      "address": "Adresse",
+      "phone": "Téléphone (imprimé sur le ticket)",
+      "taxId": "Numéro d'impôt (NIF)",
+      "rccm": "RCCM"
+    },
+    "money": {
+      "currency": "Monnaie principale",
+      "cdf": "Franc congolais (FC)",
+      "usd": "Dollar (US$)",
+      "rate": "Taux du jour : francs pour 1 dollar",
+      "rateHint": "Vous pourrez le changer chaque jour. Laissez vide pour le saisir plus tard.",
+      "rounding": "Rendu de la monnaie en francs",
+      "noRounding": "Au franc près",
+      "roundTo": "Arrondi à {{value}} FC",
+      "vat": "TVA (%)"
+    },
+    "owner": {
+      "hint": "Le gérant a tous les droits. Choisissez un code PIN de 4 chiffres que vous seul connaissez.",
+      "name": "Votre nom",
+      "pin": "Code PIN (4 chiffres)",
+      "confirm": "Retapez le code PIN"
+    },
+    "staff": {
+      "hint": "Ajoutez les caissiers et serveurs maintenant, ou plus tard dans Personnel. Chacun a son propre code PIN.",
+      "name": "Nom",
+      "role": "Rôle",
+      "pin": "Code PIN",
+      "add": "Ajouter une personne"
+    },
+    "floor": {
+      "hint": "Indiquez vos espaces et le nombre de tables. Vous pourrez placer les tables ensuite sur le plan.",
+      "zone": "Espace",
+      "tables": "Tables",
+      "add": "Ajouter un espace"
+    },
+    "printerHint": "Votre établissement est créé. Indiquez l'imprimante des tickets et lancez une page d'essai (vous pouvez aussi le faire plus tard).",
+    "errors": {
+      "name": "Tapez le nom de l'établissement.",
+      "vat": "Tapez un taux de TVA entre 0 et 50 %.",
+      "rate": "Le taux doit être un nombre de francs.",
+      "ownerName": "Tapez votre nom.",
+      "pin": "Le code PIN doit avoir 4 chiffres.",
+      "pinConfirm": "Les deux codes PIN ne sont pas les mêmes.",
+      "staff": "Chaque personne doit avoir un nom et un code PIN de 4 chiffres.",
+      "samePin": "Deux personnes ont le même code PIN : chacune doit avoir le sien.",
+      "zone": "Chaque espace doit avoir un nom."
+    }
+  },
+  "recovery": {
+    "title": "Code de secours",
+    "explain": "Ce code permet de relire vos sauvegardes sur un autre PC si celui-ci tombe en panne ou est volé. Il n'est affiché qu'une seule fois.",
+    "keep": "Notez-le sur papier et gardez-le en lieu sûr, loin de ce PC. Sans lui, une sauvegarde ne peut pas être relue ailleurs.",
+    "noted": "J'ai noté ce code sur papier",
+    "confirm": "C'est noté"
+  },
+  "backup": {
+    "title": "Sauvegardes",
+    "disabled": "Les sauvegardes se font sur le poste principal.",
+    "last": "Dernière sauvegarde : {{date}}",
+    "none": "Aucune sauvegarde pour l'instant.",
+    "auto": "Une sauvegarde est faite à chaque rapport Z, et au démarrage s'il n'y en a pas eu depuis 24 heures. On garde les 14 derniers jours et une par mois sur 12 mois.",
+    "now": "Sauvegarder maintenant",
+    "done": "Sauvegarde faite et vérifiée.",
+    "usbDrive": "Clé USB",
+    "usb": "Copier sur la clé USB",
+    "usbDone": "Sauvegarde copiée sur la clé : {{path}}",
+    "noUsb": "Branchez une clé USB pour y copier une sauvegarde.",
+    "list": "Sauvegardes gardées sur ce poste ({{count}})",
+    "reasons": {
+      "auto": "Automatique",
+      "z": "Après le Z",
+      "manual": "Manuelle",
+      "update": "Avant une mise à jour",
+      "restore": "Avant une restauration",
+      "encrypt": "Avant le chiffrement"
+    },
+    "restore": "Restaurer une sauvegarde",
+    "restoreHint": "La base actuelle est d'abord sauvegardée. Le poste redémarre ensuite, et les caisses secondaires se remettent à jour.",
+    "restoreNewPc": "Restaurer une sauvegarde (nouveau PC)",
+    "restoreNewPcHint": "Branchez la clé USB qui contient la sauvegarde, choisissez-la et tapez le code de secours noté à l'installation.",
+    "noFile": "Aucune sauvegarde trouvée. Branchez la clé USB.",
+    "choose": "Sauvegarde",
+    "onUsb": "clé {{drive}}",
+    "fromOtherPc": "Sauvegarde d'un autre PC (il faut son code de secours)",
+    "inspect": "Voir ce qu'elle contient",
+    "infoEstablishment": "Établissement : {{name}}",
+    "infoLastZ": "Dernier rapport Z : n° {{number}} du {{date}}",
+    "infoNoZ": "Aucun rapport Z dans cette sauvegarde.",
+    "infoDate": "Sauvegarde du {{date}}",
+    "warning": "Tout ce qui a été fait après cette sauvegarde sur ce poste sera remplacé.",
+    "pin": "Votre code PIN de gérant",
+    "restoreNow": "Restaurer et redémarrer",
+    "restarting": "Restauration en cours. Le poste redémarre…"
+  },
+  "update": {
+    "title": "Mise à jour",
+    "current": "Version installée : {{version}}",
+    "none": "Pour mettre à jour, branchez la clé USB qui contient le fichier de mise à jour Servelly.",
+    "found": "Version {{version}} trouvée sur la clé {{drive}}",
+    "install": "Installer",
+    "safe": "Une sauvegarde est faite avant. En cas de problème, le poste revient tout seul à l'ancienne version.",
+    "restarting": "Version {{version}} installée. Le poste redémarre…",
+    "failed": "La version {{version}} n'a pas pu être installée : le poste revient à l'ancienne version et redémarre.",
+    "lastRolledBack": "La dernière mise à jour a échoué : l'ancienne version a été remise.",
+    "rollback": "Revenir à la version {{version}}"
+  },
+  "fiscal": {
+    "tab": "Exercices",
+    "year": "Année",
+    "open": "en cours",
+    "closed": "clôturé",
+    "closedOn": "Exercice clôturé le {{date}} par {{name}}. Le rapport ci-dessous est figé.",
+    "ready": "L'année est finie : l'exercice peut être clôturé.",
+    "blockers": {
+      "year_not_over": "Exercice en cours : il se clôture après le dernier Z de l'année.",
+      "day_open": "Une journée de cette année est encore ouverte : faites d'abord son rapport Z.",
+      "previous_open": "Clôturez d'abord l'exercice de l'année précédente."
+    },
+    "seal": "Sceau",
+    "close": "Clôturer l'exercice {{year}}",
+    "confirm": "Le rapport de l'année {{year}} sera figé et scellé. Rien n'est supprimé : les ventes et les Z restent consultables.",
+    "summary": "Année {{year}}",
+    "zRange_one": "Z n° {{from}}",
+    "zRange_other": "Z n° {{from}} à {{to}} ({{count}} journées)",
+    "month": "Mois",
+    "tickets": "Tickets",
+    "revenue": "Chiffre d'affaires",
+    "revenueCdf": "En francs",
+    "total": "Total",
+    "vat": "TVA",
+    "vatAmount": "TVA : {{amount}}",
+    "payments": "Paiements"
   }
 }

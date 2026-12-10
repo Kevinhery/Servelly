@@ -18,3 +18,4 @@ export * from './stay/rates';
 export * from './stay/folio';
 export * from './stay/report';
 export * from './reservation/reservation';
+export * from './backup/backup';

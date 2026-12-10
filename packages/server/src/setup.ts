@@ -7,9 +7,14 @@
  * Routes réservées au poste lui-même (boucle locale).
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Db } from '@restokasa/db';
+import { createEstablishment, hasEstablishment, seedDemo, type Db } from '@restokasa/db';
 import { readStationConfig, saveStationConfig, type StationConfigRow } from '@restokasa/sync';
-import { joinPrincipalSchema, pairResponseSchema } from '@restokasa/shared';
+import {
+  joinPrincipalSchema,
+  pairResponseSchema,
+  wizardInputSchema,
+  type WizardResult,
+} from '@restokasa/shared';
 import { isLoopback } from './devices';
 import { discoverPrincipals } from './discovery';
 import { AppError } from './errors';
@@ -21,6 +26,8 @@ export interface SetupOptions {
   onConfigured?: (config: StationConfigRow) => void | Promise<void>;
   fetch?: SyncFetch;
   discover?: () => Promise<Array<{ url: string; name: string; stationId: string }>>;
+  /** E12 — rôle du poste (null : pas encore installé) */
+  role?: 'principal' | 'secondary' | null;
 }
 
 const defaultFetch: SyncFetch = async (url, init) => {
@@ -43,13 +50,18 @@ export function registerSetup(app: FastifyInstance, options: SetupOptions): void
 
   const local = (request: FastifyRequest) => {
     if (!isLoopback(request.ip)) throw new AppError(403, 'FORBIDDEN', 'errors.forbidden');
-    if (readStationConfig(db)) throw new AppError(409, 'ALREADY_CONFIGURED', 'errors.alreadyConfigured');
+    if (readStationConfig(db))
+      throw new AppError(409, 'ALREADY_CONFIGURED', 'errors.alreadyConfigured');
   };
 
   const done = async (config: StationConfigRow) => {
     // Laisse partir la réponse avant un éventuel redémarrage
     setTimeout(() => void options.onConfigured?.(config), 300);
-    return { role: config.role, stationId: config.stationId, restart: Boolean(options.onConfigured) };
+    return {
+      role: config.role,
+      stationId: config.stationId,
+      restart: Boolean(options.onConfigured),
+    };
   };
 
   app.get('/api/setup/discover', async (request) => {
@@ -61,7 +73,12 @@ export function registerSetup(app: FastifyInstance, options: SetupOptions): void
   app.post('/api/setup/principal', async (request) => {
     local(request);
     return done(
-      saveStationConfig(db, { role: 'principal', stationId: 'P1', principalUrl: null, token: null }),
+      saveStationConfig(db, {
+        role: 'principal',
+        stationId: 'P1',
+        principalUrl: null,
+        token: null,
+      }),
     );
   });
 
@@ -92,5 +109,30 @@ export function registerSetup(app: FastifyInstance, options: SetupOptions): void
         token: parsed.data.token,
       }),
     );
+  });
+
+  // E12 (règle 1) — assistant de premier démarrage du poste principal
+  const wizardOnly = (request: FastifyRequest) => {
+    if (!isLoopback(request.ip)) throw new AppError(403, 'FORBIDDEN', 'errors.forbidden');
+    if (options.role !== 'principal')
+      throw new AppError(409, 'NOT_PRINCIPAL', 'errors.alreadyConfigured');
+    if (hasEstablishment(db))
+      throw new AppError(409, 'ALREADY_CONFIGURED', 'errors.alreadyConfigured');
+  };
+
+  app.post('/api/setup/wizard', async (request, reply): Promise<WizardResult> => {
+    wizardOnly(request);
+    const input = wizardInputSchema.parse(request.body);
+    const { ownerId } = await createEstablishment(db, input);
+    reply.status(201);
+    return { ownerId };
+  });
+
+  // Réponse de Nygma : « Essayer avec des données de démonstration » reste proposé
+  app.post('/api/setup/demo', async (request, reply) => {
+    wizardOnly(request);
+    await seedDemo(db);
+    reply.status(201);
+    return { ok: true };
   });
 }

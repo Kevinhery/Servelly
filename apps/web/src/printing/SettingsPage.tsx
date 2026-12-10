@@ -18,6 +18,7 @@ import { useCatalog, useCatalogMutation } from '../catalog/api';
 import { Field, cardCls, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
 import { Printer, Settings } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { BackupSettings } from '../setup/Backups';
 import { PRINT_JOBS_KEY } from './PrintButtons';
 import { DevicesSettings } from '../devices/DevicesSettings';
 import { StationsSettings } from '../sync/StationsSettings';
@@ -49,7 +50,7 @@ function Status({ ok, error }: { ok?: string | null; error?: string | null }) {
   return null;
 }
 
-function StationPrinting() {
+export function StationPrinting() {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const qc = useQueryClient();
@@ -281,17 +282,15 @@ export function SettingsPage() {
   const { t } = useTranslation();
   return (
     <div className="flex w-full max-w-4xl flex-col gap-4 text-left" data-testid="settings-page">
-      <PageHeader
-        title={t('nav.settings')}
-        subtitle={t('settings.subtitle')}
-        icon={Settings}
-      />
+      <PageHeader title={t('nav.settings')} subtitle={t('settings.subtitle')} icon={Settings} />
       <LicenceSettings />
       <StationPrinting />
       <PrepPrinting />
       <PendingPrints />
       <StationsSettings />
       <DevicesSettings />
+      {/* E12 — sauvegardes, restauration, mise à jour */}
+      <BackupSettings />
     </div>
   );
 }

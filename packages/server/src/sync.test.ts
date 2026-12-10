@@ -19,6 +19,11 @@ import type {
   SyncStatus,
   TicketDetail,
 } from '@restokasa/shared';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { renewSyncEpoch } from '@restokasa/sync';
+import { writeBackupFile } from '@restokasa/db';
 import { buildServer } from './app';
 import type { SyncFetch } from './sync';
 
@@ -39,7 +44,12 @@ let networkUp = true;
 let p1: Station;
 const stations: Station[] = [];
 
-const PINS: Record<string, string> = { Gérant: '1111', Caissier: '2222', Serveur: '3333', Serveuse: '4444' };
+const PINS: Record<string, string> = {
+  Gérant: '1111',
+  Caissier: '2222',
+  Serveur: '3333',
+  Serveuse: '4444',
+};
 
 /** Transport vers le principal : coupé quand `networkUp` est faux */
 const toPrincipal: SyncFetch = async (url, init) => {
@@ -70,7 +80,11 @@ const post = (s: Station, name: string, url: string, payload: object = {}) =>
 const get = async <T>(s: Station, name: string, url: string) =>
   (await s.app.inject({ url, headers: as(s, name) })).json() as T;
 
-async function newStation(id: string, role: 'principal' | 'secondary', token?: string): Promise<Station> {
+async function newStation(
+  id: string,
+  role: 'principal' | 'secondary',
+  token?: string,
+): Promise<Station> {
   const h = openDatabase(':memory:');
   if (role === 'principal') await seedDemo(h.db);
   const app = await buildServer({
@@ -83,7 +97,14 @@ async function newStation(id: string, role: 'principal' | 'secondary', token?: s
     role,
     lanAddresses: () => ['192.168.1.10'],
     ...(token
-      ? { sync: { principalUrl: 'http://192.168.1.10:4310', token, fetch: toPrincipal, intervalMs: false } }
+      ? {
+          sync: {
+            principalUrl: 'http://192.168.1.10:4310',
+            token,
+            fetch: toPrincipal,
+            intervalMs: false,
+          },
+        }
       : {}),
   });
   await app.ready();
@@ -95,7 +116,9 @@ async function newStation(id: string, role: 'principal' | 'secondary', token?: s
 /** Appairage d'une caisse secondaire par code (Paramètres > Appareils du principal) */
 async function addSecondary(name: string): Promise<Station> {
   const code = (
-    (await post(p1, 'Gérant', '/api/devices/pairing', { type: 'station', name })).json() as PairingResponse
+    (
+      await post(p1, 'Gérant', '/api/devices/pairing', { type: 'station', name })
+    ).json() as PairingResponse
   ).code;
   const paired = (
     await p1.app.inject({
@@ -161,7 +184,10 @@ describe('E7 multiposte — appairage et règles du secondaire', () => {
     // Les utilisateurs du principal se connectent sur la secondaire avec leur PIN
     await login(p2, 'Gérant');
     expect(p2.tokens['Gérant']).toBeTruthy();
-    const health = (await p2.app.inject('/api/health')).json() as { role: string; stationId: string };
+    const health = (await p2.app.inject('/api/health')).json() as {
+      role: string;
+      stationId: string;
+    };
     expect(health).toMatchObject({ role: 'secondary', stationId: 'P2' });
     // Le principal voit ses postes
     const status = await get<SyncStatus>(p1, 'Gérant', '/api/sync/status');
@@ -184,7 +210,9 @@ describe('E7 multiposte — appairage et règles du secondaire', () => {
       payload: { name: 'X' },
     });
     expect(edit.json()).toMatchObject({ error: { code: 'PRINCIPAL_ONLY' } });
-    expect((await post(p2, 'Gérant', '/api/exchange-rates', { rate: '2900' })).statusCode).toBe(403);
+    expect((await post(p2, 'Gérant', '/api/exchange-rates', { rate: '2900' })).statusCode).toBe(
+      403,
+    );
     // Rupture déclarée sur la secondaire : elle arrive au principal
     const out = await p2.app.inject({
       method: 'PUT',
@@ -251,7 +279,12 @@ describe('E7 — R2 : coupure du réseau pendant le service', () => {
     expect(counts(p2)).toEqual(counts(p1));
     expect(counts(p3)).toEqual(counts(p1));
     // Numéros : une série par poste, sans trou (règle 7)
-    const numbers = p1.h.db.select().from(ticket).all().map((t) => t.number).sort();
+    const numbers = p1.h.db
+      .select()
+      .from(ticket)
+      .all()
+      .map((t) => t.number)
+      .sort();
     expect(numbers).toEqual([
       'P1-000001',
       'P1-000002',
@@ -281,11 +314,15 @@ describe('E7 — R2 : coupure du réseau pendant le service', () => {
     await login(p1, 'Serveur');
     const t1 = (await openTable(p1, 'Serveur', '2')).json() as TicketDetail;
     await sync(p2);
-    expect((await post(p2, 'Serveur', `/api/tickets/${t1.id}/note`, { note: 'Sans glace' })).statusCode).toBe(200);
+    expect(
+      (await post(p2, 'Serveur', `/api/tickets/${t1.id}/note`, { note: 'Sans glace' })).statusCode,
+    ).toBe(200);
     const busy = await post(p1, 'Serveur', `/api/tickets/${t1.id}/note`, { note: 'Autre' });
     expect(busy.json()).toMatchObject({ error: { code: 'TICKET_BUSY' } });
     clock = new Date(clock.getTime() + 20_000);
-    expect((await post(p1, 'Serveur', `/api/tickets/${t1.id}/note`, { note: 'Autre' })).statusCode).toBe(200);
+    expect(
+      (await post(p1, 'Serveur', `/api/tickets/${t1.id}/note`, { note: 'Autre' })).statusCode,
+    ).toBe(200);
   });
 
   it('règle 8 : le Z attend les postes ; sans un poste en panne, motif obligatoire', async () => {
@@ -300,11 +337,77 @@ describe('E7 — R2 : coupure du réseau pendant le service', () => {
     const z = await post(p1, 'Gérant', '/api/cash/day/close', {});
     expect(z.json()).toMatchObject({ error: { code: 'STATIONS_NOT_SYNCED' } });
     // Avec un motif, le contrôle des postes est levé (les autres règles du Z restent)
-    const forced = await post(p1, 'Gérant', '/api/cash/day/close', { forceReason: 'Caisse 2 en panne' });
+    const forced = await post(p1, 'Gérant', '/api/cash/day/close', {
+      forceReason: 'Caisse 2 en panne',
+    });
     expect(forced.json()).toMatchObject({ error: { code: 'CASH_SESSIONS_OPEN' } });
     // Le secondaire revient : plus rien ne bloque côté postes
     await sync(p2);
     const back = await get<CashDayResponse>(p1, 'Gérant', '/api/cash/day');
     expect(back.report?.unsyncedStations).toBeUndefined();
+  });
+});
+
+describe('E12 (règle 5) — principal restauré depuis une sauvegarde', () => {
+  it('la caisse secondaire renvoie ce que le principal a perdu, sans doublon', async () => {
+    const p2 = await addSecondary('Caisse bar');
+    await login(p2, 'Caissier');
+    await post(p2, 'Caissier', '/api/cash/sessions', { floatCdf: 0, floatUsd: 0 });
+    await sync(p2);
+    const dir = mkdtempSync(join(tmpdir(), 'svl-epoch-'));
+    try {
+      // Sauvegarde du principal, puis une vente au bar arrive après
+      const file = join(dir, 'p1.svbak');
+      writeBackupFile(p1.h.sqlite, file);
+      await counterSale(p2, 'Caissier', 'Primus 72 cl');
+      expect(await sync(p2)).toBe(true);
+      const count = (st: Station) =>
+        (
+          st.h.sqlite.prepare("select count(*) as n from ticket where station_id = 'P2'").get() as {
+            n: number;
+          }
+        ).n;
+      expect(count(p1)).toBe(1);
+
+      // Le principal est restauré : la vente du bar n'y est plus
+      await p1.app.close();
+      p1.h.close();
+      stations.splice(stations.indexOf(p1), 1);
+      const h = openDatabase(file);
+      renewSyncEpoch(h.db);
+      h.close();
+      p1 = await (async () => {
+        const handle = openDatabase(file);
+        const app = await buildServer({
+          db: handle.db,
+          stationId: 'P1',
+          version: 'test',
+          logger: false,
+          now: () => clock,
+          printQueueIntervalMs: false,
+          role: 'principal',
+          lanAddresses: () => ['192.168.1.10'],
+        });
+        await app.ready();
+        const st = { id: 'P1', app, h: handle, tokens: {} };
+        stations.push(st);
+        return st;
+      })();
+      expect(count(p1)).toBe(0);
+
+      // Au prochain échange, le bar voit la nouvelle époque et renvoie tout
+      expect(await sync(p2)).toBe(true);
+      expect(count(p1)).toBe(1);
+      expect(await sync(p2)).toBe(true);
+      expect(count(p1)).toBe(1);
+      expect(count(p2)).toBe(1);
+    } finally {
+      for (const st of [...stations]) {
+        await st.app.close();
+        st.h.close();
+      }
+      stations.length = 0;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

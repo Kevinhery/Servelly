@@ -59,13 +59,22 @@ export const salesReportSchema = z.object({
   byProduct: z.array(salesRowSchema),
   byTax: z.array(salesRowSchema),
   byMethod: z.array(
-    z.object({ method: z.enum(PAYMENT_METHOD_VALUES), amount: perCurrency, inCdf: z.number().int() }),
+    z.object({
+      method: z.enum(PAYMENT_METHOD_VALUES),
+      amount: perCurrency,
+      inCdf: z.number().int(),
+    }),
   ),
 });
 export type SalesReport = z.infer<typeof salesReportSchema>;
 
 /** Règle 5 — remises, offerts, annulations avant / après envoi */
-export const DISCOUNT_REPORT_KINDS = ['discount', 'free', 'void_before_send', 'void_after_send'] as const;
+export const DISCOUNT_REPORT_KINDS = [
+  'discount',
+  'free',
+  'void_before_send',
+  'void_after_send',
+] as const;
 export const discountReportRowSchema = z.object({
   at: z.string(),
   kind: z.enum(DISCOUNT_REPORT_KINDS),
@@ -84,7 +93,9 @@ export const discountReportSchema = z.object({
   from: z.string(),
   to: z.string(),
   rows: z.array(discountReportRowSchema),
-  totals: z.array(z.object({ kind: z.enum(DISCOUNT_REPORT_KINDS), count: z.number().int(), amount: perCurrency })),
+  totals: z.array(
+    z.object({ kind: z.enum(DISCOUNT_REPORT_KINDS), count: z.number().int(), amount: perCurrency }),
+  ),
 });
 export type DiscountReport = z.infer<typeof discountReportSchema>;
 
@@ -160,11 +171,14 @@ export type CommissionReport = z.infer<typeof commissionReportSchema>;
 export const setCommissionSchema = z.object({ commissionBp: z.number().int().min(0).max(10_000) });
 
 /** Journées de caisse disponibles pour le choix de période */
-export const zDaySchema = z.object({ number: z.number().int(), openedAt: z.string(), closedAt: z.string().nullable() });
+export const zDaySchema = z.object({
+  number: z.number().int(),
+  openedAt: z.string(),
+  closedAt: z.string().nullable(),
+});
 export type ZDay = z.infer<typeof zDaySchema>;
 
 export const exportFormatSchema = z.object({ format: z.enum(['pdf', 'xlsx']) });
-
 
 const namedSchema = z.object({ id: z.string(), name: z.string() });
 export const reportOptionsSchema = z.object({
@@ -179,3 +193,43 @@ export type ReportOptions = z.infer<typeof reportOptionsSchema>;
 export const commissionRatesSchema = z.array(
   z.object({ id: z.string(), name: z.string(), role: z.string(), commissionBp: z.number().int() }),
 );
+
+/** E12 (F14.1) — rapport annuel d'un exercice (année civile), figé à la clôture */
+export const fiscalMonthSchema = z.object({
+  month: z.number().int().min(1).max(12),
+  tickets: z.number().int(),
+  net: perCurrency,
+  netInCdf: z.number().int(),
+  netHtInCdf: z.number().int(),
+});
+export const fiscalYearReportSchema = z.object({
+  year: z.number().int(),
+  from: z.string(),
+  to: z.string(),
+  zFirst: z.number().int().nullable(),
+  zLast: z.number().int().nullable(),
+  zCount: z.number().int(),
+  months: z.array(fiscalMonthSchema),
+  total: salesRowSchema,
+  byTax: z.array(salesRowSchema),
+  byMethod: salesReportSchema.shape.byMethod,
+});
+export type FiscalYearReport = z.infer<typeof fiscalYearReportSchema>;
+
+export const fiscalYearViewSchema = z.object({
+  year: z.number().int(),
+  closed: z.boolean(),
+  closedAt: z.string().nullable(),
+  closedBy: z.string().nullable(),
+  hash: z.string().nullable(),
+  /** Ouvert : peut-on le clôturer maintenant ? sinon pourquoi */
+  canClose: z.boolean(),
+  blocker: z.enum(['year_not_over', 'day_open', 'previous_open']).nullable(),
+});
+export type FiscalYearView = z.infer<typeof fiscalYearViewSchema>;
+export const fiscalYearListSchema = z.array(fiscalYearViewSchema);
+export const fiscalYearDetailSchema = z.object({
+  view: fiscalYearViewSchema,
+  report: fiscalYearReportSchema,
+});
+export type FiscalYearDetail = z.infer<typeof fiscalYearDetailSchema>;

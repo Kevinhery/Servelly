@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
+    "@restokasa/core": "workspace:*",
     "@restokasa/db": "workspace:*",
     "@restokasa/server": "workspace:*",
     "@restokasa/shared": "workspace:*",

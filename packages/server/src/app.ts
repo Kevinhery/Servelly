@@ -4,7 +4,7 @@ import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { PrinterTransport } from '@restokasa/printing';
 import { HybridLogicalClock } from '@restokasa/core';
-import { isDatabaseHealthy, verifyAuditChain, type Db } from '@restokasa/db';
+import { hasEstablishment, isDatabaseHealthy, verifyAuditChain, type Db } from '@restokasa/db';
 import {
   APP_NAME,
   type AuditVerifyResponse,
@@ -38,6 +38,8 @@ import { registerReservations } from './reservations';
 import { registerCustomerOrders } from './customer-orders';
 import { registerMenuPage } from './menu-page';
 import { folioPoster, registerFolio } from './folio';
+import { registerBackups, type BackupHostOptions } from './backups';
+import { registerUpdates, type UpdateHostOptions } from './updates';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -87,6 +89,10 @@ export interface ServerOptions {
     /** Boucle d'échange (ms) ; `false` pour la couper (tests) */
     intervalMs?: number | false;
   };
+  /** E12 — sauvegardes du poste principal (dossier, clé, restauration par l'hôte) */
+  backup?: BackupHostOptions;
+  /** E12 — mises à jour par clé USB (appli Windows seulement) */
+  update?: UpdateHostOptions;
   /** E15 — serveur Servelly en ligne (client, clé des coupons, relance) — injectable pour les tests */
   cloud?: Pick<LicenceOptions, 'cloud' | 'couponPublicKey' | 'recheckIntervalMs'> & {
     /** E16 — reprise automatique de l'envoi des clôtures (ms) ; `false` pour la couper */
@@ -135,6 +141,10 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       role: options.role === null ? null : (options.role ?? 'principal'),
       database,
       time: new Date().toISOString(),
+      needsWizard:
+        options.role !== null &&
+        (options.role ?? 'principal') === 'principal' &&
+        !hasEstablishment(options.db),
     };
   });
 
@@ -180,6 +190,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   // E7 — premier démarrage : choix principal / secondaire (refusé une fois installé)
   registerSetup(app, {
     db: options.db,
+    role: options.role === undefined ? 'principal' : options.role,
     ...(options.onConfigured ? { onConfigured: options.onConfigured } : {}),
   });
   if (role === 'principal' && options.role !== null && options.announce) {
@@ -313,6 +324,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   // E10 — rapports
   registerReports(app, {
     db: options.db,
+    role,
     stationId: options.stationId,
     hlc,
     ...nowOption,
@@ -339,6 +351,23 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   registerMenuPage(app);
   registerFolio(app, stayOptions);
 
+  // E12 — sauvegardes, clé USB et restauration
+  const backups = registerBackups(app, {
+    db: options.db,
+    auth,
+    role: options.role === null ? 'secondary' : role,
+    unconfigured: options.role === null,
+    ...nowOption,
+    ...(options.backup ? { host: options.backup } : {}),
+    log: (m) => app.log.info(m),
+  });
+
+  registerUpdates(app, {
+    auth,
+    version: options.version,
+    ...(options.update ? { host: options.update } : {}),
+  });
+
   registerKitchen(app, {
     db: options.db,
     auth,
@@ -361,7 +390,17 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       ? { dayOpenGate: () => ({ ok: false as const, messageKey: 'errors.dayNotOpenOnPrincipal' }) }
       : { dayOpenGate: options.dayOpenGate ?? uploads.gate }),
     unsyncedStations: multi.unsyncedStations,
-    onDayClosed: uploads.onDayClosed,
+    onDayClosed: (zId) => {
+      uploads.onDayClosed(zId);
+      // E12 (règle 3) — une sauvegarde à chaque Z, juste après la clôture
+      setImmediate(() => {
+        try {
+          backups.create('z');
+        } catch (e) {
+          app.log.error({ err: e }, 'backup after Z failed');
+        }
+      });
+    },
   });
 
   // « Vérifier le journal » (ARCHITECTURE §5) — action protégée

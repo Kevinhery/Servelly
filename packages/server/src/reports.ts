@@ -49,6 +49,14 @@ import {
   ticketsByIds,
   user,
   findLive,
+  businessDayYears,
+  findFiscalYear,
+  fiscalYear,
+  fiscalYearHash,
+  listFiscalYears,
+  openDayBefore,
+  zNumbersBetween,
+  GENESIS_HASH,
   type Db,
   type SalesAggregate,
   type SalesFilter,
@@ -62,6 +70,10 @@ import {
   reportQuerySchema,
   setCommissionSchema,
   type CommissionReport,
+  type FiscalYearDetail,
+  type FiscalYearReport,
+  type FiscalYearView,
+  type StationRole,
   type DashboardAlerts,
   type DashboardCharts,
   type DiscountReport,
@@ -92,6 +104,8 @@ export interface ReportsOptions {
   now?: () => Date;
   auth: AuthApi;
   realtime: RealtimeHub;
+  /** E12 — seul le poste principal clôture un exercice */
+  role?: StationRole;
 }
 
 const zero = (): PerCurrency => ({ CDF: 0, USD: 0 });
@@ -131,7 +145,8 @@ const emptyRow = (): SalesRow => ({
 });
 
 /** Débuts de journée locale */
-const startOfDay = (d: Date, shift = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + shift);
+const startOfDay = (d: Date, shift = 0) =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate() + shift);
 const localDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -167,7 +182,9 @@ export function dashboardAlerts(db: Db, now: Date): DashboardAlerts {
   const lowStock = listStockItems(db)
     .filter((i) => i.minLevel > 0)
     .filter((i) => {
-      const total = levels.filter((l) => l.stockItemId === i.id).reduce((s, l) => s + l.quantity, 0);
+      const total = levels
+        .filter((l) => l.stockItemId === i.id)
+        .reduce((s, l) => s + l.quantity, 0);
       return total < i.minLevel;
     })
     .map((i) => ({ id: i.id, name: i.name }));
@@ -195,7 +212,10 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
       if (!p) throw new AppError(404, 'Z_NOT_FOUND', 'errors.zNotFound');
       return p;
     }
-    return { from: new Date(q.from as string).toISOString(), to: new Date(q.to as string).toISOString() };
+    return {
+      from: new Date(q.from as string).toISOString(),
+      to: new Date(q.to as string).toISOString(),
+    };
   };
 
   const filterOf = (request: FastifyRequest, q: ReportQuery): SalesFilter => {
@@ -232,7 +252,16 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
     refreshSaleFacts(db);
     const n = names();
     // Règle 12 — toutes les ventilations en un seul passage
-    const all = salesSummary(db, f, ['none', 'day', 'hour', 'station', 'waiter', 'family', 'product', 'tax']);
+    const all = salesSummary(db, f, [
+      'none',
+      'day',
+      'hour',
+      'station',
+      'waiter',
+      'family',
+      'product',
+      'tax',
+    ]);
     // Un article entièrement annulé avant le paiement (quantité et montants nuls) n'apparaît pas
     const empty = (a: SalesAggregate) =>
       a.quantity === 0 && !a.net.CDF && !a.net.USD && !a.credited.CDF && !a.credited.USD;
@@ -268,6 +297,151 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
     };
   };
 
+  // ——— E12 (F14.1) — exercices (année civile) ———
+
+  const now = options.now ?? (() => new Date());
+  const yearBounds = (year: number) => ({
+    from: new Date(year, 0, 1).toISOString(),
+    to: new Date(year + 1, 0, 1).toISOString(),
+  });
+
+  /** Rapport annuel : ventes par mois, TVA, paiements (même calcul que les rapports) */
+  const fiscalReport = (year: number): FiscalYearReport => {
+    const period = yearBounds(year);
+    const sales = salesReport(period);
+    const months = Array.from({ length: 12 }, (_, i) => ({
+      month: i + 1,
+      tickets: 0,
+      net: zero(),
+      netInCdf: 0,
+      netHtInCdf: 0,
+    }));
+    for (const d of sales.byDay) {
+      const m = months[Number(d.key.slice(5, 7)) - 1];
+      if (!m) continue;
+      m.tickets += d.tickets;
+      m.net.CDF += d.net.CDF;
+      m.net.USD += d.net.USD;
+      m.netInCdf += d.netInCdf;
+      m.netHtInCdf += d.netHtInCdf;
+    }
+    const zs = zNumbersBetween(db, period.from, period.to);
+    return {
+      year,
+      ...period,
+      zFirst: zs[0] ?? null,
+      zLast: zs.at(-1) ?? null,
+      zCount: zs.length,
+      months,
+      total: sales.total,
+      byTax: sales.byTax,
+      byMethod: sales.byMethod,
+    };
+  };
+
+  const fiscalView = (year: number): FiscalYearView => {
+    const row = findFiscalYear(db, year);
+    if (row) {
+      return {
+        year,
+        closed: true,
+        closedAt: row.createdAt,
+        closedBy: allUsers(db).find((u) => u.id === row.userId)?.name ?? null,
+        hash: row.hash,
+        canClose: false,
+        blocker: null,
+      };
+    }
+    const { to } = yearBounds(year);
+    const earlierOpen = businessDayYears(db).some((y) => y < year && !findFiscalYear(db, y));
+    const blocker: FiscalYearView['blocker'] =
+      now().toISOString() < to
+        ? 'year_not_over'
+        : openDayBefore(db, to)
+          ? 'day_open'
+          : earlierOpen
+            ? 'previous_open'
+            : null;
+    return {
+      year,
+      closed: false,
+      closedAt: null,
+      closedBy: null,
+      hash: null,
+      canClose: blocker === null,
+      blocker,
+    };
+  };
+
+  const yearParams = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
+
+  app.get(
+    '/api/fiscal-years',
+    { preHandler: auth.requirePermission('report.view') },
+    async (): Promise<FiscalYearView[]> => {
+      const years = new Set([
+        ...businessDayYears(db),
+        ...listFiscalYears(db).map((f) => f.year),
+        now().getFullYear(),
+      ]);
+      return [...years].sort((a, b) => b - a).map(fiscalView);
+    },
+  );
+
+  app.get(
+    '/api/fiscal-years/:year',
+    { preHandler: auth.requirePermission('report.view') },
+    async (request): Promise<FiscalYearDetail> => {
+      const { year } = yearParams.parse(request.params);
+      const row = findFiscalYear(db, year);
+      // Exercice clôturé : le rapport figé, jamais recalculé
+      const report = row ? (JSON.parse(row.reportJson) as FiscalYearReport) : fiscalReport(year);
+      return { view: fiscalView(year), report };
+    },
+  );
+
+  app.post(
+    '/api/fiscal-years/:year/close',
+    { preHandler: auth.requirePermission('fiscal_year.close') },
+    async (request, reply): Promise<FiscalYearDetail> => {
+      const { year } = yearParams.parse(request.params);
+      if ((options.role ?? 'principal') !== 'principal') {
+        throw new AppError(409, 'NOT_PRINCIPAL', 'errors.fiscalYearPrincipalOnly');
+      }
+      const view = fiscalView(year);
+      if (view.closed) throw new AppError(409, 'FISCAL_YEAR_CLOSED', 'errors.fiscalYearClosed');
+      if (view.blocker) {
+        throw new AppError(409, 'FISCAL_YEAR_BLOCKED', `errors.fiscalYear_${view.blocker}`);
+      }
+      const report = fiscalReport(year);
+      const prevHash = listFiscalYears(db)[0]?.hash ?? GENESIS_HASH;
+      const hash = fiscalYearHash(year, prevHash, report);
+      write(request, (tx) => {
+        const row = tx.insert(fiscalYear, {
+          year,
+          reportJson: JSON.stringify(report),
+          prevHash,
+          hash,
+          userId: (request.auth as NonNullable<FastifyRequest['auth']>).user.id,
+        });
+        tx.audit({
+          action: 'fiscal_year.close',
+          entity: 'fiscal_year',
+          entityId: row.id,
+          after: {
+            year,
+            hash,
+            zFirst: report.zFirst,
+            zLast: report.zLast,
+            netInCdf: report.total.netInCdf,
+          },
+        });
+      });
+      reply.status(201);
+      return { view: fiscalView(year), report };
+    },
+  );
+
   // ——— Remises, offerts, annulations (règle 5) ———
 
   const discountReport = (f: SalesFilter): DiscountReport => {
@@ -275,8 +449,11 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
     const audits = discountAuditBetween(db, f.from, f.to).filter(
       (a) => !f.stationId || a.stationId === f.stationId,
     );
-    const parse = (json: string | null) => (json ? (JSON.parse(json) as Record<string, unknown>) : {});
-    const discountIds = audits.filter((a) => a.action.startsWith('discount.')).map((a) => a.entityId ?? '');
+    const parse = (json: string | null) =>
+      json ? (JSON.parse(json) as Record<string, unknown>) : {};
+    const discountIds = audits
+      .filter((a) => a.action.startsWith('discount.'))
+      .map((a) => a.entityId ?? '');
     const discounts = new Map(discountsByIds(db, discountIds).map((d) => [d.id, d]));
     const lineIds = audits.filter((a) => a.action.startsWith('line.')).map((a) => a.entityId ?? '');
     const lines = new Map(orderLinesByIds(db, lineIds).map((l) => [l.id, l]));
@@ -287,7 +464,9 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
     const tickets = new Map(ticketsByIds(db, ticketIds).map((t) => [t.id, t]));
     const contents = loadTicketContents(db, [...tickets.keys()]);
     const cancelled = new Set(
-      [...contents.values()].flatMap((c) => c.discounts.flatMap((d) => (d.cancelsDiscountId ? [d.cancelsDiscountId] : []))),
+      [...contents.values()].flatMap((c) =>
+        c.discounts.flatMap((d) => (d.cancelsDiscountId ? [d.cancelsDiscountId] : [])),
+      ),
     );
 
     /** Valeur d'une remise : net sans elle − net avec toutes les remises en vigueur */
@@ -295,14 +474,18 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
       const lines2 = content.lines.map((l) => toCoreLine(l, content.modifiers));
       const all = content.discounts.map(toCoreDiscount);
       const withIt = ticketTotals(lines2, all).net;
-      const without = ticketTotals(lines2, all.filter((d) => d.id !== discountId)).net;
+      const without = ticketTotals(
+        lines2,
+        all.filter((d) => d.id !== discountId),
+      ).net;
       return { CDF: without.CDF - withIt.CDF, USD: without.USD - withIt.USD };
     };
 
     const rows: DiscountReportRow[] = [];
     for (const a of audits) {
       const after = parse(a.afterJson);
-      const approver = typeof after.approvedBy === 'string' ? (n.users.get(after.approvedBy) ?? null) : null;
+      const approver =
+        typeof after.approvedBy === 'string' ? (n.users.get(after.approvedBy) ?? null) : null;
       const userName = a.userId ? (n.users.get(a.userId) ?? '') : '';
       if (a.action.startsWith('discount.')) {
         const d = discounts.get(a.entityId ?? '');
@@ -350,14 +533,19 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
         });
       }
     }
-    const totals = (['discount', 'free', 'void_before_send', 'void_after_send'] as const).map((kind) => {
-      const of = rows.filter((r) => r.kind === kind && !r.cancelled);
-      return {
-        kind,
-        count: of.length,
-        amount: of.reduce((s, r) => ({ CDF: s.CDF + r.amount.CDF, USD: s.USD + r.amount.USD }), zero()),
-      };
-    });
+    const totals = (['discount', 'free', 'void_before_send', 'void_after_send'] as const).map(
+      (kind) => {
+        const of = rows.filter((r) => r.kind === kind && !r.cancelled);
+        return {
+          kind,
+          count: of.length,
+          amount: of.reduce(
+            (s, r) => ({ CDF: s.CDF + r.amount.CDF, USD: s.USD + r.amount.USD }),
+            zero(),
+          ),
+        };
+      },
+    );
     return { from: f.from, to: f.to, rows, totals };
   };
 
@@ -398,7 +586,8 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
         },
       ];
     });
-    const signedValue = (q: number, cost: number) => (q < 0 ? -valueOf(-q, cost) : valueOf(q, cost));
+    const signedValue = (q: number, cost: number) =>
+      q < 0 ? -valueOf(-q, cost) : valueOf(q, cost);
     const movements = movementsByType(db, f.from, f.to).flatMap((m) => {
       const item = items.get(m.stockItemId);
       if (!item) return [];
@@ -524,30 +713,26 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
 
   // ——— Exports (règle 8) ———
 
-  app.get(
-    '/api/reports/:kind/export',
-    signedIn,
-    async (request, reply: FastifyReply) => {
-      const { kind } = z.object({ kind: z.enum(REPORT_KINDS) }).parse(request.params);
-      const { format } = exportFormatSchema.parse(request.query);
-      if (ownOnly(request) && kind !== 'sales' && kind !== 'commissions') {
-        auth.ensurePermission(request, 'report.view');
-      }
-      const f = filterOf(request, parseQuery(request));
-      const doc = exportDocument(kind, f);
-      const body = format === 'pdf' ? await toPdf(doc) : await toXlsx(doc);
-      const file = `servelly-${kind}-${f.from.slice(0, 10)}_${f.to.slice(0, 10)}.${format}`;
-      return reply
-        .header(
-          'content-type',
-          format === 'pdf'
-            ? 'application/pdf'
-            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        )
-        .header('content-disposition', `attachment; filename="${file}"`)
-        .send(body);
-    },
-  );
+  app.get('/api/reports/:kind/export', signedIn, async (request, reply: FastifyReply) => {
+    const { kind } = z.object({ kind: z.enum(REPORT_KINDS) }).parse(request.params);
+    const { format } = exportFormatSchema.parse(request.query);
+    if (ownOnly(request) && kind !== 'sales' && kind !== 'commissions') {
+      auth.ensurePermission(request, 'report.view');
+    }
+    const f = filterOf(request, parseQuery(request));
+    const doc = exportDocument(kind, f);
+    const body = format === 'pdf' ? await toPdf(doc) : await toXlsx(doc);
+    const file = `servelly-${kind}-${f.from.slice(0, 10)}_${f.to.slice(0, 10)}.${format}`;
+    return reply
+      .header(
+        'content-type',
+        format === 'pdf'
+          ? 'application/pdf'
+          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      )
+      .header('content-disposition', `attachment; filename="${file}"`)
+      .send(body);
+  });
 
   // ——— Documents d'export ———
 
@@ -589,7 +774,12 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
         { amount: r.netHt[c], currency: c },
       ]);
 
-  const salesSection = (title: string, first: string, rows: SalesRow[], withMargin = false): ExportSection => ({
+  const salesSection = (
+    title: string,
+    first: string,
+    rows: SalesRow[],
+    withMargin = false,
+  ): ExportSection => ({
     title,
     columns: [
       { label: first, kind: 'text', width: 2.2 },
@@ -607,15 +797,17 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
         : []),
     ],
     rows: rows.flatMap((r) =>
-      perCurrencyRows(r, [r.label + (withMargin && r.noRecipe ? ' (sans fiche)' : ''), r.quantity]).map(
-        (cells, i) =>
-          withMargin
-            ? [
-                ...cells,
-                i === 0 ? { amount: r.costInCdf, currency: 'CDF' as const } : null,
-                i === 0 ? { amount: r.marginInCdf, currency: 'CDF' as const } : null,
-              ]
-            : cells,
+      perCurrencyRows(r, [
+        r.label + (withMargin && r.noRecipe ? ' (sans fiche)' : ''),
+        r.quantity,
+      ]).map((cells, i) =>
+        withMargin
+          ? [
+              ...cells,
+              i === 0 ? { amount: r.costInCdf, currency: 'CDF' as const } : null,
+              i === 0 ? { amount: r.marginInCdf, currency: 'CDF' as const } : null,
+            ]
+          : cells,
       ),
     ),
   });
@@ -635,7 +827,10 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
               { label: 'Montant', kind: 'money' },
             ],
             rows: [
-              ['Net TTC (au taux de chaque paiement)', { amount: r.total.netInCdf, currency: 'CDF' }],
+              [
+                'Net TTC (au taux de chaque paiement)',
+                { amount: r.total.netInCdf, currency: 'CDF' },
+              ],
               ['Net HT', { amount: r.total.netHtInCdf, currency: 'CDF' }],
               ['Tickets', r.total.tickets],
             ],
@@ -747,7 +942,12 @@ export function registerReports(app: FastifyInstance, options: ReportsOptions): 
               { label: 'Unité', kind: 'text', width: 0.6 },
               { label: 'Valeur', kind: 'money' },
             ],
-            rows: r.items.map((i) => [i.name, i.quantity, i.unit, { amount: i.value, currency: i.currency }]),
+            rows: r.items.map((i) => [
+              i.name,
+              i.quantity,
+              i.unit,
+              { amount: i.value, currency: i.currency },
+            ]),
           },
           {
             title: 'Mouvements de la période',

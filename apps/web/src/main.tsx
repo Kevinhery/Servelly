@@ -9,6 +9,7 @@ import { ApprovalDialog } from './auth/approval';
 import { PairPage } from './devices/PairPage';
 import { loadDevice } from './devices/token';
 import { SetupPage } from './sync/SetupPage';
+import { WizardPage } from './setup/WizardPage';
 import { KdsPage, NotFoundPage, ProfilePage, type Section } from './pages/ProfilePage';
 import { initUi } from './store';
 
@@ -50,6 +51,8 @@ const router = createBrowserRouter([
   { path: '/pair', element: <PairPage /> },
   // E7 — premier démarrage : poste principal ou secondaire
   { path: '/setup', element: <SetupPage /> },
+  // E12 — assistant de premier démarrage
+  { path: '/setup/wizard', element: <WizardPage /> },
   // Appli Android : rouvre l'écran de l'appareil appairé (serveur ou cuisine)
   { path: '/device', element: <Navigate to={loadDevice()?.home ?? '/waiter'} replace /> },
   // E11 — borne libre-service (tablette appairée, sans PIN)

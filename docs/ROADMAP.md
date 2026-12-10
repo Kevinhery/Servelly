@@ -250,11 +250,11 @@ Réf. F6.1, F6.2, F5.1–F5.3
 
 Réf. F14.1, F14.2, F14.4, F14.5, F14.6, NF2.3
 
-- [ ] Assistant de premier démarrage (établissement, devises et taux, TVA, utilisateurs, plan de salle, imprimante)
-- [ ] Chiffrement de la base
-- [ ] Sauvegarde automatique quotidienne, manuelle vers USB, restauration guidée
-- [ ] Paquet de mise à jour signé sur USB, sauvegarde avant, retour arrière
-- [ ] Clôture d'exercice et consultation des années passées (S)
+- [x] Assistant de premier démarrage (établissement, devises et taux, TVA, utilisateurs, plan de salle, imprimante)
+- [x] Chiffrement de la base
+- [x] Sauvegarde automatique quotidienne, manuelle vers USB, restauration guidée
+- [x] Paquet de mise à jour signé sur USB, sauvegarde avant, retour arrière
+- [x] Clôture d'exercice et consultation des années passées (S)
 
 **Terminé quand :** test R8 (mise à jour puis retour arrière, données intactes) automatisé.
 

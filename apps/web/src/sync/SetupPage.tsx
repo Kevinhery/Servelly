@@ -4,6 +4,7 @@
  * se relie avec le code créé sur le principal (Paramètres > Appareils >
  * Caisse secondaire). Le poste redémarre ensuite dans son rôle.
  */
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
@@ -11,6 +12,7 @@ import { api, useHealth } from '../api';
 import { cardCls, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
 import { Layout } from '../components/Layout';
 import { Vault, Wine } from '../components/icons';
+import { RestorePanel } from '../setup/Backups';
 
 interface Found {
   url: string;
@@ -22,7 +24,8 @@ export function SetupPage() {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const { data: health } = useHealth();
-  const [mode, setMode] = useState<'choose' | 'secondary' | 'done'>('choose');
+  const qc = useQueryClient();
+  const [mode, setMode] = useState<'choose' | 'secondary' | 'restore' | 'done'>('choose');
   const [restart, setRestart] = useState(false);
   const [found, setFound] = useState<Found[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -49,13 +52,17 @@ export function SetupPage() {
     if (mode === 'secondary') void search();
   }, [mode]);
 
-  // Déjà installé : retour à la caisse
-  if (health?.role && mode !== 'done') return <Navigate to="/pos" replace />;
+  // Déjà installé : retour à la caisse (ou à l'assistant si l'établissement manque)
+  if (health?.role && mode !== 'done') {
+    return <Navigate to={health.needsWizard ? '/setup/wizard' : '/pos'} replace />;
+  }
 
   const finish = (res: { restart: boolean }) => {
     setRestart(res.restart);
     setMode('done');
     if (res.restart) window.setTimeout(() => window.location.assign('/pos'), 6000);
+    // Sans redémarrage (développement) : l'assistant de premier démarrage suit
+    else void qc.invalidateQueries({ queryKey: ['health'] });
   };
 
   const choosePrincipal = async () => {
@@ -123,7 +130,19 @@ export function SetupPage() {
                 <span className="text-sm text-muted">{t('setup.secondaryHint')}</span>
               </button>
             </div>
+            {/* E12 — nouveau PC : reprendre la sauvegarde d'une clé USB avec le code de secours */}
+            <button
+              type="button"
+              className={`${secondaryBtn} self-start`}
+              onClick={() => setMode('restore')}
+              disabled={busy}
+              data-testid="setup-restore"
+            >
+              {t('backup.restoreNewPc')}
+            </button>
           </>
+        ) : mode === 'restore' ? (
+          <RestorePanel setup onCancel={() => setMode('choose')} />
         ) : (
           <form onSubmit={join} className={`${cardCls} flex flex-col gap-3 p-4`}>
             <p className="text-sm" role="status">
@@ -159,7 +178,12 @@ export function SetupPage() {
               <button type="submit" className={`${primaryBtn} min-h-12`} disabled={busy}>
                 {t('setup.join')}
               </button>
-              <button type="button" className={secondaryBtn} onClick={() => void search()} disabled={searching}>
+              <button
+                type="button"
+                className={secondaryBtn}
+                onClick={() => void search()}
+                disabled={searching}
+              >
                 {t('setup.search')}
               </button>
               <button type="button" className={secondaryBtn} onClick={() => setMode('choose')}>

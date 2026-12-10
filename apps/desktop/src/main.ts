@@ -3,11 +3,31 @@
  * dans le même processus, puis ouvre la fenêtre de caisse sur /pos.
  */
 import { join } from 'node:path';
-import { app, BrowserWindow, dialog, session } from 'electron';
-import { openDatabase, seedDemo, type DatabaseHandle } from '@restokasa/db';
-import { buildServer, resolveStationConfig } from '@restokasa/server';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { app, BrowserWindow, dialog, safeStorage, session } from 'electron';
+import {
+  databaseKeyFromRecoveryCode,
+  encryptDatabaseFile,
+  isPlainDatabaseFile,
+  openDatabase,
+  replaceDatabaseFile,
+  writeBackupFile,
+  verifyAuditChain,
+  type DatabaseHandle,
+} from '@restokasa/db';
+import { buildServer, renewSyncEpoch, resolveStationConfig } from '@restokasa/server';
 import { APP_NAME, DEFAULT_SERVER_PORT } from '@restokasa/shared';
 import { isAllowedUrl } from './network-guard';
+import { openRecoveryStore } from './secrets';
+import {
+  canRollback,
+  installUpdate,
+  peekUpdateManifest,
+  readUpdateState,
+  rollbackUpdate,
+  schedulePendingRestore,
+  takePendingRestore,
+} from './update';
 
 const PORT = Number(process.env['RESTOKASA_PORT'] ?? DEFAULT_SERVER_PORT);
 const STATION_ID = process.env['RESTOKASA_STATION'] ?? 'P1';
@@ -15,12 +35,51 @@ const STATION_ID = process.env['RESTOKASA_STATION'] ?? 'P1';
 let server: Awaited<ReturnType<typeof buildServer>> | undefined;
 let database: DatabaseHandle | undefined;
 
+/** Nom d'une sauvegarde (même format que le serveur : servelly-AAAAMMJJTHHMMSSZ-motif.svbak) */
+const backupName = (reason: string) =>
+  `servelly-${new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d+Z$/, 'Z')}-${reason}.svbak`;
+
+/** Lecteurs autres que celui des données (clé USB) — même règle que les sauvegardes */
+function removableDrives(dataDir: string): string[] {
+  if (process.platform !== 'win32') return [];
+  const own = dataDir.slice(0, 3).toUpperCase();
+  return [...'DEFGHIJKLMNOPQRSTUVWXYZ']
+    .map((l) => `${l}:\\`)
+    .filter((r) => r !== own && existsSync(r));
+}
+
 async function startServer(): Promise<void> {
-  const dbPath = process.env['RESTOKASA_DB'] ?? join(app.getPath('userData'), 'restokasa.db');
-  database = openDatabase(dbPath, {
-    migrationsFolder: join(__dirname, 'drizzle'),
-    nativeBinding: join(__dirname, 'native', 'better_sqlite3.node'),
-  });
+  const dataDir = app.getPath('userData');
+  const dbPath = process.env['RESTOKASA_DB'] ?? join(dataDir, 'restokasa.db');
+  const backupDir = join(dataDir, 'backups');
+  const nativeBinding = join(__dirname, 'native', 'better_sqlite3.node');
+  const migrationsFolder = join(__dirname, 'drizzle');
+
+  // E12 (règle 2) — clé de la base tirée du code de secours, protégé par Windows
+  const recovery = openRecoveryStore(dataDir, safeStorage);
+  const key = recovery.code ? databaseKeyFromRecoveryCode(recovery.code) : undefined;
+  // E12 (règle 6) — mise à jour qui a échoué : la sauvegarde d'avant reprend sa place
+  const pendingRestore = takePendingRestore(dataDir);
+  if (pendingRestore && existsSync(pendingRestore)) {
+    replaceDatabaseFile(pendingRestore, dbPath, { ...(key ? { key } : {}), nativeBinding });
+  }
+  if (key && isPlainDatabaseFile(dbPath)) {
+    // Base d'avant E12 : sauvegarde chiffrée d'abord, puis chiffrement sur place
+    const plain = openDatabase(dbPath, { migrationsFolder, nativeBinding, migrate: false });
+    try {
+      mkdirSync(backupDir, { recursive: true });
+      writeBackupFile(plain.sqlite, join(backupDir, backupName('encrypt')), { key, nativeBinding });
+    } finally {
+      plain.close();
+    }
+    encryptDatabaseFile(dbPath, key, nativeBinding);
+  } else if (!key && existsSync(dbPath)) {
+    console.warn('Protection de Windows indisponible : la base reste non chiffrée.');
+  }
+  database = openDatabase(dbPath, { migrationsFolder, nativeBinding, ...(key ? { key } : {}) });
   // E7 — rôle du poste : enregistré, sinon déduit (base existante = principal),
   // sinon premier démarrage (écran « Poste principal / Poste secondaire »)
   const config = resolveStationConfig(database.db, STATION_ID);
@@ -35,9 +94,99 @@ async function startServer(): Promise<void> {
       ? { sync: { principalUrl: config.principalUrl, token: config.token } }
       : {}),
     ...(config?.role === 'principal' ? { announce: { name: APP_NAME, port: PORT } } : {}),
-    onConfigured: async (chosen) => {
-      // Poste principal neuf : données de démo (l'assistant d'installation arrive en E12)
-      if (chosen.role === 'principal') await seedDemo(db);
+    // E12 — sauvegardes (poste principal), clé USB, restauration guidée
+    backup: {
+      dir: backupDir,
+      ...(key ? { key } : {}),
+      nativeBinding,
+      recovery,
+      restore: async (file, backupKey, typedCode) => {
+        await server?.close();
+        database?.close();
+        replaceDatabaseFile(file, dbPath, {
+          ...(backupKey ? { key: backupKey } : {}),
+          nativeBinding,
+        });
+        // Sauvegarde d'un autre PC : le code retapé devient celui de ce poste
+        if (typedCode) recovery.replace(typedCode);
+        const restored = openDatabase(dbPath, {
+          migrationsFolder,
+          nativeBinding,
+          ...(backupKey ? { key: backupKey } : {}),
+        });
+        renewSyncEpoch(restored.db);
+        restored.close();
+        app.relaunch();
+        app.exit(0);
+      },
+    },
+    // E12 (règle 6) — mise à jour par clé USB, retour arrière automatique ou sous 7 jours
+    update: {
+      status: () => {
+        const st = readUpdateState(dataDir, app.getVersion());
+        return {
+          version: app.getVersion(),
+          previous: st.previous,
+          canRollback: canRollback(st),
+          status: st.status,
+          lastError: st.lastError ?? null,
+        };
+      },
+      packages: () =>
+        removableDrives(dataDir).flatMap((drive) =>
+          [drive, join(drive, 'Servelly')].flatMap((folder) => {
+            let names: string[];
+            try {
+              names = readdirSync(folder).filter((n) => n.endsWith('.svupd'));
+            } catch {
+              return [];
+            }
+            return names.flatMap((name) => {
+              const m = peekUpdateManifest(join(folder, name));
+              return m ? [{ drive, name, version: m.version }] : [];
+            });
+          }),
+        ),
+      install: async (drive, name) => {
+        const file = [join(drive, 'Servelly', name), join(drive, name)].find((p) => existsSync(p));
+        if (!file) throw new Error('bad_file');
+        const opts = { ...(key ? { key } : {}), nativeBinding };
+        const result = await installUpdate(dataDir, app.getVersion(), readFileSync(file), {
+          backup: () => {
+            const dest = join(backupDir, backupName('update'));
+            writeBackupFile(database?.sqlite as DatabaseHandle['sqlite'], dest, opts);
+            return dest;
+          },
+          migrate: (dir) => {
+            const folder = join(dir, 'drizzle');
+            if (!existsSync(folder)) return;
+            openDatabase(dbPath, { ...opts, migrationsFolder: folder }).close();
+          },
+          healthCheck: () => {
+            const check = openDatabase(dbPath, { ...opts, migrate: false });
+            try {
+              return (
+                check.sqlite.pragma('integrity_check', { simple: true }) === 'ok' &&
+                verifyAuditChain(check.db).ok
+              );
+            } finally {
+              check.close();
+            }
+          },
+          restoreBackup: (backupFile) => schedulePendingRestore(dataDir, backupFile),
+        });
+        return result.ok
+          ? { ok: true as const, version: result.version }
+          : { ok: false as const, version: result.version, error: result.error };
+      },
+      rollback: () => rollbackUpdate(dataDir, app.getVersion()).current,
+      restart: () => {
+        app.relaunch();
+        app.exit(0);
+      },
+    },
+    onConfigured: async () => {
+      // E12 — poste principal neuf : l'assistant de premier démarrage s'ouvre au redémarrage
       app.relaunch();
       app.exit(0);
     },

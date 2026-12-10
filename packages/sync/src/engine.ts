@@ -16,6 +16,7 @@
  * - un changement impossible à appliquer est gardé dans `sync_conflict`,
  *   jamais perdu, et n'empêche pas les suivants.
  */
+import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, getTableColumns, getTableName, gt, is, ne, sql } from 'drizzle-orm';
 import { SQLiteTable, type SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { compareHlc, type HybridLogicalClock } from '@restokasa/core';
@@ -65,7 +66,12 @@ export function syncedTableNames(): string[] {
 /** Changements de l'outbox après `afterSeq` (option : seulement ceux d'un poste) */
 export function readOutbox(
   d: Db,
-  options: { afterSeq: number; limit?: number; originStationId?: string; excludeStationId?: string },
+  options: {
+    afterSeq: number;
+    limit?: number;
+    originStationId?: string;
+    excludeStationId?: string;
+  },
 ): SyncChange[] {
   const where = [gt(syncOutbox.seq, options.afterSeq)];
   if (options.originStationId) where.push(eq(syncOutbox.stationId, options.originStationId));
@@ -91,7 +97,12 @@ export function pendingCount(d: Db, afterSeq: number, stationId: string): number
 }
 
 export function lastOutboxSeq(d: Db): number {
-  return d.select({ m: sql<number | null>`max(${syncOutbox.seq})` }).from(syncOutbox).get()?.m ?? 0;
+  return (
+    d
+      .select({ m: sql<number | null>`max(${syncOutbox.seq})` })
+      .from(syncOutbox)
+      .get()?.m ?? 0
+  );
 }
 
 export function conflictCount(d: Db): number {
@@ -123,7 +134,11 @@ function ticketIdOf(tableName: string, row: Record<string, unknown>): string | n
 }
 
 /** Applique des changements reçus d'un autre poste, dans UNE transaction */
-export function applyChanges(d: Db, changes: SyncChange[], options: ApplyOptions = {}): ApplyResult {
+export function applyChanges(
+  d: Db,
+  changes: SyncChange[],
+  options: ApplyOptions = {},
+): ApplyResult {
   const now = options.now ?? (() => new Date());
   const result: ApplyResult = {
     applied: 0,
@@ -140,8 +155,16 @@ export function applyChanges(d: Db, changes: SyncChange[], options: ApplyOptions
       t.run(sql`PRAGMA defer_foreign_keys = ON`);
       for (const c of changes) {
         const known =
-          t.select({ id: syncInbox.changeId }).from(syncInbox).where(eq(syncInbox.changeId, c.changeId)).get() ??
-          t.select({ id: syncOutbox.changeId }).from(syncOutbox).where(eq(syncOutbox.changeId, c.changeId)).get();
+          t
+            .select({ id: syncInbox.changeId })
+            .from(syncInbox)
+            .where(eq(syncInbox.changeId, c.changeId))
+            .get() ??
+          t
+            .select({ id: syncOutbox.changeId })
+            .from(syncOutbox)
+            .where(eq(syncOutbox.changeId, c.changeId))
+            .get();
         if (known) {
           result.skipped++;
           continue;
@@ -160,10 +183,11 @@ export function applyChanges(d: Db, changes: SyncChange[], options: ApplyOptions
             const s = sp as unknown as Db;
             const idCol = getTableColumns(table)['id'] as SQLiteColumn;
             const local = s.select().from(table).where(eq(idCol, c.rowId)).get() as
-              | Record<string, unknown>
-              | undefined;
+              Record<string, unknown> | undefined;
             if (!local) {
-              s.insert(table).values(values as never).run();
+              s.insert(table)
+                .values(values as never)
+                .run();
             } else if (
               typeof values['updatedAt'] === 'string' &&
               typeof local['updatedAt'] === 'string' &&
@@ -171,7 +195,10 @@ export function applyChanges(d: Db, changes: SyncChange[], options: ApplyOptions
             ) {
               const { id: _id, ...patch } = values;
               void _id;
-              s.update(table).set(patch as never).where(eq(idCol, c.rowId)).run();
+              s.update(table)
+                .set(patch as never)
+                .where(eq(idCol, c.rowId))
+                .run();
             }
             // Sinon : la version locale est plus récente (dernier écrivain gagne)
           });
@@ -224,12 +251,71 @@ export function readCursor(d: Db, peer: string): { pushed: number; pulled: numbe
   return { pushed: row?.lastPushedSeq ?? 0, pulled: Number(row?.lastPulledCursor ?? 0) };
 }
 
-export function saveCursor(d: Db, peer: string, c: { pushed: number; pulled: number }, now: Date): void {
-  const set = { lastPushedSeq: c.pushed, lastPulledCursor: String(c.pulled), updatedAt: now.toISOString() };
+export function saveCursor(
+  d: Db,
+  peer: string,
+  c: { pushed: number; pulled: number },
+  now: Date,
+): void {
+  const set = {
+    lastPushedSeq: c.pushed,
+    lastPulledCursor: String(c.pulled),
+    updatedAt: now.toISOString(),
+  };
   d.insert(syncState)
     .values({ peerStationId: peer, ...set })
     .onConflictDoUpdate({ target: syncState.peerStationId, set })
     .run();
+}
+
+/**
+ * E12 (règle 5) — « époque » de la base du principal : changée à chaque
+ * restauration. Un secondaire qui voit une autre époque renvoie tout ce
+ * qu'il a et reprend la réception depuis le début (doublons ignorés).
+ * Gardée dans `sync_state`, table locale jamais synchronisée.
+ */
+const EPOCH_KEY = '__epoch__';
+const SEEN_EPOCH_KEY = '__principal_epoch__';
+
+function readText(d: Db, key: string): string | null {
+  return (
+    d.select().from(syncState).where(eq(syncState.peerStationId, key)).get()?.lastPulledCursor ??
+    null
+  );
+}
+function writeText(d: Db, key: string, value: string, now: Date): void {
+  const set = { lastPulledCursor: value, updatedAt: now.toISOString() };
+  d.insert(syncState)
+    .values({ peerStationId: key, ...set })
+    .onConflictDoUpdate({ target: syncState.peerStationId, set })
+    .run();
+}
+
+/** Principal : époque de la base (créée au premier appel) */
+export function readSyncEpoch(d: Db, now = new Date()): string {
+  const current = readText(d, EPOCH_KEY);
+  if (current) return current;
+  const epoch = randomUUID();
+  writeText(d, EPOCH_KEY, epoch, now);
+  return epoch;
+}
+
+/** Principal : nouvelle époque, juste après une restauration */
+export function renewSyncEpoch(d: Db, now = new Date()): string {
+  const epoch = randomUUID();
+  writeText(d, EPOCH_KEY, epoch, now);
+  return epoch;
+}
+
+/**
+ * Secondaire : compare l'époque reçue à la dernière vue. Vrai si le principal
+ * a été restauré (il faut tout renvoyer et tout relire).
+ */
+export function principalEpochChanged(d: Db, epoch: string, now = new Date()): boolean {
+  const seen = readText(d, SEEN_EPOCH_KEY);
+  if (seen === epoch) return false;
+  writeText(d, SEEN_EPOCH_KEY, epoch, now);
+  return seen !== null;
 }
 
 export type PeerRow = typeof syncPeer.$inferSelect;
@@ -242,7 +328,10 @@ export function touchPeer(
   patch: Partial<Omit<PeerRow, 'stationId' | 'lastSeenAt'>>,
 ): void {
   const values = { stationId, lastSeenAt: now.toISOString(), ...patch };
-  d.insert(syncPeer).values(values).onConflictDoUpdate({ target: syncPeer.stationId, set: values }).run();
+  d.insert(syncPeer)
+    .values(values)
+    .onConflictDoUpdate({ target: syncPeer.stationId, set: values })
+    .run();
 }
 
 export function listPeers(d: Db): PeerRow[] {
@@ -268,7 +357,10 @@ export function saveStationConfig(
   now = new Date(),
 ): StationConfigRow {
   const row = { ...config, key: CONFIG_KEY, updatedAt: now.toISOString() };
-  d.insert(stationConfig).values(row).onConflictDoUpdate({ target: stationConfig.key, set: row }).run();
+  d.insert(stationConfig)
+    .values(row)
+    .onConflictDoUpdate({ target: stationConfig.key, set: row })
+    .run();
   return row;
 }
 

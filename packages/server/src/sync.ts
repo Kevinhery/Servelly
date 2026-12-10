@@ -20,6 +20,8 @@ import {
   listStations,
   pendingCount,
   readCursor,
+  readSyncEpoch,
+  principalEpochChanged,
   readOutbox,
   saveCursor as saveCursorOf,
   touchPeer as touchPeerOf,
@@ -77,9 +79,20 @@ export function eventsFor(result: ApplyResult): RealtimeEvent[] {
   const events: RealtimeEvent[] = [];
   const any = (...names: string[]) => names.some((n) => t.has(n));
   if (
-    any('product', 'product_family', 'product_variant', 'modifier_group', 'modifier',
-      'product_modifier_group', 'price_rule', 'combo', 'combo_slot', 'combo_choice',
-      'tax_rate', 'prep_station')
+    any(
+      'product',
+      'product_family',
+      'product_variant',
+      'modifier_group',
+      'modifier',
+      'product_modifier_group',
+      'price_rule',
+      'combo',
+      'combo_slot',
+      'combo_choice',
+      'tax_rate',
+      'prep_station',
+    )
   ) {
     events.push({ type: 'catalog.changed' });
   }
@@ -87,8 +100,15 @@ export function eventsFor(result: ApplyResult): RealtimeEvent[] {
   for (const ticketId of result.ticketIds) events.push({ type: 'ticket.changed', ticketId });
   if (any('order_line', 'ticket')) events.push({ type: 'kitchen.changed' });
   if (
-    any('payment', 'cash_session', 'cash_outflow', 'cash_close', 'business_day', 'z_report',
-      'customer_settlement')
+    any(
+      'payment',
+      'cash_session',
+      'cash_outflow',
+      'cash_close',
+      'business_day',
+      'z_report',
+      'customer_settlement',
+    )
   ) {
     events.push({ type: 'cash.changed' });
   }
@@ -97,15 +117,33 @@ export function eventsFor(result: ApplyResult): RealtimeEvent[] {
     events.push({ type: 'stock.changed' });
   }
   if (
-    any('supplier', 'supplier_product', 'purchase_order', 'goods_receipt', 'supplier_invoice',
-      'supplier_payment', 'customer_settlement', 'customer_ledger')
+    any(
+      'supplier',
+      'supplier_product',
+      'purchase_order',
+      'goods_receipt',
+      'supplier_invoice',
+      'supplier_payment',
+      'customer_settlement',
+      'customer_ledger',
+    )
   ) {
     events.push({ type: 'purchases.changed' });
   }
   if (
-    any('room_type', 'room', 'hotel_guest', 'booking', 'booking_night', 'stay_deposit',
-      'negotiated_rate', 'room_rate_weekday', 'room_rate_season', 'stay_folio_line',
-      'stay_payment')
+    any(
+      'room_type',
+      'room',
+      'hotel_guest',
+      'booking',
+      'booking_night',
+      'stay_deposit',
+      'negotiated_rate',
+      'room_rate_weekday',
+      'room_rate_season',
+      'stay_folio_line',
+      'stay_payment',
+    )
   ) {
     events.push({ type: 'stay.changed' });
   }
@@ -189,7 +227,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       const cursor = cursorOf(db);
       // 1. Envoi de nos changements, par lots
       for (;;) {
-        const out = readOutbox(db, { afterSeq: cursor.pushed, originStationId: stationId, limit: BATCH });
+        const out = readOutbox(db, {
+          afterSeq: cursor.pushed,
+          originStationId: stationId,
+          limit: BATCH,
+        });
         if (out.length === 0) break;
         const last = (out.at(-1) as SyncChange).seq;
         const pending = pendingCount(db, last, stationId);
@@ -204,6 +246,12 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         const res = await call('GET', `/api/sync/pull?after=${cursor.pulled}`);
         if (res.status !== 200) throw new Error(`pull ${res.status}`);
         const page = syncPullResponseSchema.parse(res.json);
+        // E12 (règle 5) — principal restauré : tout renvoyer, tout relire
+        if (page.epoch && principalEpochChanged(db, page.epoch, now())) {
+          options.log?.(`Poste ${stationId} : le principal a été restauré, nouvel échange complet`);
+          saveCursor(db, { pushed: 0, pulled: 0 }, now());
+          return await once();
+        }
         if (page.changes.length > 0) {
           const result = applyChanges(db, page.changes, { hlc: options.hlc, now });
           for (const e of eventsFor(result)) options.realtime.broadcast(e);
@@ -377,7 +425,7 @@ export function registerMultiStation(app: FastifyInstance, options: MultiStation
     const page = hasMore ? changes.slice(0, BATCH) : changes;
     const lastSeq = hasMore ? (page.at(-1) as SyncChange).seq : top;
     touchPeer(peer, { lastPulledSeq: lastSeq });
-    return { changes: page, lastSeq, hasMore };
+    return { changes: page, lastSeq, hasMore, epoch: readSyncEpoch(db, now()) };
   });
 
   app.post('/api/sync/lock', async (request) => {
@@ -395,7 +443,14 @@ export function registerMultiStation(app: FastifyInstance, options: MultiStation
       .filter((s) => !s.deletedAt && /^P\d+$/.test(s.numberSeries))
       .map((s): StationStatus => {
         if (s.numberSeries === stationId) {
-          return { stationId, name: s.name, role, online: true, lastSeenAt: now().toISOString(), pending: 0 };
+          return {
+            stationId,
+            name: s.name,
+            role,
+            online: true,
+            lastSeenAt: now().toISOString(),
+            pending: 0,
+          };
         }
         const p = peers.get(s.numberSeries);
         return {

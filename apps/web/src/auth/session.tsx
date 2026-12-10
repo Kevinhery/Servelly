@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { useNeedsSetup } from '../sync/SetupPage';
+import { useHealth } from '../api';
 import { api } from '../api';
 import { useRealtime } from '../realtime';
 import { LoginScreen } from './LoginScreen';
@@ -38,9 +39,12 @@ export function useIdleLock(): void {
 export function RequireAuth({ children, title }: { children: ReactNode; title?: string }) {
   const session = useAuthStore((s) => s.session);
   const needsSetup = useNeedsSetup();
+  const { data: health } = useHealth();
   useIdleLock();
   useRealtime(Boolean(session));
   // E7 — poste pas encore installé : choix principal / secondaire d'abord
   if (needsSetup) return <Navigate to="/setup" replace />;
+  // E12 — poste principal neuf : assistant de premier démarrage
+  if (health?.needsWizard) return <Navigate to="/setup/wizard" replace />;
   return session ? <>{children}</> : <LoginScreen title={title} />;
 }

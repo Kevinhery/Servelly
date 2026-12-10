@@ -73,6 +73,10 @@ export const PERMISSION_KEYS = [
   'folio.correct',
   /** E11 (F6.1, F6.2) — réservations de tables */
   'reservation.manage',
+  /** E12 (F14.4, F14.5) — sauvegardes, clé USB et restauration */
+  'backup.manage',
+  /** E12 (F14.1) — clôturer l'exercice de l'année */
+  'fiscal_year.close',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];

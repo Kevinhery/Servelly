@@ -8,6 +8,7 @@ import { canonicalJson, GENESIS_HASH } from '../audit';
 import type { Db } from '../connection';
 import {
   businessDay,
+  fiscalYear,
   cashClose,
   cashOutflow,
   cashSession,
@@ -173,3 +174,64 @@ export function verifyZChain(db: Db): ZVerification {
 }
 
 export { GENESIS_HASH as Z_GENESIS_HASH };
+
+// ——— E12 (F14.1) — exercices ———
+
+export type FiscalYearRow = typeof fiscalYear.$inferSelect;
+
+export function listFiscalYears(db: Db): FiscalYearRow[] {
+  return db.select().from(fiscalYear).orderBy(desc(fiscalYear.year)).all();
+}
+
+export function findFiscalYear(db: Db, year: number): FiscalYearRow | undefined {
+  return db.select().from(fiscalYear).where(eq(fiscalYear.year, year)).get();
+}
+
+/** Années (heure locale) qui ont au moins une journée de caisse */
+export function businessDayYears(db: Db): number[] {
+  const rows = db.select({ openedAt: businessDay.openedAt }).from(businessDay).all();
+  return [...new Set(rows.map((r) => new Date(r.openedAt).getFullYear()))].sort((a, b) => b - a);
+}
+
+/** Journée encore ouverte, commencée avant cette date (bloque la clôture de l'exercice) */
+export function openDayBefore(db: Db, beforeIso: string): boolean {
+  return db
+    .select({ openedAt: businessDay.openedAt })
+    .from(businessDay)
+    .where(and(eq(businessDay.status, 'open'), isNull(businessDay.deletedAt)))
+    .all()
+    .some((d) => d.openedAt < beforeIso);
+}
+
+/** Numéros des Z d'une période (journées ouvertes entre les deux dates) */
+export function zNumbersBetween(db: Db, fromIso: string, toIso: string): number[] {
+  return db
+    .select({ number: zReport.number, openedAt: businessDay.openedAt })
+    .from(zReport)
+    .innerJoin(businessDay, eq(businessDay.id, zReport.businessDayId))
+    .orderBy(asc(zReport.number))
+    .all()
+    .filter((r) => r.openedAt >= fromIso && r.openedAt < toIso)
+    .map((r) => r.number);
+}
+
+/** SHA-256 d'un exercice clôturé, chaîné au précédent */
+export function fiscalYearHash(year: number, prevHash: string, report: unknown): string {
+  return createHash('sha256').update(canonicalJson({ year, prevHash, report })).digest('hex');
+}
+
+/** Vérifie la chaîne des exercices clôturés */
+export function verifyFiscalYears(db: Db): { ok: boolean; checked: number } {
+  const rows = listFiscalYears(db).reverse();
+  let prev = GENESIS_HASH;
+  for (const r of rows) {
+    if (
+      r.prevHash !== prev ||
+      fiscalYearHash(r.year, r.prevHash, JSON.parse(r.reportJson)) !== r.hash
+    ) {
+      return { ok: false, checked: rows.length };
+    }
+    prev = r.hash;
+  }
+  return { ok: true, checked: rows.length };
+}
