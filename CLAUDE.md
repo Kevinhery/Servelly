@@ -98,6 +98,8 @@ pnpm db:seed            # données de démo (PIN : Gérant 1111, Caissier 2222, 
 pnpm --filter @restokasa/cloud dev     # serveur Servelly en ligne en local (http://localhost:4320, PGlite dans apps/cloud/.data)
 pnpm --filter @restokasa/cloud coupon -- --email client@x.cd --modules table,bar --mois 1   # émettre un coupon
 pnpm --filter @restokasa/web build && pnpm --filter @restokasa/cloud dev   # portail du titulaire : http://localhost:4320/portal
+pnpm --filter @restokasa/cloud admin -- --email moi@servelly.cd --nom "Mon nom"   # créer un administrateur (mot de passe demandé)
+# console du propriétaire de Servelly : http://localhost:4320/admin (clé des coupons : SERVELLY_COUPON_KEY)
 # (numéros Mobile Money du renouvellement : SERVELLY_MOBILE_MONEY="M-Pesa=+243…;Airtel Money=+243…")
 pnpm build:win          # installateur Windows → apps/desktop/release/Servelly-Setup-<version>.exe
 pnpm --filter @restokasa/desktop update-package -- --cle D:/Restokasa-secrets/coupon-private-key.pem   # paquet de mise à jour USB (.svupd)

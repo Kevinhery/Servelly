@@ -328,6 +328,7 @@ Servelly (Internet requis à l'activation seulement, F17.3).
 | F17.11 | Plus tard : autres moyens de paiement (carte, Mobile Money automatique)                                   | C    |
 | F17.6 | Portail en ligne du titulaire : établissements, postes activés, état des envois, rapports Z et tableau de bord à distance | S |
 | F17.7 | Données de chaque compte isolées (aucun compte ne voit les données d'un autre) ; échanges chiffrés (HTTPS) | M |
+| F17.12 | **Console Servelly** (`/admin`) réservée au propriétaire du SaaS : administrateurs créés par une commande sur le serveur, recherche des clients, boutiques, postes et abonnements, émission et annulation des coupons, blocage d'un compte et retrait d'un poste avec motif, journal des actions en ajout seul ; jamais le détail des ventes des clients | M |
 
 **Modules :**
 

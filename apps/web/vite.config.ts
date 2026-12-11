@@ -25,11 +25,13 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // E17 — deux pages : la caisse (index.html) et le portail en ligne (portal.html)
+    // Trois pages : la caisse (index.html), le portail du client (portal.html, E17)
+    // et la console du propriétaire de Servelly (admin.html)
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         portal: fileURLToPath(new URL('./portal.html', import.meta.url)),
+        admin: fileURLToPath(new URL('./admin.html', import.meta.url)),
       },
     },
   },

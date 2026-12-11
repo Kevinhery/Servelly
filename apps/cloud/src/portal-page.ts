@@ -11,21 +11,55 @@ import type { FastifyInstance } from 'fastify';
 
 const DEFAULT_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
-export async function registerPortalPage(app: FastifyInstance, dir = process.env['PORTAL_DIR'] ?? DEFAULT_DIR) {
+export async function registerPortalPage(
+  app: FastifyInstance,
+  dir = process.env['PORTAL_DIR'] ?? DEFAULT_DIR,
+) {
   const page = join(dir, 'portal.html');
   if (!existsSync(page)) {
     app.get('/portal', async (_request, reply) =>
-      reply.status(503).type('text/plain; charset=utf-8').send('Portail pas encore construit : pnpm --filter @restokasa/web build'),
+      reply
+        .status(503)
+        .type('text/plain; charset=utf-8')
+        .send('Portail pas encore construit : pnpm --filter @restokasa/web build'),
     );
     return;
   }
-  await app.register(fastifyStatic, { root: join(dir, 'assets'), prefix: '/assets/', index: false });
-  const send = async (_request: unknown, reply: { sendFile: (f: string, root: string) => unknown; header: (k: string, v: string) => unknown }) => {
+  await app.register(fastifyStatic, {
+    root: join(dir, 'assets'),
+    prefix: '/assets/',
+    index: false,
+  });
+  const send = async (
+    _request: unknown,
+    reply: {
+      sendFile: (f: string, root: string) => unknown;
+      header: (k: string, v: string) => unknown;
+    },
+  ) => {
     reply.header('cache-control', 'no-cache');
     return reply.sendFile('portal.html', dir);
   };
   app.get('/', async (_request, reply) => reply.redirect('/portal'));
   app.get('/portal', send);
   app.get('/portal/*', send);
+  // Console Servelly — page à part (entrée « admin.html »)
+  const admin = join(dir, 'admin.html');
+  if (existsSync(admin)) {
+    const sendAdmin = async (
+      _request: unknown,
+      reply: {
+        sendFile: (f: string, root: string) => unknown;
+        header: (k: string, v: string) => unknown;
+      },
+    ) => {
+      reply.header('cache-control', 'no-cache');
+      // La console ne s'affiche jamais dans un cadre d'un autre site
+      reply.header('x-frame-options', 'DENY');
+      return reply.sendFile('admin.html', dir);
+    };
+    app.get('/admin', sendAdmin);
+    app.get('/admin/*', sendAdmin);
+  }
   app.get('/favicon.svg', async (_request, reply) => reply.sendFile('favicon.svg', dir));
 }

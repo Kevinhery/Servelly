@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+import { CLOUD_PORT, E2E_ADMIN } from '../playwright.config';
+
+const CLOUD = `http://localhost:${CLOUD_PORT}`;
+
+test.describe('F17.12 — console Servelly du propriétaire', () => {
+  test('connexion, recherche, boutique, coupon, blocage, journal', async ({ page, request }) => {
+    const email = `client-${Date.now()}@exemple.cd`;
+    const signup = await request.post(`${CLOUD}/v1/accounts`, {
+      data: {
+        name: 'Papa Didier',
+        email,
+        password: 'motdepasse1',
+        activity: 'bar',
+        establishmentName: 'Didier Lounge',
+      },
+    });
+    expect(signup.status()).toBe(201);
+
+    // Règle 1 — un compte client n'ouvre pas la console
+    await page.goto(`${CLOUD}/admin`);
+    await page.getByTestId('admin-email').fill(email);
+    await page.getByTestId('admin-password').fill('motdepasse1');
+    await page.getByTestId('admin-login-submit').click();
+    await expect(page.getByRole('alert')).toContainText('incorrect');
+    await page.getByTestId('admin-email').fill(E2E_ADMIN.email);
+    await page.getByTestId('admin-password').fill(E2E_ADMIN.password);
+    await page.getByTestId('admin-login-submit').click();
+    await expect(page.getByTestId('admin-overview')).toBeVisible();
+
+    // Règle 2 — recherche du client
+    await page.getByTestId('admin-tab-accounts').click();
+    await page.getByTestId('admin-search').fill('Didier');
+    await page.getByTestId('admin-search-submit').click();
+    await page.getByTestId(`admin-account-${email}`).click();
+    await expect(page.getByTestId('admin-account-detail')).toContainText('Papa Didier');
+
+    // Règle 3 — une boutique de plus
+    await page.getByTestId('admin-add-establishment').click();
+    await page.getByTestId('admin-establishment-name').fill('Didier Grill');
+    await page.getByTestId('admin-establishment-save').click();
+    await expect(page.getByText('Didier Grill')).toBeVisible();
+
+    // Règle 4 — coupon Bar, 3 mois
+    const lounge = page.locator('[data-testid^="admin-est-"]', { hasText: 'Didier Lounge' });
+    await lounge.locator('[data-testid^="admin-issue-"]').click();
+    await page.getByTestId('admin-module-bar').check();
+    await page.getByTestId('admin-months').fill('3');
+    await page.getByTestId('admin-payment-ref').fill('MP-E2E-1');
+    await page.getByTestId('admin-issue-submit').click();
+    await expect(page.getByTestId('admin-coupon-issued')).toBeVisible();
+    await expect(
+      page.getByTestId('admin-coupon-issued').getByTestId('admin-coupon-code'),
+    ).toContainText('SVL1-');
+    await page.getByRole('button', { name: 'Terminé' }).click();
+    await expect(lounge).toContainText('Pas encore utilisé');
+
+    // Règle 5 — blocage avec motif ; le client ne peut plus se connecter au portail
+    await page.getByTestId('admin-block').click();
+    await page.getByTestId('admin-reason').fill('Impayé de novembre');
+    await page.getByTestId('admin-reason-submit').click();
+    await expect(page.getByTestId('admin-blocked')).toContainText('Impayé de novembre');
+    const login = await request.post(`${CLOUD}/v1/sessions`, {
+      data: { email, password: 'motdepasse1' },
+    });
+    expect(login.status()).toBe(403);
+
+    // Règle 7 — journal chaîné
+    await page.getByTestId('admin-tab-audit').click();
+    const audit = page.getByTestId('admin-audit');
+    await expect(audit).toContainText('Journal intact');
+    await expect(audit).toContainText('Compte bloqué');
+    await expect(audit).toContainText('Coupon émis');
+    await expect(audit).toContainText('Boutique ajoutée');
+
+    await page.getByTestId('admin-logout').click();
+    await expect(page.getByTestId('admin-login')).toBeVisible();
+  });
+});

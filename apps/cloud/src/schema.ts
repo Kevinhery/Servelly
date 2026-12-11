@@ -3,7 +3,16 @@
  * Chaque donnée appartient à un compte : toute requête filtre par compte
  * (F17.7, isolation).
  */
-import { bigint, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const account = pgTable(
   'account',
@@ -16,6 +25,9 @@ export const account = pgTable(
     passwordHash: text('password_hash').notNull(),
     activity: text('activity').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Console Servelly — compte bloqué (plus de connexion au portail ni d'activation) */
+    blockedAt: timestamp('blocked_at', { withTimezone: true }),
+    blockReason: text('block_reason'),
   },
   (t) => [uniqueIndex('account_email_unique').on(t.email)],
 );
@@ -133,4 +145,55 @@ export const zReceipt = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('z_receipt_unique').on(t.establishmentId, t.zNumber)],
+);
+
+/**
+ * Console Servelly — administrateurs du fournisseur (propriétaire du SaaS).
+ * Créés uniquement par la commande `admin` sur le serveur, jamais depuis la page.
+ */
+export const adminUser = pgTable(
+  'admin_user',
+  {
+    id: uuid('id').primaryKey(),
+    name: text('name').notNull(),
+    /** En minuscules */
+    email: text('email').notNull(),
+    /** argon2id — jamais en clair */
+    passwordHash: text('password_hash').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('admin_user_email_unique').on(t.email)],
+);
+
+/** Session d'un administrateur (seule l'empreinte SHA-256 du jeton est gardée) */
+export const adminSession = pgTable('admin_session', {
+  tokenHash: text('token_hash').primaryKey(),
+  adminId: uuid('admin_id')
+    .notNull()
+    .references(() => adminUser.id),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Journal des actions des administrateurs, en ajout seul et chaîné par
+ * hachage (chaque entrée porte le SHA-256 de la précédente). Jamais
+ * d'UPDATE ni de DELETE.
+ */
+export const adminAudit = pgTable(
+  'admin_audit',
+  {
+    seq: integer('seq').primaryKey(),
+    at: timestamp('at', { withTimezone: true }).notNull(),
+    adminId: uuid('admin_id').references(() => adminUser.id),
+    action: text('action').notNull(),
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    reason: text('reason'),
+    detailsJson: text('details_json').notNull().default('{}'),
+    prevHash: text('prev_hash').notNull(),
+    hash: text('hash').notNull(),
+  },
+  (t) => [index('admin_audit_target_idx').on(t.targetType, t.targetId)],
 );

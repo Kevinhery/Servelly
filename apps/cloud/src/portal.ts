@@ -27,7 +27,14 @@ import {
 } from '@restokasa/shared';
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
-import { account, coupon, establishment, stationActivation, uploadedChange, zReceipt } from './schema';
+import {
+  account,
+  coupon,
+  establishment,
+  stationActivation,
+  uploadedChange,
+  zReceipt,
+} from './schema';
 
 /** Numéros Mobile Money de Servelly (variable SERVELLY_MOBILE_MONEY : « M-Pesa=+243…;Airtel Money=+243… ») */
 export interface PaymentNumbers {
@@ -48,7 +55,10 @@ export function paymentNumbersFrom(value: string | undefined): PaymentNumbers {
   const numbers = (value ?? '')
     .split(';')
     .map((part) => part.split('='))
-    .filter((p): p is [string, string] => p.length === 2 && Boolean(p[0]?.trim()) && Boolean(p[1]?.trim()))
+    .filter(
+      (p): p is [string, string] =>
+        p.length === 2 && Boolean(p[0]?.trim()) && Boolean(p[1]?.trim()),
+    )
     .map(([network, number]) => ({ network: network.trim(), number: number.trim() }));
   return numbers.length ? { numbers, example: false } : EXAMPLE_NUMBERS;
 }
@@ -58,7 +68,6 @@ const LATE_MS = 36 * 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
 const DASHBOARD_DAYS = 30;
 
-const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const dayDiff = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 
@@ -68,8 +77,36 @@ export const referenceOf = (id: string) => {
   return `SRV-${hex.slice(0, 4)}-${hex.slice(4)}`;
 };
 
-const modulesOf = (csv: string): LicensedModule[] =>
-  csv.split(',').filter((m): m is LicensedModule => (LICENSED_MODULES as readonly string[]).includes(m));
+export const modulesOf = (csv: string): LicensedModule[] =>
+  csv
+    .split(',')
+    .filter((m): m is LicensedModule => (LICENSED_MODULES as readonly string[]).includes(m));
+
+/** Règle 6 — modules couverts à la date donnée et date de fin, d'après les coupons non retirés */
+export function subscriptionAt(
+  rows: { modules: string; expiresOn: string; revokedAt: Date | null }[],
+  today: string,
+): { modules: LicensedModule[]; expiresOn: string | null; daysLeft: number | null } {
+  const live = rows.filter((c) => !c.revokedAt);
+  if (live.length === 0) return { modules: [], expiresOn: null, daysLeft: null };
+  const active = live.filter((c) => c.expiresOn >= today);
+  const modules = [...new Set(active.flatMap((c) => modulesOf(c.modules)))];
+  const expiresOn = live.reduce(
+    (max, c) => (c.expiresOn > max ? c.expiresOn : max),
+    live[0]?.expiresOn ?? today,
+  );
+  return {
+    modules: LICENSED_MODULES.filter((m) => modules.includes(m)),
+    expiresOn,
+    daysLeft: dayDiff(today, expiresOn),
+  };
+}
+
+/** État des envois d'après le dernier Z reçu (en retard au-delà de 36 h) */
+export const uploadsState = (lastReceivedAt: Date | null, now: Date) =>
+  !lastReceivedAt ? 'none' : now.getTime() - lastReceivedAt.getTime() > LATE_MS ? 'late' : 'ok';
+
+export const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 const idParams = z.object({ id: z.uuid() });
 const zParams = z.object({ id: z.uuid(), number: z.coerce.number().int().positive() });
@@ -101,20 +138,8 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
     return est;
   }
 
-  /** Règle 6 — modules couverts aujourd'hui et date de fin, d'après les coupons non retirés */
-  function subscriptionOf(rows: { modules: string; expiresOn: string; revokedAt: Date | null }[]) {
-    const today = isoDay(now());
-    const live = rows.filter((c) => !c.revokedAt);
-    if (live.length === 0) return { modules: [], expiresOn: null, daysLeft: null };
-    const active = live.filter((c) => c.expiresOn >= today);
-    const modules = [...new Set(active.flatMap((c) => modulesOf(c.modules)))];
-    const expiresOn = live.reduce((max, c) => (c.expiresOn > max ? c.expiresOn : max), live[0]?.expiresOn ?? today);
-    return {
-      modules: LICENSED_MODULES.filter((m) => modules.includes(m)),
-      expiresOn,
-      daysLeft: dayDiff(today, expiresOn),
-    };
-  }
+  const subscriptionOf = (rows: Parameters<typeof subscriptionAt>[0]) =>
+    subscriptionAt(rows, isoDay(now()));
 
   /**
    * Les Z reçus d'un ou plusieurs établissements, avec leur contenu (le
@@ -185,12 +210,16 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
             .where(inArray(stationActivation.establishmentId, ids))
             .orderBy(asc(stationActivation.activatedAt)),
           db.select().from(coupon).where(inArray(coupon.establishmentId, ids)),
-          db.select().from(zReceipt).where(inArray(zReceipt.establishmentId, ids)).orderBy(desc(zReceipt.zNumber)),
+          db
+            .select()
+            .from(zReceipt)
+            .where(inArray(zReceipt.establishmentId, ids))
+            .orderBy(desc(zReceipt.zNumber)),
         ])
       : [[], [], []];
     const establishments: PortalEstablishment[] = ests.map((e) => {
       const last = receipts.find((r) => r.establishmentId === e.id);
-      const uploads = !last ? 'none' : now().getTime() - last.receivedAt.getTime() > LATE_MS ? 'late' : 'ok';
+      const uploads = uploadsState(last?.receivedAt ?? null, now());
       return {
         id: e.id,
         name: e.name,
@@ -207,12 +236,20 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
             revokedAt: s.revokedAt?.toISOString() ?? null,
           })),
         lastZ: last
-          ? { number: last.zNumber, businessDate: last.businessDate, receivedAt: last.receivedAt.toISOString() }
+          ? {
+              number: last.zNumber,
+              businessDate: last.businessDate,
+              receivedAt: last.receivedAt.toISOString(),
+            }
           : null,
         uploads,
       };
     });
-    return { account: { name: acc.name, email: acc.email }, establishments, payment: options.payment };
+    return {
+      account: { name: acc.name, email: acc.email },
+      establishments,
+      payment: options.payment,
+    };
   });
 
   // Règle 2 — un établissement de plus ; son poste principal s'active depuis la caisse
@@ -269,7 +306,9 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
       .from(zReceipt)
       .where(and(eq(zReceipt.establishmentId, est.id), eq(zReceipt.zNumber, params.number)));
     if (!r) throw new CloudAppError(404, 'Z_NOT_FOUND');
-    const [item] = await receivedZ([est.id]).then((all) => all.filter((x) => x.receipt.id === r.id));
+    const [item] = await receivedZ([est.id]).then((all) =>
+      all.filter((x) => x.receipt.id === r.id),
+    );
     if (!item?.report) throw new CloudAppError(404, 'Z_NOT_FOUND');
     return {
       establishment: { id: est.id, name: est.name },
@@ -291,8 +330,15 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
     }
     const to = isoDay(now());
     const from = isoDay(new Date(now().getTime() - (DASHBOARD_DAYS - 1) * DAY_MS));
-    const list = (await receivedZ(ests.map((e) => e.id), from)).filter((x) => x.receipt.businessDate <= to);
-    const chosen = establishmentId ? list.filter((x) => x.receipt.establishmentId === establishmentId) : list;
+    const list = (
+      await receivedZ(
+        ests.map((e) => e.id),
+        from,
+      )
+    ).filter((x) => x.receipt.businessDate <= to);
+    const chosen = establishmentId
+      ? list.filter((x) => x.receipt.establishmentId === establishmentId)
+      : list;
 
     const series = Array.from({ length: DASHBOARD_DAYS }, (_, i) => {
       const date = isoDay(new Date(Date.parse(`${from}T00:00:00Z`) + i * DAY_MS));
@@ -321,7 +367,9 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
       comparison: ests.map((e) => ({
         id: e.id,
         name: e.name,
-        totals: totalsOf(list.filter((x) => x.receipt.establishmentId === e.id).map((x) => x.report)),
+        totals: totalsOf(
+          list.filter((x) => x.receipt.establishmentId === e.id).map((x) => x.report),
+        ),
       })),
     };
   });

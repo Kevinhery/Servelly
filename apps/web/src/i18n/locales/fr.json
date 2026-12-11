@@ -1967,7 +1967,8 @@
       "ESTABLISHMENT_NOT_FOUND": "Établissement introuvable.",
       "STATION_NOT_FOUND": "Poste introuvable.",
       "Z_NOT_FOUND": "Rapport Z introuvable.",
-      "INTERNAL": "Une erreur est survenue. Réessayez."
+      "INTERNAL": "Une erreur est survenue. Réessayez.",
+      "ACCOUNT_BLOCKED": "Ce compte est suspendu. Contactez Servelly."
     },
     "tabs": {
       "establishments": "Établissements",
@@ -2058,6 +2059,147 @@
       "revoked": "Annulé",
       "copy": "Copier",
       "copied": "Copié"
+    }
+  },
+  "admin": {
+    "title": "Console Servelly",
+    "badge": "Console Servelly",
+    "logout": "Se déconnecter",
+    "done": "Terminé",
+    "confirm": "Confirmer",
+    "reason": "Motif",
+    "login": {
+      "title": "Console Servelly",
+      "hint": "Réservée au propriétaire de Servelly. Connectez-vous avec votre compte administrateur.",
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "submit": "Se connecter"
+    },
+    "tabs": {
+      "overview": "Vue d'ensemble",
+      "accounts": "Clients",
+      "audit": "Journal"
+    },
+    "overview": {
+      "accounts": "Comptes clients",
+      "establishments": "Établissements",
+      "stations": "Postes activés",
+      "active": "Abonnements en cours",
+      "expiringSoon": "Fin dans 15 jours ou moins",
+      "expired": "Abonnements terminés",
+      "late": "Clôtures en retard",
+      "blocked": "Comptes bloqués",
+      "watch": "À surveiller",
+      "nothing": "Rien à signaler : tous les abonnements sont en cours et les clôtures arrivent.",
+      "noCouponKey": "La clé des coupons n'est pas installée sur ce serveur : impossible d'émettre un coupon depuis la console."
+    },
+    "activities": {
+      "restaurant": "Restaurant",
+      "bar": "Bar ou lounge",
+      "hotel": "Hôtel"
+    },
+    "accounts": {
+      "search": "Nom, e-mail, établissement ou référence SRV-…",
+      "searchButton": "Chercher",
+      "signupHint": "Les clients créent leur compte depuis la caisse (Paramètres > Compte Servelly). Vous gérez ensuite ici leurs boutiques et leurs abonnements.",
+      "none": "Aucun client trouvé.",
+      "client": "Client",
+      "activity": "Activité",
+      "establishments": "Établissements",
+      "until": "Abonnement jusqu'au",
+      "status": "État",
+      "noSubscription": "Aucun abonnement",
+      "blocked": "Bloqué",
+      "late": "Clôtures en retard",
+      "ok": "En règle",
+      "back": "Retour aux clients",
+      "since": "client depuis le {{date}}",
+      "blockedSince": "Bloqué depuis le {{date}} : {{reason}}",
+      "block": "Bloquer le compte",
+      "unblock": "Débloquer le compte",
+      "blockTitle": "Bloquer « {{name}} »",
+      "blockHint": "Le client ne pourra plus se connecter à son portail ni activer de poste. Ses caisses continuent de vendre et d'envoyer leurs clôtures.",
+      "unblockTitle": "Débloquer « {{name}} »",
+      "unblockHint": "Le client pourra de nouveau se connecter à son portail."
+    },
+    "establishments": {
+      "add": "Ajouter une boutique",
+      "name": "Nom de la boutique",
+      "addHint": "La boutique apparaît dans le compte du client. Son poste principal s'active ensuite depuis la caisse, avec le compte du client.",
+      "create": "Créer la boutique",
+      "lastZ": "dernière clôture n° {{number}} reçue le {{at}}",
+      "zCount_one": "{{count}} clôture reçue",
+      "zCount_other": "{{count}} clôtures reçues"
+    },
+    "subscription": {
+      "none": "Aucun module",
+      "until": "jusqu'au {{date}}"
+    },
+    "stations": {
+      "title": "Postes activés",
+      "none": "Aucun poste activé pour l'instant.",
+      "lastSeen": "vu le {{at}}",
+      "activated": "activé le {{at}}",
+      "revoke": "Retirer",
+      "revokeTitle": "Retirer le poste « {{name}} »",
+      "revokeHint": "Définitif : ce poste ne pourra plus rien envoyer en ligne (PC volé ou remplacé)."
+    },
+    "coupons": {
+      "title": "Coupons",
+      "none": "Aucun coupon émis.",
+      "issue": "Émettre un coupon",
+      "issueTitle": "Coupon pour « {{name}} »",
+      "modules": "Modules",
+      "months": "Durée (mois)",
+      "paymentRef": "Référence du paiement Mobile Money",
+      "paymentRefHint": "Ex. MP241211.1234.A56789",
+      "renewHint": "Si un abonnement est en cours pour ces modules, le nouveau coupon commence le lendemain de sa fin.",
+      "issueSubmit": "Émettre le coupon",
+      "issuedFor": "Coupon émis : valable du {{from}} au {{to}} inclus.",
+      "sendHint": "Envoyez ce code au client par SMS ou WhatsApp. Il le colle dans sa caisse : Paramètres > Compte Servelly.",
+      "copy": "Copier",
+      "copied": "Copié",
+      "waiting": "Pas encore utilisé",
+      "redeemed": "Utilisé le {{at}}",
+      "revoked": "Annulé",
+      "issuedAt": "émis le {{at}}",
+      "payment": "paiement {{ref}}",
+      "revoke": "Annuler le coupon",
+      "revokeTitle": "Annuler ce coupon",
+      "revokeHint": "Le coupon sera refusé au prochain contrôle en ligne de la caisse."
+    },
+    "audit": {
+      "chainOk": "Journal intact : aucune entrée modifiée ni supprimée.",
+      "chainBroken": "Attention : le journal a été modifié.",
+      "when": "Date",
+      "who": "Administrateur",
+      "what": "Action",
+      "target": "Concerne",
+      "actions": {
+        "admin.login": "Connexion à la console",
+        "account.block": "Compte bloqué",
+        "account.unblock": "Compte débloqué",
+        "establishment.create": "Boutique ajoutée",
+        "coupon.issue": "Coupon émis",
+        "coupon.revoke": "Coupon annulé",
+        "station.revoke": "Poste retiré"
+      }
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "E-mail ou mot de passe incorrect.",
+      "TOO_MANY_ATTEMPTS": "Trop d'essais. Réessayez dans 15 minutes.",
+      "UNAUTHORIZED": "Session terminée : reconnectez-vous.",
+      "VALIDATION": "Vérifiez les champs (le motif doit avoir au moins 3 caractères).",
+      "NETWORK": "Pas de connexion au serveur Servelly.",
+      "ACCOUNT_NOT_FOUND": "Ce compte n'existe pas.",
+      "ESTABLISHMENT_NOT_FOUND": "Cette boutique n'existe pas.",
+      "STATION_NOT_FOUND": "Ce poste n'existe pas.",
+      "COUPON_NOT_FOUND": "Ce coupon n'existe pas.",
+      "COUPON_KEY_MISSING": "La clé des coupons n'est pas installée sur ce serveur.",
+      "ALREADY_BLOCKED": "Ce compte est déjà bloqué.",
+      "NOT_BLOCKED": "Ce compte n'est pas bloqué.",
+      "ALREADY_REVOKED": "Déjà retiré ou annulé.",
+      "INTERNAL": "Une erreur est survenue. Réessayez."
     }
   }
 }

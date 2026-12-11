@@ -45,7 +45,13 @@ async function signup(email: string, establishmentName: string) {
   const res = await app.inject({
     method: 'POST',
     url: '/v1/accounts',
-    payload: { name: 'Titulaire', email, password: 'motdepasse1', activity: 'bar', establishmentName },
+    payload: {
+      name: 'Titulaire',
+      email,
+      password: 'motdepasse1',
+      activity: 'bar',
+      establishmentName,
+    },
   });
   return res.json<CloudSessionResponse>();
 }
@@ -55,7 +61,13 @@ const get = <T>(s: CloudSessionResponse, url: string) =>
   app.inject({ url, headers: auth(s) }).then((r) => ({ status: r.statusCode, body: r.json<T>() }));
 
 /** Rapport Z minimal, comme la caisse le scelle */
-function report(number: number, tickets: number, cdf: number, usd: number, inCdf: number): CashReport {
+function report(
+  number: number,
+  tickets: number,
+  cdf: number,
+  usd: number,
+  inCdf: number,
+): CashReport {
   return {
     kind: 'Z',
     number,
@@ -84,7 +96,13 @@ function report(number: number, tickets: number, cdf: number, usd: number, inCdf
 }
 
 /** Simule un Z reçu : le rapport arrivé avec les changements, puis l'accusé */
-async function receiveZ(estId: string, stationId: string, number: number, businessDate: string, r: CashReport) {
+async function receiveZ(
+  estId: string,
+  stationId: string,
+  number: number,
+  businessDate: string,
+  r: CashReport,
+) {
   const zId = uuidv7();
   const hash = `h${number}`.padEnd(64, '0');
   await handle.db.insert(uploadedChange).values({
@@ -147,7 +165,10 @@ describe('E17 portail du titulaire', () => {
     expect(first?.reference).toMatch(/^SRV-[0-9A-F]{4}-[0-9A-F]{4}$/);
     expect(first?.stations).toHaveLength(1);
     expect(first?.uploads).toBe('none');
-    expect(body.payment).toEqual({ numbers: [{ network: 'M-Pesa', number: '+243 81 111 2222' }], example: false });
+    expect(body.payment).toEqual({
+      numbers: [{ network: 'M-Pesa', number: '+243 81 111 2222' }],
+      example: false,
+    });
   });
 
   it('règle 7 : sans session ou avec un autre compte, rien n’est visible', async () => {
@@ -164,7 +185,10 @@ describe('E17 portail du titulaire', () => {
     await receiveZ(estId, stationId, 2, '2026-12-10', report(2, 30, 100_000, 0, 100_000));
     const list = await get<PortalZList>(mama, `/v1/portal/establishments/${estId}/z`);
     expect(list.body.reports.map((r) => r.number)).toEqual([2, 1]);
-    expect(list.body.reports[1]).toMatchObject({ tickets: 10, revenue: { CDF: 50_000, USD: 1_000 } });
+    expect(list.body.reports[1]).toMatchObject({
+      tickets: 10,
+      revenue: { CDF: 50_000, USD: 1_000 },
+    });
 
     const detail = await get<PortalZDetail>(mama, `/v1/portal/establishments/${estId}/z/2`);
     expect(detail.body.report.sales.tickets).toBe(30);
@@ -173,7 +197,12 @@ describe('E17 portail du titulaire', () => {
     const dash = await get<PortalDashboard>(mama, '/v1/portal/dashboard');
     expect(dash.body.series).toHaveLength(30);
     expect(dash.body.to).toBe('2026-12-11');
-    expect(dash.body.totals).toMatchObject({ tickets: 40, revenueInCdf: 178_000, averageTicketCdf: 4_450, days: 2 });
+    expect(dash.body.totals).toMatchObject({
+      tickets: 40,
+      revenueInCdf: 178_000,
+      averageTicketCdf: 4_450,
+      days: 2,
+    });
     expect(dash.body.series.find((d) => d.date === '2026-12-10')?.revenueInCdf).toBe(100_000);
     expect(dash.body.comparison.map((c) => [c.name, c.totals.tickets])).toEqual([
       ['Chez Mama', 40],
@@ -205,7 +234,11 @@ describe('E17 portail du titulaire', () => {
       privatePem,
     );
     const coupons = await get<PortalCouponList>(mama, `/v1/portal/establishments/${estId}/coupons`);
-    expect(coupons.body.coupons[0]).toMatchObject({ modules: ['table', 'bar'], code: c.code, redeemedAt: null });
+    expect(coupons.body.coupons[0]).toMatchObject({
+      modules: ['table', 'bar'],
+      code: c.code,
+      redeemedAt: null,
+    });
     const view = await get<PortalOverview>(mama, '/v1/portal');
     expect(view.body.establishments[0]?.subscription).toMatchObject({
       modules: ['table', 'bar'],
@@ -234,7 +267,9 @@ describe('E17 portail du titulaire', () => {
     });
     expect(redeem.statusCode).toBe(401);
     const view = await get<PortalOverview>(mama, '/v1/portal');
-    expect(view.body.establishments[0]?.stations.find((s) => s.id === oldId)?.revokedAt).toBeTruthy();
+    expect(
+      view.body.establishments[0]?.stations.find((s) => s.id === oldId)?.revokedAt,
+    ).toBeTruthy();
   });
 
   it('règle 7 : se déconnecter met fin à la session', async () => {
@@ -251,6 +286,8 @@ describe('E17 portail du titulaire', () => {
 
   it('sans numéros réglés : numéros d’exemple signalés', () => {
     expect(paymentNumbersFrom(undefined).example).toBe(true);
-    expect(paymentNumbersFrom('Airtel Money=+243 99 1;Orange Money=+243 89 2').numbers).toHaveLength(2);
+    expect(
+      paymentNumbersFrom('Airtel Money=+243 99 1;Orange Money=+243 89 2').numbers,
+    ).toHaveLength(2);
   });
 });

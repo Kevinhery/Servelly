@@ -120,3 +120,4 @@ export * from './menu-page-text';
 export * from './backup';
 export * from './wizard';
 export * from './portal';
+export * from './admin';

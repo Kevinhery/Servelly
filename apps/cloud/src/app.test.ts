@@ -27,13 +27,22 @@ async function signup(email: string, establishmentName = 'Chez Mama') {
   const res = await app.inject({
     method: 'POST',
     url: '/v1/accounts',
-    payload: { name: 'Titulaire', email, password: 'motdepasse1', activity: 'restaurant', establishmentName },
+    payload: {
+      name: 'Titulaire',
+      email,
+      password: 'motdepasse1',
+      activity: 'restaurant',
+      establishmentName,
+    },
   });
   expect(res.statusCode).toBe(201);
   return res.json<CloudSessionResponse>();
 }
 
-async function activate(session: CloudSessionResponse, establishmentId = session.establishments[0]?.id ?? '') {
+async function activate(
+  session: CloudSessionResponse,
+  establishmentId = session.establishments[0]?.id ?? '',
+) {
   return app.inject({
     method: 'POST',
     url: '/v1/activations',
@@ -58,7 +67,13 @@ describe('F17.1 crÃ©ation de compte et connexion du titulaire', () => {
     const again = await app.inject({
       method: 'POST',
       url: '/v1/accounts',
-      payload: { name: 'Xavier', email: 'mama@exemple.cd', password: 'motdepasse1', activity: 'bar', establishmentName: 'Autre' },
+      payload: {
+        name: 'Xavier',
+        email: 'mama@exemple.cd',
+        password: 'motdepasse1',
+        activity: 'bar',
+        establishmentName: 'Autre',
+      },
     });
     expect(again.json()).toEqual({ error: { code: 'EMAIL_TAKEN' } });
   });
@@ -67,7 +82,13 @@ describe('F17.1 crÃ©ation de compte et connexion du titulaire', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/v1/accounts',
-      payload: { name: 'X', email: 'court@exemple.cd', password: '1234', activity: 'bar', establishmentName: 'Bar' },
+      payload: {
+        name: 'X',
+        email: 'court@exemple.cd',
+        password: '1234',
+        activity: 'bar',
+        establishmentName: 'Bar',
+      },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -118,7 +139,12 @@ describe('F17.9 coupons : Ã©mission, contrÃ´le en ligne', () => {
     const stationA = (await activate(a)).json<{ stationToken: string }>().stationToken;
     const issued = await issueCoupon(
       handle.db,
-      { email: 'coupon-a@exemple.cd', modules: ['table', 'bar'], months: 1, today: new Date('2027-01-01') },
+      {
+        email: 'coupon-a@exemple.cd',
+        modules: ['table', 'bar'],
+        months: 1,
+        today: new Date('2027-01-01'),
+      },
       privatePem,
     );
     expect(issued).toMatchObject({ startsOn: '2027-01-01', expiresOn: '2027-01-31' });
@@ -126,10 +152,18 @@ describe('F17.9 coupons : Ã©mission, contrÃ´le en ligne', () => {
     // Saisi une deuxiÃ¨me fois sur le mÃªme Ã©tablissement : toujours acceptÃ©
     expect((await redeem(stationA, issued.code)).json()).toEqual({ status: 'ok', reason: null });
 
-    const tampered = issued.code.slice(0, 30) + (issued.code[30] === 'A' ? 'B' : 'A') + issued.code.slice(31);
-    expect((await redeem(stationA, tampered)).json()).toEqual({ status: 'rejected', reason: 'COUPON_BAD_SIGNATURE' });
+    const tampered =
+      issued.code.slice(0, 30) + (issued.code[30] === 'A' ? 'B' : 'A') + issued.code.slice(31);
+    expect((await redeem(stationA, tampered)).json()).toEqual({
+      status: 'rejected',
+      reason: 'COUPON_BAD_SIGNATURE',
+    });
 
-    const forB = await issueCoupon(handle.db, { email: 'coupon-b@exemple.cd', modules: ['bar'], months: 1 }, privatePem);
+    const forB = await issueCoupon(
+      handle.db,
+      { email: 'coupon-b@exemple.cd', modules: ['bar'], months: 1 },
+      privatePem,
+    );
     expect((await redeem(stationA, forB.code)).json()).toEqual({
       status: 'rejected',
       reason: 'COUPON_OTHER_ESTABLISHMENT',
@@ -146,15 +180,26 @@ describe('F17.9 coupons : Ã©mission, contrÃ´le en ligne', () => {
       },
       privatePem,
     );
-    expect((await redeem(stationA, ghost)).json()).toEqual({ status: 'rejected', reason: 'COUPON_UNKNOWN' });
+    expect((await redeem(stationA, ghost)).json()).toEqual({
+      status: 'rejected',
+      reason: 'COUPON_UNKNOWN',
+    });
     expect(b.establishments).toHaveLength(1);
   });
 
   it('renouvellement : le nouveau coupon commence aprÃ¨s la fin du prÃ©cÃ©dent', async () => {
     await signup('renew@exemple.cd', 'Resto R');
     const today = new Date('2027-01-10');
-    const first = await issueCoupon(handle.db, { email: 'renew@exemple.cd', modules: ['table'], months: 1, today }, privatePem);
-    const second = await issueCoupon(handle.db, { email: 'renew@exemple.cd', modules: ['table'], months: 1, today }, privatePem);
+    const first = await issueCoupon(
+      handle.db,
+      { email: 'renew@exemple.cd', modules: ['table'], months: 1, today },
+      privatePem,
+    );
+    const second = await issueCoupon(
+      handle.db,
+      { email: 'renew@exemple.cd', modules: ['table'], months: 1, today },
+      privatePem,
+    );
     expect(first.expiresOn).toBe('2027-02-09');
     expect(second).toMatchObject({ startsOn: '2027-02-10', expiresOn: '2027-03-09' });
   });

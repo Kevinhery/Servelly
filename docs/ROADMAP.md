@@ -316,6 +316,8 @@ Réf. F17.2, F17.5, F17.6
 - [x] Rapports Z et tableau de bord à distance (données envoyées en F18)
 - [x] Suivi des abonnements et des coupons émis, renouvellement
 
+- [x] Console Servelly du propriétaire du SaaS (F17.12) : `/admin`, clients, boutiques, coupons, blocage, journal chaîné
+
 **Terminé quand :** le titulaire voit en ligne le Z de la veille de chacun de ses établissements.
 
 ## E18 — Servelly Stay : chambres, tarifs et réservations

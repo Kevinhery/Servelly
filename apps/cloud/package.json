@@ -13,7 +13,8 @@
     "coupon": "tsx src/coupon-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "admin": "tsx src/admin-cli.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

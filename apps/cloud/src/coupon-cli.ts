@@ -46,7 +46,9 @@ try {
 }
 
 const handle = await openCloudDb(
-  process.env['DATABASE_URL'] ? { databaseUrl: process.env['DATABASE_URL'] } : { dataDir: values.data },
+  process.env['DATABASE_URL']
+    ? { databaseUrl: process.env['DATABASE_URL'] }
+    : { dataDir: values.data },
 );
 try {
   const c = await issueCoupon(

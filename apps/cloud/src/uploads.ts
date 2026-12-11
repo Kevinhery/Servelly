@@ -13,13 +13,14 @@
 import { gunzipSync } from 'node:zlib';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { GZIP_CONTENT_TYPE, SIGNATURE_HEADER, STATION_HEADER, verifyBodySignature } from '@restokasa/cloud-link';
-import { uuidv7 } from '@restokasa/core';
 import {
-  cloudUploadChangesSchema,
-  cloudZSchema,
-  type CloudZResponse,
-} from '@restokasa/shared';
+  GZIP_CONTENT_TYPE,
+  SIGNATURE_HEADER,
+  STATION_HEADER,
+  verifyBodySignature,
+} from '@restokasa/cloud-link';
+import { uuidv7 } from '@restokasa/core';
+import { cloudUploadChangesSchema, cloudZSchema, type CloudZResponse } from '@restokasa/shared';
 import { CloudAppError } from './errors';
 import type { CloudDb } from './db';
 import { stationActivation, uploadedChange, zReceipt } from './schema';
@@ -27,7 +28,10 @@ import { stationActivation, uploadedChange, zReceipt } from './schema';
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_UNZIPPED = 64 * 1024 * 1024;
 
-export function registerUploads(app: FastifyInstance, options: { db: CloudDb; now: () => Date }): void {
+export function registerUploads(
+  app: FastifyInstance,
+  options: { db: CloudDb; now: () => Date },
+): void {
   const { db, now } = options;
 
   // Corps brut : la signature porte sur les octets reçus
@@ -42,7 +46,8 @@ export function registerUploads(app: FastifyInstance, options: { db: CloudDb; no
     const id = String(request.headers[STATION_HEADER] ?? '');
     const signature = String(request.headers[SIGNATURE_HEADER] ?? '');
     const body = request.body as Buffer;
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !Buffer.isBuffer(body)) throw new CloudAppError(401, 'UNAUTHORIZED');
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !Buffer.isBuffer(body))
+      throw new CloudAppError(401, 'UNAUTHORIZED');
     const [s] = await db
       .select()
       .from(stationActivation)
@@ -50,7 +55,10 @@ export function registerUploads(app: FastifyInstance, options: { db: CloudDb; no
     if (!s || !s.signingKey || !verifyBodySignature(s.signingKey, body, signature)) {
       throw new CloudAppError(401, 'BAD_SIGNATURE');
     }
-    await db.update(stationActivation).set({ lastSeenAt: now() }).where(eq(stationActivation.id, s.id));
+    await db
+      .update(stationActivation)
+      .set({ lastSeenAt: now() })
+      .where(eq(stationActivation.id, s.id));
     return { station: s, body };
   }
 
@@ -97,7 +105,12 @@ export function registerUploads(app: FastifyInstance, options: { db: CloudDb; no
     const estId = station.establishmentId;
     // Déjà accusé : même réponse (idempotence), sauf empreinte différente
     const existing = async () =>
-      (await db.select().from(zReceipt).where(and(eq(zReceipt.establishmentId, estId), eq(zReceipt.zNumber, z.zNumber))))[0];
+      (
+        await db
+          .select()
+          .from(zReceipt)
+          .where(and(eq(zReceipt.establishmentId, estId), eq(zReceipt.zNumber, z.zNumber)))
+      )[0];
     const prior = await existing();
     if (prior) {
       if (prior.zHash !== z.zHash) throw new CloudAppError(409, 'Z_CONFLICT');

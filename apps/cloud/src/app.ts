@@ -15,6 +15,7 @@ import { CloudAppError } from './errors';
 import { registerUploads } from './uploads';
 import { paymentNumbersFrom, registerPortal, type PaymentNumbers } from './portal';
 import { registerPortalPage } from './portal-page';
+import { registerAdmin } from './admin';
 import { uuidv7 } from '@restokasa/core';
 import {
   APP_NAME,
@@ -40,6 +41,8 @@ export interface CloudAppOptions {
   payment?: PaymentNumbers;
   /** E17 — dossier des pages construites (apps/web/dist) ; null : pas de page servie */
   portalDir?: string | null;
+  /** Console Servelly — clé privée des coupons (PEM) ; absente : pas d'émission depuis la console */
+  couponPrivateKey?: string | null;
 }
 
 /** Paramètres OWASP argon2id, comme les PIN de la caisse */
@@ -67,7 +70,8 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
 
   // Erreurs : jamais de détail interne renvoyé
   app.setErrorHandler((err: FastifyError | Error, request, reply) => {
-    if (err instanceof CloudAppError) return reply.status(err.statusCode).send({ error: { code: err.code } });
+    if (err instanceof CloudAppError)
+      return reply.status(err.statusCode).send({ error: { code: err.code } });
     if (err instanceof ZodError) return reply.status(400).send({ error: { code: 'VALIDATION' } });
     const status = 'statusCode' in err && typeof err.statusCode === 'number' ? err.statusCode : 500;
     if (status < 500) return reply.status(status).send({ error: { code: 'BAD_REQUEST' } });
@@ -91,15 +95,23 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       .from(establishment)
       .where(eq(establishment.accountId, accountId));
     if (!acc) throw new CloudAppError(404, 'ACCOUNT_NOT_FOUND');
-    return { token, account: { id: acc.id, name: acc.name, email: acc.email }, establishments: ests };
+    return {
+      token,
+      account: { id: acc.id, name: acc.name, email: acc.email },
+      establishments: ests,
+    };
   }
 
   async function sessionAccount(request: FastifyRequest): Promise<string> {
     const [s] = await db
-      .select()
+      .select({ accountId: ownerSession.accountId, blockedAt: account.blockedAt })
       .from(ownerSession)
-      .where(and(eq(ownerSession.tokenHash, sha256(bearer(request))), gt(ownerSession.expiresAt, now())));
+      .innerJoin(account, eq(account.id, ownerSession.accountId))
+      .where(
+        and(eq(ownerSession.tokenHash, sha256(bearer(request))), gt(ownerSession.expiresAt, now())),
+      );
     if (!s) throw new CloudAppError(401, 'UNAUTHORIZED');
+    if (s.blockedAt) throw new CloudAppError(403, 'ACCOUNT_BLOCKED');
     return s.accountId;
   }
 
@@ -107,9 +119,17 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     const [s] = await db
       .select()
       .from(stationActivation)
-      .where(and(eq(stationActivation.tokenHash, sha256(bearer(request))), isNull(stationActivation.revokedAt)));
+      .where(
+        and(
+          eq(stationActivation.tokenHash, sha256(bearer(request))),
+          isNull(stationActivation.revokedAt),
+        ),
+      );
     if (!s) throw new CloudAppError(401, 'UNAUTHORIZED');
-    await db.update(stationActivation).set({ lastSeenAt: now() }).where(eq(stationActivation.id, s.id));
+    await db
+      .update(stationActivation)
+      .set({ lastSeenAt: now() })
+      .where(eq(stationActivation.id, s.id));
     return s;
   }
 
@@ -118,7 +138,10 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
   // F17.1 — création du compte et de son premier établissement
   app.post('/v1/accounts', async (request, reply) => {
     const input = signupSchema.parse(request.body);
-    const [existing] = await db.select({ id: account.id }).from(account).where(eq(account.email, input.email));
+    const [existing] = await db
+      .select({ id: account.id })
+      .from(account)
+      .where(eq(account.email, input.email));
     if (existing) throw new CloudAppError(409, 'EMAIL_TAKEN');
     const accountId = uuidv7();
     const passwordHash = await hash(input.password, ARGON);
@@ -152,10 +175,15 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     if (!acc || !ok) {
       // Un blocage écoulé remet le compteur à zéro
       const count = (f && f.until === 0 ? f.count : 0) + 1;
-      failures.set(input.email, { count, until: count >= MAX_FAILURES ? now().getTime() + LOCK_MS : 0 });
+      failures.set(input.email, {
+        count,
+        until: count >= MAX_FAILURES ? now().getTime() + LOCK_MS : 0,
+      });
       throw new CloudAppError(401, 'INVALID_CREDENTIALS');
     }
     failures.delete(input.email);
+    // Console Servelly (règle 5) — compte bloqué par le fournisseur
+    if (acc.blockedAt) throw new CloudAppError(403, 'ACCOUNT_BLOCKED');
     return openSession(acc.id);
   });
 
@@ -166,7 +194,9 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     const [est] = await db
       .select()
       .from(establishment)
-      .where(and(eq(establishment.id, input.establishmentId), eq(establishment.accountId, accountId)));
+      .where(
+        and(eq(establishment.id, input.establishmentId), eq(establishment.accountId, accountId)),
+      );
     // Établissement d'un autre compte : même réponse qu'inexistant (F17.7)
     if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
     const token = newToken();
@@ -194,7 +224,8 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       return { status: 'rejected', reason: 'COUPON_OTHER_ESTABLISHMENT' };
     }
     const [c] = await db.select().from(coupon).where(eq(coupon.id, p.couponId));
-    if (!c || c.establishmentId !== station.establishmentId) return { status: 'rejected', reason: 'COUPON_UNKNOWN' };
+    if (!c || c.establishmentId !== station.establishmentId)
+      return { status: 'rejected', reason: 'COUPON_UNKNOWN' };
     if (c.revokedAt) return { status: 'rejected', reason: 'COUPON_REVOKED' };
     if (!c.redeemedAt) {
       await db
@@ -218,6 +249,8 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     sessionAccount,
     payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
   });
+  // Console Servelly — espace du propriétaire du SaaS
+  registerAdmin(app, { db, now, couponPrivateKey: options.couponPrivateKey ?? null });
   if (options.portalDir !== null) await registerPortalPage(app, options.portalDir);
 
   // E16 — réception des clôtures (changements + Z), envois signés par le poste

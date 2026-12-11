@@ -1967,7 +1967,8 @@
       "ESTABLISHMENT_NOT_FOUND": "Business not found.",
       "STATION_NOT_FOUND": "Station not found.",
       "Z_NOT_FOUND": "Z report not found.",
-      "INTERNAL": "Something went wrong. Try again."
+      "INTERNAL": "Something went wrong. Try again.",
+      "ACCOUNT_BLOCKED": "This account is suspended. Contact Servelly."
     },
     "tabs": {
       "establishments": "Businesses",
@@ -2058,6 +2059,147 @@
       "revoked": "Cancelled",
       "copy": "Copy",
       "copied": "Copied"
+    }
+  },
+  "admin": {
+    "title": "Servelly console",
+    "badge": "Servelly console",
+    "logout": "Sign out",
+    "done": "Done",
+    "confirm": "Confirm",
+    "reason": "Reason",
+    "login": {
+      "title": "Servelly console",
+      "hint": "For the owner of Servelly only. Sign in with your administrator account.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "accounts": "Clients",
+      "audit": "Log"
+    },
+    "overview": {
+      "accounts": "Client accounts",
+      "establishments": "Establishments",
+      "stations": "Activated stations",
+      "active": "Active subscriptions",
+      "expiringSoon": "Ending within 15 days",
+      "expired": "Ended subscriptions",
+      "late": "Late closings",
+      "blocked": "Blocked accounts",
+      "watch": "To watch",
+      "nothing": "All clear: every subscription is active and closings are arriving.",
+      "noCouponKey": "The coupon key is not installed on this server: coupons cannot be issued from the console."
+    },
+    "activities": {
+      "restaurant": "Restaurant",
+      "bar": "Bar or lounge",
+      "hotel": "Hotel"
+    },
+    "accounts": {
+      "search": "Name, email, establishment or SRV-… reference",
+      "searchButton": "Search",
+      "signupHint": "Clients create their account from the till (Settings > Servelly account). You then manage their shops and subscriptions here.",
+      "none": "No client found.",
+      "client": "Client",
+      "activity": "Activity",
+      "establishments": "Establishments",
+      "until": "Subscription until",
+      "status": "Status",
+      "noSubscription": "No subscription",
+      "blocked": "Blocked",
+      "late": "Late closings",
+      "ok": "In good standing",
+      "back": "Back to clients",
+      "since": "client since {{date}}",
+      "blockedSince": "Blocked since {{date}}: {{reason}}",
+      "block": "Block account",
+      "unblock": "Unblock account",
+      "blockTitle": "Block “{{name}}”",
+      "blockHint": "The client can no longer sign in to their portal or activate a station. Their tills keep selling and sending their closings.",
+      "unblockTitle": "Unblock “{{name}}”",
+      "unblockHint": "The client will be able to sign in to their portal again."
+    },
+    "establishments": {
+      "add": "Add a shop",
+      "name": "Shop name",
+      "addHint": "The shop appears in the client's account. Its main station is then activated from the till, with the client's account.",
+      "create": "Create shop",
+      "lastZ": "last closing no. {{number}} received on {{at}}",
+      "zCount_one": "{{count}} closing received",
+      "zCount_other": "{{count}} closings received"
+    },
+    "subscription": {
+      "none": "No module",
+      "until": "until {{date}}"
+    },
+    "stations": {
+      "title": "Activated stations",
+      "none": "No station activated yet.",
+      "lastSeen": "seen {{at}}",
+      "activated": "activated {{at}}",
+      "revoke": "Remove",
+      "revokeTitle": "Remove station “{{name}}”",
+      "revokeHint": "Permanent: this station can no longer send anything online (stolen or replaced PC)."
+    },
+    "coupons": {
+      "title": "Coupons",
+      "none": "No coupon issued.",
+      "issue": "Issue a coupon",
+      "issueTitle": "Coupon for “{{name}}”",
+      "modules": "Modules",
+      "months": "Duration (months)",
+      "paymentRef": "Mobile Money payment reference",
+      "paymentRefHint": "E.g. MP241211.1234.A56789",
+      "renewHint": "If a subscription is running for these modules, the new coupon starts the day after it ends.",
+      "issueSubmit": "Issue coupon",
+      "issuedFor": "Coupon issued: valid from {{from}} to {{to}} inclusive.",
+      "sendHint": "Send this code to the client by SMS or WhatsApp. They paste it in their till: Settings > Servelly account.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "waiting": "Not used yet",
+      "redeemed": "Used on {{at}}",
+      "revoked": "Cancelled",
+      "issuedAt": "issued {{at}}",
+      "payment": "payment {{ref}}",
+      "revoke": "Cancel coupon",
+      "revokeTitle": "Cancel this coupon",
+      "revokeHint": "The coupon will be refused at the till's next online check."
+    },
+    "audit": {
+      "chainOk": "Log intact: no entry changed or deleted.",
+      "chainBroken": "Warning: the log has been altered.",
+      "when": "Date",
+      "who": "Administrator",
+      "what": "Action",
+      "target": "About",
+      "actions": {
+        "admin.login": "Signed in to the console",
+        "account.block": "Account blocked",
+        "account.unblock": "Account unblocked",
+        "establishment.create": "Shop added",
+        "coupon.issue": "Coupon issued",
+        "coupon.revoke": "Coupon cancelled",
+        "station.revoke": "Station removed"
+      }
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "Wrong email or password.",
+      "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 15 minutes.",
+      "UNAUTHORIZED": "Session ended: please sign in again.",
+      "VALIDATION": "Check the fields (the reason needs at least 3 characters).",
+      "NETWORK": "No connection to the Servelly server.",
+      "ACCOUNT_NOT_FOUND": "This account does not exist.",
+      "ESTABLISHMENT_NOT_FOUND": "This shop does not exist.",
+      "STATION_NOT_FOUND": "This station does not exist.",
+      "COUPON_NOT_FOUND": "This coupon does not exist.",
+      "COUPON_KEY_MISSING": "The coupon key is not installed on this server.",
+      "ALREADY_BLOCKED": "This account is already blocked.",
+      "NOT_BLOCKED": "This account is not blocked.",
+      "ALREADY_REVOKED": "Already removed or cancelled.",
+      "INTERNAL": "Something went wrong. Please try again."
     }
   }
 }
