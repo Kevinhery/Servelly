@@ -29,6 +29,8 @@ import {
   takePendingRestore,
 } from './update';
 
+/** E14 — version qui tourne (le lanceur la donne quand une mise à jour USB est active) */
+const VERSION = process.env['SERVELLY_RUNNING_VERSION'] ?? app.getVersion();
 const PORT = Number(process.env['RESTOKASA_PORT'] ?? DEFAULT_SERVER_PORT);
 const STATION_ID = process.env['RESTOKASA_STATION'] ?? 'P1';
 
@@ -87,7 +89,7 @@ async function startServer(): Promise<void> {
   server = await buildServer({
     db,
     stationId: config?.stationId ?? 'SETUP',
-    version: app.getVersion(),
+    version: VERSION,
     webDir: join(__dirname, 'web'),
     role: config?.role ?? null,
     ...(config?.role === 'secondary' && config.principalUrl && config.token
@@ -123,9 +125,9 @@ async function startServer(): Promise<void> {
     // E12 (règle 6) — mise à jour par clé USB, retour arrière automatique ou sous 7 jours
     update: {
       status: () => {
-        const st = readUpdateState(dataDir, app.getVersion());
+        const st = readUpdateState(dataDir, VERSION);
         return {
-          version: app.getVersion(),
+          version: VERSION,
           previous: st.previous,
           canRollback: canRollback(st),
           status: st.status,
@@ -151,7 +153,7 @@ async function startServer(): Promise<void> {
         const file = [join(drive, 'Servelly', name), join(drive, name)].find((p) => existsSync(p));
         if (!file) throw new Error('bad_file');
         const opts = { ...(key ? { key } : {}), nativeBinding };
-        const result = await installUpdate(dataDir, app.getVersion(), readFileSync(file), {
+        const result = await installUpdate(dataDir, VERSION, readFileSync(file), {
           backup: () => {
             const dest = join(backupDir, backupName('update'));
             writeBackupFile(database?.sqlite as DatabaseHandle['sqlite'], dest, opts);
@@ -179,7 +181,7 @@ async function startServer(): Promise<void> {
           ? { ok: true as const, version: result.version }
           : { ok: false as const, version: result.version, error: result.error };
       },
-      rollback: () => rollbackUpdate(dataDir, app.getVersion()).current,
+      rollback: () => rollbackUpdate(dataDir, VERSION).current,
       restart: () => {
         app.relaunch();
         app.exit(0);

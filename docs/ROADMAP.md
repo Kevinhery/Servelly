@@ -185,7 +185,7 @@ Réf. F2.12, F4.1–F4.4, F1.3
 - [x] Profil `/kds/:station` : cartes de commandes, minuteur, orange/rouge, bouton « prêt »
 - [x] Notification « commande prête » sur le téléphone du serveur
 - [x] Cloche de la caisse : commandes en attente par poste (« Bar : 2 commandes en attente »), en rouge si l'une est en retard — demande de Nygma (le caissier tient souvent le bar ; un barman peut avoir son propre écran Bar)
-- [!] Projet Capacitor `apps/mobile` → APK de debug — projet créé ; APK bloqué : Android Studio (JDK + SDK) à installer sur le PC
+- [x] Projet Capacitor `apps/mobile` → APK de debug (construit le 11/12/2026 avec les outils Android de `D:\Android`)
 
 **Terminé quand :** 1 caisse + 2 navigateurs « téléphone » + 1 KDS fonctionnent ensemble en temps réel sur le réseau local ; latence d'envoi < 1 s.
 
@@ -270,12 +270,12 @@ Réf. F15.1–F15.3
 
 Réf. NF6, livrables L2, L3, L5, L7 ; tests R1–R8
 
-- [ ] Installateur Windows NSIS avec choix « Poste principal / secondaire »
-- [ ] APK signé
-- [ ] Langues `en` complète ; `sw` et `ln` en option (fichiers prêts à traduire)
-- [ ] Exécuter et documenter les tests de `docs/ACCEPTANCE.md`
-- [ ] Guide d'installation et guide utilisateur (Markdown → PDF), en français simple
-- [ ] Documentation technique à jour (`docs/`)
+- [x] Installateur Windows NSIS avec choix « Poste principal / secondaire » (`pnpm build:win` → `Servelly-Setup-1.0.0.exe` ; le rôle se choisit au premier lancement, un seul installateur pour tous les PC)
+- [ ] APK signé — construction prête et vérifiée (`pnpm build:apk`, outils Android dans `D:\Android`, APK de debug de 4,5 Mo) ; il reste à créer la clé de signature (hors du dépôt, voir `apps/mobile/README.md`)
+- [x] Langue `en` complète ; `sw` et `ln` reportés (décision de Nygma : à ajouter par une mise à jour si le besoin se présente)
+- [x] Exécuter et documenter les tests de `docs/ACCEPTANCE.md` (`docs/RECETTE.md` ; R1 automatisé ; R7 et chronométrages en pilote)
+- [x] Guide d'installation et guide utilisateur (Markdown → PDF), en français simple (`docs/guides`, `pnpm guides:pdf`)
+- [x] Documentation technique à jour (`docs/`)
 
 ## E15 — Compte Servelly en ligne et activation des postes
 

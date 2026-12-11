@@ -7,6 +7,15 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// E14 (L3) — signature de l'APK de production. Le fichier de réglages et la
+// clé (keystore) restent HORS du dépôt, par défaut dans D:\Restokasa-secrets :
+//   storeFile=D:/Restokasa-secrets/servelly-android.jks
+//   storePassword=…  keyAlias=servelly  keyPassword=…
+// Autre emplacement : variable SERVELLY_ANDROID_SIGNING.
+def signingFile = file(System.getenv('SERVELLY_ANDROID_SIGNING') ?: 'D:/Restokasa-secrets/android-signing.properties')
+def signing = new Properties()
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
 android {
     namespace = "com.servelly.waiter"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -14,7 +23,7 @@ android {
         applicationId "com.servelly.waiter"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +31,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (signing['storeFile']) {
+            release {
+                storeFile file(signing['storeFile'])
+                storePassword signing['storePassword']
+                keyAlias signing['keyAlias']
+                keyPassword signing['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signing['storeFile']) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

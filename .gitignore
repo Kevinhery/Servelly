@@ -15,3 +15,4 @@ playwright-report/
 .claude/settings.local.json
 .cache/
 .data/
+release/

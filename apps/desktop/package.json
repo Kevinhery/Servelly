@@ -1,6 +1,6 @@
 {
   "name": "@restokasa/desktop",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Application Windows : démarre le serveur local et ouvre la caisse",
   "main": "dist-electron/main.cjs",
@@ -9,7 +9,9 @@
     "dev": "node build.mjs && electron .",
     "typecheck": "tsc -p tsconfig.json",
     "smoke": "node build.mjs && node scripts/run-smoke.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "package": "node package.mjs",
+    "update-package": "tsx scripts/make-update.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
@@ -24,6 +26,8 @@
     "@electron/rebuild": "^4.2.1",
     "@restokasa/web": "workspace:*",
     "electron": "^42.11.18",
-    "esbuild": "^0.28.2"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15"
   }
 }

@@ -1,6 +1,7 @@
 pnpm-lock.yaml
 dist
 dist-electron
+release
 coverage
 packages/db/drizzle
 *.md

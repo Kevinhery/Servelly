@@ -293,7 +293,7 @@
     "broken": "Log tampered: station {{station}}, entry #{{seq}}."
   },
   "catalog": {
-    "title": "Catalogue",
+    "title": "Catalog",
     "backHome": "Home",
     "loading": "Loading…",
     "close": "Close",

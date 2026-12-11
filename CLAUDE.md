@@ -99,12 +99,14 @@ pnpm --filter @restokasa/cloud dev     # serveur Servelly en ligne en local (htt
 pnpm --filter @restokasa/cloud coupon -- --email client@x.cd --modules table,bar --mois 1   # émettre un coupon
 pnpm --filter @restokasa/web build && pnpm --filter @restokasa/cloud dev   # portail du titulaire : http://localhost:4320/portal
 # (numéros Mobile Money du renouvellement : SERVELLY_MOBILE_MONEY="M-Pesa=+243…;Airtel Money=+243…")
-pnpm build:win          # installateur Windows
-pnpm build:apk          # APK Android
+pnpm build:win          # installateur Windows → apps/desktop/release/Servelly-Setup-<version>.exe
+pnpm --filter @restokasa/desktop update-package -- --cle D:/Restokasa-secrets/coupon-private-key.pem   # paquet de mise à jour USB (.svupd)
+pnpm build:apk          # APK Android (signé si D:/Restokasa-secrets/android-signing.properties existe, sinon debug)
+pnpm guides:pdf         # guides PDF (docs/guides/*.md → *.pdf)
 ```
 
 Node : pnpm utilise automatiquement Node 24 LTS (`use-node-version` dans `.npmrc`).
-`pnpm build:win` arrive en E14. `pnpm build:apk` demande Android Studio (JDK + SDK) installé sur le PC.
+`pnpm build:apk` utilise Java 21 et le SDK Android installés dans `D:\Android` (voir `apps/mobile/README.md`).
 
 Tenir cette section à jour si une commande change.
 

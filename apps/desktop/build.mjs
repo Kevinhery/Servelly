@@ -38,6 +38,12 @@ await build({
   entryPoints: [join(here, 'src/main.ts')],
   outfile: join(out, 'main.cjs'),
 });
+// E14 — lanceur de l'appli installée (version embarquée ou mise à jour USB)
+await build({
+  ...common,
+  entryPoints: [join(here, 'src/launcher.ts')],
+  outfile: join(out, 'launcher.cjs'),
+});
 await build({
   ...common,
   entryPoints: [join(here, 'scripts/smoke.ts')],
@@ -48,7 +54,9 @@ await build({
 cpSync(join(here, '../../packages/db/drizzle'), join(out, 'drizzle'), { recursive: true });
 
 // E10 — polices standard de pdfkit (lues à côté de main.cjs une fois empaqueté)
-const pdfkitMain = createRequire(join(here, '../../packages/server/package.json')).resolve('pdfkit');
+const pdfkitMain = createRequire(join(here, '../../packages/server/package.json')).resolve(
+  'pdfkit',
+);
 cpSync(join(dirname(pdfkitMain), 'data'), join(out, 'data'), { recursive: true });
 cpSync(join(dirname(pdfkitMain), 'data'), join(here, '.cache', 'data'), { recursive: true });
 

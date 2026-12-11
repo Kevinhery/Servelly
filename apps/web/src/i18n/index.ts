@@ -3,7 +3,7 @@ import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
 import fr from './locales/fr.json';
 
-/** Langues disponibles (sw et ln viendront plus tard, NF3.4). */
+/** Langues proposées (swahili et lingala : plus tard, par une mise à jour si besoin). */
 export const LANGUAGES = ['fr', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
