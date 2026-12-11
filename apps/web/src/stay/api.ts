@@ -312,7 +312,12 @@ export function useFolioMutation(id: string) {
     checkOut: useMutation({
       mutationFn: async (body: CheckOutInput) =>
         parseFolio(await send(`/api/stay/bookings/${id}/check-out`, 'POST', body)),
-      ...done(true),
+      onSuccess: (folio) => {
+        // E13 — la facture imprimée juste après porte son numéro : note à jour tout de suite
+        if (folio) qc.setQueryData([...STAY_KEY, 'folio', id], folio);
+        void qc.invalidateQueries({ queryKey: STAY_KEY });
+        void qc.invalidateQueries({ queryKey: ['cash'] });
+      },
     }),
     noShow: useMutation({
       mutationFn: async (body: NoShowInput) => {

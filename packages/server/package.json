@@ -18,6 +18,7 @@
     "@restokasa/cloud-link": "workspace:*",
     "@restokasa/core": "workspace:*",
     "@restokasa/db": "workspace:*",
+    "@restokasa/fiscal": "workspace:*",
     "@restokasa/printing": "workspace:*",
     "@restokasa/shared": "workspace:*",
     "@restokasa/sync": "workspace:*",

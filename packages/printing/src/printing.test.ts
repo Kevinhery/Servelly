@@ -92,7 +92,7 @@ describe('F3.7 / F14.3 ticket client', () => {
     const text = renderText(receiptDocument(sample, branding, LABELS_FR, 58));
     expect(text).toContain('Chez Mama');
     expect(text).toContain('RCCM CD/KIN/00-0000');
-    expect(text).toContain('TICKET P1-000042');
+    expect(text).toContain('FACTURE P1-000042');
     expect(text).toContain('Sans oignon');
     expect(text).toMatch(/Total\s+14 000 FC/);
     expect(text).toMatch(/Rendu\s+6 000 FC/);
@@ -124,6 +124,46 @@ describe('F3.7 / F14.3 ticket client', () => {
     expect(text).toContain('FACTURE P1-000042');
     expect(text).toContain('DUPLICATA');
     expect(text).toContain('Client : Société Kivu SARL');
+  });
+
+  it('E13 (F15.1) — commande, TVA par taux, taux du jour et bloc du DEF', () => {
+    const text = renderText(
+      receiptDocument(
+        {
+          ...sample,
+          number: 'FP1-000007',
+          orderRef: 'P1-000042',
+          taxes: [
+            { label: 'Total HT CDF', value: '12 069 FC' },
+            { label: 'TVA 16 % CDF', value: '1 931 FC' },
+          ],
+          rate: '1 $ = 2 800 FC',
+          fiscal: { banner: 'SIMULATION - NON VALABLE', lines: ['Code DEF : SIM-1234'] },
+          qr: 'SIMULATION;FP1-000007',
+        },
+        branding,
+        LABELS_FR,
+        58,
+      ),
+    );
+    expect(text).toContain('FACTURE FP1-000007');
+    expect(text).toContain('Commande P1-000042');
+    expect(text).toMatch(/TVA 16 % CDF\s+1 931 FC/);
+    expect(text).toContain('Taux : 1 $ = 2 800 FC');
+    expect(text).toContain('SIMULATION - NON VALABLE');
+    expect(text).toContain('Code DEF : SIM-1234');
+  });
+
+  it('un avoir rappelle la facture d’origine', () => {
+    const text = renderText(
+      receiptDocument(
+        { ...sample, kind: 'credit_note', number: 'AV-P1-000001', originalRef: 'FP1-000007' },
+        branding,
+        LABELS_FR,
+      ),
+    );
+    expect(text).toContain('AVOIR AV-P1-000001');
+    expect(text).toContain('Sur facture FP1-000007');
   });
 
   it('le flux ESC/POS initialise, choisit PC858 et coupe le papier', () => {

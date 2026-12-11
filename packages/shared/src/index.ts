@@ -118,4 +118,5 @@ export * from './reservation';
 export * from './customer-order';
 export * from './menu-page-text';
 export * from './backup';
+export * from './fiscal';
 export * from './wizard';

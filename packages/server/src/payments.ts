@@ -48,6 +48,8 @@ import {
   listPayments,
   loadTicketContents,
   nextCreditNoteSeq,
+  nextFiscalInvoiceSeq,
+  fiscalInvoice,
   openCashSessionOf,
   paidTicketsBetween,
   payment,
@@ -100,6 +102,8 @@ export interface PaymentsOptions {
   onPrintQueued?: () => void;
   /** E8 — déduction du stock (fiches techniques) */
   stock?: StockService;
+  /** E13 — une facture ou un avoir vient d'être créé : envoi au DEF */
+  onFiscalDoc?: () => void;
 }
 
 /** E19 (règle 5) — ticket porté sur la chambre : de quoi imprimer le bon à signer */
@@ -371,6 +375,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
       }
 
       let roomSlip: RoomSlip | null = null;
+      let invoiceId: string | null = null;
       const drawer = write(request, (tx) => {
         const session = openCashSessionOf(tx.db, userId, options.stationId);
         if (!session) throw cashSessionRequired();
@@ -489,7 +494,22 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         });
         if (o.settlement.settled) {
           // Ticket payé = verrouillé : plus aucune modification, correction par avoir
-          tx.update(ticket, id, { status: 'paid', closedAt: now().toISOString() });
+          const paidAt = now().toISOString();
+          tx.update(ticket, id, { status: 'paid', closedAt: paidAt });
+          // E13 (règle 1, F15.1) — numéro de facture continu, donné à l'encaissement
+          const invoiceSeries = `F${stationSeries(tx.db, options.stationId)}`;
+          const invoiceSeq = nextFiscalInvoiceSeq(tx.db, invoiceSeries);
+          const invoice = tx.insert(fiscalInvoice, {
+            number: `${invoiceSeries}-${String(invoiceSeq).padStart(6, '0')}`,
+            series: invoiceSeries,
+            seq: invoiceSeq,
+            kind: 'ticket',
+            ticketId: id,
+            bookingId: null,
+            issuedAt: paidAt,
+            userId,
+          });
+          invoiceId = invoice.id;
           // E8 (règle 3) — ce qui n'a jamais été envoyé (comptoir) sort du stock à l'encaissement
           if (options.stock) {
             const content = loadTicketContents(tx.db, [id]).get(id) as TicketContent;
@@ -526,6 +546,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         options.onPrintQueued?.();
       }
       if (slip) realtime.broadcast({ type: 'stay.changed' });
+      if (invoiceId) options.onFiscalDoc?.();
       changed(id);
       return checkout(id);
     },
@@ -763,6 +784,7 @@ export function registerPayments(app: FastifyInstance, options: PaymentsOptions)
         return { noteId: note.id, refund, opensDrawer };
       });
       if (result.opensDrawer && options.print?.openDrawer()) options.onPrintQueued?.();
+      options.onFiscalDoc?.();
       changed(id);
       const view = creditNoteViews(id).find((n) => n.id === result.noteId) as CreditNoteView;
       return reply.status(201).send({ creditNote: view, refund: result.refund });

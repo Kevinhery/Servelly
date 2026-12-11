@@ -19,6 +19,7 @@ import { Field, cardCls, inputCls, primaryBtn, secondaryBtn, useErrorText } from
 import { Printer, Settings } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { BackupSettings } from '../setup/Backups';
+import { FiscalSettings } from '../fiscal/FiscalSettings';
 import { PRINT_JOBS_KEY } from './PrintButtons';
 import { DevicesSettings } from '../devices/DevicesSettings';
 import { StationsSettings } from '../sync/StationsSettings';
@@ -285,6 +286,8 @@ export function SettingsPage() {
       <PageHeader title={t('nav.settings')} subtitle={t('settings.subtitle')} icon={Settings} />
       <LicenceSettings />
       <StationPrinting />
+      {/* E13 — appareil fiscal et factures en attente */}
+      <FiscalSettings />
       <PrepPrinting />
       <PendingPrints />
       <StationsSettings />

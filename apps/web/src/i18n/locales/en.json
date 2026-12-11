@@ -649,7 +649,9 @@
       "Failed dish",
       "Item not served"
     ],
-    "restock": "Put the goods back in stock"
+    "restock": "Put the goods back in stock",
+    "print": "Print credit note",
+    "printed": "Printed"
   },
   "dash": {
     "title": "Today",
@@ -902,7 +904,10 @@
     "zVerifyOk_one": "{{count}} Z report checked: no tampering.",
     "zVerifyOk_other": "{{count}} Z reports checked: no tampering.",
     "zVerifyBroken": "Warning: Z report no. {{number}} has been tampered with.",
-    "goOpen": "Open my till"
+    "goOpen": "Open my till",
+    "invoices": "Invoices {{from}} to {{to}}",
+    "fiscalPending_one": "1 invoice is still awaiting standardisation (it will be sent automatically).",
+    "fiscalPending_other": "{{count}} invoices are still awaiting standardisation (they will be sent automatically)."
   },
   "kitchen": {
     "title": "Kitchen screen",
@@ -1935,5 +1940,27 @@
     "vat": "VAT",
     "vatAmount": "VAT: {{amount}}",
     "payments": "Payments"
+  },
+  "fiscalDevice": {
+    "title": "Standardised invoice (DGI)",
+    "explain": "Every invoice and credit note gets a continuous number and is sent to the fiscal device (DEF) on the main till. If the device does not answer, the receipt still prints with “Awaiting standardisation” and sending is retried automatically.",
+    "noTaxId": "The business tax number (NIF) is missing: it is required on invoices.",
+    "device": "Fiscal device (DEF)",
+    "none": "None for now",
+    "simulation": "Simulator (testing only)",
+    "simulationWarning": "Simulator on: invoices show “SIMULATION – NOT VALID”. Do not use for real sales.",
+    "principalOnly": "The fiscal device is plugged into the main till: it sends the invoices.",
+    "allDone": "All invoices are standardised.",
+    "pending_one": "1 invoice or credit note is awaiting standardisation.",
+    "pending_other": "{{count}} invoices or credit notes are awaiting standardisation.",
+    "lastError": "Last try without an answer from the device: {{date}}. It will try again automatically.",
+    "retry": "Try again now"
+  },
+  "fiscalInvoice": {
+    "ht": "Total excl. VAT {{currency}}",
+    "vat": "VAT {{rate}}% {{currency}}",
+    "simulation": "SIMULATION – NOT VALID",
+    "code": "DEF code: {{code}} · Device {{device}}",
+    "pending": "Awaiting standardisation"
   }
 }

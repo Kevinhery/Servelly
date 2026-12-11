@@ -27,7 +27,15 @@ export interface LabelValue {
   bold?: boolean;
 }
 
-export type ReceiptKind = 'receipt' | 'bill' | 'invoice';
+export type ReceiptKind = 'receipt' | 'bill' | 'invoice' | 'credit_note';
+
+/** E13 (F15.1) — bloc du dispositif électronique fiscal (DEF) */
+export interface FiscalBlock {
+  /** « SIMULATION - NON VALABLE » ou « NORMALISATION EN ATTENTE » */
+  banner?: string;
+  /** Code, appareil, compteurs, date de normalisation */
+  lines: string[];
+}
 
 export interface ReceiptData {
   kind: ReceiptKind;
@@ -39,13 +47,23 @@ export interface ReceiptData {
   station: string;
   /** Facture nominative : client */
   customer?: { name: string; lines: string[] };
+  /** E13 — référence de la commande (numéro du ticket en salle) */
+  orderRef?: string;
+  /** E13 — avoir : numéro de la facture d'origine */
+  originalRef?: string;
   lines: DocLine[];
   totals: LabelValue[];
+  /** E13 (F15.1) — HT, TVA par taux, par devise */
+  taxes?: LabelValue[];
   /** Ticket payé : paiements et rendu */
   payments?: LabelValue[];
   /** Note libre (F2.5) */
   note?: string;
-  /** Référence vérifiable (plus tard : code DGI) */
+  /** E13 — taux du jour utilisé (« 1 $ = 2 800 FC ») */
+  rate?: string;
+  /** E13 — éléments du DEF ou « en attente » */
+  fiscal?: FiscalBlock;
+  /** QR code du DEF */
   qr?: string;
   reprint?: boolean;
 }
@@ -59,26 +77,35 @@ export interface ReceiptLabels {
   payments: string;
   reprint: string;
   billNotice: string;
+  orderRef: string;
+  originalRef: string;
+  rate: string;
 }
 
 export const LABELS_FR: ReceiptLabels = {
-  titles: { receipt: 'TICKET', bill: 'NOTE', invoice: 'FACTURE' },
+  titles: { receipt: 'FACTURE', bill: 'NOTE', invoice: 'FACTURE', credit_note: 'AVOIR' },
   waiter: 'Servi par',
   station: 'Poste',
   customer: 'Client',
   payments: 'Paiements',
   reprint: 'DUPLICATA',
   billNotice: 'Note avant paiement - ne vaut pas reçu',
+  orderRef: 'Commande',
+  originalRef: 'Sur facture',
+  rate: 'Taux',
 };
 
 export const LABELS_EN: ReceiptLabels = {
-  titles: { receipt: 'RECEIPT', bill: 'BILL', invoice: 'INVOICE' },
+  titles: { receipt: 'INVOICE', bill: 'BILL', invoice: 'INVOICE', credit_note: 'CREDIT NOTE' },
   waiter: 'Served by',
   station: 'Station',
   customer: 'Customer',
   payments: 'Payments',
   reprint: 'COPY',
   billNotice: 'Bill before payment - not a receipt',
+  orderRef: 'Order',
+  originalRef: 'On invoice',
+  rate: 'Rate',
 };
 
 const pre = (lines: string[], bold = false): Block[] =>
@@ -104,8 +131,14 @@ export function receiptDocument(
     },
   ];
   if (data.reprint) b.push({ kind: 'text', text: labels.reprint, align: 'center', bold: true });
+  b.push({ kind: 'text', text: data.date, align: 'center' });
+  if (data.orderRef) {
+    b.push({ kind: 'text', text: `${labels.orderRef} ${data.orderRef}`, align: 'center' });
+  }
+  if (data.originalRef) {
+    b.push({ kind: 'text', text: `${labels.originalRef} ${data.originalRef}`, align: 'center' });
+  }
   b.push(
-    { kind: 'text', text: data.date, align: 'center' },
     { kind: 'rule' },
     { kind: 'text', text: data.place },
     { kind: 'text', text: `${labels.waiter} : ${data.waiter} · ${labels.station} ${data.station}` },
@@ -124,13 +157,25 @@ export function receiptDocument(
   }
   b.push({ kind: 'rule' });
   for (const t of data.totals) b.push(...pre(columns(t.label, t.value, w), t.bold));
+  if (data.taxes?.length) {
+    b.push({ kind: 'rule' });
+    for (const t of data.taxes) b.push(...pre(columns(t.label, t.value, w), t.bold));
+  }
   if (data.payments?.length) {
     b.push({ kind: 'rule' }, { kind: 'text', text: labels.payments, bold: true });
     for (const p of data.payments) b.push(...pre(columns(p.label, p.value, w), p.bold));
   }
+  if (data.rate) b.push({ kind: 'text', text: `${labels.rate} : ${data.rate}` });
   if (data.note) b.push({ kind: 'feed' }, { kind: 'text', text: data.note });
   if (data.kind === 'bill') {
     b.push({ kind: 'feed' }, { kind: 'text', text: labels.billNotice, align: 'center' });
+  }
+  if (data.fiscal) {
+    b.push({ kind: 'rule' });
+    if (data.fiscal.banner) {
+      b.push({ kind: 'text', text: data.fiscal.banner, align: 'center', bold: true });
+    }
+    for (const text of data.fiscal.lines) b.push({ kind: 'text', text, align: 'center' });
   }
   if (data.qr) b.push({ kind: 'feed' }, { kind: 'qr', data: data.qr });
   if (branding.footerLines.length) {

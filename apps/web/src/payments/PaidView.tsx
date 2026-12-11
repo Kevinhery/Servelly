@@ -7,6 +7,7 @@ import { Modal, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../cata
 import { formatTotals } from '../sales/OrderScreen';
 import { PaidPrintButtons } from '../printing/PrintButtons';
 import { useCheckout, useCreditNote } from './api';
+import { api } from '../api';
 
 const choiceBtn =
   'min-h-14 rounded-xl border-2 border-line px-4 text-base font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary';
@@ -68,11 +69,15 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
               data-testid="credit-notes"
             >
               {c.creditNotes.map((n) => (
-                <li key={n.id} className="flex justify-between">
+                <li key={n.id} className="flex items-center justify-between gap-2">
                   <span>
                     {n.number} · {n.reason}
                   </span>
-                  <span>− {formatTotals(n.amount, locale)}</span>
+                  <span className="flex items-center gap-2">
+                    − {formatTotals(n.amount, locale)}
+                    {/* E13 — avoir imprimé avec ses mentions et les éléments du DEF */}
+                    <PrintCreditNote id={n.id} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -103,6 +108,35 @@ export function PaidView({ ticket, title }: { ticket: TicketDetail; title: strin
         />
       )}
     </div>
+  );
+}
+
+function PrintCreditNote({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | string>('idle');
+  return (
+    <>
+      <button
+        type="button"
+        className={`${secondaryBtn} min-h-10 px-3 text-sm`}
+        disabled={state === 'busy'}
+        onClick={() => {
+          setState('busy');
+          api(`/api/credit-notes/${id}/print`, { method: 'POST', body: {} })
+            .then(() => setState('done'))
+            .catch((e: unknown) => setState(errorText(e)));
+        }}
+        data-testid="credit-note-print"
+      >
+        {state === 'done' ? t('credit.printed') : t('credit.print')}
+      </button>
+      {state !== 'idle' && state !== 'busy' && state !== 'done' && (
+        <span role="alert" className="text-sm text-danger-ink">
+          {state}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -282,7 +316,13 @@ function CreditNoteDialog({
           data-testid="credit-submit"
           onClick={() =>
             create.mutate(
-              { items: all ? [] : items, reason: reason.trim(), refundMethod, refundCurrency, restock },
+              {
+                items: all ? [] : items,
+                reason: reason.trim(),
+                refundMethod,
+                refundCurrency,
+                restock,
+              },
               {
                 onSuccess: (r) => r && setRefund(r.refund),
                 onError: (err) => setError(errorText(err)),

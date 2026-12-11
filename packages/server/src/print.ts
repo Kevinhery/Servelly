@@ -12,6 +12,10 @@ import {
   duePrintJobs,
   enqueuePrintJob,
   findTicket,
+  creditNoteById,
+  customerFiscalInfo,
+  findFiscalReceipt,
+  invoiceOfTicket,
   listPayments,
   loadTicketContents,
   markPrintJobDone,
@@ -41,6 +45,7 @@ import {
   TcpTransport,
   WindowsRawTransport,
   type DocLine,
+  type FiscalBlock,
   type LabelValue,
   type PaperWidth,
   type PrinterTransport,
@@ -60,6 +65,8 @@ import type { AuthApi } from './auth';
 import type { Writer } from './crud';
 import { AppError } from './errors';
 import { buildTicketDetail } from './sales';
+import { creditFactsOfNote, saleFactsOfTicket } from './sale-facts';
+import { vatBreakdown, type VatLineInput } from '@restokasa/fiscal';
 
 /** Textes imprimés propres au serveur (langue de l'établissement : français en v1). */
 export const TEXT_FR = {
@@ -72,6 +79,15 @@ export const TEXT_FR = {
   discount: 'Remise',
   total: 'Total',
   change: 'Rendu',
+  totalHt: 'Total HT',
+  vat: 'TVA',
+  exempt: 'Exonéré',
+  fiscalPending: 'NORMALISATION EN ATTENTE',
+  fiscalSimulation: 'SIMULATION - NON VALABLE',
+  fiscalCode: 'Code DEF',
+  fiscalDevice: 'Appareil',
+  fiscalCounters: 'Compteurs',
+  fiscalSignedAt: 'Normalisée le',
   methods: {
     cash: 'Espèces',
     mobile_money: 'Mobile Money',
@@ -184,6 +200,54 @@ export function createPrintService(options: PrintServiceOptions) {
       now(),
     );
 
+  const money2 = (amount: number, currency: CurrencyCode) => formatMoney(amount, currency, 'fr');
+
+  /** E13 (F15.1) — HT et TVA par taux, par devise */
+  const taxLines = (lines: readonly VatLineInput[]): LabelValue[] =>
+    vatBreakdown(lines).flatMap((c) => [
+      { label: `${TEXT_FR.totalHt} ${c.currency}`, value: money2(c.ht, c.currency) },
+      ...c.rates
+        .filter((r) => r.rateBp > 0)
+        .map((r) => ({
+          label: `${TEXT_FR.vat} ${(r.rateBp / 100).toLocaleString('fr-FR')} % ${c.currency}`,
+          value: money2(r.vat, c.currency),
+        })),
+      ...(c.rates.some((r) => r.rateBp === 0)
+        ? [
+            {
+              label: `${TEXT_FR.exempt} ${c.currency}`,
+              value: money2(c.rates.find((r) => r.rateBp === 0)?.ttc ?? 0, c.currency),
+            },
+          ]
+        : []),
+    ]);
+
+  /** E13 (règles 3 et 5) — éléments du DEF, ou « en attente » */
+  const fiscalBlock = (
+    docType: 'invoice' | 'credit_note',
+    docId: string,
+  ): { fiscal: FiscalBlock; qr?: string } => {
+    const r = findFiscalReceipt(db, docType, docId);
+    if (!r) return { fiscal: { banner: TEXT_FR.fiscalPending, lines: [] } };
+    return {
+      fiscal: {
+        ...(r.simulated ? { banner: TEXT_FR.fiscalSimulation } : {}),
+        lines: [
+          `${TEXT_FR.fiscalCode} : ${r.code}`,
+          `${TEXT_FR.fiscalDevice} : ${r.deviceId}`,
+          `${TEXT_FR.fiscalCounters} : ${r.counters}`,
+          `${TEXT_FR.fiscalSignedAt} : ${fmtDate(new Date(r.signedAt))}`,
+        ],
+      },
+      qr: r.qr,
+    };
+  };
+
+  const rateText = (rateScaled: number) =>
+    rateScaled > 0
+      ? `1 $ = ${formatMoney(Math.round(rateScaled / 10_000), 'CDF', 'fr')}`
+      : undefined;
+
   /** Document client d'un ticket : note (ouvert), ticket ou facture (payé). */
   const ticketDocument = (
     ticketId: string,
@@ -256,20 +320,92 @@ export function createPrintService(options: PrintServiceOptions) {
 
     const s = settings();
     const kinds = kind === 'bill' ? (['bill'] as const) : (['receipt', 'invoice'] as const);
+    // E13 — ticket payé : numéro de facture, date de la vente, TVA, DEF
+    const invoice = kind === 'bill' ? undefined : invoiceOfTicket(db, t.id);
+    const buyer = customerFiscalInfo(db, t.customerId);
+    const who =
+      customer ??
+      (kind !== 'bill' && buyer
+        ? { name: buyer.name, lines: buyer.taxId ? [`NIF ${buyer.taxId}`] : [] }
+        : undefined);
+    const fiscalParts = invoice
+      ? {
+          orderRef: t.number,
+          taxes: taxLines(saleFactsOfTicket(db, t.id)),
+          ...fiscalBlock('invoice', invoice.id),
+        }
+      : {};
+    const rate =
+      kind === 'bill' ? undefined : rateText(listPayments(db, [t.id])[0]?.rateScaled ?? 0);
     return receiptDocument(
       {
         kind,
-        number: t.number,
-        date: fmtDate(now()),
+        number: invoice?.number ?? t.number,
+        date: fmtDate(invoice ? new Date(invoice.issuedAt) : now()),
         place: placeOf(t),
         waiter: detail.waiterName,
         station: s.stationName,
-        ...(customer ? { customer } : {}),
+        ...(who ? { customer: who } : {}),
         lines: docLines,
         totals,
         ...(payments.length ? { payments } : {}),
         ...(t.note ? { note: t.note } : {}),
+        ...fiscalParts,
+        ...(rate ? { rate } : {}),
         reprint: kind !== 'bill' && printCount(db, t.id, kinds) > 0,
+      },
+      s.branding,
+      LABELS_FR,
+      s.width,
+    );
+  };
+
+  /** E13 (F15.1) — avoir imprimé : lignes créditées, TVA, remboursement, DEF */
+  const creditNoteDocument = (noteId: string): PrintDocument => {
+    const note = creditNoteById(db, noteId);
+    if (!note) throw new AppError(404, 'NOT_FOUND', 'errors.notFound');
+    const t = findTicket(db, note.ticketId);
+    if (!t) throw new AppError(404, 'NOT_FOUND', 'errors.notFound');
+    const facts = creditFactsOfNote(db, note.id, note.ticketId);
+    const original = invoiceOfTicket(db, note.ticketId);
+    const buyer = customerFiscalInfo(db, t.customerId);
+    const s = settings();
+    const totals: LabelValue[] = [];
+    for (const c of ['CDF', 'USD'] as const) {
+      const sum = facts.filter((f) => f.currency === c).reduce((a, f) => a + f.net, 0);
+      if (sum !== 0)
+        totals.push({ label: `${TEXT_FR.total} ${c}`, value: money2(sum, c), bold: true });
+    }
+    const refunds = listPayments(db, [note.ticketId])
+      .filter((p) => p.creditNoteId === note.id)
+      .map((p) => ({
+        label: TEXT_FR.methods[p.method] ?? p.method,
+        value: money2(p.amount, p.currency),
+      }));
+    return receiptDocument(
+      {
+        kind: 'credit_note',
+        number: note.number,
+        date: fmtDate(new Date(note.createdAt)),
+        place: placeOf(t),
+        waiter: userName(note.userId),
+        station: s.stationName,
+        ...(buyer
+          ? { customer: { name: buyer.name, lines: buyer.taxId ? [`NIF ${buyer.taxId}`] : [] } }
+          : {}),
+        orderRef: t.number,
+        ...(original ? { originalRef: original.number } : {}),
+        lines: facts.map((f) => ({
+          quantity: f.quantity,
+          name: f.name,
+          amount: money2(f.net, f.currency),
+        })),
+        totals,
+        taxes: taxLines(facts),
+        ...(refunds.length ? { payments: refunds } : {}),
+        note: note.reason,
+        ...fiscalBlock('credit_note', note.id),
+        reprint: printCount(db, note.id, ['credit_note']) > 0,
       },
       s.branding,
       LABELS_FR,
@@ -281,6 +417,14 @@ export function createPrintService(options: PrintServiceOptions) {
     stationId: options.stationId,
     settings,
     ticketDocument,
+    creditNoteDocument,
+
+    /** E13 — imprime un avoir sur l'imprimante du poste */
+    printCreditNote(noteId: string) {
+      const target = settings().receiptPrinter;
+      if (!target) throw new AppError(409, 'NO_PRINTER', 'errors.noPrinter');
+      return enqueue(creditNoteDocument(noteId), target, 'credit_note', noteId);
+    },
 
     /** Page d'essai : nom de l'établissement, accents et largeur du papier. */
     printTest(target: string) {
@@ -427,6 +571,9 @@ const printBodySchema = z.object({
 });
 const idParams = z.object({ id: z.string().min(1) });
 
+/** E13 — service fiscal (déclaré après l'impression, lu au moment de la demande) */
+const fiscalOf = (app: FastifyInstance) => (app.hasDecorator('fiscal') ? app.fiscal : undefined);
+
 export function registerPrinting(
   app: FastifyInstance,
   deps: {
@@ -449,12 +596,36 @@ export function registerPrinting(
     if (body.kind === 'invoice' && !body.customer) {
       throw new AppError(400, 'VALIDATION', 'errors.validation');
     }
+    // E13 (règle 5) — normalisation tentée 3 s au plus avant d'imprimer une facture
+    if (body.kind !== 'bill') {
+      const t = findTicket(deps.db, id);
+      const invoice = t ? invoiceOfTicket(deps.db, t.id) : undefined;
+      if (invoice) await fiscalOf(app)?.normalizeNow('invoice', invoice.id, invoice.number);
+    }
     const job = print.printTicket(id, body.kind, body.customer);
     auth.audit(request, {
       action: `ticket.print.${body.kind}`,
       entity: 'ticket',
       entityId: id,
       after: { job: job.id, customer: body.customer?.name ?? null },
+    });
+    deps.onQueued?.();
+    return { jobId: job.id };
+  });
+
+  // E13 — impression d'un avoir (mentions, TVA, éléments du DEF)
+  app.post('/api/credit-notes/:id/print', { preHandler: auth.requireAuth }, async (request) => {
+    const { id } = idParams.parse(request.params);
+    auth.ensurePermission(request, 'payment.take');
+    const note = creditNoteById(deps.db, id);
+    if (!note) throw new AppError(404, 'NOT_FOUND', 'errors.notFound');
+    await fiscalOf(app)?.normalizeNow('credit_note', note.id, note.number);
+    const job = print.printCreditNote(id);
+    auth.audit(request, {
+      action: 'credit_note.print',
+      entity: 'credit_note',
+      entityId: id,
+      after: { job: job.id, number: note.number },
     });
     deps.onQueued?.();
     return { jobId: job.id };

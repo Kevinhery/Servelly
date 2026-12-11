@@ -39,6 +39,8 @@ import { registerCustomerOrders } from './customer-orders';
 import { registerMenuPage } from './menu-page';
 import { folioPoster, registerFolio } from './folio';
 import { registerBackups, type BackupHostOptions } from './backups';
+import { createFiscalService, registerFiscal, type FiscalService } from './fiscal';
+import type { FiscalDevice } from '@restokasa/fiscal';
 import { registerUpdates, type UpdateHostOptions } from './updates';
 
 declare module 'fastify' {
@@ -49,6 +51,8 @@ declare module 'fastify' {
     realtime: RealtimeHub;
     /** E5 — impression et file persistante */
     print: PrintService;
+    /** E13 — normalisation des factures par le DEF */
+    fiscal: FiscalService;
     /** E7 — poste secondaire : échanges avec le principal */
     syncClient: SyncClient | null;
   }
@@ -91,6 +95,8 @@ export interface ServerOptions {
   };
   /** E12 — sauvegardes du poste principal (dossier, clé, restauration par l'hôte) */
   backup?: BackupHostOptions;
+  /** E13 — appareil fiscal imposé (essais) et contrôle de la file (ms, false = coupé) */
+  fiscal?: { device?: FiscalDevice | null; intervalMs?: number | false };
   /** E12 — mises à jour par clé USB (appli Windows seulement) */
   update?: UpdateHostOptions;
   /** E15 — serveur Servelly en ligne (client, clé des coupons, relance) — injectable pour les tests */
@@ -295,10 +301,32 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     auth,
     realtime,
   });
+  // E13 — normalisation des factures par le DEF (poste principal)
+  const fiscal = createFiscalService({
+    db: options.db,
+    stationId: options.stationId,
+    hlc,
+    ...nowOption,
+    isPrincipal: () => role === 'principal' && options.role !== null,
+    ...(options.fiscal?.device !== undefined ? { device: options.fiscal.device } : {}),
+    ...(options.fiscal?.intervalMs !== undefined ? { intervalMs: options.fiscal.intervalMs } : {}),
+    log: (message) => app.log.warn(message),
+  });
+  app.decorate('fiscal', fiscal);
+  app.addHook('onReady', async () => fiscal.start());
+  app.addHook('onClose', async () => fiscal.stop());
+  registerFiscal(app, {
+    db: options.db,
+    stationId: options.stationId,
+    auth,
+    fiscal,
+    write: createWriter({ db: options.db, stationId: options.stationId, hlc, ...nowOption }),
+  });
   registerPayments(app, {
     stock,
     print,
     onPrintQueued: kickQueue,
+    onFiscalDoc: fiscal.trigger,
     db: options.db,
     stationId: options.stationId,
     hlc,
@@ -336,6 +364,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   const stayOptions = {
     print,
     onPrintQueued: kickQueue,
+    onFiscalDoc: fiscal.trigger,
     db: options.db,
     stationId: options.stationId,
     hlc,

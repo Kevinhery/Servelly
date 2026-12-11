@@ -262,11 +262,11 @@ Réf. F14.1, F14.2, F14.4, F14.5, F14.6, NF2.3
 
 Réf. F15.1–F15.3
 
-- [ ] Mentions obligatoires sur tickets et factures (NIF, TVA, numérotation continue)
-- [ ] Interface `FiscalDevice` + `MockFiscalDevice`
-- [ ] `fiscal_queue` avec envoi automatique au retour de la liaison
-- [ ] Documenter ce qui manque pour brancher un vrai DEF
-- [ ] Préparer le dossier technique pour l'homologation DGI (F15.4 — démarche hors code, à la charge du prestataire)
+- [x] Mentions obligatoires sur tickets et factures (NIF, TVA, numérotation continue)
+- [x] Interface `FiscalDevice` + `MockFiscalDevice`
+- [x] `fiscal_queue` avec envoi automatique au retour de la liaison
+- [x] Documenter ce qui manque pour brancher un vrai DEF
+- [x] Préparer le dossier technique pour l'homologation DGI (F15.4 — démarche hors code, à la charge du prestataire)
 
 ## E14 — Paquetage, recette et livraison
 

@@ -3,12 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Mentions légales, numérotation, interface DEF — étape E13",
+  "description": "Mentions fiscales, TVA par taux, interface DEF et simulateur — étape E13",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@restokasa/core": "workspace:*"
   }
 }

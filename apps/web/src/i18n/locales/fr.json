@@ -649,7 +649,9 @@
       "Plat raté",
       "Article non servi"
     ],
-    "restock": "Remettre la marchandise en stock"
+    "restock": "Remettre la marchandise en stock",
+    "print": "Imprimer l'avoir",
+    "printed": "Imprimé"
   },
   "dash": {
     "title": "Aujourd'hui",
@@ -902,7 +904,10 @@
     "zVerifyOk_one": "{{count}} rapport Z vérifié : aucune altération.",
     "zVerifyOk_other": "{{count}} rapports Z vérifiés : aucune altération.",
     "zVerifyBroken": "Alerte : le rapport Z n° {{number}} a été altéré.",
-    "goOpen": "Ouvrir ma caisse"
+    "goOpen": "Ouvrir ma caisse",
+    "invoices": "Factures {{from}} à {{to}}",
+    "fiscalPending_one": "1 facture attend encore la normalisation (elle partira toute seule).",
+    "fiscalPending_other": "{{count}} factures attendent encore la normalisation (elles partiront toutes seules)."
   },
   "kitchen": {
     "title": "Écran cuisine",
@@ -1935,5 +1940,27 @@
     "vat": "TVA",
     "vatAmount": "TVA : {{amount}}",
     "payments": "Paiements"
+  },
+  "fiscalDevice": {
+    "title": "Facture normalisée (DGI)",
+    "explain": "Chaque facture et chaque avoir reçoit un numéro continu et part vers l'appareil fiscal (DEF) du poste principal. Si l'appareil ne répond pas, le ticket sort quand même avec « Normalisation en attente » et l'envoi se refait tout seul.",
+    "noTaxId": "Le numéro d'impôt (NIF) de l'établissement n'est pas renseigné : il est obligatoire sur les factures.",
+    "device": "Appareil fiscal (DEF)",
+    "none": "Aucun pour l'instant",
+    "simulation": "Simulateur (essais seulement)",
+    "simulationWarning": "Simulateur actif : les factures portent « SIMULATION – NON VALABLE ». À ne pas utiliser pour de vraies ventes.",
+    "principalOnly": "L'appareil fiscal est branché au poste principal : c'est lui qui envoie les factures.",
+    "allDone": "Toutes les factures sont normalisées.",
+    "pending_one": "1 facture ou avoir attend la normalisation.",
+    "pending_other": "{{count}} factures ou avoirs attendent la normalisation.",
+    "lastError": "Dernier essai sans réponse de l'appareil : {{date}}. Un nouvel essai se fait tout seul.",
+    "retry": "Réessayer maintenant"
+  },
+  "fiscalInvoice": {
+    "ht": "Total HT {{currency}}",
+    "vat": "TVA {{rate}} % {{currency}}",
+    "simulation": "SIMULATION – NON VALABLE",
+    "code": "Code DEF : {{code}} · Appareil {{device}}",
+    "pending": "Normalisation en attente"
   }
 }

@@ -143,6 +143,8 @@ export interface StayOptions {
   now?: () => Date;
   auth: AuthApi;
   realtime: RealtimeHub;
+  /** E13 — une facture vient d'être créée : envoi au DEF */
+  onFiscalDoc?: () => void;
 }
 
 const can = (request: FastifyRequest, key: Parameters<AuthApi['ensurePermission']>[1]) =>

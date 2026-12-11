@@ -26,7 +26,7 @@ export type PrintingSettings = z.infer<typeof printingSettingsSchema>;
 
 export const printJobViewSchema = z.object({
   id: z.string(),
-  kind: z.enum(['receipt', 'bill', 'invoice', 'kitchen', 'report', 'drawer']),
+  kind: z.enum(['receipt', 'bill', 'invoice', 'kitchen', 'report', 'drawer', 'credit_note']),
   target: z.string(),
   status: z.enum(['pending', 'done', 'failed']),
   attempts: z.number(),

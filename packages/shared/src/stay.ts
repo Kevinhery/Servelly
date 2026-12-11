@@ -461,6 +461,25 @@ export const folioSchema = z.object({
   /** Trop-perçu à rendre, exprimé dans chaque devise */
   overpaid: perCurrency,
   rateScaled: z.number().nullable(),
+  /** E13 — facture du séjour (au départ) : numéro, TVA, éléments du DEF */
+  invoice: z
+    .object({
+      number: z.string(),
+      issuedAt: z.string(),
+      taxes: z.array(
+        z.object({
+          currency: z.enum(['CDF', 'USD']),
+          ht: z.number().int(),
+          vat: z.number().int(),
+          ttc: z.number().int(),
+          rates: z.array(z.object({ rateBp: z.number().int(), vat: z.number().int() })),
+        }),
+      ),
+      fiscalCode: z.string().nullable(),
+      fiscalDevice: z.string().nullable(),
+      simulated: z.boolean(),
+    })
+    .optional(),
 });
 export type Folio = z.infer<typeof folioSchema>;
 

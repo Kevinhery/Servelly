@@ -636,6 +636,19 @@ function DayReport() {
             label={t('cash.creditNotes', { count: report.sales.creditNotes.count })}
             value={both(report.sales.creditNotes.amount)}
           />
+          {/* E13 (F15.1) — factures numérotées de la journée, documents en attente du DEF */}
+          {(report.invoiceRanges ?? []).map((r) => (
+            <Row
+              key={r.from}
+              label={t('cash.invoices', { from: r.from, to: r.to })}
+              value={String(r.count)}
+            />
+          ))}
+          {(report.fiscalPending ?? 0) > 0 && (
+            <p className="text-sm text-warning-ink" data-testid="x-fiscal-pending">
+              {t('cash.fiscalPending', { count: report.fiscalPending })}
+            </p>
+          )}
           <Row label={t('dash.revenue')} value={both(report.sales.revenue)} strong id="x-revenue" />
           {report.sales.revenueInCdf !== null && report.rateScaled !== null && (
             <p className="text-right text-xs text-muted">
@@ -738,7 +751,9 @@ function DayReport() {
             <button
               type="button"
               className={`${dangerBtn} self-start`}
-              disabled={closeDay.isPending || (unsynced.length > 0 && forceReason.trim().length < 3)}
+              disabled={
+                closeDay.isPending || (unsynced.length > 0 && forceReason.trim().length < 3)
+              }
               onClick={async () => {
                 await closeDay
                   .mutateAsync(unsynced.length > 0 ? forceReason.trim() : undefined)

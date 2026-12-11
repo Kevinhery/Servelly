@@ -238,7 +238,11 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
 
-  packages/fiscal: {}
+  packages/fiscal:
+    dependencies:
+      '@restokasa/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/printing: {}
 
@@ -259,6 +263,9 @@ importers:
       '@restokasa/db':
         specifier: workspace:*
         version: link:../db
+      '@restokasa/fiscal':
+        specifier: workspace:*
+        version: link:../fiscal
       '@restokasa/printing':
         specifier: workspace:*
         version: link:../printing

@@ -651,8 +651,14 @@ function InvoiceSheet({
   return (
     <PrintSheet onDone={onDone}>
       <SheetHeader title={t('stay.folio.invoice')}>
+        {/* E13 — numéro de facture continu (même série que les tickets) */}
+        {folio.invoice && <div data-testid="invoice-number">{folio.invoice.number}</div>}
         <div>{booking.number}</div>
-        <div>{new Date().toLocaleDateString(i18n.language)}</div>
+        <div>
+          {(folio.invoice ? new Date(folio.invoice.issuedAt) : new Date()).toLocaleDateString(
+            i18n.language,
+          )}
+        </div>
       </SheetHeader>
       <p>
         <strong>{guest?.name ?? booking.guestName}</strong>
@@ -695,11 +701,47 @@ function InvoiceSheet({
           ))}
         </tbody>
       </table>
+      {folio.invoice && (
+        <table style={{ marginTop: '4mm' }} data-testid="invoice-taxes">
+          <tbody>
+            {folio.invoice.taxes.flatMap((c) => [
+              <tr key={`${c.currency}-ht`}>
+                <td>{t('fiscalInvoice.ht', { currency: c.currency })}</td>
+                <td style={{ textAlign: 'right' }}>{money(c.ht, c.currency)}</td>
+              </tr>,
+              ...c.rates
+                .filter((r) => r.rateBp > 0)
+                .map((r) => (
+                  <tr key={`${c.currency}-${r.rateBp}`}>
+                    <td>
+                      {t('fiscalInvoice.vat', {
+                        rate: (r.rateBp / 100).toLocaleString(i18n.language),
+                        currency: c.currency,
+                      })}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>{money(r.vat, c.currency)}</td>
+                  </tr>
+                )),
+            ])}
+          </tbody>
+        </table>
+      )}
       <p style={{ marginTop: '6mm' }}>
         <strong>{folio.settled ? t('stay.folio.settled') : t('pay.remaining')}</strong>
         {folio.rateScaled !== null &&
           ` · ${t('pay.rate', { rate: (folio.rateScaled / 10_000).toLocaleString(i18n.language) })}`}
       </p>
+      {folio.invoice && (
+        <p style={{ marginTop: '4mm', fontSize: '9pt' }} data-testid="invoice-fiscal">
+          {folio.invoice.simulated && <strong>{t('fiscalInvoice.simulation')} · </strong>}
+          {folio.invoice.fiscalCode
+            ? t('fiscalInvoice.code', {
+                code: folio.invoice.fiscalCode,
+                device: folio.invoice.fiscalDevice ?? '',
+              })
+            : t('fiscalInvoice.pending')}
+        </p>
+      )}
       {settings?.invoiceNotes && (
         <p style={{ marginTop: '10mm', whiteSpace: 'pre-line', fontSize: '9pt' }}>
           {settings.invoiceNotes}

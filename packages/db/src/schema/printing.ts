@@ -8,6 +8,7 @@ export const PRINT_JOB_KINDS = [
   'kitchen',
   'report',
   'drawer',
+  'credit_note',
 ] as const;
 export const PRINT_JOB_STATUSES = ['pending', 'done', 'failed'] as const;
 

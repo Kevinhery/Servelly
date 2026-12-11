@@ -59,6 +59,8 @@ import {
   verifyZChain,
   Z_GENESIS_HASH,
   zReport,
+  fiscalInvoicesBetween,
+  pendingFiscalCount,
   type BusinessDayRow,
   type CashSessionRow,
   type BusinessTx,
@@ -230,6 +232,24 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
   });
 
   /** F11.4 — rapport X (en cours) ou Z (définitif) d'une journée */
+  /** E13 — plages de factures de la journée et documents en attente du DEF */
+  const fiscalSummary = (d: Db, from: string, to: string) => {
+    const invoices = fiscalInvoicesBetween(d, from, to);
+    const ranges = new Map<string, { from: string; to: string; count: number }>();
+    for (const i of invoices) {
+      const r = ranges.get(i.series);
+      if (r) {
+        r.to = i.number;
+        r.count++;
+      } else ranges.set(i.series, { from: i.number, to: i.number, count: 1 });
+    }
+    const pending = pendingFiscalCount(d);
+    return {
+      ...(ranges.size ? { invoiceRanges: [...ranges.values()] } : {}),
+      ...(pending > 0 ? { fiscalPending: pending } : {}),
+    };
+  };
+
   const buildReport = (
     d: Db,
     day: BusinessDayRow,
@@ -325,6 +345,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         tabName: t.tabName,
         waiterName: t.waiterName,
       })),
+      ...fiscalSummary(d, day.openedAt, to),
       ...(kind === 'X' && (options.unsyncedStations?.().length ?? 0) > 0
         ? { unsyncedStations: options.unsyncedStations?.() ?? [] }
         : {}),
@@ -421,6 +442,13 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
                   value: pair(r.sales.forfeitedDeposits.amount),
                 },
               ]
+            : []),
+          ...(r.invoiceRanges ?? []).map((x) => ({
+            label: x.from === x.to ? `Facture ${x.from}` : `Factures ${x.from} à ${x.to.slice(-6)}`,
+            value: String(x.count),
+          })),
+          ...(r.fiscalPending
+            ? [{ label: 'En attente du DEF', value: String(r.fiscalPending) }]
             : []),
           ...(r.sales.stayRevenue?.count
             ? [

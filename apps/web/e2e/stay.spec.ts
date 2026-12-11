@@ -299,13 +299,18 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     // La note : la première nuit est en attente, on ajoute un extra
     const folio = page.getByTestId('folio');
     await expect(folio.getByTestId('folio-line-night')).toContainText('à porter au départ');
+    // Le prix de la nuit dépend du jour (tarif du week-end) : on compare avant / après l'extra
+    const amount = (text: string) => Number(text.replace(/[^\d,]/g, '').replace(',', '.'));
+    const before = amount((await folio.getByTestId('folio-charges').textContent()) ?? '');
     await folio.getByTestId('folio-extra-open').click();
     await folio.getByTestId('folio-extra-label').fill('Minibar');
     await folio.getByTestId('folio-extra-quantity').fill('2');
     await folio.getByTestId('folio-extra-price').fill('5');
     await folio.getByTestId('folio-extra-save').click();
     await expect(folio.getByTestId('folio-line-extra')).toContainText('Minibar');
-    await expect(folio.getByTestId('folio-charges')).toContainText('60,00');
+    await expect
+      .poll(async () => amount((await folio.getByTestId('folio-charges').textContent()) ?? ''))
+      .toBe(before + 10);
 
     // Départ : la note se règle par carte, puis le client part
     await folio.getByTestId('folio-departure').click();
@@ -322,6 +327,12 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     expect(
       await page.evaluate(() => (window as unknown as { printed?: string }).printed ?? ''),
     ).toContain('Minibar');
+    // E13 — numéro de facture continu et mention de normalisation
+    const printed = await page.evaluate(
+      () => (window as unknown as { printed?: string }).printed ?? '',
+    );
+    expect(printed).toMatch(/FP1-\d{6}/);
+    expect(printed).toContain('Normalisation en attente');
     await expect(folio.getByTestId('folio-invoice')).toBeVisible();
     await page.getByRole('button', { name: 'Fermer' }).click();
     await page.getByTestId('nav-rooms').click();
