@@ -126,7 +126,7 @@ describe('F3.7 / F14.3 ticket client', () => {
     expect(text).toContain('Client : Société Kivu SARL');
   });
 
-  it('E13 (F15.1) — commande, TVA par taux, taux du jour et bloc du DEF', () => {
+  it('E13 (F15.1) — commande, TVA par taux, taux du jour', () => {
     const text = renderText(
       receiptDocument(
         {
@@ -138,8 +138,6 @@ describe('F3.7 / F14.3 ticket client', () => {
             { label: 'TVA 16 % CDF', value: '1 931 FC' },
           ],
           rate: '1 $ = 2 800 FC',
-          fiscal: { banner: 'SIMULATION - NON VALABLE', lines: ['Code DEF : SIM-1234'] },
-          qr: 'SIMULATION;FP1-000007',
         },
         branding,
         LABELS_FR,
@@ -150,8 +148,6 @@ describe('F3.7 / F14.3 ticket client', () => {
     expect(text).toContain('Commande P1-000042');
     expect(text).toMatch(/TVA 16 % CDF\s+1 931 FC/);
     expect(text).toContain('Taux : 1 $ = 2 800 FC');
-    expect(text).toContain('SIMULATION - NON VALABLE');
-    expect(text).toContain('Code DEF : SIM-1234');
   });
 
   it('un avoir rappelle la facture d’origine', () => {

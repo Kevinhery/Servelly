@@ -52,10 +52,6 @@ export const establishment = sqliteTable('establishment', {
     .default('USD'),
   /** E20 (règle 12) — mentions libres en bas de la facture du séjour */
   invoiceNotes: text('invoice_notes').notNull().default(''),
-  /** E13 (F15.2) — appareil fiscal branché au poste principal : aucun ou simulateur */
-  fiscalDevice: text('fiscal_device', { enum: ['none', 'simulation'] })
-    .notNull()
-    .default('none'),
 });
 
 /** Poste (PC caisse, téléphone, écran cuisine, borne). */

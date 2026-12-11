@@ -29,14 +29,6 @@ export interface LabelValue {
 
 export type ReceiptKind = 'receipt' | 'bill' | 'invoice' | 'credit_note';
 
-/** E13 (F15.1) — bloc du dispositif électronique fiscal (DEF) */
-export interface FiscalBlock {
-  /** « SIMULATION - NON VALABLE » ou « NORMALISATION EN ATTENTE » */
-  banner?: string;
-  /** Code, appareil, compteurs, date de normalisation */
-  lines: string[];
-}
-
 export interface ReceiptData {
   kind: ReceiptKind;
   number: string;
@@ -61,9 +53,7 @@ export interface ReceiptData {
   note?: string;
   /** E13 — taux du jour utilisé (« 1 $ = 2 800 FC ») */
   rate?: string;
-  /** E13 — éléments du DEF ou « en attente » */
-  fiscal?: FiscalBlock;
-  /** QR code du DEF */
+  /** Référence vérifiable sous forme de QR code */
   qr?: string;
   reprint?: boolean;
 }
@@ -169,13 +159,6 @@ export function receiptDocument(
   if (data.note) b.push({ kind: 'feed' }, { kind: 'text', text: data.note });
   if (data.kind === 'bill') {
     b.push({ kind: 'feed' }, { kind: 'text', text: labels.billNotice, align: 'center' });
-  }
-  if (data.fiscal) {
-    b.push({ kind: 'rule' });
-    if (data.fiscal.banner) {
-      b.push({ kind: 'text', text: data.fiscal.banner, align: 'center', bold: true });
-    }
-    for (const text of data.fiscal.lines) b.push({ kind: 'text', text, align: 'center' });
   }
   if (data.qr) b.push({ kind: 'feed' }, { kind: 'qr', data: data.qr });
   if (branding.footerLines.length) {

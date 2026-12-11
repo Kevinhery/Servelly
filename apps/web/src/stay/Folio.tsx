@@ -731,17 +731,6 @@ function InvoiceSheet({
         {folio.rateScaled !== null &&
           ` · ${t('pay.rate', { rate: (folio.rateScaled / 10_000).toLocaleString(i18n.language) })}`}
       </p>
-      {folio.invoice && (
-        <p style={{ marginTop: '4mm', fontSize: '9pt' }} data-testid="invoice-fiscal">
-          {folio.invoice.simulated && <strong>{t('fiscalInvoice.simulation')} · </strong>}
-          {folio.invoice.fiscalCode
-            ? t('fiscalInvoice.code', {
-                code: folio.invoice.fiscalCode,
-                device: folio.invoice.fiscalDevice ?? '',
-              })
-            : t('fiscalInvoice.pending')}
-        </p>
-      )}
       {settings?.invoiceNotes && (
         <p style={{ marginTop: '10mm', whiteSpace: 'pre-line', fontSize: '9pt' }}>
           {settings.invoiceNotes}

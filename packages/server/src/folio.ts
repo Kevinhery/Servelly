@@ -67,7 +67,6 @@ import {
   stationSeries,
   nextFiscalInvoiceSeq,
   fiscalInvoice,
-  findFiscalReceipt,
   invoiceOfBooking,
   mainVatRateBp,
   stayFolioLine,
@@ -380,7 +379,7 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
     };
   };
 
-  /** E13 — facture du séjour : numéro continu, HT / TVA, code du DEF ou en attente */
+  /** E13 — facture du séjour : numéro continu, HT / TVA */
   const stayInvoiceView = (d: Db, id: string): Pick<Folio, 'invoice'> => {
     const inv = invoiceOfBooking(d, id);
     if (!inv) return {};
@@ -392,15 +391,11 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
         net: l.amount,
       })),
     ).map((c) => ({ ...c, rates: c.rates.map((r) => ({ rateBp: r.rateBp, vat: r.vat })) }));
-    const r = findFiscalReceipt(d, 'invoice', inv.id);
     return {
       invoice: {
         number: inv.number,
         issuedAt: inv.issuedAt,
         taxes,
-        fiscalCode: r?.code ?? null,
-        fiscalDevice: r?.deviceId ?? null,
-        simulated: r?.simulated ?? false,
       },
     };
   };
@@ -787,7 +782,6 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
     const { id } = idParams.parse(request.params);
     const input = checkOutSchema.parse(request.body ?? {});
     const uid = uidOf(request);
-    let invoiced = false;
     const refunded = write(request, (tx) => {
       const before = openStay(tx, id);
       postPending(tx, before, uid);
@@ -872,7 +866,6 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
           issuedAt: now().toISOString(),
           userId: uid,
         });
-        invoiced = true;
       }
       const updated = tx.update(booking, id, {
         status: 'checked_out',
@@ -900,13 +893,6 @@ export function registerFolio(app: FastifyInstance, options: StayOptions): void 
     if (refunded) {
       options.print?.openDrawer();
       options.onPrintQueued?.();
-    }
-    if (invoiced) {
-      // E13 (règle 5) — normalisation tentée 3 s au plus avant d'imprimer la facture
-      const inv = invoiceOfBooking(db, id);
-      if (inv && app.hasDecorator('fiscal')) {
-        await app.fiscal.normalizeNow('invoice', inv.id, inv.number);
-      } else options.onFiscalDoc?.();
     }
     changed(true);
     return folioView(db, id);

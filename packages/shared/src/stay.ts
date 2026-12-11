@@ -461,7 +461,7 @@ export const folioSchema = z.object({
   /** Trop-perçu à rendre, exprimé dans chaque devise */
   overpaid: perCurrency,
   rateScaled: z.number().nullable(),
-  /** E13 — facture du séjour (au départ) : numéro, TVA, éléments du DEF */
+  /** E13 — facture du séjour (au départ) : numéro et TVA */
   invoice: z
     .object({
       number: z.string(),
@@ -475,9 +475,6 @@ export const folioSchema = z.object({
           rates: z.array(z.object({ rateBp: z.number().int(), vat: z.number().int() })),
         }),
       ),
-      fiscalCode: z.string().nullable(),
-      fiscalDevice: z.string().nullable(),
-      simulated: z.boolean(),
     })
     .optional(),
 });

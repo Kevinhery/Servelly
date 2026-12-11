@@ -644,11 +644,6 @@ function DayReport() {
               value={String(r.count)}
             />
           ))}
-          {(report.fiscalPending ?? 0) > 0 && (
-            <p className="text-sm text-warning-ink" data-testid="x-fiscal-pending">
-              {t('cash.fiscalPending', { count: report.fiscalPending })}
-            </p>
-          )}
           <Row label={t('dash.revenue')} value={both(report.sales.revenue)} strong id="x-revenue" />
           {report.sales.revenueInCdf !== null && report.rateScaled !== null && (
             <p className="text-right text-xs text-muted">

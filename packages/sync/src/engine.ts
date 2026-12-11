@@ -49,8 +49,6 @@ export const LOCAL_ONLY_TABLES: ReadonlySet<string> = new Set([
   // E10 — projection des ventes, recalculée sur chaque poste
   'sale_line',
   'sale_day_total',
-  // E13 — état des envois au DEF, propre au poste principal
-  'fiscal_queue',
 ]);
 
 /** Tables synchronisées, par nom SQL (toutes celles qui ont une colonne `id`) */

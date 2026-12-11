@@ -160,8 +160,6 @@ export const cashReportSchema = z.object({
   invoiceRanges: z
     .array(z.object({ from: z.string(), to: z.string(), count: z.number().int() }))
     .optional(),
-  /** E13 (règle 5) — factures et avoirs encore sans code du DEF (le Z n'est pas bloqué) */
-  fiscalPending: z.number().int().optional(),
 });
 export type CashReport = z.infer<typeof cashReportSchema>;
 

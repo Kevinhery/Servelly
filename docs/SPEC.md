@@ -241,9 +241,13 @@ un logiciel homologué par la DGI (généralisation commencée en 2025).
 | Réf.  | Exigence                                                                                              | Prio |
 | ----- | ----------------------------------------------------------------------------------------------------- | ---- |
 | F15.1 | Mentions obligatoires sur factures et tickets (numéro fiscal, TVA, numérotation continue)             | M    |
-| F15.2 | Module d'interface avec un DEF homologué, prévu dès la conception                                     | S    |
-| F15.3 | File d'attente des factures à transmettre si la liaison est indisponible, envoi automatique au retour | S    |
-| F15.4 | Démarche d'homologation auprès de la DGI (hors code, à la charge du prestataire)                      | S    |
+| ~~F15.2~~ | ~~Module d'interface avec un DEF homologué~~ — abandonné (2026-12-11)                        | —    |
+| ~~F15.3~~ | ~~File d'attente des factures à transmettre au DEF~~ — abandonné (2026-12-11)                | —    |
+| ~~F15.4~~ | ~~Démarche d'homologation auprès de la DGI~~ — abandonné (2026-12-11)                        | —    |
+
+Décision du 2026-12-11 : pas de DEF. Les clients relèvent du régime déclaratif ;
+chaque établissement fait ses propres déclarations à la DGI à partir des
+factures numérotées et des rapports de Servelly.
 
 ---
 

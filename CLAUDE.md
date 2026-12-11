@@ -72,7 +72,7 @@ restokasa-pos/
 │   ├── server/       # Fastify : routes REST, WebSocket, auth PIN, sync
 │   ├── sync/         # Moteur de synchronisation (outbox, HLC, fusion)
 │   ├── printing/     # Encodeur ESC/POS + transports (TCP 9100, spooler Windows, fichier)
-│   ├── fiscal/       # Mentions légales, numérotation, interface DEF + file d'attente
+│   ├── fiscal/       # Mentions légales, numérotation des factures, TVA (pas de DEF)
 │   ├── cloud-link/   # (E15) SEUL code autorisé à appeler Internet : activation, envoi des clôtures
 │   └── shared/       # Types, schémas Zod, constantes, clés i18n
 ├── docs/

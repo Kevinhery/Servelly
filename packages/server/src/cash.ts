@@ -60,7 +60,6 @@ import {
   Z_GENESIS_HASH,
   zReport,
   fiscalInvoicesBetween,
-  pendingFiscalCount,
   type BusinessDayRow,
   type CashSessionRow,
   type BusinessTx,
@@ -243,11 +242,7 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
         r.count++;
       } else ranges.set(i.series, { from: i.number, to: i.number, count: 1 });
     }
-    const pending = pendingFiscalCount(d);
-    return {
-      ...(ranges.size ? { invoiceRanges: [...ranges.values()] } : {}),
-      ...(pending > 0 ? { fiscalPending: pending } : {}),
-    };
+    return ranges.size ? { invoiceRanges: [...ranges.values()] } : {};
   };
 
   const buildReport = (
@@ -447,9 +442,6 @@ export function registerCash(app: FastifyInstance, options: CashOptions): void {
             label: x.from === x.to ? `Facture ${x.from}` : `Factures ${x.from} à ${x.to.slice(-6)}`,
             value: String(x.count),
           })),
-          ...(r.fiscalPending
-            ? [{ label: 'En attente du DEF', value: String(r.fiscalPending) }]
-            : []),
           ...(r.sales.stayRevenue?.count
             ? [
                 {

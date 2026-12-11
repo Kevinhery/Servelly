@@ -327,12 +327,11 @@ test.describe('E18 — hôtel : planning et réservations', () => {
     expect(
       await page.evaluate(() => (window as unknown as { printed?: string }).printed ?? ''),
     ).toContain('Minibar');
-    // E13 — numéro de facture continu et mention de normalisation
+    // E13 — numéro de facture continu
     const printed = await page.evaluate(
       () => (window as unknown as { printed?: string }).printed ?? '',
     );
     expect(printed).toMatch(/FP1-\d{6}/);
-    expect(printed).toContain('Normalisation en attente');
     await expect(folio.getByTestId('folio-invoice')).toBeVisible();
     await page.getByRole('button', { name: 'Fermer' }).click();
     await page.getByTestId('nav-rooms').click();

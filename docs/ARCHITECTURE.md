@@ -91,7 +91,7 @@ deleted_at  text               // suppression logique
 | `cash_out`                                                                                             | session, montant, devise, motif, justificatif                                                                                                                                                 |
 | `z_report`                                                                                             | numéro séquentiel, période, totaux JSON, `content_hash`, `prev_hash` (ajout seul)                                                                                                             |
 | `fiscal_year`                                                                                          | année, statut, clôturé_le                                                                                                                                                                     |
-| `fiscal_queue`                                                                                         | document, statut d'envoi DEF, tentatives, dernière erreur                                                                                                                                     |
+| `fiscal_invoice`                                                                                         | numéro continu (série, rang), ticket ou séjour, date de la vente (ajout seul)                                                                                                                                       |
 | `audit_log`                                                                                            | horodatage, user, poste, action, entité, id, avant (JSON), après (JSON), `prev_hash`, `hash` (ajout seul)                                                                                     |
 | `sync_outbox` / `sync_state`                                                                           | journal des changements à pousser ; curseurs par poste                                                                                                                                        |
 
@@ -183,20 +183,14 @@ changer sans décision écrite.
 - Les migrations sont **vers l'avant uniquement** et testées sur une copie de
   base réelle anonymisée.
 
-## 7. Fiscalité (DEF)
+## 7. Fiscalité (régime déclaratif)
 
-```ts
-interface FiscalDevice {
-  status(): Promise<'online' | 'offline' | 'error'>;
-  submit(doc: FiscalDocument): Promise<FiscalReceipt>; // code DEF, QR, signature
-}
-```
-
-- `MockFiscalDevice` en v1 (tests et démo).
-- Toute facture passe par `fiscal_queue` ; un worker envoie dès que le DEF
-  répond et met à jour le document avec les éléments retournés.
-- Aucune hypothèse sur le protocole réel du DEF tant que la spécification DGI
-  n'est pas fournie.
+- Pas de dispositif électronique fiscal (DEF) : chaque établissement fait
+  lui-même ses déclarations à la DGI (décision du 2026-12-11).
+- `fiscal_invoice` (ajout seul) donne le numéro de facture continu à
+  l'encaissement (`FP1-000001`) ; la facture porte NIF, HT et TVA par taux et
+  par devise (`vatBreakdown` dans `packages/fiscal`), taux du jour, client.
+- Le rapport X/Z donne la plage des factures de la journée.
 
 ## 9. Plateforme en ligne (révision 2, à construire en E15–E17)
 
@@ -409,5 +403,5 @@ _Ajouter une ligne à chaque nouvelle décision structurante._
 | 2026-12-10 | E12 — assistant de premier démarrage (règle 1) : un poste principal neuf ne reçoit plus les données de démonstration ; `/setup/wizard` demande établissement (nom, adresse, téléphone imprimé sur le ticket, NIF, RCCM), monnaie, taux du jour (facultatif), arrondi, TVA (16 % proposée), gérant (PIN confirmé), personnel, espaces et nombre de tables (posées en grille). Une seule transaction crée tout, avec les postes de préparation « Bar » et « Cuisine » et le dépôt « Magasin » ; PIN en double refusés. Puis imprimante (facultative) et code de secours. Les modules restent ceux de l'activation (coupon). « Essayer avec des données de démonstration » reste proposé (réponse de Nygma). |
 | 2026-12-10 | E12 — exercices (règle 8, réponse de Nygma : année civile) : migration 0028, table `fiscal_year` en ajout seul (triggers), rapport annuel figé à la clôture (ventes par mois, total, TVA par taux, paiements, Z n° X à Y), scellé par SHA-256 chaîné à l'exercice précédent (`verifyFiscalYears`). Clôture par le gérant (`fiscal_year.close`), sur le poste principal, une fois l'année finie, sans journée encore ouverte de cette année, et dans l'ordre des années. Rien n'est supprimé ; onglet « Exercices » des rapports pour consulter les années passées. |
 | 2026-12-11 | E13 — numéro de facture (règle 1, validée par Nygma) : table `fiscal_invoice` en ajout seul (migration 0029, triggers), numéro `F<série du poste>-000001` donné **à l'encaissement** (et au départ d'un séjour), continu et sans trou ; le numéro du ticket (donné à l'ouverture, avec des trous possibles après fusion) devient la « commande ». Avoirs : leur série `AV-…` existante. Facture du séjour : nuits, extras, heures en plus, taxe de séjour et corrections, **sans** les tickets portés sur la chambre (déjà facturés à l'encaissement) ; TVA des nuits et extras = taux principal de l'établissement, taxe de séjour hors TVA. |
-| 2026-12-11 | E13 — mentions (règle 2) : la facture imprimée porte le n° de facture (titre « FACTURE »), la date de la vente (pas celle de l'impression), la commande, HT et TVA par taux par devise (calcul ligne à ligne comme les rapports, `vatBreakdown` dans `packages/fiscal`), le taux du jour, le client et son NIF ; l'avoir s'imprime (`POST /api/credit-notes/:id/print`) avec la facture d'origine. Paramètres avertit si le NIF manque. Le rapport X/Z donne la plage des factures et le nombre en attente du DEF. |
-| 2026-12-11 | E13 — DEF (règles 3 à 5) : `packages/fiscal` (pur) définit `FiscalDocument`, `FiscalReceipt`, `FiscalDevice` et le simulateur `MockFiscalDevice` (codes `SIM-…`, « SIMULATION - NON VALABLE »), réglage `establishment.fiscal_device` = `none` par défaut. Un document est « en attente » tant qu'il n'a pas de `fiscal_receipt` (ajout seul, synchronisé) ; `fiscal_queue` (locale) garde les essais. Seul le principal envoie, dans l'ordre, essais espacés de 5 s à 5 min ; à l'impression on attend 3 s au plus, sinon « NORMALISATION EN ATTENTE » (le code paraît sur le duplicata). Les avoirs d'avant E13 ne sont pas renvoyés. Ce qui manque pour un vrai DEF : `docs/FISCAL-DEF.md` ; dossier DGI : `docs/DGI-DOSSIER.md`. |
+| 2026-12-11 | E13 — mentions (règle 2) : la facture imprimée porte le n° de facture (titre « FACTURE »), la date de la vente (pas celle de l'impression), la commande, HT et TVA par taux par devise (calcul ligne à ligne comme les rapports, `vatBreakdown` dans `packages/fiscal`), le taux du jour, le client et son NIF ; l'avoir s'imprime (`POST /api/credit-notes/:id/print`) avec la facture d'origine. Paramètres avertit si le NIF manque. Le rapport X/Z donne la plage des factures. |
+| 2026-12-11 | E13 — **pas de DEF** (décision de Nygma) : la RDC fonctionnant en régime déclaratif pour ses clients, chaque établissement déclare lui-même à la DGI. Le simulateur, la file d'envoi, `fiscal_receipt`, `fiscal_queue` et `establishment.fiscal_device` sont retirés (migration `0030_fiscal_no_def`) ; on garde le numéro de facture continu, les mentions et la TVA. F15.2 à F15.4 sortent du périmètre. |

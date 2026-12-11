@@ -1,9 +1,8 @@
 /**
- * E13 — conformité fiscale (F15.1 → F15.3).
+ * E13 — facture normalisée (F15.1).
  *
- * Code pur, sans accès réseau ni base : TVA par taux, document à normaliser,
- * interface d'un dispositif électronique fiscal (DEF) et simulateur.
- * Aucune hypothèse sur le protocole réel du DEF (voir docs/FISCAL-DEF.md).
+ * Code pur, sans accès réseau ni base : TVA par taux et par devise.
+ * Pas d'appareil fiscal (DEF) : régime déclaratif, chaque établissement
+ * déclare lui-même à la DGI.
  */
 export * from './vat';
-export * from './device';
