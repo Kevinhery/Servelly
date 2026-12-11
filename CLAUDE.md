@@ -97,6 +97,8 @@ pnpm db:generate        # générer une migration après modification du schéma
 pnpm db:seed            # données de démo (PIN : Gérant 1111, Caissier 2222, Serveur 3333, Serveuse 4444)
 pnpm --filter @restokasa/cloud dev     # serveur Servelly en ligne en local (http://localhost:4320, PGlite dans apps/cloud/.data)
 pnpm --filter @restokasa/cloud coupon -- --email client@x.cd --modules table,bar --mois 1   # émettre un coupon
+pnpm --filter @restokasa/web build && pnpm --filter @restokasa/cloud dev   # portail du titulaire : http://localhost:4320/portal
+# (numéros Mobile Money du renouvellement : SERVELLY_MOBILE_MONEY="M-Pesa=+243…;Airtel Money=+243…")
 pnpm build:win          # installateur Windows
 pnpm build:apk          # APK Android
 ```

@@ -47,6 +47,9 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.1
         version: 0.6.1
+      '@fastify/static':
+        specifier: ^11.0.0
+        version: 11.0.0
       '@node-rs/argon2':
         specifier: ^2.2.2
         version: 2.2.2

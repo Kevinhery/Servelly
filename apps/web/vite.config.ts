@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 const SERVER = `http://localhost:${process.env['RESTOKASA_PORT'] ?? 4310}`;
+// E17 — serveur Servelly en ligne (portail du titulaire)
+const CLOUD = `http://localhost:${process.env['SERVELLY_CLOUD_PORT'] ?? 4320}`;
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -16,8 +19,19 @@ export default defineConfig({
       // E11 — page légère du menu QR, servie par le serveur local
       '/m/': SERVER,
       '/ws': { target: SERVER.replace('http', 'ws'), ws: true },
+      '/v1': CLOUD,
     },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    // E17 — deux pages : la caisse (index.html) et le portail en ligne (portal.html)
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        portal: fileURLToPath(new URL('./portal.html', import.meta.url)),
+      },
+    },
+  },
   test: { include: ['src/**/*.test.ts'] },
 });

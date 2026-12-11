@@ -1,0 +1,148 @@
+/**
+ * E17 — échanges du portail avec le serveur Servelly en ligne (même adresse
+ * que la page). Le jeton de session (12 h) est gardé dans le navigateur.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import {
+  cloudSessionResponseSchema,
+  portalCouponListSchema,
+  portalDashboardSchema,
+  portalOverviewSchema,
+  portalZDetailSchema,
+  portalZListSchema,
+} from '@restokasa/shared';
+
+const TOKEN_KEY = 'servelly.portal.token';
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+function setToken(token: string | null) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+  notify();
+}
+export function useToken(): string | null {
+  return useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }, getToken);
+}
+
+export class PortalError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+async function call(path: string, init: { method?: string; body?: unknown } = {}) {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: init.method ?? 'GET',
+      headers: {
+        ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    });
+  } catch {
+    throw new PortalError(0, 'NETWORK');
+  }
+  const json: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code = (json as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
+    // Session finie (12 h) ou retirée : retour à la connexion
+    if (res.status === 401 && token && path !== '/v1/sessions') setToken(null);
+    throw new PortalError(res.status, code);
+  }
+  return json;
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { email: string; password: string }) =>
+      cloudSessionResponseSchema.parse(await call('/v1/sessions', { method: 'POST', body })),
+    onSuccess: (s) => {
+      qc.clear();
+      setToken(s.token);
+    },
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await call('/v1/sessions', { method: 'DELETE' }).catch(() => undefined);
+    },
+    onSettled: () => {
+      setToken(null);
+      qc.clear();
+    },
+  });
+}
+
+export const useOverview = () =>
+  useQuery({
+    queryKey: ['portal', 'overview'],
+    queryFn: async () => portalOverviewSchema.parse(await call('/v1/portal')),
+    refetchInterval: 60_000,
+  });
+
+export const useZList = (id: string) =>
+  useQuery({
+    queryKey: ['portal', 'z', id],
+    queryFn: async () => portalZListSchema.parse(await call(`/v1/portal/establishments/${id}/z`)),
+  });
+
+export const useZDetail = (id: string, number: number) =>
+  useQuery({
+    queryKey: ['portal', 'z', id, number],
+    queryFn: async () =>
+      portalZDetailSchema.parse(await call(`/v1/portal/establishments/${id}/z/${number}`)),
+  });
+
+export const useDashboard = (establishmentId: string | null) =>
+  useQuery({
+    queryKey: ['portal', 'dashboard', establishmentId],
+    queryFn: async () =>
+      portalDashboardSchema.parse(
+        await call(
+          `/v1/portal/dashboard${establishmentId ? `?establishmentId=${establishmentId}` : ''}`,
+        ),
+      ),
+  });
+
+export const useCoupons = (id: string) =>
+  useQuery({
+    queryKey: ['portal', 'coupons', id],
+    queryFn: async () =>
+      portalCouponListSchema.parse(await call(`/v1/portal/establishments/${id}/coupons`)),
+  });
+
+export function useAddEstablishment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) =>
+      call('/v1/portal/establishments', { method: 'POST', body: { name } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal'] }),
+  });
+}
+
+export function useRevokeStation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      call(`/v1/portal/stations/${id}/revoke`, { method: 'POST', body: {} }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'overview'] }),
+  });
+}

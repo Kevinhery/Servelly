@@ -1,0 +1,144 @@
+/**
+ * E17 — portail en ligne du titulaire (F17.2, F17.5, F17.6) : établissements,
+ * postes, état des envois, rapports Z, tableau de bord et abonnements.
+ * Tout est en lecture seule sauf : ajouter un établissement, retirer un poste.
+ */
+import { z } from 'zod';
+import { cashReportSchema } from './cash';
+import { LICENSED_MODULES } from './licence';
+
+const perCurrency = z.object({ CDF: z.number().int(), USD: z.number().int() });
+const moduleList = z.array(z.enum(LICENSED_MODULES));
+
+export const portalEstablishmentCreateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+});
+
+export const portalStationSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  activatedAt: z.string(),
+  lastSeenAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+});
+export type PortalStation = z.infer<typeof portalStationSchema>;
+
+/** Modules sous licence d'après les coupons émis (règle 6) */
+export const portalSubscriptionSchema = z.object({
+  modules: moduleList,
+  /** Dernier jour couvert (AAAA-MM-JJ) ; null : aucun coupon */
+  expiresOn: z.string().nullable(),
+  /** Jours restants (négatif : terminé) ; null : aucun coupon */
+  daysLeft: z.number().int().nullable(),
+});
+export type PortalSubscription = z.infer<typeof portalSubscriptionSchema>;
+
+/** État des envois des clôtures : à jour (Z reçu depuis moins de 36 h), en retard, jamais */
+export const UPLOAD_STATES = ['ok', 'late', 'none'] as const;
+
+export const portalEstablishmentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Référence à rappeler lors du paiement Mobile Money (« SRV-1A2B-3C4D ») */
+  reference: z.string(),
+  createdAt: z.string(),
+  subscription: portalSubscriptionSchema,
+  stations: z.array(portalStationSchema),
+  lastZ: z
+    .object({ number: z.number().int(), businessDate: z.string(), receivedAt: z.string() })
+    .nullable(),
+  uploads: z.enum(UPLOAD_STATES),
+});
+export type PortalEstablishment = z.infer<typeof portalEstablishmentSchema>;
+
+export const portalPaymentNumberSchema = z.object({ network: z.string(), number: z.string() });
+
+/** GET /v1/portal — vue d'ensemble du compte */
+export const portalOverviewSchema = z.object({
+  account: z.object({ name: z.string(), email: z.string() }),
+  establishments: z.array(portalEstablishmentSchema),
+  payment: z.object({
+    numbers: z.array(portalPaymentNumberSchema),
+    /** Numéros d'exemple (pas encore réglés sur le serveur) */
+    example: z.boolean(),
+  }),
+});
+export type PortalOverview = z.infer<typeof portalOverviewSchema>;
+
+/** Résumé d'un Z reçu (liste) */
+export const portalZSummarySchema = z.object({
+  number: z.number().int(),
+  businessDate: z.string(),
+  receivedAt: z.string(),
+  tickets: z.number().int(),
+  revenue: perCurrency,
+  revenueInCdf: z.number().int().nullable(),
+});
+export type PortalZSummary = z.infer<typeof portalZSummarySchema>;
+
+export const portalZListSchema = z.object({
+  establishment: z.object({ id: z.string(), name: z.string() }),
+  reports: z.array(portalZSummarySchema),
+});
+export type PortalZList = z.infer<typeof portalZListSchema>;
+
+/** Un Z en entier, tel que la caisse l'a scellé */
+export const portalZDetailSchema = z.object({
+  establishment: z.object({ id: z.string(), name: z.string() }),
+  number: z.number().int(),
+  businessDate: z.string(),
+  receivedAt: z.string(),
+  hash: z.string(),
+  report: cashReportSchema,
+});
+export type PortalZDetail = z.infer<typeof portalZDetailSchema>;
+
+export const portalDayPointSchema = z.object({
+  date: z.string(),
+  tickets: z.number().int(),
+  revenue: perCurrency,
+  revenueInCdf: z.number().int(),
+});
+
+export const portalTotalsSchema = z.object({
+  days: z.number().int(),
+  tickets: z.number().int(),
+  revenue: perCurrency,
+  /** Chiffre d'affaires en CDF au taux de chaque journée */
+  revenueInCdf: z.number().int(),
+  /** Ticket moyen en CDF (arrondi au franc) ; null sans ticket */
+  averageTicketCdf: z.number().int().nullable(),
+  byMethod: z.array(z.object({ method: z.string(), amount: perCurrency, inCdf: z.number().int() })),
+});
+
+/** GET /v1/portal/dashboard — chiffres arrêtés au dernier Z (règle 5) */
+export const portalDashboardSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  /** Établissement choisi, ou null pour tous */
+  establishmentId: z.string().nullable(),
+  lastZAt: z.string().nullable(),
+  series: z.array(portalDayPointSchema),
+  totals: portalTotalsSchema,
+  /** Comparaison entre établissements sur la même période */
+  comparison: z.array(z.object({ id: z.string(), name: z.string(), totals: portalTotalsSchema })),
+});
+export type PortalDashboard = z.infer<typeof portalDashboardSchema>;
+
+export const portalCouponSchema = z.object({
+  id: z.string(),
+  modules: moduleList,
+  expiresOn: z.string(),
+  issuedAt: z.string(),
+  redeemedAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  /** Code à recopier dans la caisse, seulement s'il n'a pas encore servi */
+  code: z.string().nullable(),
+});
+export type PortalCoupon = z.infer<typeof portalCouponSchema>;
+
+export const portalCouponListSchema = z.object({
+  establishment: z.object({ id: z.string(), name: z.string() }),
+  coupons: z.array(portalCouponSchema),
+});
+export type PortalCouponList = z.infer<typeof portalCouponListSchema>;

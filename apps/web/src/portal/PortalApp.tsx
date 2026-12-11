@@ -1,0 +1,915 @@
+/**
+ * E17 — portail en ligne du titulaire (F17.2, F17.5, F17.6 ; règles 1 à 7
+ * validées par Nygma). Connexion par e-mail et mot de passe du compte, puis
+ * trois onglets : établissements (postes, envois, Z), tableau de bord et
+ * abonnements. Tout est en lecture seule, sauf l'ajout d'un établissement et
+ * le retrait d'un poste.
+ */
+import {
+  BarChart3,
+  Building2,
+  Check,
+  ChevronLeft,
+  Copy,
+  CreditCard,
+  LogOut,
+  MonitorSmartphone,
+  Plus,
+  Printer,
+} from '../components/icons';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  formatMoney,
+  type PortalDashboard,
+  type PortalEstablishment,
+  type PortalOverview,
+} from '@restokasa/shared';
+import { Logo } from '../brand/Logo';
+import {
+  Field,
+  Modal,
+  cardCls,
+  dangerBtn,
+  inputCls,
+  primaryBtn,
+  secondaryBtn,
+} from '../catalog/ui';
+import { AreaChart } from '../components/charts';
+import { formatRate } from '../payments/format';
+import {
+  PortalError,
+  useAddEstablishment,
+  useCoupons,
+  useDashboard,
+  useLogin,
+  useLogout,
+  useOverview,
+  useRevokeStation,
+  useToken,
+  useZDetail,
+  useZList,
+} from './api';
+
+type PerCurrency = { CDF: number; USD: number };
+type Tab = 'establishments' | 'dashboard' | 'subscriptions';
+
+function useFormat() {
+  const { i18n } = useTranslation();
+  const locale = i18n.language;
+  return {
+    locale,
+    one: (amount: number, currency: 'CDF' | 'USD') => formatMoney(amount, currency, locale),
+    both: (v: PerCurrency) =>
+      `${formatMoney(v.CDF, 'CDF', locale)} · ${formatMoney(v.USD, 'USD', locale)}`,
+    date: (iso: string) =>
+      new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(locale, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }),
+    dateTime: (iso: string) =>
+      new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+  };
+}
+
+function useErrorMessage() {
+  const { t } = useTranslation();
+  return (err: unknown) => {
+    const code = err instanceof PortalError ? err.code : 'INTERNAL';
+    return t(`portal.errors.${code}`, { defaultValue: t('portal.errors.INTERNAL') });
+  };
+}
+
+export function PortalApp() {
+  const token = useToken();
+  return token ? <Shell /> : <Login />;
+}
+
+function Login() {
+  const { t } = useTranslation();
+  const login = useLogin();
+  const errorMessage = useErrorMessage();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    login.mutate({ email: email.trim(), password });
+  };
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-page p-4 text-ink">
+      <form
+        onSubmit={submit}
+        className={`${cardCls} flex w-full max-w-sm flex-col gap-4 p-6`}
+        data-testid="portal-login"
+      >
+        <Logo size={44} tagline />
+        <div>
+          <h1 className="text-xl font-bold">{t('portal.login.title')}</h1>
+          <p className="text-sm text-muted">{t('portal.login.hint')}</p>
+        </div>
+        <Field label={t('portal.login.email')}>
+          <input
+            className={inputCls}
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            data-testid="portal-email"
+          />
+        </Field>
+        <Field label={t('portal.login.password')}>
+          <input
+            className={inputCls}
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            data-testid="portal-password"
+          />
+        </Field>
+        {login.isError && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {errorMessage(login.error)}
+          </p>
+        )}
+        <button
+          type="submit"
+          className={primaryBtn}
+          disabled={login.isPending}
+          data-testid="portal-login-submit"
+        >
+          {t('portal.login.submit')}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+function Shell() {
+  const { t } = useTranslation();
+  const { data, isError, error } = useOverview();
+  const logout = useLogout();
+  const errorMessage = useErrorMessage();
+  const [tab, setTab] = useState<Tab>('establishments');
+  const tabs: { id: Tab; icon: ReactNode }[] = [
+    { id: 'establishments', icon: <Building2 size={18} aria-hidden="true" /> },
+    { id: 'dashboard', icon: <BarChart3 size={18} aria-hidden="true" /> },
+    { id: 'subscriptions', icon: <CreditCard size={18} aria-hidden="true" /> },
+  ];
+  return (
+    <div className="min-h-screen bg-page text-ink">
+      <header className="border-b border-line bg-surface print:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 p-3">
+          <Logo size={34} />
+          <div className="flex items-center gap-3">
+            {data && (
+              <span className="text-sm text-muted" data-testid="portal-account">
+                {data.account.name} · {data.account.email}
+              </span>
+            )}
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={() => logout.mutate()}
+              data-testid="portal-logout"
+            >
+              <LogOut size={16} aria-hidden="true" />
+              {t('portal.logout')}
+            </button>
+          </div>
+        </div>
+        <nav className="mx-auto flex max-w-6xl gap-1 px-3" aria-label={t('portal.title')}>
+          {tabs.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              onClick={() => setTab(x.id)}
+              className={`flex min-h-10 items-center gap-2 border-b-2 px-3 text-sm font-semibold ${
+                tab === x.id ? 'border-primary text-primary' : 'border-transparent text-muted'
+              }`}
+              aria-current={tab === x.id ? 'page' : undefined}
+              data-testid={`portal-tab-${x.id}`}
+            >
+              {x.icon}
+              {t(`portal.tabs.${x.id}`)}
+            </button>
+          ))}
+        </nav>
+      </header>
+      <main className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
+        {isError && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {errorMessage(error)}
+          </p>
+        )}
+        {data && <ExpiryAlerts overview={data} />}
+        {data && tab === 'establishments' && <Establishments overview={data} />}
+        {data && tab === 'dashboard' && <Dashboard overview={data} />}
+        {data && tab === 'subscriptions' && <Subscriptions overview={data} />}
+      </main>
+    </div>
+  );
+}
+
+/** Règle 6 — alerte 15 jours avant la fin de l'abonnement, et après */
+function ExpiryAlerts({ overview }: { overview: PortalOverview }) {
+  const { t } = useTranslation();
+  const { date } = useFormat();
+  const alerts = overview.establishments.filter(
+    (e) => e.subscription.daysLeft !== null && e.subscription.daysLeft <= 15,
+  );
+  if (alerts.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 print:hidden" data-testid="portal-expiry">
+      {alerts.map((e) => (
+        <p
+          key={e.id}
+          role="alert"
+          className="rounded-xl border border-line bg-surface p-3 text-sm font-semibold text-warning-ink"
+        >
+          {(e.subscription.daysLeft ?? 0) < 0
+            ? t('portal.subscription.ended', {
+                name: e.name,
+                date: date(e.subscription.expiresOn ?? ''),
+              })
+            : t('portal.subscription.endsSoon', {
+                name: e.name,
+                count: e.subscription.daysLeft ?? 0,
+                date: date(e.subscription.expiresOn ?? ''),
+              })}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function ModulesText({ modules }: { modules: PortalEstablishment['subscription']['modules'] }) {
+  const { t } = useTranslation();
+  if (modules.length === 0) return <>{t('portal.subscription.noModule')}</>;
+  return <>{modules.map((m) => t(`portal.modules.${m}`)).join(' + ')}</>;
+}
+
+function UploadBadge({ e }: { e: PortalEstablishment }) {
+  const { t } = useTranslation();
+  const cls =
+    e.uploads === 'ok'
+      ? 'text-success-ink'
+      : e.uploads === 'late'
+        ? 'text-warning-ink'
+        : 'text-muted';
+  return (
+    <span className={`text-sm font-semibold ${cls}`} data-testid={`portal-uploads-${e.id}`}>
+      {t(`portal.uploads.${e.uploads}`)}
+    </span>
+  );
+}
+
+function Establishments({ overview }: { overview: PortalOverview }) {
+  const { t } = useTranslation();
+  const [zOf, setZOf] = useState<PortalEstablishment | null>(null);
+  const [adding, setAdding] = useState(false);
+  if (zOf) return <ZReports establishment={zOf} onBack={() => setZOf(null)} />;
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">{t('portal.tabs.establishments')}</h2>
+        <button
+          type="button"
+          className={primaryBtn}
+          onClick={() => setAdding(true)}
+          data-testid="portal-add-establishment"
+        >
+          <Plus size={16} aria-hidden="true" />
+          {t('portal.establishments.add')}
+        </button>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {overview.establishments.map((e) => (
+          <EstablishmentCard key={e.id} e={e} onShowZ={() => setZOf(e)} />
+        ))}
+      </div>
+      {adding && <AddEstablishment onClose={() => setAdding(false)} />}
+    </section>
+  );
+}
+
+function EstablishmentCard({ e, onShowZ }: { e: PortalEstablishment; onShowZ: () => void }) {
+  const { t } = useTranslation();
+  const { date, dateTime } = useFormat();
+  const [revoking, setRevoking] = useState<string | null>(null);
+  const active = e.stations.filter((s) => !s.revokedAt);
+  const removed = e.stations.filter((s) => s.revokedAt);
+  return (
+    <article className={`${cardCls} flex flex-col gap-3 p-4`} data-testid={`portal-est-${e.id}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base font-bold">{e.name}</h3>
+        <span className="text-xs text-muted">
+          {t('portal.establishments.reference')} {e.reference}
+        </span>
+      </div>
+      <p className="text-sm">
+        <ModulesText modules={e.subscription.modules} />
+        {e.subscription.expiresOn &&
+          ` · ${t('portal.subscription.until', { date: date(e.subscription.expiresOn) })}`}
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
+        <div className="text-sm">
+          {e.lastZ ? (
+            <>
+              {t('portal.establishments.lastZ', {
+                number: e.lastZ.number,
+                date: date(e.lastZ.businessDate),
+              })}
+              <span className="block text-xs text-muted">
+                {t('portal.establishments.receivedAt', { at: dateTime(e.lastZ.receivedAt) })}
+              </span>
+            </>
+          ) : (
+            t('portal.establishments.noZ')
+          )}
+        </div>
+        <UploadBadge e={e} />
+      </div>
+      <button
+        type="button"
+        className={`${secondaryBtn} self-start`}
+        onClick={onShowZ}
+        disabled={!e.lastZ}
+        data-testid={`portal-show-z-${e.id}`}
+      >
+        {t('portal.establishments.showZ')}
+      </button>
+      <div className="flex flex-col gap-2 border-t border-line pt-2">
+        <p className="text-sm font-semibold">{t('portal.stations.title')}</p>
+        {active.length === 0 && <p className="text-sm text-muted">{t('portal.stations.none')}</p>}
+        <ul className="flex flex-col gap-2">
+          {active.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="flex items-center gap-2">
+                <MonitorSmartphone size={16} aria-hidden="true" />
+                <span>
+                  <strong>{s.label}</strong>
+                  <span className="block text-xs text-muted">
+                    {s.lastSeenAt
+                      ? t('portal.stations.lastSeen', { at: dateTime(s.lastSeenAt) })
+                      : t('portal.stations.neverSeen')}
+                  </span>
+                </span>
+              </span>
+              <button
+                type="button"
+                className={secondaryBtn}
+                onClick={() => setRevoking(s.id)}
+                data-testid={`portal-revoke-${s.id}`}
+              >
+                {t('portal.stations.revoke')}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {removed.length > 0 && (
+          <p className="text-xs text-muted">
+            {t('portal.stations.removed', { names: removed.map((s) => s.label).join(', ') })}
+          </p>
+        )}
+      </div>
+      {revoking && (
+        <RevokeStation
+          name={e.stations.find((s) => s.id === revoking)?.label ?? ''}
+          id={revoking}
+          onClose={() => setRevoking(null)}
+        />
+      )}
+    </article>
+  );
+}
+
+/** Règle 3 — retrait définitif, confirmé */
+function RevokeStation({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const revoke = useRevokeStation();
+  const errorMessage = useErrorMessage();
+  return (
+    <Modal title={t('portal.stations.revokeTitle', { name })} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm">{t('portal.stations.revokeWarning')}</p>
+        {revoke.isError && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {errorMessage(revoke.error)}
+          </p>
+        )}
+        <button
+          type="button"
+          className={`${dangerBtn} self-start`}
+          disabled={revoke.isPending}
+          onClick={() => revoke.mutate(id, { onSuccess: onClose })}
+          data-testid="portal-revoke-confirm"
+        >
+          {t('portal.stations.revokeConfirm')}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function AddEstablishment({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const add = useAddEstablishment();
+  const errorMessage = useErrorMessage();
+  const [name, setName] = useState('');
+  return (
+    <Modal title={t('portal.establishments.add')} onClose={onClose}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate(name.trim(), { onSuccess: onClose });
+        }}
+      >
+        <Field label={t('portal.establishments.name')}>
+          <input
+            className={inputCls}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            minLength={2}
+            maxLength={120}
+            required
+            data-testid="portal-establishment-name"
+          />
+        </Field>
+        <p className="text-sm text-muted">{t('portal.establishments.addHint')}</p>
+        {add.isError && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {errorMessage(add.error)}
+          </p>
+        )}
+        <button
+          type="submit"
+          className={`${primaryBtn} self-start`}
+          disabled={add.isPending || name.trim().length < 2}
+          data-testid="portal-establishment-save"
+        >
+          {t('portal.establishments.create')}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+/** Règle 4 — liste des Z reçus, puis un Z en entier (lecture seule, imprimable) */
+function ZReports({
+  establishment,
+  onBack,
+}: {
+  establishment: PortalEstablishment;
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  const { both, date } = useFormat();
+  const { data } = useZList(establishment.id);
+  const [number, setNumber] = useState<number | null>(null);
+  if (number !== null) {
+    return (
+      <ZDetail establishmentId={establishment.id} number={number} onBack={() => setNumber(null)} />
+    );
+  }
+  return (
+    <section className="flex flex-col gap-3" data-testid="portal-z-list">
+      <button type="button" className={`${secondaryBtn} self-start`} onClick={onBack}>
+        <ChevronLeft size={16} aria-hidden="true" />
+        {t('portal.back')}
+      </button>
+      <h2 className="text-lg font-bold">{t('portal.z.listTitle', { name: establishment.name })}</h2>
+      <div className={`${cardCls} overflow-x-auto`}>
+        <table className="w-full text-sm">
+          <thead className="text-left text-muted">
+            <tr>
+              <th className="p-3">{t('portal.z.number')}</th>
+              <th className="p-3">{t('portal.z.day')}</th>
+              <th className="p-3 text-right">{t('dash.tickets')}</th>
+              <th className="p-3 text-right">{t('dash.revenue')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data?.reports ?? []).map((r) => (
+              <tr key={r.number} className="border-t border-line">
+                <td className="p-3">
+                  <button
+                    type="button"
+                    className="font-semibold text-primary underline"
+                    onClick={() => setNumber(r.number)}
+                    data-testid={`portal-z-${r.number}`}
+                  >
+                    Z {r.number}
+                  </button>
+                </td>
+                <td className="p-3">{date(r.businessDate)}</td>
+                <td className="p-3 text-right tabular-nums">{r.tickets}</td>
+                <td className="p-3 text-right tabular-nums">{both(r.revenue)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-4 text-sm ${strong ? 'font-bold' : ''}`}>
+      <span>{label}</span>
+      <span className="tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function ZDetail({
+  establishmentId,
+  number,
+  onBack,
+}: {
+  establishmentId: string;
+  number: number;
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  const { both, one, date, dateTime, locale } = useFormat();
+  const { data } = useZDetail(establishmentId, number);
+  if (!data) return null;
+  const r = data.report;
+  const extra = (
+    [
+      ['settlements', r.sales.settlements],
+      ['deposits', r.sales.deposits],
+      ['stayRevenue', r.sales.stayRevenue],
+      ['stayTax', r.sales.stayTax],
+    ] as const
+  ).filter(([, v]) => v && v.count > 0);
+  return (
+    <section className="flex flex-col gap-3" data-testid="portal-z-detail">
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <button type="button" className={secondaryBtn} onClick={onBack}>
+          <ChevronLeft size={16} aria-hidden="true" />
+          {t('portal.back')}
+        </button>
+        <button type="button" className={secondaryBtn} onClick={() => window.print()}>
+          <Printer size={16} aria-hidden="true" />
+          {t('portal.z.print')}
+        </button>
+      </div>
+      <article className={`${cardCls} flex flex-col gap-3 p-4`}>
+        <div>
+          <h2 className="text-lg font-bold">
+            {data.establishment.name} — Z {data.number}
+          </h2>
+          <p className="text-sm text-muted">
+            {date(data.businessDate)} ·{' '}
+            {t('portal.establishments.receivedAt', { at: dateTime(data.receivedAt) })}
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <Row label={t('dash.revenue')} value={both(r.sales.revenue)} strong />
+            {r.sales.revenueInCdf !== null && r.rateScaled !== null && (
+              <p className="text-right text-xs text-muted">
+                {t('dash.inCdf', {
+                  amount: one(r.sales.revenueInCdf, 'CDF'),
+                  rate: formatRate(r.rateScaled, locale),
+                })}
+              </p>
+            )}
+            <Row label={t('dash.tickets')} value={String(r.sales.tickets)} />
+            <Row label={t('dash.covers')} value={String(r.sales.covers)} />
+            <Row
+              label={t('cash.creditNotes', { count: r.sales.creditNotes.count })}
+              value={both(r.sales.creditNotes.amount)}
+            />
+            {(r.invoiceRanges ?? []).map((x) => (
+              <Row
+                key={x.from}
+                label={t('cash.invoices', { from: x.from, to: x.to })}
+                value={String(x.count)}
+              />
+            ))}
+            {extra.map(([key, v]) => (
+              <Row
+                key={key}
+                label={t(`portal.z.${key}`, { count: v?.count ?? 0 })}
+                value={both(v?.amount ?? { CDF: 0, USD: 0 })}
+              />
+            ))}
+          </div>
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-semibold">{t('portal.z.payments')}</p>
+            {r.byMethod.map((m) => (
+              <Row key={m.method} label={t(`pay.methods.${m.method}`)} value={both(m.amount)} />
+            ))}
+            <p className="mt-2 text-sm font-semibold">{t('cash.allTills')}</p>
+            <Row label={t('cash.float')} value={both(r.cash.float)} />
+            <Row label={t('cash.received')} value={both(r.cash.received)} />
+            <Row label={t('cash.change')} value={both(r.cash.change)} />
+            <Row label={t('cash.outflows')} value={both(r.cash.outflows)} />
+            <Row label={t('cash.refunds')} value={both(r.cash.refunds)} />
+            <Row label={t('cash.expected')} value={both(r.cash.expected)} strong />
+          </div>
+        </div>
+        {r.sessions.length > 0 && (
+          <ul className="flex flex-col gap-2 border-t border-line pt-2">
+            {r.sessions.map((s) => (
+              <li key={s.id} className="flex flex-col gap-1 text-sm">
+                <strong>{s.userName}</strong>
+                <Row label={t('cash.expected')} value={both(s.cash.expected)} />
+                {(s.differences ?? [])
+                  .filter((d) => d.difference.CDF !== 0 || d.difference.USD !== 0)
+                  .map((d) => (
+                    <Row
+                      key={d.method}
+                      label={`${t('portal.z.difference')} · ${t(`pay.methods.${d.method}`)}`}
+                      value={both(d.difference)}
+                    />
+                  ))}
+              </li>
+            ))}
+          </ul>
+        )}
+        {(r.missingStations ?? []).length > 0 && (
+          <p className="text-sm text-warning-ink">
+            {t('portal.z.missing', { stations: (r.missingStations ?? []).join(', ') })}
+          </p>
+        )}
+        <p className="break-all text-xs text-muted">
+          {t('portal.z.hash')} {data.hash}
+        </p>
+      </article>
+    </section>
+  );
+}
+
+/** Règle 5 — tableau de bord sur 30 jours, à partir des Z reçus */
+function Dashboard({ overview }: { overview: PortalOverview }) {
+  const { t } = useTranslation();
+  const { one, both, dateTime, locale } = useFormat();
+  const [establishmentId, setEstablishmentId] = useState<string | null>(null);
+  const { data } = useDashboard(establishmentId);
+  return (
+    <section className="flex flex-col gap-4" data-testid="portal-dashboard">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">{t('portal.dashboard.title')}</h2>
+          <p className="text-sm text-muted" data-testid="portal-dashboard-note">
+            {data?.lastZAt
+              ? t('portal.dashboard.asOf', { at: dateTime(data.lastZAt) })
+              : t('portal.dashboard.noData')}
+          </p>
+        </div>
+        {overview.establishments.length > 1 && (
+          <select
+            className={`${inputCls} w-auto`}
+            value={establishmentId ?? ''}
+            onChange={(e) => setEstablishmentId(e.target.value || null)}
+            aria-label={t('portal.dashboard.establishment')}
+            data-testid="portal-dashboard-establishment"
+          >
+            <option value="">{t('portal.dashboard.all')}</option>
+            {overview.establishments.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {data && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Tile
+              label={t('dash.revenue')}
+              value={one(data.totals.revenueInCdf, 'CDF')}
+              sub={both(data.totals.revenue)}
+              id="portal-total-revenue"
+            />
+            <Tile
+              label={t('dash.tickets')}
+              value={String(data.totals.tickets)}
+              id="portal-total-tickets"
+            />
+            <Tile
+              label={t('portal.dashboard.average')}
+              value={
+                data.totals.averageTicketCdf === null
+                  ? '—'
+                  : one(data.totals.averageTicketCdf, 'CDF')
+              }
+            />
+          </div>
+          <div className={`${cardCls} flex flex-col gap-2 p-4`}>
+            <p className="text-sm font-semibold">{t('portal.dashboard.byDay')}</p>
+            <AreaChart
+              values={data.series.map((d) => d.revenueInCdf)}
+              labels={data.series.map((d) =>
+                new Date(`${d.date}T12:00:00Z`).toLocaleDateString(locale, {
+                  day: 'numeric',
+                  month: 'short',
+                }),
+              )}
+              ariaLabel={t('portal.dashboard.byDay')}
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className={`${cardCls} flex flex-col gap-1 p-4`}>
+              <p className="text-sm font-semibold">{t('portal.z.payments')}</p>
+              {data.totals.byMethod.length === 0 && (
+                <p className="text-sm text-muted">{t('portal.dashboard.noData')}</p>
+              )}
+              {data.totals.byMethod.map((m) => (
+                <Row key={m.method} label={t(`pay.methods.${m.method}`)} value={both(m.amount)} />
+              ))}
+            </div>
+            <Comparison data={data} />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Tile({
+  label,
+  value,
+  sub,
+  id,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  id?: string;
+}) {
+  return (
+    <div className={`${cardCls} flex flex-col gap-1 p-4`}>
+      <span className="text-sm text-muted">{label}</span>
+      <strong className="text-2xl tabular-nums" {...(id ? { 'data-testid': id } : {})}>
+        {value}
+      </strong>
+      {sub && <span className="text-xs text-muted">{sub}</span>}
+    </div>
+  );
+}
+
+function Comparison({ data }: { data: PortalDashboard }) {
+  const { t } = useTranslation();
+  const { one } = useFormat();
+  const max = Math.max(1, ...data.comparison.map((c) => c.totals.revenueInCdf));
+  return (
+    <div className={`${cardCls} flex flex-col gap-2 p-4`} data-testid="portal-comparison">
+      <p className="text-sm font-semibold">{t('portal.dashboard.comparison')}</p>
+      {data.comparison.map((c) => (
+        <div key={c.id} className="flex flex-col gap-1 text-sm">
+          <div className="flex justify-between gap-2">
+            <span>{c.name}</span>
+            <span className="tabular-nums">
+              {one(c.totals.revenueInCdf, 'CDF')} ·{' '}
+              {t('portal.dashboard.ticketsCount', { count: c.totals.tickets })}
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-sunken">
+            <div
+              className="h-2 rounded-full bg-primary"
+              style={{ width: `${(c.totals.revenueInCdf / max) * 100}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Règle 6 — abonnements, coupons et renouvellement par Mobile Money */
+function Subscriptions({ overview }: { overview: PortalOverview }) {
+  const { t } = useTranslation();
+  return (
+    <section className="flex flex-col gap-4" data-testid="portal-subscriptions">
+      <h2 className="text-lg font-bold">{t('portal.tabs.subscriptions')}</h2>
+      {overview.establishments.map((e) => (
+        <SubscriptionCard key={e.id} e={e} payment={overview.payment} />
+      ))}
+    </section>
+  );
+}
+
+function SubscriptionCard({
+  e,
+  payment,
+}: {
+  e: PortalEstablishment;
+  payment: PortalOverview['payment'];
+}) {
+  const { t } = useTranslation();
+  const { date } = useFormat();
+  const { data } = useCoupons(e.id);
+  const [renew, setRenew] = useState(false);
+  return (
+    <article className={`${cardCls} flex flex-col gap-3 p-4`} data-testid={`portal-sub-${e.id}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base font-bold">{e.name}</h3>
+        <button
+          type="button"
+          className={primaryBtn}
+          onClick={() => setRenew((v) => !v)}
+          data-testid={`portal-renew-${e.id}`}
+        >
+          {t('portal.subscription.renew')}
+        </button>
+      </div>
+      <p className="text-sm">
+        <ModulesText modules={e.subscription.modules} />
+        {e.subscription.expiresOn &&
+          ` · ${t('portal.subscription.until', { date: date(e.subscription.expiresOn) })}`}
+      </p>
+      {renew && (
+        <div
+          className="flex flex-col gap-2 rounded-xl border border-line bg-sunken p-3 text-sm"
+          data-testid={`portal-renew-help-${e.id}`}
+        >
+          <p className="font-semibold">{t('portal.subscription.howTo')}</p>
+          <ol className="list-decimal pl-5">
+            <li>{t('portal.subscription.step1')}</li>
+            <li>{t('portal.subscription.step2', { reference: e.reference })}</li>
+            <li>{t('portal.subscription.step3')}</li>
+          </ol>
+          <ul className="flex flex-col gap-1">
+            {payment.numbers.map((n) => (
+              <li key={n.network}>
+                <strong>{n.network}</strong> : <span className="tabular-nums">{n.number}</span>
+              </li>
+            ))}
+          </ul>
+          {payment.example && (
+            <p className="text-xs text-warning-ink">{t('portal.subscription.exampleNumbers')}</p>
+          )}
+        </div>
+      )}
+      <div className="overflow-x-auto border-t border-line pt-2">
+        <p className="mb-1 text-sm font-semibold">{t('portal.coupons.title')}</p>
+        {data && data.coupons.length === 0 && (
+          <p className="text-sm text-muted">{t('portal.coupons.none')}</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {(data?.coupons ?? []).map((c) => (
+            <li
+              key={c.id}
+              className="flex flex-col gap-1 text-sm"
+              data-testid={`portal-coupon-${c.id}`}
+            >
+              <span className="flex flex-wrap justify-between gap-2">
+                <span>
+                  <ModulesText modules={c.modules} /> ·{' '}
+                  {t('portal.subscription.until', { date: date(c.expiresOn) })}
+                </span>
+                <span className="text-muted">
+                  {c.revokedAt
+                    ? t('portal.coupons.revoked')
+                    : c.redeemedAt
+                      ? t('portal.coupons.used', { date: date(c.redeemedAt) })
+                      : t('portal.coupons.unused')}
+                </span>
+              </span>
+              <span className="text-xs text-muted">
+                {t('portal.coupons.issued', { date: date(c.issuedAt) })}
+              </span>
+              {c.code && <CouponCode code={c.code} />}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
+  );
+}
+
+function CouponCode({ code }: { code: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <code
+        className="break-all rounded-lg bg-sunken px-2 py-1 text-xs"
+        data-testid="portal-coupon-code"
+      >
+        {code}
+      </code>
+      <button
+        type="button"
+        className={secondaryBtn}
+        onClick={() => {
+          void navigator.clipboard?.writeText(code).then(() => setCopied(true));
+        }}
+      >
+        {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+        {copied ? t('portal.coupons.copied') : t('portal.coupons.copy')}
+      </button>
+    </div>
+  );
+}

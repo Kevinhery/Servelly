@@ -13,6 +13,8 @@ import { ZodError } from 'zod';
 import { COUPON_PUBLIC_KEY, signingKeyOf, verifyCoupon } from '@restokasa/cloud-link';
 import { CloudAppError } from './errors';
 import { registerUploads } from './uploads';
+import { paymentNumbersFrom, registerPortal, type PaymentNumbers } from './portal';
+import { registerPortalPage } from './portal-page';
 import { uuidv7 } from '@restokasa/core';
 import {
   APP_NAME,
@@ -34,11 +36,16 @@ export interface CloudAppOptions {
   couponPublicKey?: string;
   now?: () => Date;
   logger?: boolean;
+  /** E17 — numéros Mobile Money affichés pour le renouvellement (sinon SERVELLY_MOBILE_MONEY) */
+  payment?: PaymentNumbers;
+  /** E17 — dossier des pages construites (apps/web/dist) ; null : pas de page servie */
+  portalDir?: string | null;
 }
 
 /** Paramètres OWASP argon2id, comme les PIN de la caisse */
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
-const SESSION_MS = 30 * 60 * 1000;
+/** E17 (règle 7) — une session du titulaire dure 12 heures */
+const SESSION_MS = 12 * 60 * 60 * 1000;
 const MAX_FAILURES = 5;
 const LOCK_MS = 5 * 60 * 1000;
 
@@ -197,6 +204,21 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     }
     return { status: 'ok', reason: null };
   });
+
+  // E17 (règle 7) — déconnexion du titulaire
+  app.delete('/v1/sessions', async (request) => {
+    await db.delete(ownerSession).where(eq(ownerSession.tokenHash, sha256(bearer(request))));
+    return { ok: true };
+  });
+
+  // E17 — portail du titulaire (données) et sa page
+  registerPortal(app, {
+    db,
+    now,
+    sessionAccount,
+    payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
+  });
+  if (options.portalDir !== null) await registerPortalPage(app, options.portalDir);
 
   // E16 — réception des clôtures (changements + Z), envois signés par le poste
   await app.register(async (scope) => registerUploads(scope, { db, now }));

@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+import { CLOUD_PORT } from '../playwright.config';
+
+const CLOUD = `http://localhost:${CLOUD_PORT}`;
+
+test.describe('E17 — portail en ligne du titulaire', () => {
+  test('connexion, établissements, ajout, tableau de bord, renouvellement, déconnexion', async ({
+    page,
+    request,
+  }) => {
+    const email = `titulaire-${Date.now()}@exemple.cd`;
+    const signup = await request.post(`${CLOUD}/v1/accounts`, {
+      data: {
+        name: 'Maman Pauline',
+        email,
+        password: 'motdepasse1',
+        activity: 'restaurant',
+        establishmentName: 'Chez Pauline',
+      },
+    });
+    expect(signup.status()).toBe(201);
+
+    await page.goto(`${CLOUD}/portal`);
+    // Mauvais mot de passe : message simple
+    await page.getByTestId('portal-email').fill(email);
+    await page.getByTestId('portal-password').fill('faux-mot-de-passe');
+    await page.getByTestId('portal-login-submit').click();
+    await expect(page.getByRole('alert')).toContainText('incorrect');
+    await page.getByTestId('portal-password').fill('motdepasse1');
+    await page.getByTestId('portal-login-submit').click();
+
+    await expect(page.getByTestId('portal-account')).toContainText('Maman Pauline');
+    await expect(page.getByText('Chez Pauline')).toBeVisible();
+    await expect(page.getByText('Aucun envoi reçu')).toBeVisible();
+
+    // Règle 2 — un établissement de plus
+    await page.getByTestId('portal-add-establishment').click();
+    await page.getByTestId('portal-establishment-name').fill('Pauline Lounge');
+    await page.getByTestId('portal-establishment-save').click();
+    await expect(page.getByText('Pauline Lounge')).toBeVisible();
+
+    // Règle 5 — tableau de bord vide, comparaison des deux établissements
+    await page.getByTestId('portal-tab-dashboard').click();
+    await expect(page.getByTestId('portal-dashboard-note')).toContainText('Aucun Z reçu');
+    await expect(page.getByTestId('portal-comparison')).toContainText('Pauline Lounge');
+
+    // Règle 6 — renouvellement : numéros Mobile Money et référence
+    await page.getByTestId('portal-tab-subscriptions').click();
+    const card = page.locator('[data-testid^="portal-sub-"]').first();
+    await card.locator('[data-testid^="portal-renew-"]').first().click();
+    const help = card.locator('[data-testid^="portal-renew-help-"]');
+    await expect(help).toContainText('M-Pesa');
+    await expect(help).toContainText(/SRV-[0-9A-F]{4}-[0-9A-F]{4}/);
+    await expect(help).toContainText("Numéros d'exemple");
+
+    // Règle 7 — déconnexion
+    await page.getByTestId('portal-logout').click();
+    await expect(page.getByTestId('portal-login')).toBeVisible();
+  });
+});

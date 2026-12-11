@@ -78,6 +78,7 @@ export async function issueCoupon(
     modules: input.modules.join(','),
     expiresOn,
     paymentRef: input.paymentRef ?? null,
+    code,
   });
   return { code, couponId, establishment: est, modules: input.modules, startsOn, expiresOn };
 }

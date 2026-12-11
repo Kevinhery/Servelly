@@ -312,9 +312,9 @@ Réf. F18.1–F18.7
 
 Réf. F17.2, F17.5, F17.6
 
-- [ ] Portail du titulaire : établissements, postes, état des envois
-- [ ] Rapports Z et tableau de bord à distance (données envoyées en F18)
-- [ ] Suivi des abonnements et des coupons émis, renouvellement
+- [x] Portail du titulaire : établissements, postes, état des envois
+- [x] Rapports Z et tableau de bord à distance (données envoyées en F18)
+- [x] Suivi des abonnements et des coupons émis, renouvellement
 
 **Terminé quand :** le titulaire voit en ligne le Z de la veille de chacun de ses établissements.
 

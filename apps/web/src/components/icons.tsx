@@ -77,6 +77,10 @@ import {
   faIdCard,
   faChevronLeft,
   faChevronRight,
+  faBuilding,
+  faCopy,
+  faRightFromBracket,
+  faDesktop,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
@@ -178,3 +182,8 @@ export const DoorOpen = fa(faDoorOpen);
 export const IdCard = fa(faIdCard);
 export const ChevronLeft = fa(faChevronLeft);
 export const ChevronRight = fa(faChevronRight);
+// E17 — portail du titulaire
+export const Building2 = fa(faBuilding);
+export const Copy = fa(faCopy);
+export const LogOut = fa(faRightFromBracket);
+export const MonitorSmartphone = fa(faDesktop);

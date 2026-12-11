@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4319;
 /** E12 — second serveur, base vide */
 export const WIZARD_PORT = 4321;
+/** E17 — serveur Servelly en ligne (portail du titulaire), base vide */
+export const CLOUD_PORT = 4322;
 const here = fileURLToPath(new URL('.', import.meta.url));
 
 // Les parcours UI tournent contre le vrai serveur local qui sert l'interface compilée
@@ -51,6 +53,18 @@ export default defineConfig({
         PORT: String(WIZARD_PORT),
         RESTOKASA_DB: join(tmpdir(), `restokasa-e2e-wizard-${Date.now()}.db`),
         RESTOKASA_WEB_DIR: join(here, 'dist'),
+      },
+    },
+    // E17 — serveur en ligne qui sert la page du portail compilée
+    {
+      command: 'pnpm --filter @restokasa/cloud exec tsx src/main.ts',
+      url: `http://localhost:${CLOUD_PORT}/v1/health`,
+      reuseExistingServer: false,
+      timeout: 90_000,
+      env: {
+        PORT: String(CLOUD_PORT),
+        DATA_DIR: join(tmpdir(), `servelly-cloud-e2e-${Date.now()}`),
+        PORTAL_DIR: join(here, 'dist'),
       },
     },
   ],

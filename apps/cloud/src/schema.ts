@@ -75,6 +75,8 @@ export const coupon = pgTable(
     expiresOn: text('expires_on').notNull(),
     /** Référence du paiement Mobile Money reçu */
     paymentRef: text('payment_ref'),
+    /** E17 — code signé, montré au titulaire dans le portail tant qu'il n'a pas servi */
+    code: text('code'),
     issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
     redeemedAt: timestamp('redeemed_at', { withTimezone: true }),
     redeemedBy: uuid('redeemed_by').references(() => stationActivation.id),

@@ -528,10 +528,28 @@
         "amount": "Amount",
         "free": "Free"
       },
-      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
-      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
-      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
-      "cancelReasons": ["Mistake", "Changed mind"],
+      "discountReasons": [
+        "Loyal customer",
+        "Slow service",
+        "Goodwill",
+        "Staff"
+      ],
+      "freeReasons": [
+        "On the house",
+        "Order mistake",
+        "Failed dish",
+        "Loyal customer"
+      ],
+      "voidReasons": [
+        "Entry mistake",
+        "Customer left",
+        "Failed dish",
+        "Out of stock"
+      ],
+      "cancelReasons": [
+        "Mistake",
+        "Changed mind"
+      ],
       "stockOutcome": "What happens to the item?",
       "stock": {
         "restock": "Back in stock",
@@ -625,7 +643,12 @@
     "submit": "Create credit note",
     "done": "Credit note saved.",
     "giveBack": "Give back to customer: {{amount}}",
-    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"],
+    "reasons": [
+      "Till mistake",
+      "Unhappy customer",
+      "Failed dish",
+      "Item not served"
+    ],
     "restock": "Put the goods back in stock",
     "print": "Print credit note",
     "printed": "Printed"
@@ -1923,5 +1946,118 @@
   "fiscalInvoice": {
     "ht": "Total excl. VAT {{currency}}",
     "vat": "VAT {{rate}}% {{currency}}"
+  },
+  "portal": {
+    "title": "Servelly portal",
+    "back": "Back",
+    "logout": "Sign out",
+    "login": {
+      "title": "Owner portal",
+      "hint": "Sign in with the e-mail and password of your Servelly account.",
+      "email": "E-mail",
+      "password": "Password",
+      "submit": "Sign in"
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "Wrong e-mail or password.",
+      "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 5 minutes.",
+      "UNAUTHORIZED": "Your session has ended. Please sign in again.",
+      "VALIDATION": "Please check what you entered.",
+      "NETWORK": "No Internet connection. Try again.",
+      "ESTABLISHMENT_NOT_FOUND": "Business not found.",
+      "STATION_NOT_FOUND": "Station not found.",
+      "Z_NOT_FOUND": "Z report not found.",
+      "INTERNAL": "Something went wrong. Try again."
+    },
+    "tabs": {
+      "establishments": "Businesses",
+      "dashboard": "Dashboard",
+      "subscriptions": "Subscriptions"
+    },
+    "modules": {
+      "table": "Servelly Table",
+      "bar": "Servelly Bar",
+      "stay": "Servelly Stay"
+    },
+    "uploads": {
+      "ok": "Uploads up to date",
+      "late": "Uploads overdue",
+      "none": "Nothing received yet"
+    },
+    "establishments": {
+      "add": "Add a business",
+      "addHint": "Then activate the main PC of this new business from its till, as usual.",
+      "name": "Business name",
+      "create": "Create",
+      "reference": "Ref.",
+      "lastZ": "Last Z: no. {{number}} of {{date}}",
+      "receivedAt": "received on {{at}}",
+      "noZ": "No Z received yet",
+      "showZ": "View Z reports"
+    },
+    "stations": {
+      "title": "Activated stations",
+      "none": "No station activated",
+      "lastSeen": "Last contact: {{at}}",
+      "neverSeen": "Never contacted",
+      "revoke": "Remove",
+      "revokeTitle": "Remove station “{{name}}”",
+      "revokeWarning": "This station will no longer be able to send anything. This is permanent: to use it again, the PC must be reactivated from its till.",
+      "revokeConfirm": "Yes, remove this station",
+      "removed": "Removed stations: {{names}}"
+    },
+    "z": {
+      "listTitle": "Z reports — {{name}}",
+      "number": "No.",
+      "day": "Day",
+      "print": "Print",
+      "payments": "Payments",
+      "difference": "Difference",
+      "hash": "Fingerprint:",
+      "missing": "Z made without stations: {{stations}}",
+      "settlements_one": "Tab settlement ({{count}})",
+      "settlements_other": "Tab settlements ({{count}})",
+      "deposits_one": "Deposit received ({{count}})",
+      "deposits_other": "Deposits received ({{count}})",
+      "stayRevenue_one": "Hotel: nights and extras ({{count}})",
+      "stayRevenue_other": "Hotel: nights and extras ({{count}})",
+      "stayTax_one": "Tourist tax ({{count}})",
+      "stayTax_other": "Tourist tax ({{count}})"
+    },
+    "dashboard": {
+      "title": "Last 30 days",
+      "asOf": "Figures as of the last Z received ({{at}})",
+      "noData": "No Z received in this period.",
+      "establishment": "Business",
+      "all": "All businesses",
+      "average": "Average ticket",
+      "byDay": "Revenue per day (in FC)",
+      "comparison": "Business comparison",
+      "ticketsCount_one": "{{count}} ticket",
+      "ticketsCount_other": "{{count}} tickets"
+    },
+    "subscription": {
+      "noModule": "No active module",
+      "until": "until {{date}}",
+      "endsSoon_one": "{{name}}: the subscription ends in {{count}} day ({{date}}).",
+      "endsSoon_other": "{{name}}: the subscription ends in {{count}} days ({{date}}).",
+      "ended": "{{name}}: the subscription ended on {{date}}.",
+      "renew": "Renew",
+      "howTo": "To renew:",
+      "step1": "Send the subscription amount by Mobile Money to one of the numbers below.",
+      "step2": "Write the reference {{reference}} in the payment message.",
+      "step3": "Once received, Servelly issues your coupon: it appears here, ready to copy into the till.",
+      "exampleNumbers": "Example numbers: the real numbers will be shown soon."
+    },
+    "coupons": {
+      "title": "Coupons",
+      "none": "No coupon yet.",
+      "issued": "Issued on {{date}}",
+      "used": "Used on {{date}}",
+      "unused": "Not used yet",
+      "revoked": "Cancelled",
+      "copy": "Copy",
+      "copied": "Copied"
+    }
   }
 }

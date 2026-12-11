@@ -528,10 +528,28 @@
         "amount": "Montant",
         "free": "Offert"
       },
-      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
-      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
-      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
-      "cancelReasons": ["Erreur", "Changement d'avis"],
+      "discountReasons": [
+        "Client fidèle",
+        "Retard du service",
+        "Geste commercial",
+        "Personnel"
+      ],
+      "freeReasons": [
+        "Offert maison",
+        "Erreur de commande",
+        "Plat raté",
+        "Client fidèle"
+      ],
+      "voidReasons": [
+        "Erreur de saisie",
+        "Client parti",
+        "Plat raté",
+        "Rupture"
+      ],
+      "cancelReasons": [
+        "Erreur",
+        "Changement d'avis"
+      ],
       "stockOutcome": "Que devient l’article ?",
       "stock": {
         "restock": "Remis en stock",
@@ -625,7 +643,12 @@
     "submit": "Créer l'avoir",
     "done": "Avoir enregistré.",
     "giveBack": "Rendre au client : {{amount}}",
-    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"],
+    "reasons": [
+      "Erreur de caisse",
+      "Client mécontent",
+      "Plat raté",
+      "Article non servi"
+    ],
     "restock": "Remettre la marchandise en stock",
     "print": "Imprimer l'avoir",
     "printed": "Imprimé"
@@ -1923,5 +1946,118 @@
   "fiscalInvoice": {
     "ht": "Total HT {{currency}}",
     "vat": "TVA {{rate}} % {{currency}}"
+  },
+  "portal": {
+    "title": "Portail Servelly",
+    "back": "Retour",
+    "logout": "Se déconnecter",
+    "login": {
+      "title": "Portail du titulaire",
+      "hint": "Connectez-vous avec l'e-mail et le mot de passe de votre compte Servelly.",
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "submit": "Se connecter"
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "E-mail ou mot de passe incorrect.",
+      "TOO_MANY_ATTEMPTS": "Trop d'essais. Réessayez dans 5 minutes.",
+      "UNAUTHORIZED": "Votre session est terminée. Reconnectez-vous.",
+      "VALIDATION": "Vérifiez les informations saisies.",
+      "NETWORK": "Pas de connexion Internet. Réessayez.",
+      "ESTABLISHMENT_NOT_FOUND": "Établissement introuvable.",
+      "STATION_NOT_FOUND": "Poste introuvable.",
+      "Z_NOT_FOUND": "Rapport Z introuvable.",
+      "INTERNAL": "Une erreur est survenue. Réessayez."
+    },
+    "tabs": {
+      "establishments": "Établissements",
+      "dashboard": "Tableau de bord",
+      "subscriptions": "Abonnements"
+    },
+    "modules": {
+      "table": "Servelly Table",
+      "bar": "Servelly Bar",
+      "stay": "Servelly Stay"
+    },
+    "uploads": {
+      "ok": "Envois à jour",
+      "late": "Envois en retard",
+      "none": "Aucun envoi reçu"
+    },
+    "establishments": {
+      "add": "Ajouter un établissement",
+      "addHint": "Activez ensuite le PC principal de ce nouvel établissement depuis sa caisse, comme d'habitude.",
+      "name": "Nom de l'établissement",
+      "create": "Créer",
+      "reference": "Réf.",
+      "lastZ": "Dernier Z : n° {{number}} du {{date}}",
+      "receivedAt": "reçu le {{at}}",
+      "noZ": "Aucun Z reçu pour l'instant",
+      "showZ": "Voir les rapports Z"
+    },
+    "stations": {
+      "title": "Postes activés",
+      "none": "Aucun poste activé",
+      "lastSeen": "Dernier contact : {{at}}",
+      "neverSeen": "Jamais contacté",
+      "revoke": "Retirer",
+      "revokeTitle": "Retirer le poste « {{name}} »",
+      "revokeWarning": "Ce poste ne pourra plus rien envoyer. C'est définitif : pour l'utiliser à nouveau, il faudra réactiver le PC depuis sa caisse.",
+      "revokeConfirm": "Oui, retirer ce poste",
+      "removed": "Postes retirés : {{names}}"
+    },
+    "z": {
+      "listTitle": "Rapports Z — {{name}}",
+      "number": "N°",
+      "day": "Journée",
+      "print": "Imprimer",
+      "payments": "Paiements",
+      "difference": "Écart",
+      "hash": "Empreinte :",
+      "missing": "Z fait sans les postes : {{stations}}",
+      "settlements_one": "Règlement d'ardoise ({{count}})",
+      "settlements_other": "Règlements d'ardoises ({{count}})",
+      "deposits_one": "Acompte reçu ({{count}})",
+      "deposits_other": "Acomptes reçus ({{count}})",
+      "stayRevenue_one": "Hôtel : nuits et extras ({{count}})",
+      "stayRevenue_other": "Hôtel : nuits et extras ({{count}})",
+      "stayTax_one": "Taxe de séjour ({{count}})",
+      "stayTax_other": "Taxe de séjour ({{count}})"
+    },
+    "dashboard": {
+      "title": "30 derniers jours",
+      "asOf": "Chiffres arrêtés au dernier Z reçu ({{at}})",
+      "noData": "Aucun Z reçu sur cette période.",
+      "establishment": "Établissement",
+      "all": "Tous les établissements",
+      "average": "Ticket moyen",
+      "byDay": "Chiffre d'affaires par jour (en FC)",
+      "comparison": "Comparaison des établissements",
+      "ticketsCount_one": "{{count}} ticket",
+      "ticketsCount_other": "{{count}} tickets"
+    },
+    "subscription": {
+      "noModule": "Aucun module actif",
+      "until": "jusqu'au {{date}}",
+      "endsSoon_one": "{{name}} : l'abonnement se termine dans {{count}} jour (le {{date}}).",
+      "endsSoon_other": "{{name}} : l'abonnement se termine dans {{count}} jours (le {{date}}).",
+      "ended": "{{name}} : l'abonnement est terminé depuis le {{date}}.",
+      "renew": "Renouveler",
+      "howTo": "Pour renouveler :",
+      "step1": "Envoyez le montant de l'abonnement par Mobile Money à l'un des numéros ci-dessous.",
+      "step2": "Indiquez la référence {{reference}} dans le message du paiement.",
+      "step3": "Dès réception, Servelly émet votre coupon : il apparaît ici, prêt à recopier dans la caisse.",
+      "exampleNumbers": "Numéros d'exemple : les vrais numéros seront affichés bientôt."
+    },
+    "coupons": {
+      "title": "Coupons",
+      "none": "Aucun coupon pour l'instant.",
+      "issued": "Émis le {{date}}",
+      "used": "Utilisé le {{date}}",
+      "unused": "Pas encore utilisé",
+      "revoked": "Annulé",
+      "copy": "Copier",
+      "copied": "Copié"
+    }
   }
 }
