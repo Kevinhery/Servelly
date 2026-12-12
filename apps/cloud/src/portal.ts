@@ -27,6 +27,7 @@ import {
   type PortalOverview,
   type PortalZDetail,
   type PortalZList,
+  lastMonths,
 } from '@restokasa/shared';
 import { invoicePdf, invoiceSummaries } from './billing';
 import type { CloudDb } from './db';
@@ -407,12 +408,29 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
       (max, x) => (!max || x.receipt.receivedAt > max ? x.receipt.receivedAt : max),
       null,
     );
+    // Lot F — 12 mois, mois par mois
+    const months = lastMonths(now());
+    const year = (
+      await receivedZ(
+        ests.map((e) => e.id),
+        `${months[0]}-01`,
+      )
+    ).filter((x) => !establishmentId || x.receipt.establishmentId === establishmentId);
+    const monthly = months.map((month) => {
+      const rows = year.filter((x) => x.receipt.businessDate.startsWith(month) && x.report);
+      return {
+        month,
+        revenueInCdf: rows.reduce((n, x) => n + (x.report?.sales.revenueInCdf ?? 0), 0),
+        tickets: rows.reduce((n, x) => n + (x.report?.sales.tickets ?? 0), 0),
+      };
+    });
     return {
       from,
       to,
       establishmentId: establishmentId ?? null,
       lastZAt: lastZAt?.toISOString() ?? null,
       series,
+      months: monthly,
       totals: totalsOf(chosen.map((x) => x.report)),
       comparison: ests.map((e) => ({
         id: e.id,

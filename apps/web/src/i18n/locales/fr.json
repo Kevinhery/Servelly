@@ -2102,7 +2102,10 @@
       "byDay": "Chiffre d'affaires par jour (en FC)",
       "comparison": "Comparaison des établissements",
       "ticketsCount_one": "{{count}} ticket",
-      "ticketsCount_other": "{{count}} tickets"
+      "ticketsCount_other": "{{count}} tickets",
+      "byMonth": "Chiffre d'affaires par mois",
+      "last30": "Ventes des 30 derniers jours",
+      "byMethodChart": "Répartition des encaissements"
     },
     "subscription": {
       "noModule": "Aucun module actif",
@@ -2678,6 +2681,14 @@
     "billing": {
       "title": "Facturation",
       "incomplete": "Coordonnées de facturation incomplètes : la facture ne portera que le nom et l'e-mail du client."
+    },
+    "trends": {
+      "revenue": "Encaissements par mois",
+      "revenueYear": "{{amount}} sur 12 mois",
+      "modules": "Abonnements en cours",
+      "newAccounts": "Nouveaux clients par mois",
+      "accountsCount_one": "{{count}} client",
+      "accountsCount_other": "{{count}} clients"
     }
   },
   "site": {

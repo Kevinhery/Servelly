@@ -309,6 +309,12 @@ describe('Console Servelly', () => {
     const overview = await aget<AdminOverview>('/v1/admin');
     expect(overview.body.couponIssuing).toBe(true);
     expect(overview.body.accounts).toBe(list.body.total);
+    // Lot F — 12 mois, le mois en cours en dernier ; les coupons émis comptent dans les encaissements
+    const trends = overview.body.trends;
+    expect(trends?.months).toHaveLength(12);
+    expect(trends?.months.at(-1)?.month).toBe(clock.now.toISOString().slice(0, 7));
+    expect(trends?.months.at(-1)?.revenueCents).toBeGreaterThan(0);
+    expect(trends?.months.at(-1)?.newAccounts).toBe(overview.body.accounts);
     for (const a of list.body.accounts) {
       const d = await aget<AdminAccountDetail>(`/v1/admin/accounts/${a.id}`);
       const text = JSON.stringify(d.body);

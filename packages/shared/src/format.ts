@@ -54,3 +54,13 @@ export function timeToMinute(text: string): number | null {
   if (!match) return null;
   return Number(match[1]) * 60 + Number(match[2]);
 }
+
+/** Lot F — les 12 derniers mois « AAAA-MM », du plus ancien au mois de `now` (UTC) */
+export function lastMonths(now: Date, count = 12): string[] {
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - (count - 1 - i), 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+}

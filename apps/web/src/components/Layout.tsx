@@ -22,7 +22,9 @@ export function ServerStatus() {
   const state = isPending ? 'checking' : isError ? 'offline' : 'online';
   const dot = { checking: 'bg-accent', online: 'bg-success', offline: 'bg-danger' }[state];
   if (link && state === 'online') {
-    const linkDot = { online: 'bg-success', pending: 'bg-accent', offline: 'bg-danger' }[link.state];
+    const linkDot = { online: 'bg-success', pending: 'bg-accent', offline: 'bg-danger' }[
+      link.state
+    ];
     return (
       <div
         className="flex items-center gap-2 text-sm text-muted"
@@ -34,7 +36,9 @@ export function ServerStatus() {
         <span className={`inline-block h-3 w-3 shrink-0 rounded-full ${linkDot}`} aria-hidden />
         <span className="hidden lg:inline">{link.text}</span>
         {data && (
-          <span className="hidden xl:inline">· {t('status.station', { station: data.stationId })}</span>
+          <span className="hidden xl:inline">
+            · {t('status.station', { station: data.stationId })}
+          </span>
         )}
       </div>
     );

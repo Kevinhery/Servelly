@@ -116,6 +116,26 @@ export const adminOverviewSchema = z.object({
   pendingPayments: z.number().int().optional(),
   /** Lot 2 — conversations avec un message du client non lu */
   unreadMessages: z.number().int().optional(),
+  /** Lot F — graphiques de la vue d'ensemble (12 derniers mois, du plus ancien au mois en cours) */
+  trends: z
+    .object({
+      months: z.array(
+        z.object({
+          /** « AAAA-MM » */
+          month: z.string(),
+          /** Encaissé TTC (factures moins avoirs), en cents de $ */
+          revenueCents: z.number().int(),
+          newAccounts: z.number().int(),
+        }),
+      ),
+      /** Abonnements en cours, par module (un établissement Table + Bar compte dans les deux) */
+      activeByModule: z.object({
+        table: z.number().int(),
+        bar: z.number().int(),
+        stay: z.number().int(),
+      }),
+    })
+    .optional(),
   /** F17.12 — boutiques créées par les clients, sans aucun coupon : à activer */
   pending: z.array(
     z.object({

@@ -197,6 +197,10 @@ describe('E17 portail du titulaire', () => {
     const dash = await get<PortalDashboard>(mama, '/v1/portal/dashboard');
     expect(dash.body.series).toHaveLength(30);
     expect(dash.body.to).toBe('2026-12-11');
+    // Lot F — 12 mois, décembre 2026 en dernier avec les ventes des deux Z
+    expect(dash.body.months).toHaveLength(12);
+    expect(dash.body.months?.at(-1)).toMatchObject({ month: '2026-12', revenueInCdf: 178_000 });
+    expect(dash.body.months?.[0]?.month).toBe('2026-01');
     expect(dash.body.totals).toMatchObject({
       tickets: 40,
       revenueInCdf: 178_000,

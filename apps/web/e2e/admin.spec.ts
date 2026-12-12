@@ -220,6 +220,15 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await expect(audit).toContainText('Coupon émis');
     await expect(audit).toContainText('Boutique ajoutée');
 
+    // Lot F — graphiques de la vue d'ensemble : le mois en cours a des encaissements
+    await page.getByTestId('admin-tab-overview').click();
+    await expect(page.getByTestId('admin-chart-revenue')).toBeVisible();
+    await expect(page.getByTestId('admin-chart-revenue-value')).toContainText('$');
+    await expect(page.getByTestId('admin-chart-revenue-value')).not.toHaveText(/^0,00/);
+    if (process.env['SHOT']) {
+      await page.getByTestId('admin-trends').screenshot({ path: process.env['SHOT'] });
+    }
+
     await page.getByTestId('admin-logout').click();
     await expect(page.getByTestId('admin-login')).toBeVisible();
   });

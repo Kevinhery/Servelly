@@ -16,7 +16,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { moduleKey, uuidv7, VAT_RATE_BP } from '@restokasa/core';
@@ -47,6 +47,7 @@ import {
   type AdminCoupon,
   type AdminCouponIssue,
   type AdminCouponIssued,
+  lastMonths,
   type AdminEstablishment,
   type AdminOverview,
   type AdminSessionResponse,
@@ -493,6 +494,35 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     return { ok: true };
   });
 
+  /** Lot F — courbes de la vue d'ensemble : encaissements et nouveaux clients par mois */
+  async function trendsOf(
+    accs: (typeof account.$inferSelect)[],
+    view: AdminEstablishment[],
+  ): Promise<NonNullable<AdminOverview['trends']>> {
+    const months = lastMonths(now());
+    const since = new Date(`${months[0]}-01T00:00:00Z`);
+    const invs = await db
+      .select({ kind: invoice.kind, ttcCents: invoice.ttcCents, issuedAt: invoice.issuedAt })
+      .from(invoice)
+      .where(gte(invoice.issuedAt, since));
+    const key = (d: Date) => d.toISOString().slice(0, 7);
+    const activeByModule = { table: 0, bar: 0, stay: 0 };
+    for (const e of view) {
+      if ((e.subscription.daysLeft ?? -1) < 0) continue;
+      for (const m of e.subscription.modules) activeByModule[m] += 1;
+    }
+    return {
+      months: months.map((month) => ({
+        month,
+        revenueCents: invs
+          .filter((i) => key(i.issuedAt) === month)
+          .reduce((n, i) => n + (i.kind === 'credit' ? -i.ttcCents : i.ttcCents), 0),
+        newAccounts: accs.filter((a) => key(a.createdAt) === month).length,
+      })),
+      activeByModule,
+    };
+  }
+
   // Chiffres d'ensemble
   app.get('/v1/admin', async (request): Promise<AdminOverview> => {
     await sessionAdmin(request);
@@ -519,6 +549,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       couponIssuing: options.couponPrivateKey !== null,
       pendingPayments: await pendingPaymentCount(db),
       unreadMessages: await unreadSupportCount(db),
+      trends: await trendsOf(accs, view),
       // Aucun coupon en vigueur ni passé (hors annulés) : boutique en attente d'activation
       pending: view
         .filter((e) => e.subscription.expiresOn === null)

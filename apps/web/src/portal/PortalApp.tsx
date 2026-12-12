@@ -67,7 +67,7 @@ import {
   primaryBtn,
   secondaryBtn,
 } from '../catalog/ui';
-import { AreaChart } from '../components/charts';
+import { AreaChart, BarChart, Donut } from '../components/charts';
 import { formatRate } from '../payments/format';
 import {
   PortalError,
@@ -801,6 +801,7 @@ function Establishments({ overview }: { overview: PortalOverview }) {
           {t('portal.establishments.add')}
         </button>
       </div>
+      <SalesGlance />
       <div className="grid gap-4 lg:grid-cols-2">
         {overview.establishments.map((e) => (
           <EstablishmentCard key={e.id} e={e} onShowZ={() => setZOf(e)} />
@@ -808,6 +809,34 @@ function Establishments({ overview }: { overview: PortalOverview }) {
       </div>
       {adding && <AddEstablishment onClose={() => setAdding(false)} />}
     </section>
+  );
+}
+
+/** Lot F — coup d'œil sur les ventes des 30 derniers jours, tous établissements */
+function SalesGlance() {
+  const { t } = useTranslation();
+  const { one, locale } = useFormat();
+  const { data } = useDashboard(null);
+  // Rien tant qu'aucun Z n'est arrivé : la carte de l'établissement le dit déjà
+  if (!data?.lastZAt) return null;
+  const total = data.series.reduce((n, d) => n + d.revenueInCdf, 0);
+  const first = data.series[0];
+  const last = data.series.at(-1);
+  const day = (d: string) =>
+    new Date(`${d}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  return (
+    <div className={`${cardCls} flex flex-col gap-1 p-4`} data-testid="portal-sales-glance">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold">{t('portal.dashboard.last30')}</p>
+        <p className="text-lg font-bold tabular-nums">{one(total, 'CDF')}</p>
+      </div>
+      <AreaChart
+        values={data.series.map((d) => d.revenueInCdf)}
+        labels={first && last ? [day(first.date), day(last.date)] : []}
+        ariaLabel={t('portal.dashboard.last30')}
+        height={90}
+      />
+    </div>
   );
 }
 
@@ -1376,9 +1405,43 @@ function Dashboard({ overview }: { overview: PortalOverview }) {
               ariaLabel={t('portal.dashboard.byDay')}
             />
           </div>
+          {/* Lot F — mois par mois sur un an */}
+          {data.months && (
+            <div className={`${cardCls} flex flex-col gap-1 p-4`}>
+              <p className="text-sm font-semibold">{t('portal.dashboard.byMonth')}</p>
+              <BarChart
+                values={data.months.map((m) => m.revenueInCdf)}
+                labels={data.months.map((m) =>
+                  new Date(`${m.month}-01T12:00:00Z`).toLocaleDateString(locale, {
+                    month: 'short',
+                  }),
+                )}
+                titles={data.months.map((m) =>
+                  new Date(`${m.month}-01T12:00:00Z`).toLocaleDateString(locale, {
+                    month: 'long',
+                    year: 'numeric',
+                  }),
+                )}
+                format={(v) => one(v, 'CDF')}
+                ariaLabel={t('portal.dashboard.byMonth')}
+                testId="portal-chart-months"
+              />
+            </div>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <div className={`${cardCls} flex flex-col gap-1 p-4`}>
               <p className="text-sm font-semibold">{t('portal.z.payments')}</p>
+              {data.totals.byMethod.length > 0 && (
+                <div className="flex justify-center py-2">
+                  <Donut
+                    segments={data.totals.byMethod.map((m, i) => ({
+                      key: m.method,
+                      value: m.inCdf,
+                      color: METHOD_COLORS[i % METHOD_COLORS.length] as string,
+                    }))}
+                  />
+                </div>
+              )}
               {data.totals.byMethod.length === 0 && (
                 <p className="text-sm text-muted">{t('portal.dashboard.noData')}</p>
               )}
@@ -1393,6 +1456,15 @@ function Dashboard({ overview }: { overview: PortalOverview }) {
     </section>
   );
 }
+
+/** Lot F — couleurs des moyens de paiement dans l'anneau (dans l'ordre de la liste) */
+const METHOD_COLORS = [
+  'var(--sv-primary)',
+  'var(--sv-accent)',
+  'var(--sv-success)',
+  'var(--sv-accent-ink)',
+  'var(--sv-muted)',
+];
 
 function Tile({
   label,

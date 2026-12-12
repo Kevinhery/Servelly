@@ -2102,7 +2102,10 @@
       "byDay": "Revenue per day (in FC)",
       "comparison": "Business comparison",
       "ticketsCount_one": "{{count}} ticket",
-      "ticketsCount_other": "{{count}} tickets"
+      "ticketsCount_other": "{{count}} tickets",
+      "byMonth": "Sales per month",
+      "last30": "Sales over the last 30 days",
+      "byMethodChart": "Payments breakdown"
     },
     "subscription": {
       "noModule": "No active module",
@@ -2678,6 +2681,14 @@
     "billing": {
       "title": "Billing",
       "incomplete": "Billing details incomplete: the invoice will only carry the client's name and email."
+    },
+    "trends": {
+      "revenue": "Money received per month",
+      "revenueYear": "{{amount}} over 12 months",
+      "modules": "Current subscriptions",
+      "newAccounts": "New clients per month",
+      "accountsCount_one": "{{count}} client",
+      "accountsCount_other": "{{count}} clients"
     }
   },
   "site": {

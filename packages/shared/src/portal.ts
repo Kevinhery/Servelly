@@ -164,6 +164,16 @@ export const portalDashboardSchema = z.object({
   establishmentId: z.string().nullable(),
   lastZAt: z.string().nullable(),
   series: z.array(portalDayPointSchema),
+  /** Lot F — chiffre d'affaires par mois sur 12 mois (« AAAA-MM »), d'après les Z reçus */
+  months: z
+    .array(
+      z.object({
+        month: z.string(),
+        revenueInCdf: z.number().int(),
+        tickets: z.number().int(),
+      }),
+    )
+    .optional(),
   totals: portalTotalsSchema,
   /** Comparaison entre établissements sur la même période */
   comparison: z.array(z.object({ id: z.string(), name: z.string(), totals: portalTotalsSchema })),

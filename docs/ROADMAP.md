@@ -404,7 +404,7 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot E — Console : clients par pages de 25 (Précédent / Suivant, filtres par état) ; paiements, messages et journal par pages
 - [x] Lot B — Caisse : écran « Mon établissement » (coordonnées, Id. Nat., logo imprimé sur les tickets et sur les pages A4), coordonnées figées sur chaque facture
 - [x] Lot C — Portail : coordonnées de facturation du client (raison sociale, adresse, NIF, RCCM, Id. Nat., e-mail du comptable), reprises sur les factures Servelly ; copie de la facture au comptable, sans le code
-- [ ] Lot F — Graphiques dans les vues d'ensemble de la console et du portail
+- [x] Lot F — Graphiques : console (encaissements et nouveaux clients par mois, abonnements par module) ; portail (ventes des 30 jours, par mois sur un an, par moyen de paiement). Meilleurs produits : impossible tant que le Z envoyé ne contient pas le détail par produit
 - [ ] Lot D — Familles et sous-familles proposées à l'installation et dans le catalogue
 - [ ] Lot A — Galerie d'images par défaut, légère, livrée avec le logiciel
 

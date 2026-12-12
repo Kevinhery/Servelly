@@ -15,6 +15,7 @@ import {
   type AdminCouponIssued,
   type AdminPayment,
   type AdminEstablishment,
+  type AdminOverview,
   type AdminQuoteResponse,
   accountStatus,
   billingComplete,
@@ -26,6 +27,7 @@ import {
   type LicensedModule,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
+import { BarChart, Donut } from '../components/charts';
 import { ChatHeader, Composer, MessageList, ThreadRow } from '../support/Conversation';
 import { AuthCard, AuthScene, AuthSubmit, PasswordInput, PillInput } from '../components/auth';
 import {
@@ -524,6 +526,7 @@ function Overview({
           />
         </div>
       )}
+      {data?.trends && <Trends trends={data.trends} />}
       {data && data.pending.length > 0 && (
         <section className="flex flex-col gap-2" data-testid="admin-pending">
           <h2 className="text-lg font-bold">
@@ -565,6 +568,74 @@ function Overview({
         <AccountTable accounts={watch} onOpen={onOpen} />
       )}
     </section>
+  );
+}
+
+/** Lot F — courbes de la vue d'ensemble : encaissements, nouveaux clients, abonnements par module */
+function Trends({ trends }: { trends: NonNullable<AdminOverview['trends']> }) {
+  const { t, i18n } = useTranslation();
+  const usd = useUsd();
+  const monthLabel = (m: string, long = false) =>
+    new Date(`${m}-01T12:00:00Z`).toLocaleDateString(
+      i18n.language,
+      long ? { month: 'long', year: 'numeric' } : { month: 'short' },
+    );
+  const labels = trends.months.map((m) => monthLabel(m.month));
+  const titles = trends.months.map((m) => monthLabel(m.month, true));
+  const year = trends.months.reduce((n, m) => n + m.revenueCents, 0);
+  const modules = [
+    { key: 'table', value: trends.activeByModule.table, color: 'var(--sv-primary)' },
+    { key: 'bar', value: trends.activeByModule.bar, color: 'var(--sv-accent)' },
+    { key: 'stay', value: trends.activeByModule.stay, color: 'var(--sv-success)' },
+  ] as const;
+  const active = modules.reduce((n, m) => n + m.value, 0);
+  return (
+    <div className="grid gap-3 lg:grid-cols-3" data-testid="admin-trends">
+      <div className={`${cardCls} flex flex-col gap-1 p-4 lg:col-span-2`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-bold">{t('admin.trends.revenue')}</h2>
+          <span className="text-sm text-muted">
+            {t('admin.trends.revenueYear', { amount: usd(year) })}
+          </span>
+        </div>
+        <BarChart
+          values={trends.months.map((m) => m.revenueCents)}
+          labels={labels}
+          titles={titles}
+          format={usd}
+          ariaLabel={t('admin.trends.revenue')}
+          testId="admin-chart-revenue"
+        />
+      </div>
+      <div className={`${cardCls} flex flex-col items-center gap-3 p-4`}>
+        <h2 className="self-start text-base font-bold">{t('admin.trends.modules')}</h2>
+        <Donut segments={[...modules]} center={String(active)} />
+        <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
+          {modules.map((m) => (
+            <li key={m.key} className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block size-2.5 rounded-full"
+                style={{ background: m.color }}
+              />
+              {t(`portal.modules.${m.key}`)} : <strong className="tabular-nums">{m.value}</strong>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={`${cardCls} flex flex-col gap-1 p-4 lg:col-span-3`}>
+        <h2 className="text-base font-bold">{t('admin.trends.newAccounts')}</h2>
+        <BarChart
+          values={trends.months.map((m) => m.newAccounts)}
+          labels={labels}
+          titles={titles}
+          format={(v) => t('admin.trends.accountsCount', { count: v })}
+          ariaLabel={t('admin.trends.newAccounts')}
+          testId="admin-chart-accounts"
+          height={110}
+        />
+      </div>
+    </div>
   );
 }
 
