@@ -398,6 +398,16 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [ ] Lot 3 — Notifications sur le téléphone de l'administrateur (console installable) : attend l'adresse publique HTTPS du site
 - [x] Lot 4 — Caisse : base chiffrée — déjà fait en E12 (voir Lot 5 bis ci-dessus), rien à ajouter
 
+### Galerie, logo, familles, graphiques (demandes de Nygma du 2026-12-12)
+
+- [x] Console : « Pas encore payé », « Abonnement terminé », « Se termine bientôt » au lieu de « En règle » pour tous ; bouton « Modifier » des tarifs ; messages façon messagerie de téléphone
+- [x] Lot E — Console : clients par pages de 25 (Précédent / Suivant, filtres par état) ; paiements, messages et journal par pages
+- [ ] Lot B — Caisse : écran « Mon établissement » (coordonnées, Id. Nat., logo imprimé et sur les PDF), coordonnées figées sur chaque facture
+- [ ] Lot C — Portail : coordonnées de facturation du client, reprises sur les factures Servelly
+- [ ] Lot F — Graphiques dans les vues d'ensemble de la console et du portail
+- [ ] Lot D — Familles et sous-familles proposées à l'installation et dans le catalogue
+- [ ] Lot A — Galerie d'images par défaut, légère, livrée avec le logiciel
+
 ## Version 2 (hors périmètre v1)
 
 Commande en ligne et livraison, lecture automatique des confirmations Mobile

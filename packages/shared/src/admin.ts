@@ -128,10 +128,47 @@ export const adminOverviewSchema = z.object({
 });
 export type AdminOverview = z.infer<typeof adminOverviewSchema>;
 
-export const adminAccountListSchema = z.object({ accounts: z.array(adminAccountSummarySchema) });
+/** Lot E — liste des clients par pages */
+export const ADMIN_PAGE_SIZE = 25;
+
+/** État d'un client, du plus grave au plus calme (même ordre que la colonne « État ») */
+export const ACCOUNT_STATUSES = ['blocked', 'unpaid', 'expired', 'late', 'endsSoon', 'ok'] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+
+/** Jours avant la fin d'abonnement à partir desquels on prévient */
+export const ENDS_SOON_DAYS = 15;
+
+export function accountStatus(
+  a: Pick<AdminAccountSummary, 'blockedAt' | 'expiresOn' | 'lateUploads'>,
+  nowMs: number,
+): AccountStatus {
+  if (a.blockedAt) return 'blocked';
+  if (!a.expiresOn) return 'unpaid';
+  const left = Math.round((Date.parse(`${a.expiresOn}T00:00:00Z`) - nowMs) / 86_400_000);
+  if (left < 0) return 'expired';
+  if (a.lateUploads) return 'late';
+  if (left <= ENDS_SOON_DAYS) return 'endsSoon';
+  return 'ok';
+}
+
+/** Filtre de la liste : un état, « à surveiller » (tout sauf « en règle » et « pas encore payé ») ou tous */
+export const ACCOUNT_FILTERS = ['all', 'watch', ...ACCOUNT_STATUSES] as const;
+export type AccountFilter = (typeof ACCOUNT_FILTERS)[number];
+
+export const adminAccountListSchema = z.object({
+  accounts: z.array(adminAccountSummarySchema),
+  /** Nombre total de clients qui répondent à la recherche et au filtre */
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
 export type AdminAccountList = z.infer<typeof adminAccountListSchema>;
 
-export const adminAccountQuerySchema = z.object({ q: z.string().trim().max(120).optional() });
+export const adminAccountQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  status: z.enum(ACCOUNT_FILTERS).default('all'),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+});
 
 export const adminEstablishmentCreateSchema = z.object({ name: z.string().trim().min(2).max(120) });
 

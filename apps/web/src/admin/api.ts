@@ -3,11 +3,12 @@
  * page). Le jeton de session (8 h) est gardé dans l'onglet seulement
  * (sessionStorage) : fermer le navigateur déconnecte.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
   adminAccountDetailSchema,
   adminAccountListSchema,
+  type AccountFilter,
   adminAuditListSchema,
   adminCouponIssuedSchema,
   adminOverviewSchema,
@@ -135,13 +136,19 @@ export const useOverview = () =>
     refetchInterval: 60_000,
   });
 
-export const useAccounts = (q: string) =>
+export const useAccounts = (q: string, status: AccountFilter = 'all', page = 1) =>
   useQuery({
-    queryKey: ['admin', 'accounts', q],
-    queryFn: async () =>
-      adminAccountListSchema.parse(
-        await call(`/v1/admin/accounts${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-      ),
+    queryKey: ['admin', 'accounts', q, status, page],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (status !== 'all') params.set('status', status);
+      if (page > 1) params.set('page', String(page));
+      const qs = params.toString();
+      return adminAccountListSchema.parse(await call(`/v1/admin/accounts${qs ? `?${qs}` : ''}`));
+    },
+    // La page suivante s'affiche sans faire clignoter la liste
+    placeholderData: keepPreviousData,
   });
 
 export const useAccount = (id: string) =>

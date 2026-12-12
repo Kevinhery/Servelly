@@ -155,6 +155,24 @@ describe('Console Servelly', () => {
     ).toBe(401);
   });
 
+  it('lot E : liste des clients par pages de 25, filtre « pas encore payé »', async () => {
+    for (let i = 0; i < 27; i++) await signup(`page${i}@liste.test`, `Boutique ${i}`);
+    const p1 = await aget<AdminAccountList>('/v1/admin/accounts?q=liste.test');
+    expect(p1.body).toMatchObject({ total: 27, page: 1, pageSize: 25 });
+    expect(p1.body.accounts).toHaveLength(25);
+    const p2 = await aget<AdminAccountList>('/v1/admin/accounts?q=liste.test&page=2');
+    expect(p2.body.accounts).toHaveLength(2);
+    // Les plus récents d'abord, sans doublon entre les pages
+    const all = [...p1.body.accounts, ...p2.body.accounts].map((a) => a.email);
+    expect(new Set(all).size).toBe(27);
+    // Aucun n'a payé : tous « pas encore payé », aucun « à surveiller »
+    const unpaid = await aget<AdminAccountList>('/v1/admin/accounts?q=liste.test&status=unpaid');
+    expect(unpaid.body.total).toBe(27);
+    const watch = await aget<AdminAccountList>('/v1/admin/accounts?q=liste.test&status=watch');
+    expect(watch.body.total).toBe(0);
+    expect((await aget('/v1/admin/accounts?status=nimporte')).status).toBe(400);
+  });
+
   it('règles 2 et 3 : comptes, recherche par nom, e-mail, boutique ou référence ; boutique ajoutée par la console', async () => {
     const s = await signup('mama@resto.test', 'Restaurant Mama');
     const list = await aget<AdminAccountList>('/v1/admin/accounts?q=mama');
@@ -290,7 +308,7 @@ describe('Console Servelly', () => {
     const list = await aget<AdminAccountList>('/v1/admin/accounts');
     const overview = await aget<AdminOverview>('/v1/admin');
     expect(overview.body.couponIssuing).toBe(true);
-    expect(overview.body.accounts).toBe(list.body.accounts.length);
+    expect(overview.body.accounts).toBe(list.body.total);
     for (const a of list.body.accounts) {
       const d = await aget<AdminAccountDetail>(`/v1/admin/accounts/${a.id}`);
       const text = JSON.stringify(d.body);

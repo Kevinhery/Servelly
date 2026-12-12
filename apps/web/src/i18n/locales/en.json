@@ -2378,7 +2378,9 @@
       "unblockHint": "The client will be able to sign in to their portal again.",
       "unpaid": "Not paid yet",
       "expired": "Subscription ended",
-      "endsSoon": "Ending soon"
+      "endsSoon": "Ending soon",
+      "filter": "Show",
+      "filterAll": "All"
     },
     "establishments": {
       "add": "Add a shop",
@@ -2645,6 +2647,12 @@
       "rejectPlaceholder": "e.g. No payment received with this reference",
       "rejectHint": "The customer receives the reason by email and can declare again.",
       "rejectGo": "Refuse this payment"
+    },
+    "pager": {
+      "label": "List pages",
+      "range": "{{from}} to {{to}} of {{total}}",
+      "prev": "Previous",
+      "next": "Next"
     }
   },
   "site": {

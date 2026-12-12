@@ -23,6 +23,8 @@ import { moduleKey, uuidv7, VAT_RATE_BP } from '@restokasa/core';
 import type { ADMIN_ACTIONS, Company, LicensedModule } from '@restokasa/shared';
 import {
   adminAccountQuerySchema,
+  accountStatus,
+  ADMIN_PAGE_SIZE,
   adminCouponIssueSchema,
   adminEstablishmentCreateSchema,
   adminLoginSchema,
@@ -538,7 +540,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
   // Règle 2 — comptes clients, avec recherche (nom, e-mail, établissement, référence)
   app.get('/v1/admin/accounts', async (request): Promise<AdminAccountList> => {
     await sessionAdmin(request);
-    const { q } = adminAccountQuerySchema.parse(request.query);
+    const { q, status, page } = adminAccountQuerySchema.parse(request.query);
     const term = q ? `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
     let accs = await db.select().from(account).orderBy(desc(account.createdAt));
     const ests = await db.select().from(establishment).orderBy(asc(establishment.createdAt));
@@ -567,16 +569,38 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       for (const d of direct) matches.add(d.id);
       accs = accs.filter((a) => matches.has(a.id));
     }
-    const view = await establishmentsView(
-      ests.filter((e) => accs.some((a) => a.id === e.accountId)),
-    );
-    return {
-      accounts: accs.map((a) =>
+    // Lot E — par pages. Sans filtre d'état, seuls les clients de la page sont détaillés ;
+    // avec un filtre, l'état de chacun est nécessaire pour savoir s'il en fait partie.
+    const start = (page - 1) * ADMIN_PAGE_SIZE;
+    const summaries = async (list: typeof accs) => {
+      const ids = new Set(list.map((a) => a.id));
+      const own = ests.filter((e) => ids.has(e.accountId));
+      const view = await establishmentsView(own);
+      return list.map((a) =>
         summaryOf(
           a,
-          view.filter((e) => ests.find((x) => x.id === e.id)?.accountId === a.id),
+          view.filter((e) => own.find((x) => x.id === e.id)?.accountId === a.id),
         ),
-      ),
+      );
+    };
+    if (status === 'all') {
+      return {
+        accounts: await summaries(accs.slice(start, start + ADMIN_PAGE_SIZE)),
+        total: accs.length,
+        page,
+        pageSize: ADMIN_PAGE_SIZE,
+      };
+    }
+    const at = now().getTime();
+    const kept = (await summaries(accs)).filter((a) => {
+      const st = accountStatus(a, at);
+      return status === 'watch' ? st !== 'ok' && st !== 'unpaid' : st === status;
+    });
+    return {
+      accounts: kept.slice(start, start + ADMIN_PAGE_SIZE),
+      total: kept.length,
+      page,
+      pageSize: ADMIN_PAGE_SIZE,
     };
   });
 

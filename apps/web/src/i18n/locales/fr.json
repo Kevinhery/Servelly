@@ -2378,7 +2378,9 @@
       "unblockHint": "Le client pourra de nouveau se connecter à son portail.",
       "unpaid": "Pas encore payé",
       "expired": "Abonnement terminé",
-      "endsSoon": "Se termine bientôt"
+      "endsSoon": "Se termine bientôt",
+      "filter": "Afficher",
+      "filterAll": "Tous"
     },
     "establishments": {
       "add": "Ajouter une boutique",
@@ -2645,6 +2647,12 @@
       "rejectPlaceholder": "ex. Aucun paiement reçu avec cette référence",
       "rejectHint": "Le client reçoit le motif par e-mail et peut déclarer à nouveau.",
       "rejectGo": "Refuser ce paiement"
+    },
+    "pager": {
+      "label": "Pages de la liste",
+      "range": "{{from}} à {{to}} sur {{total}}",
+      "prev": "Précédent",
+      "next": "Suivant"
     }
   },
   "site": {

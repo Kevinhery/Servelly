@@ -16,6 +16,10 @@ import {
   type AdminPayment,
   type AdminEstablishment,
   type AdminQuoteResponse,
+  accountStatus,
+  ADMIN_PAGE_SIZE,
+  type AccountFilter,
+  type AccountStatus,
   type Company,
   type InvoiceSummary,
   type LicensedModule,
@@ -38,6 +42,7 @@ import {
   Building2,
   Check,
   ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Copy,
   LogOut,
@@ -468,10 +473,9 @@ function Overview({
   const { t } = useTranslation();
   const { date } = useFormat();
   const { data, error } = useOverview();
-  const accounts = useAccounts('');
-  const watch = (accounts.data?.accounts ?? []).filter(
-    (a) => a.lateUploads || a.blockedAt || expiryTone(a.expiresOn) !== null,
-  );
+  // Lot E — seuls les clients à surveiller, première page (le reste dans l'onglet Clients)
+  const accounts = useAccounts('', 'watch');
+  const watch = accounts.data?.accounts ?? [];
   return (
     <section className="flex flex-col gap-4" data-testid="admin-overview">
       <ErrorLine error={error} />
@@ -570,6 +574,107 @@ function expiryTone(expiresOn: string | null): 'warning' | 'danger' | null {
   return left < 0 ? 'danger' : left <= 15 ? 'warning' : null;
 }
 
+const STATUS_TONE: Record<AccountStatus, string> = {
+  blocked: 'font-semibold text-danger-ink',
+  unpaid: 'font-semibold text-accent-ink',
+  expired: 'font-semibold text-danger-ink',
+  late: 'font-semibold text-warning-ink',
+  endsSoon: 'font-semibold text-warning-ink',
+  ok: 'text-success-ink',
+};
+const STATUS_KEY: Record<AccountStatus, string> = {
+  blocked: 'admin.accounts.blocked',
+  unpaid: 'admin.accounts.unpaid',
+  expired: 'admin.accounts.expired',
+  late: 'admin.accounts.late',
+  endsSoon: 'admin.accounts.endsSoon',
+  ok: 'admin.accounts.ok',
+};
+
+function StatusLabel({ status }: { status: AccountStatus }) {
+  const { t } = useTranslation();
+  return (
+    <span className={STATUS_TONE[status]} data-testid={`admin-status-${status}`}>
+      {t(STATUS_KEY[status])}
+    </span>
+  );
+}
+
+/** Lot E — « 26 à 50 sur 312 », Précédent / Suivant */
+function Pager({
+  page,
+  pageSize,
+  total,
+  onPage,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+}) {
+  const { t } = useTranslation();
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  if (total <= pageSize) return null;
+  return (
+    <nav
+      className="flex flex-wrap items-center justify-between gap-2"
+      aria-label={t('admin.pager.label')}
+      data-testid="admin-pager"
+    >
+      <span className="text-sm text-muted" data-testid="admin-pager-range">
+        {t('admin.pager.range', {
+          from: (page - 1) * pageSize + 1,
+          to: Math.min(page * pageSize, total),
+          total,
+        })}
+      </span>
+      <span className="flex gap-2">
+        <button
+          type="button"
+          className={secondaryBtn}
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+          data-testid="admin-pager-prev"
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+          {t('admin.pager.prev')}
+        </button>
+        <button
+          type="button"
+          className={secondaryBtn}
+          disabled={page >= pages}
+          onClick={() => onPage(page + 1)}
+          data-testid="admin-pager-next"
+        >
+          {t('admin.pager.next')}
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </span>
+    </nav>
+  );
+}
+
+/** Lot E — découpe une liste déjà chargée en pages de 25 (paiements, messages, journal) */
+function usePaged<T>(items: T[]) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(items.length / ADMIN_PAGE_SIZE));
+  const current = Math.min(page, pages);
+  return {
+    items: items.slice((current - 1) * ADMIN_PAGE_SIZE, current * ADMIN_PAGE_SIZE),
+    pager: (
+      <Pager
+        page={current}
+        pageSize={ADMIN_PAGE_SIZE}
+        total={items.length}
+        onPage={(p) => {
+          setPage(p);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+    ),
+  };
+}
+
 function AccountTable({
   accounts,
   onOpen,
@@ -579,6 +684,7 @@ function AccountTable({
 }) {
   const { t } = useTranslation();
   const { date } = useFormat();
+  const now = Date.now();
   return (
     <div className={`${cardCls} overflow-x-auto`}>
       <table className="w-full text-left text-sm">
@@ -615,33 +721,7 @@ function AccountTable({
                   {a.expiresOn ? date(a.expiresOn) : t('admin.accounts.noSubscription')}
                 </td>
                 <td className="p-3">
-                  {a.blockedAt ? (
-                    <span className="font-semibold text-danger-ink">
-                      {t('admin.accounts.blocked')}
-                    </span>
-                  ) : !a.expiresOn ? (
-                    // Jamais payé : à activer, pas « en règle »
-                    <span
-                      className="font-semibold text-accent-ink"
-                      data-testid="admin-status-unpaid"
-                    >
-                      {t('admin.accounts.unpaid')}
-                    </span>
-                  ) : tone === 'danger' ? (
-                    <span className="font-semibold text-danger-ink">
-                      {t('admin.accounts.expired')}
-                    </span>
-                  ) : a.lateUploads ? (
-                    <span className="font-semibold text-warning-ink">
-                      {t('admin.accounts.late')}
-                    </span>
-                  ) : tone === 'warning' ? (
-                    <span className="font-semibold text-warning-ink">
-                      {t('admin.accounts.endsSoon')}
-                    </span>
-                  ) : (
-                    <span className="text-success-ink">{t('admin.accounts.ok')}</span>
-                  )}
+                  <StatusLabel status={accountStatus(a, now)} />
                 </td>
               </tr>
             );
@@ -656,7 +736,9 @@ function Accounts({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const { data, error, isLoading } = useAccounts(query);
+  const [status, setStatus] = useState<AccountFilter>('all');
+  const [page, setPage] = useState(1);
+  const { data, error, isLoading } = useAccounts(query, status, page);
   return (
     <section className="flex flex-col gap-4">
       <form
@@ -664,6 +746,7 @@ function Accounts({ onOpen }: { onOpen: (id: string) => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           setQuery(q.trim());
+          setPage(1);
         }}
       >
         <input
@@ -680,12 +763,47 @@ function Accounts({ onOpen }: { onOpen: (id: string) => void }) {
         </button>
       </form>
       <p className="text-sm text-muted">{t('admin.accounts.signupHint')}</p>
+      <div
+        className="flex flex-wrap gap-2"
+        role="radiogroup"
+        aria-label={t('admin.accounts.filter')}
+      >
+        {(['all', 'unpaid', 'endsSoon', 'expired', 'late', 'blocked', 'ok'] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            role="radio"
+            aria-checked={status === f}
+            onClick={() => {
+              setStatus(f);
+              setPage(1);
+            }}
+            className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${
+              status === f ? 'border-primary bg-primary text-on-primary' : 'border-line'
+            }`}
+            data-testid={`admin-filter-${f}`}
+          >
+            {t(f === 'all' ? 'admin.accounts.filterAll' : STATUS_KEY[f])}
+          </button>
+        ))}
+      </div>
       <ErrorLine error={error} />
       {data && data.accounts.length === 0 && !isLoading && (
         <p className="text-sm text-muted">{t('admin.accounts.none')}</p>
       )}
       {data && data.accounts.length > 0 && (
-        <AccountTable accounts={data.accounts} onOpen={onOpen} />
+        <>
+          <AccountTable accounts={data.accounts} onOpen={onOpen} />
+          <Pager
+            page={data.page}
+            pageSize={data.pageSize}
+            total={data.total}
+            onPage={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        </>
       )}
     </section>
   );
@@ -981,6 +1099,7 @@ function Payments({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<'pending' | 'all'>('pending');
   const { data, error } = usePayments(status);
+  const paged = usePaged(data?.payments ?? []);
   const [approving, setApproving] = useState<AdminPayment | null>(null);
   const [rejecting, setRejecting] = useState<AdminPayment | null>(null);
   return (
@@ -1012,7 +1131,7 @@ function Payments({ onOpen }: { onOpen: (id: string) => void }) {
         <p className={`${cardCls} p-4 text-sm text-muted`}>{t('admin.payments.none')}</p>
       )}
       <ul className="flex flex-col gap-3">
-        {(data?.payments ?? []).map((p) => (
+        {paged.items.map((p) => (
           <PaymentCard
             key={p.id}
             p={p}
@@ -1022,6 +1141,7 @@ function Payments({ onOpen }: { onOpen: (id: string) => void }) {
           />
         ))}
       </ul>
+      {paged.pager}
       {approving && <ApprovePayment p={approving} onClose={() => setApproving(null)} />}
       {rejecting && <RejectPayment p={rejecting} onClose={() => setRejecting(null)} />}
     </section>
@@ -1231,6 +1351,7 @@ function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
   const [status, setStatus] = useState<'open' | 'all'>('open');
   const [openId, setOpenId] = useState<string | null>(null);
   const { data, error } = useSupportThreads(status);
+  const paged = usePaged(data?.threads ?? []);
   if (openId) return <AdminThread id={openId} onBack={() => setOpenId(null)} onOpen={onOpen} />;
   return (
     <section className="flex flex-col gap-4" data-testid="admin-messages">
@@ -1262,7 +1383,7 @@ function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
           <p className="p-4 text-sm text-muted">{t('support.none')}</p>
         )}
         <ul>
-          {(data?.threads ?? []).map((x) => (
+          {paged.items.map((x) => (
             <li key={x.id}>
               <ThreadRow
                 title={x.accountName}
@@ -1279,6 +1400,7 @@ function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
           ))}
         </ul>
       </div>
+      {paged.pager}
     </section>
   );
 }
@@ -1923,6 +2045,7 @@ function Audit() {
   const { t } = useTranslation();
   const { dateTime } = useFormat();
   const { data, error } = useAudit();
+  const paged = usePaged(data?.entries ?? []);
   return (
     <section className="flex flex-col gap-4" data-testid="admin-audit">
       <ErrorLine error={error} />
@@ -1946,7 +2069,7 @@ function Audit() {
               </tr>
             </thead>
             <tbody>
-              {data.entries.map((e) => (
+              {paged.items.map((e) => (
                 <tr key={e.seq} className="border-b border-line last:border-0">
                   <td className="whitespace-nowrap p-3">{dateTime(e.at)}</td>
                   <td className="p-3">{e.adminName ?? '—'}</td>
@@ -1959,6 +2082,7 @@ function Audit() {
           </table>
         </div>
       )}
+      {data && paged.pager}
     </section>
   );
 }
