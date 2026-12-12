@@ -53,16 +53,23 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-brand-blue/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-brand-blue/50 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-2xl rounded-3xl border border-line bg-page p-6 text-left shadow-xl">
-        <div className="mb-4 flex items-center justify-between gap-4">
+      {/*
+        Jamais plus haute que l'écran : le titre et « Fermer » restent visibles,
+        le contenu défile à l'intérieur et la ligne des boutons d'un formulaire
+        reste collée en bas (voir .sv-modal-body dans index.css).
+      */}
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col rounded-3xl border border-line bg-page text-left shadow-xl">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line/70 px-6 pt-5 pb-4">
           <h3 className="text-xl font-semibold">{title}</h3>
           <button type="button" className={secondaryBtn} onClick={onClose}>
             {t('catalog.close')}
           </button>
         </div>
-        {children}
+        <div className="sv-modal-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-6">
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

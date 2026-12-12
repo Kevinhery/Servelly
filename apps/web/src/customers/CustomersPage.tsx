@@ -184,14 +184,16 @@ function CustomerForm({ customer, onDone }: { customer: Customer | null; onDone:
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        className={primaryBtn}
-        disabled={!valid || save.isPending}
-        data-testid="customer-save"
-      >
-        {t('catalog.save')}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          className={primaryBtn}
+          disabled={!valid || save.isPending}
+          data-testid="customer-save"
+        >
+          {t('catalog.save')}
+        </button>
+      </div>
     </form>
   );
 }
@@ -405,14 +407,16 @@ export function SettleDialog({ customer, onClose }: { customer: Customer; onClos
             {error}
           </p>
         )}
-        <button
-          type="submit"
-          className={`${primaryBtn} min-h-12`}
-          disabled={!valid || settle.isPending}
-          data-testid="settle-save"
-        >
-          {t('customers.confirmSettle')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className={`${primaryBtn} min-h-12`}
+            disabled={!valid || settle.isPending}
+            data-testid="settle-save"
+          >
+            {t('customers.confirmSettle')}
+          </button>
+        </div>
       </form>
     </Modal>
   );

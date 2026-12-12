@@ -10,6 +10,9 @@ import type { FastifyInstance } from 'fastify';
 import type { PrinterTransport } from '@restokasa/printing';
 import { AppError } from './errors';
 
+/** États lus en continu par l'interface : restent ouverts en lecture */
+const READABLE = new Set(['/api/licence', '/api/uploads/status', '/api/sync/status']);
+
 /** Préfixes d'API fermés en démo publique (toutes méthodes) */
 const LOCKED_PREFIXES = [
   '/api/update',
@@ -25,7 +28,7 @@ const LOCKED_PREFIXES = [
 export function isLockedInPublicDemo(method: string, url: string): boolean {
   const path = url.split('?')[0] ?? url;
   // Lecture de l'état de la licence : la caisse l'affiche (« mode démonstration »)
-  if (method === 'GET' && (path === '/api/licence' || path === '/api/uploads/status')) return false;
+  if (method === 'GET' && READABLE.has(path)) return false;
   return LOCKED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }
 

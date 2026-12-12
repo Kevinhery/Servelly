@@ -912,14 +912,16 @@ function ReceiveDialog({
           withWarehouse
         />
         <Message error={error} />
-        <button
-          type="submit"
-          className={primaryBtn}
-          disabled={!linesValid(lines) || receive.isPending}
-          data-testid="receipt-save"
-        >
-          {t('purchases.confirmReceipt')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={!linesValid(lines) || receive.isPending}
+            data-testid="receipt-save"
+          >
+            {t('purchases.confirmReceipt')}
+          </button>
+        </div>
       </form>
     </Modal>
   );
@@ -1071,14 +1073,16 @@ function ReturnDialog({
           />
         </Field>
         <Message error={error} />
-        <button
-          type="submit"
-          className={primaryBtn}
-          disabled={!valid || giveBack.isPending}
-          data-testid="return-save"
-        >
-          {t('purchases.confirmReturn')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={!valid || giveBack.isPending}
+            data-testid="return-save"
+          >
+            {t('purchases.confirmReturn')}
+          </button>
+        </div>
       </form>
     </Modal>
   );
@@ -1197,14 +1201,16 @@ function SupplierForm({ supplier, onClose }: { supplier: Supplier | null; onClos
       {field('nif', t('purchases.nif'))}
       {field('note', t('purchases.note'))}
       <Message error={error} />
-      <button
-        type="submit"
-        className={primaryBtn}
-        disabled={!form.name.trim()}
-        data-testid="supplier-save"
-      >
-        {t('catalog.save')}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          className={primaryBtn}
+          disabled={!form.name.trim()}
+          data-testid="supplier-save"
+        >
+          {t('catalog.save')}
+        </button>
+      </div>
     </form>
   );
   return supplier ? (
@@ -1420,14 +1426,16 @@ function SupplierProducts({ stock, supplier }: { stock: StockOverview; supplier:
           </div>
         )}
         <Message error={error} />
-        <button
-          type="submit"
-          className={`${primaryBtn} self-start`}
-          disabled={!item || minor === null}
-          data-testid="supplier-product-save"
-        >
-          {t('catalog.save')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className={`${primaryBtn} self-start`}
+            disabled={!item || minor === null}
+            data-testid="supplier-product-save"
+          >
+            {t('catalog.save')}
+          </button>
+        </div>
       </form>
     </div>
   );
@@ -1653,14 +1661,16 @@ function InvoiceDialog({
           </fieldset>
         )}
         <Message error={error} />
-        <button
-          type="submit"
-          className={primaryBtn}
-          disabled={!valid || invoice.isPending}
-          data-testid="invoice-save"
-        >
-          {t('catalog.save')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={!valid || invoice.isPending}
+            data-testid="invoice-save"
+          >
+            {t('catalog.save')}
+          </button>
+        </div>
       </form>
     </Modal>
   );
@@ -1781,14 +1791,16 @@ function PaymentDialog({
           />
         </Field>
         <Message error={error} />
-        <button
-          type="submit"
-          className={primaryBtn}
-          disabled={!valid || pay.isPending}
-          data-testid="payment-save"
-        >
-          {t('purchases.confirmPayment')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={!valid || pay.isPending}
+            data-testid="payment-save"
+          >
+            {t('purchases.confirmPayment')}
+          </button>
+        </div>
       </form>
     </Modal>
   );

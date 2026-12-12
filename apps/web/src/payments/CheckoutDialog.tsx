@@ -285,17 +285,20 @@ function PaymentForm({ c, ticketId }: { c: Checkout; ticketId: string }) {
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className={`${primaryBtn} min-h-16 text-lg`}
-        disabled={!valid || add.isPending}
-        onClick={() => void submit()}
-        data-testid="pay-submit"
-      >
-        {minor !== null && minor > 0
-          ? t('pay.submit', { amount: formatMoney(minor, currency, locale) })
-          : t('pay.submitZero')}
-      </button>
+      {/* Toujours visible en bas de la fenêtre, même sur un petit écran */}
+      <div className="sv-modal-actions flex">
+        <button
+          type="button"
+          className={`${primaryBtn} min-h-16 flex-1 text-lg`}
+          disabled={!valid || add.isPending}
+          onClick={() => void submit()}
+          data-testid="pay-submit"
+        >
+          {minor !== null && minor > 0
+            ? t('pay.submit', { amount: formatMoney(minor, currency, locale) })
+            : t('pay.submitZero')}
+        </button>
+      </div>
     </div>
   );
 }

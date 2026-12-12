@@ -67,6 +67,7 @@ describe('F17.15 démonstration publique en ligne', () => {
     }
     // L'état de la licence reste lisible : la caisse affiche « mode démonstration »
     expect(isLockedInPublicDemo('GET', '/api/licence')).toBe(false);
+    expect(isLockedInPublicDemo('GET', '/api/sync/status')).toBe(false);
     expect(isLockedInPublicDemo('GET', '/api/catalog')).toBe(false);
   });
 
