@@ -385,7 +385,8 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot 2 bis — Code à 6 chiffres au choix pour les clients : onglet Sécurité du portail, demandé à la connexion (mot de passe, Google, nouveau mot de passe par e-mail, activation de la caisse)
 - [x] Lot 3 — Navigateur : en-têtes de sécurité (CSP sans ressource extérieure, HSTS en HTTPS, cadres interdits) sur le serveur en ligne, en-têtes de base sur la caisse, session du portail dans un cookie HttpOnly SameSite=Strict + en-tête anti-falsification
 - [x] Lot 4 — Surveillance : onglet Sécurité du portail (connexions), page Sécurité de la console (échecs sur 24 h, adresses les plus actives, blocage d'une adresse pour une durée limitée), alerte par e-mail aux administrateurs en cas de vague d'essais
-- [ ] Lot 5 — Caisse : base chiffrée, verrouillage automatique, PIN trop simples refusés
+- [x] Lot 5 — Caisse : PIN trop faciles refusés à l'assistant (suites, répétitions, 1212, 2580…) ; verrouillage automatique déjà en place (F12.1, 2 min par défaut, réglable)
+- [ ] Lot 5 bis — Caisse : base chiffrée (better-sqlite3-multiple-ciphers, clé protégée par Windows, sauvegardes chiffrées) : en attente de validation
 
 ## Version 2 (hors périmètre v1)
 

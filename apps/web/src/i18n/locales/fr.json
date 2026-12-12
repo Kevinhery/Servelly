@@ -1889,7 +1889,9 @@
       "pinConfirm": "Les deux codes PIN ne sont pas les mêmes.",
       "staff": "Chaque personne doit avoir un nom et un code PIN de 4 chiffres.",
       "samePin": "Deux personnes ont le même code PIN : chacune doit avoir le sien.",
-      "zone": "Chaque espace doit avoir un nom."
+      "zone": "Chaque espace doit avoir un nom.",
+      "weakPin": "Ce PIN est trop facile à deviner (suite, chiffres répétés…). Choisissez-en un autre, par exemple 4 chiffres sans rapport entre eux.",
+      "weakPinStaff": "Un PIN du personnel est trop facile à deviner (1234, 0000, 1212…). Choisissez-en un autre."
     }
   },
   "recovery": {

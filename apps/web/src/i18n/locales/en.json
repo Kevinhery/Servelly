@@ -1889,7 +1889,9 @@
       "pinConfirm": "The two PINs are not the same.",
       "staff": "Each person needs a name and a 4-digit PIN.",
       "samePin": "Two people have the same PIN: each needs their own.",
-      "zone": "Each area needs a name."
+      "zone": "Each area needs a name.",
+      "weakPin": "This PIN is too easy to guess (sequence, repeated digits…). Choose another one, for example 4 unrelated digits.",
+      "weakPinStaff": "A staff PIN is too easy to guess (1234, 0000, 1212…). Choose another one."
     }
   },
   "recovery": {

@@ -54,6 +54,7 @@ export {
 
 const roleSchema = z.enum(CORE_ROLES);
 /** F12.1 : PIN de 4 chiffres exactement (décision de Nygma, 6 décembre 2026) */
+export { isWeakPin } from './pin-policy';
 export const pinSchema = z.string().regex(/^\d{4}$/);
 
 export const loginUserSchema = z.object({ id: z.string(), name: z.string(), role: roleSchema });

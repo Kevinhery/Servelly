@@ -1,5 +1,6 @@
 /** E12 (F14.2, règle 1) — assistant de premier démarrage du poste principal */
 import { z } from 'zod';
+import { isWeakPin } from './pin-policy';
 
 const pin = z.string().regex(/^\d{4}$/);
 const name = z.string().trim().min(1).max(80);
@@ -38,6 +39,13 @@ export const wizardInputSchema = z
     if (new Set(pins).size !== pins.length) {
       ctx.addIssue({ code: 'custom', path: ['users'], message: 'duplicate_pin' });
     }
+    // Sécurité, lot 5 — PIN trop faciles à deviner (1234, 0000, 1212…)
+    if (isWeakPin(v.owner.pin))
+      ctx.addIssue({ code: 'custom', path: ['owner', 'pin'], message: 'weak_pin' });
+    v.users.forEach((u, i) => {
+      if (isWeakPin(u.pin))
+        ctx.addIssue({ code: 'custom', path: ['users', i, 'pin'], message: 'weak_pin' });
+    });
   });
 export type WizardInput = z.infer<typeof wizardInputSchema>;
 

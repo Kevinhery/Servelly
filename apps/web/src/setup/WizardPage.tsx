@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import {
   WIZARD_STAFF_ROLES,
+  isWeakPin,
   loginResponseSchema,
   wizardResultSchema,
   type WizardInput,
@@ -85,11 +86,14 @@ export function WizardPage() {
       if (!owner.name.trim()) return t('wizard.errors.ownerName');
       if (owner.pin.length !== 4) return t('wizard.errors.pin');
       if (owner.pin !== owner.confirm) return t('wizard.errors.pinConfirm');
+      // Sécurité, lot 5 — PIN trop faciles à deviner
+      if (isWeakPin(owner.pin)) return t('wizard.errors.weakPin');
     }
     if (step === 'staff') {
       if (staff.some((s) => !s.name.trim() || s.pin.length !== 4)) return t('wizard.errors.staff');
       const pins = [owner.pin, ...staff.map((s) => s.pin)];
       if (new Set(pins).size !== pins.length) return t('wizard.errors.samePin');
+      if (staff.some((s) => isWeakPin(s.pin))) return t('wizard.errors.weakPinStaff');
     }
     if (step === 'floor' && zones.some((z) => !z.name.trim())) return t('wizard.errors.zone');
     return null;

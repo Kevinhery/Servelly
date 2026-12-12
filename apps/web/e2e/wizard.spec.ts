@@ -30,6 +30,11 @@ test.describe('E12 — assistant de premier démarrage', () => {
     await expect(page.getByRole('alert')).toContainText('pas les mêmes');
     await page.getByTestId('wizard-owner-confirm').fill('2580');
     await page.getByTestId('wizard-next').click();
+    // Sécurité, lot 5 — PIN trop courant refusé
+    await expect(page.getByRole('alert')).toContainText('trop facile');
+    await page.getByTestId('wizard-owner-pin').fill('4731');
+    await page.getByTestId('wizard-owner-confirm').fill('4731');
+    await page.getByTestId('wizard-next').click();
 
     // Personnel : un serveur
     await page.getByTestId('wizard-add-staff').click();
