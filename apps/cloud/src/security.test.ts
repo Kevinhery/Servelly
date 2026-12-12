@@ -4,11 +4,14 @@ import type {
   CloudSessionResponse,
   PortalLoginEventList,
   PortalSessionList,
+  PortalTotpEnabled,
+  PortalTotpSetup,
 } from '@restokasa/shared';
 import { passwordProblem } from '@restokasa/shared';
 import { buildCloudApp } from './app';
 import { openCloudDb, type CloudDbHandle } from './db';
 import type { Mail, Mailer } from './mailer';
+import { totpCode, totpStep } from './totp';
 
 /** Sécurité, lot 2 — comptes : mot de passe oublié, adresse confirmée, appareils, limites */
 const sent: Mail[] = [];
@@ -226,5 +229,105 @@ describe('Sécurité, lot 2 — comptes', () => {
       (await app.inject({ url: '/v1/portal', headers: { cookie, 'x-servelly-csrf': '1' } }))
         .statusCode,
     ).toBe(401);
+  });
+});
+
+describe('Sécurité, lot 2 bis — code à 6 chiffres du titulaire (au choix)', () => {
+  const EMAIL = 'protege@bar.test';
+  let secret = '';
+  let recovery: string[] = [];
+  const next = () => {
+    clock.now = new Date(clock.now.getTime() + 30_000);
+    return totpCode(secret, totpStep(clock.now));
+  };
+  const withCode = (code?: string, password = PASSWORD) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/sessions',
+      remoteAddress: '10.0.9.1',
+      headers: { 'user-agent': CHROME },
+      payload: { email: EMAIL, password, ...(code ? { code } : {}) },
+    });
+
+  it('activation depuis le portail : bon code exigé, codes de secours, e-mail', async () => {
+    const s = (await signup(EMAIL, PASSWORD, '10.0.9.9')).json<CloudSessionResponse>();
+    const setup = (
+      await app.inject({ url: '/v1/portal/totp/setup', headers: auth(s) })
+    ).json<PortalTotpSetup>();
+    secret = setup.secret;
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/v1/portal/totp/enable',
+      headers: auth(s),
+      payload: { code: '000000' },
+    });
+    expect(bad.json()).toEqual({ error: { code: 'INVALID_CODE' } });
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/v1/portal/totp/enable',
+      headers: auth(s),
+      payload: { code: totpCode(secret, totpStep(clock.now)) },
+    });
+    recovery = ok.json<PortalTotpEnabled>().recoveryCodes;
+    expect(recovery).toHaveLength(8);
+    expect(mailsTo(EMAIL).at(-1)?.subject).toContain('activé');
+    const portal = await app.inject({ url: '/v1/portal', headers: auth(s) });
+    expect(portal.json<{ account: { totpEnabled: boolean } }>().account.totpEnabled).toBe(true);
+  });
+
+  it('connexion : code demandé après le bon mot de passe, à usage unique', async () => {
+    expect((await withCode()).json()).toEqual({ error: { code: 'TOTP_REQUIRED' } });
+    // Mauvais mot de passe : on ne révèle pas que le compte est protégé
+    expect((await withCode(undefined, 'faux-mot-de-passe')).json()).toEqual({
+      error: { code: 'INVALID_CREDENTIALS' },
+    });
+    expect((await withCode('123456')).json()).toEqual({ error: { code: 'INVALID_CODE' } });
+    const code = next();
+    expect((await withCode(code)).statusCode).toBe(200);
+    expect((await withCode(code)).json()).toEqual({ error: { code: 'INVALID_CODE' } });
+    // Code de secours, une seule fois
+    expect((await withCode(recovery[0])).statusCode).toBe(200);
+    expect((await withCode(recovery[0])).statusCode).toBe(401);
+  });
+
+  it('nouveau mot de passe par e-mail : le code est aussi exigé', async () => {
+    await app.inject({ method: 'POST', url: '/v1/password/forgot', payload: { email: EMAIL } });
+    const token = linkToken(mailsTo(EMAIL).at(-1));
+    const reset = (code?: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/password/reset',
+        payload: { token, password: 'Nouveau-Kin-2027', ...(code ? { code } : {}) },
+      });
+    expect((await reset()).json()).toEqual({ error: { code: 'TOTP_REQUIRED' } });
+    // Le mot de passe n'a pas changé
+    expect((await withCode(next())).statusCode).toBe(200);
+    expect((await reset(next())).statusCode).toBe(200);
+  });
+
+  it('retirer le code demande un code valide ; e-mail de prévention', async () => {
+    const s = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/sessions',
+        payload: { email: EMAIL, password: 'Nouveau-Kin-2027', code: next() },
+      })
+    ).json<CloudSessionResponse>();
+    const disable = (code: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/portal/totp/disable',
+        headers: auth(s),
+        payload: { code },
+      });
+    expect((await disable('000000')).statusCode).toBe(400);
+    expect((await disable(next())).statusCode).toBe(200);
+    expect(mailsTo(EMAIL).at(-1)?.subject).toContain('retiré');
+    const plain = await app.inject({
+      method: 'POST',
+      url: '/v1/sessions',
+      payload: { email: EMAIL, password: 'Nouveau-Kin-2027' },
+    });
+    expect(plain.statusCode).toBe(200);
   });
 });

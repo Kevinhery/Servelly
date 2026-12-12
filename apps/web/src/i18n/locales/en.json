@@ -194,7 +194,9 @@
     "fiscalYear_day_open": "A day of this year is still open: run its Z report first.",
     "fiscalYear_previous_open": "Close the previous year first.",
     "demoLocked": "Closed in the online demo. Install Servelly to try everything.",
-    "cloudWeakPassword": "This password is too simple: at least 10 characters, not a common password, without your email."
+    "cloudWeakPassword": "This password is too simple: at least 10 characters, not a common password, without your email.",
+    "cloudTotpRequired": "This account is protected: also type the 6-digit code from your phone.",
+    "cloudInvalidCode": "Wrong or already used 6-digit code. Wait for the next one."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -1039,7 +1041,8 @@
       "establishment": "Establishment name",
       "activity": "Business",
       "email": "E-mail",
-      "password": "Password"
+      "password": "Password",
+      "code": "6-digit code"
     },
     "activities": {
       "restaurant": "Restaurant",
@@ -2011,7 +2014,12 @@
       "WEAK_PASSWORD": "This password is too simple: at least 10 characters, not a common password, without your email.",
       "LINK_EXPIRED": "This link is no longer valid (already used or too old). Ask for a new one.",
       "ALREADY_VERIFIED": "Your address is already confirmed.",
-      "SESSION_NOT_FOUND": "This device is already signed out."
+      "SESSION_NOT_FOUND": "This device is already signed out.",
+      "TOTP_REQUIRED": "Type the 6-digit code from your phone.",
+      "INVALID_CODE": "Wrong or already used code. Wait for the next one.",
+      "TOTP_ALREADY_ENABLED": "The 6-digit code is already on.",
+      "TOTP_NOT_ENABLED": "The 6-digit code is not on.",
+      "TOTP_NOT_STARTED": "Reload the page to show the key."
     },
     "tabs": {
       "establishments": "Businesses",
@@ -2225,6 +2233,29 @@
       "bannerText": "We sent a link to {{email}}. It is also used if you forget your password.",
       "resend": "Resend the link",
       "resent": "Link sent again."
+    },
+    "totp": {
+      "title": "6-digit code",
+      "help": "Recommended: on top of the password, each sign-in will ask for a code shown on your phone. Even if someone steals your password, they cannot get in.",
+      "start": "Turn on the 6-digit code",
+      "step1": "Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator…).",
+      "step2": "Add an account with the key below (or open the link on the phone).",
+      "step3": "Type the 6-digit code the app shows.",
+      "key": "Key to enter in the app",
+      "openOnPhone": "Open in the phone app",
+      "code": "6-digit code",
+      "codeHelp": "The code from your authenticator app. Lost phone: type a recovery code.",
+      "enable": "Turn on",
+      "cancel": "Cancel",
+      "recoveryTitle": "Recovery codes",
+      "recoveryHelp": "Write these 8 codes on paper and keep them safe. Each one replaces the phone once if it is lost. They will not be shown again.",
+      "noted": "I have written down the recovery codes",
+      "done": "Finish",
+      "on": "The 6-digit code protects your account.",
+      "disableLabel": "Current code, to remove it",
+      "disable": "Remove the code",
+      "loginTitle": "6-digit code",
+      "loginLead": "Your account is protected. Type the code shown by your authenticator app."
     }
   },
   "admin": {

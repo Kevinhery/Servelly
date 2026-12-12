@@ -33,6 +33,11 @@ export const account = pgTable(
     antiPhishingPhrase: text('anti_phishing_phrase'),
     /** Sécurité, lot 2 — adresse confirmée par le lien reçu (Google : confirmée d'office) */
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    /** Sécurité, lot 2 bis — code à 6 chiffres choisi par le client (actif dès totpEnabledAt) */
+    totpSecret: text('totp_secret'),
+    totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
+    totpLastStep: bigint('totp_last_step', { mode: 'number' }),
+    recoveryCodesJson: text('recovery_codes_json').notNull().default('[]'),
   },
   (t) => [uniqueIndex('account_email_unique').on(t.email)],
 );

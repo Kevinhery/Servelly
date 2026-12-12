@@ -15,6 +15,7 @@ import { googleSignupSchema, passwordProblem, type CloudSessionResponse } from '
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
 import { profileValues } from './profile';
+import { hasSecondFactor, newMfaChallenge } from './second-factor';
 import { account, establishment } from './schema';
 import type { AccountSecurity } from './security';
 
@@ -160,6 +161,11 @@ export function registerGoogle(
     const [acc] = await db.select().from(account).where(eq(account.email, email));
     if (acc) {
       if (acc.blockedAt) return fail('ACCOUNT_BLOCKED');
+      // Sécurité, lot 2 bis — compte protégé : le portail demande le code
+      if (hasSecondFactor(acc)) {
+        const challenge = await newMfaChallenge(db, acc.id, options.now());
+        return reply.redirect(`/portal#mfa=${challenge}`);
+      }
       const session = await options.openSession(acc.id, request);
       await options.security?.recordLogin(request, {
         accountId: acc.id,

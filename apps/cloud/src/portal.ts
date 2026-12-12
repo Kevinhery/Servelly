@@ -255,6 +255,7 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
         email: acc.email,
         antiPhishingPhrase: acc.antiPhishingPhrase,
         emailVerified: acc.emailVerifiedAt !== null,
+        totpEnabled: acc.totpEnabledAt !== null,
       },
       establishments,
       payment: options.payment,

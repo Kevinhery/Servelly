@@ -120,6 +120,8 @@ const MODULES_FOR: Record<string, LicenceModule[]> = {
   counter: ['table', 'bar'],
 };
 
+const CHOOSER_MS = 5 * 60 * 1000;
+
 function cloudFailure(err: unknown): AppError {
   if (!(err instanceof CloudError)) return new AppError(502, 'CLOUD_ERROR', 'errors.cloudError');
   switch (err.code) {
@@ -127,6 +129,11 @@ function cloudFailure(err: unknown): AppError {
       return new AppError(503, 'CLOUD_UNREACHABLE', 'errors.cloudUnreachable');
     case 'INVALID_CREDENTIALS':
       return new AppError(401, 'CLOUD_INVALID_CREDENTIALS', 'errors.cloudInvalidCredentials');
+    // Sécurité, lot 2 bis — compte protégé par un code à 6 chiffres
+    case 'TOTP_REQUIRED':
+      return new AppError(401, 'CLOUD_TOTP_REQUIRED', 'errors.cloudTotpRequired');
+    case 'INVALID_CODE':
+      return new AppError(401, 'CLOUD_INVALID_CODE', 'errors.cloudInvalidCode');
     case 'TOO_MANY_ATTEMPTS':
       return new AppError(429, 'CLOUD_TOO_MANY_ATTEMPTS', 'errors.cloudTooManyAttempts');
     case 'EMAIL_TAKEN':
@@ -153,6 +160,8 @@ export function registerLicence(
   const now = options.now ?? (() => new Date());
   let cloud = options.cloud ?? null;
   const link = () => (cloud ??= createCloudLink());
+  /** Session gardée 5 minutes en mémoire, le temps de choisir l'établissement */
+  let chooser: { email: string; session: CloudSessionResponse; until: number } | null = null;
   const ctx = (request: FastifyRequest | null) => ({
     stationId: options.stationId,
     userId: request?.auth?.user.id ?? null,
@@ -218,9 +227,20 @@ export function registerLicence(
       throw new AppError(409, 'ALREADY_ACTIVATED', 'errors.alreadyActivated');
     const input = activateRequestSchema.parse(request.body);
     let session: CloudSessionResponse;
+    // Choix de l'établissement juste après la connexion : on reprend la même
+    // session (un code à 6 chiffres ne sert qu'une fois)
+    const reuse =
+      input.mode === 'login' &&
+      input.establishmentId &&
+      chooser &&
+      chooser.email === input.email &&
+      chooser.until > now().getTime()
+        ? chooser.session
+        : null;
     try {
       session =
-        input.mode === 'signup' ? await link().signup(input.account) : await link().login(input);
+        reuse ??
+        (input.mode === 'signup' ? await link().signup(input.account) : await link().login(input));
     } catch (err) {
       throw cloudFailure(err);
     }
@@ -231,7 +251,15 @@ export function registerLicence(
         ? session.establishments[0]
         : undefined;
     // Plusieurs établissements : le titulaire choisit
-    if (!est) return { choose: session.establishments };
+    if (!est) {
+      chooser = {
+        email: session.account.email,
+        session,
+        until: now().getTime() + CHOOSER_MS,
+      };
+      return { choose: session.establishments };
+    }
+    chooser = null;
     const label = stationName(db, options.stationId) ?? options.stationId;
     let activated;
     try {

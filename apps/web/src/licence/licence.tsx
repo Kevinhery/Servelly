@@ -15,7 +15,7 @@ import {
   type LicensedModule,
   type ModuleStatus,
 } from '@restokasa/shared';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { useCan } from '../auth/store';
 import { Field, cardCls, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
 import { ShieldCheck } from '../components/icons';
@@ -121,6 +121,8 @@ function ActivationForm({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [choices, setChoices] = useState<CloudEstablishment[] | null>(null);
+  // Sécurité, lot 2 bis — compte protégé par un code à 6 chiffres
+  const [code, setCode] = useState('');
 
   const activate = useMutation({
     mutationFn: async (body: ActivateRequest) =>
@@ -132,9 +134,16 @@ function ActivationForm({ onDone }: { onDone: () => void }) {
     },
   });
 
+  const [askCode, setAskCode] = useState(false);
+  if (
+    !askCode &&
+    activate.error instanceof ApiError &&
+    ['CLOUD_TOTP_REQUIRED', 'CLOUD_INVALID_CODE'].includes(activate.error.code)
+  )
+    setAskCode(true);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    activate.mutate({ mode: 'login', email, password });
+    activate.mutate({ mode: 'login', email, password, ...(askCode && code ? { code } : {}) });
   };
 
   if (choices) {
@@ -184,6 +193,21 @@ function ActivationForm({ onDone }: { onDone: () => void }) {
           autoComplete="current-password"
         />
       </Field>
+      {askCode && (
+        <Field label={t('licence.fields.code')}>
+          <input
+            className={inputCls}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={11}
+            value={code}
+            onChange={(e) => setCode(e.target.value.trim())}
+            required
+            autoFocus
+            data-testid="activation-code"
+          />
+        </Field>
+      )}
       <p className="text-xs text-muted">{t('licence.internetOnce')}</p>
       <button type="submit" className={`${primaryBtn} self-start`} disabled={activate.isPending}>
         {t('licence.loginAndActivate')}

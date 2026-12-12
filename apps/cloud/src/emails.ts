@@ -380,3 +380,21 @@ export function newLoginMail(
     note: 'C’est vous ? Rien à faire. Sinon, changez votre mot de passe (« Mot de passe oublié ») et déconnectez les autres appareils depuis l’onglet Sécurité de votre portail.',
   });
 }
+
+/** Sécurité, lot 2 bis — code à 6 chiffres activé ou retiré */
+export function secondFactorMail(
+  input: AccountMailBase & { enabled: boolean; when: string },
+): Mail {
+  return accountMail({
+    ...input,
+    subject: input.enabled
+      ? 'Code à 6 chiffres activé sur votre compte Servelly'
+      : 'Code à 6 chiffres retiré de votre compte Servelly',
+    paragraphs: [
+      input.enabled
+        ? `Le code à 6 chiffres a été activé le ${input.when}. Chaque connexion au portail le demandera désormais.`
+        : `Le code à 6 chiffres a été retiré le ${input.when}. La connexion au portail ne demande plus que le mot de passe.`,
+    ],
+    note: 'Ce n’est pas vous ? Changez tout de suite votre mot de passe (« Mot de passe oublié ») et signalez-le depuis l’onglet Sécurité de votre portail.',
+  });
+}

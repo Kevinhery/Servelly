@@ -63,6 +63,8 @@ export const portalOverviewSchema = z.object({
     antiPhishingPhrase: z.string().nullable().optional(),
     /** Sécurité, lot 2 — adresse confirmée par le lien reçu */
     emailVerified: z.boolean().optional(),
+    /** Sécurité, lot 2 bis — code à 6 chiffres actif */
+    totpEnabled: z.boolean().optional(),
   }),
   establishments: z.array(portalEstablishmentSchema),
   payment: z.object({
@@ -228,3 +230,15 @@ export const portalLoginEventListSchema = z.object({
   ),
 });
 export type PortalLoginEventList = z.infer<typeof portalLoginEventListSchema>;
+
+/** Sécurité, lot 2 bis — code à 6 chiffres du titulaire (au choix) */
+export const portalTotpSetupSchema = z.object({ secret: z.string(), otpauthUrl: z.string() });
+export type PortalTotpSetup = z.infer<typeof portalTotpSetupSchema>;
+export const portalTotpCodeSchema = z.object({ code: z.string().trim().min(6).max(20) });
+export const portalTotpEnabledSchema = z.object({ recoveryCodes: z.array(z.string()) });
+export type PortalTotpEnabled = z.infer<typeof portalTotpEnabledSchema>;
+/** Connexion Google d'un compte protégé : le code complète la connexion */
+export const mfaLoginSchema = z.object({
+  challenge: z.string().min(20).max(200),
+  code: z.string().trim().min(6).max(20),
+});

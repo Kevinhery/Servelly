@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
   cloudSessionResponseSchema,
+  portalTotpEnabledSchema,
+  portalTotpSetupSchema,
   invoiceListSchema,
   portalCouponListSchema,
   portalDashboardSchema,
@@ -123,7 +125,7 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string }) =>
+    mutationFn: async (body: { email: string; password: string; code?: string }) =>
       cloudSessionResponseSchema.parse(await call('/v1/sessions', { method: 'POST', body })),
     onSuccess: () => {
       qc.clear();
@@ -251,7 +253,7 @@ export function useForgotPassword() {
 export function useResetPassword() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { token: string; password: string }) =>
+    mutationFn: async (body: { token: string; password: string; code?: string }) =>
       cloudSessionResponseSchema.parse(await call('/v1/password/reset', { method: 'POST', body })),
     onSuccess: () => {
       qc.clear();
@@ -292,5 +294,49 @@ export function useRevokeSession() {
         ? call('/v1/portal/sessions/others/revoke', { method: 'POST' })
         : call(`/v1/portal/sessions/${id}`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'sessions'] }),
+  });
+}
+
+// --- Sécurité, lot 2 bis — code à 6 chiffres (au choix) ---
+export function useTotpSetup(enabled: boolean) {
+  return useQuery({
+    queryKey: ['portal', 'totp', 'setup'],
+    queryFn: async () => portalTotpSetupSchema.parse(await call('/v1/portal/totp/setup')),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
+export function useEnableTotp() {
+  return useMutation({
+    mutationFn: async (code: string) =>
+      portalTotpEnabledSchema.parse(
+        await call('/v1/portal/totp/enable', { method: 'POST', body: { code } }),
+      ),
+  });
+}
+
+export function useDisableTotp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) =>
+      call('/v1/portal/totp/disable', { method: 'POST', body: { code } }),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ['portal', 'totp'] });
+      return qc.invalidateQueries({ queryKey: ['portal', 'overview'] });
+    },
+  });
+}
+
+/** Connexion Google d'un compte protégé : le code complète la connexion */
+export function useMfaLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { challenge: string; code: string }) =>
+      cloudSessionResponseSchema.parse(await call('/v1/sessions/mfa', { method: 'POST', body })),
+    onSuccess: () => {
+      qc.clear();
+      setSignedIn(true);
+    },
   });
 }

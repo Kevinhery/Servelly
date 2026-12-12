@@ -35,6 +35,7 @@ import { CloudAppError } from './errors';
 import type { Mailer } from './mailer';
 import { RateLimiter, describeDevice } from './rate-limit';
 import { account, accountToken, loginEvent, ownerSession, securityReport } from './schema';
+import { hasSecondFactor, useSecondFactor } from './second-factor';
 import { requestToken } from './session-token';
 
 const REPORTS_PER_DAY = 10;
@@ -58,7 +59,7 @@ export function userAgentOf(request: FastifyRequest): string | null {
   return typeof ua === 'string' ? ua.slice(0, 300) : null;
 }
 
-const frDateTime = (d: Date) =>
+export const frDateTime = (d: Date) =>
   d.toLocaleString('fr-FR', {
     dateStyle: 'long',
     timeStyle: 'short',
@@ -254,6 +255,12 @@ export function registerSecurity(app: FastifyInstance, options: SecurityOptions)
     if (acc.blockedAt) throw new CloudAppError(403, 'ACCOUNT_BLOCKED');
     if (passwordProblem(input.password, { email: acc.email, name: acc.name }))
       throw new CloudAppError(400, 'WEAK_PASSWORD');
+    // Lot 2 bis — compte protégé : l'e-mail seul ne suffit pas
+    if (hasSecondFactor(acc)) {
+      if (!input.code) throw new CloudAppError(401, 'TOTP_REQUIRED');
+      if (!(await useSecondFactor(db, acc, input.code, now())))
+        throw new CloudAppError(401, 'INVALID_CODE');
+    }
     const passwordHash = await hash(input.password, ARGON);
     await db.transaction(async (tx) => {
       await tx

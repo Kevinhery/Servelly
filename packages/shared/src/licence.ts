@@ -125,7 +125,13 @@ export const googleSignupSchema = z.object({
 });
 export type GoogleSignupRequest = z.infer<typeof googleSignupSchema>;
 
-export const ownerLoginSchema = z.object({ email, password: z.string().min(1).max(200) });
+/** Sécurité, lot 2 bis — code à 6 chiffres, ou code de secours (XXXXX-XXXXX) */
+export const secondFactorCodeSchema = z.string().trim().min(6).max(20);
+export const ownerLoginSchema = z.object({
+  email,
+  password: z.string().min(1).max(200),
+  code: secondFactorCodeSchema.optional(),
+});
 
 /** Sécurité, lot 2 — mot de passe oublié : la réponse est la même que l'e-mail existe ou non */
 export const forgotPasswordSchema = z.object({ email });
@@ -133,6 +139,7 @@ export const forgotPasswordSchema = z.object({ email });
 export const resetPasswordSchema = z.object({
   token: z.string().min(20).max(200),
   password,
+  code: secondFactorCodeSchema.optional(),
 });
 /** Sécurité, lot 2 — confirmation de l'adresse e-mail (lien reçu à l'inscription) */
 export const verifyEmailSchema = z.object({ token: z.string().min(20).max(200) });
@@ -185,6 +192,7 @@ export const activateRequestSchema = z.union([
     mode: z.literal('login'),
     email,
     password: z.string().min(1).max(200),
+    code: secondFactorCodeSchema.optional(),
     establishmentId: z.string().optional(),
   }),
   z.object({ mode: z.literal('signup'), account: signupSchema }),

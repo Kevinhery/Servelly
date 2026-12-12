@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { totpCode, totpStep } from '../../cloud/src/totp';
 import { CLOUD_PORT } from '../playwright.config';
 
 const CLOUD = `http://localhost:${CLOUD_PORT}`;
@@ -8,6 +9,8 @@ test.describe('E17 — portail en ligne du titulaire', () => {
     page,
     request,
   }) => {
+    // Lot 2 bis — on attend parfois le code suivant (30 s)
+    test.setTimeout(120_000);
     const email = `titulaire-${Date.now()}@exemple.cd`;
     const signup = await request.post(`${CLOUD}/v1/accounts`, {
       data: {
@@ -93,8 +96,29 @@ test.describe('E17 — portail en ligne du titulaire', () => {
     await page.getByTestId('portal-verify-resend').click();
     await expect(page.getByTestId('portal-verify-resent')).toBeVisible();
 
+    // Sécurité, lot 2 bis — code à 6 chiffres au choix
+    await page.getByTestId('portal-totp-start').click();
+    const secret = (await page.getByTestId('portal-totp-secret').innerText()).replace(/\s/g, '');
+    await page.getByTestId('portal-totp-code').fill(totpCode(secret, totpStep(new Date())));
+    await page.getByTestId('portal-totp-enable').click();
+    await expect(page.getByTestId('portal-recovery-code')).toHaveCount(8);
+    await page.getByTestId('portal-recovery-noted').check();
+    await page.getByTestId('portal-totp-done').click();
+    await expect(page.getByTestId('portal-totp-on')).toBeVisible();
+
     // Règle 7 — déconnexion
     await page.getByTestId('portal-logout').click();
     await expect(page.getByTestId('portal-login')).toBeVisible();
+
+    // Reconnexion : le code est demandé après le mot de passe
+    await page.getByTestId('portal-email').fill(email);
+    await page.getByTestId('portal-password').fill('Caisse-Kin-2026');
+    await page.getByTestId('portal-login-submit').click();
+    await expect(page.getByTestId('portal-code')).toBeVisible();
+    const used = totpStep(new Date());
+    await expect.poll(() => totpStep(new Date()), { timeout: 35_000 }).toBeGreaterThan(used);
+    await page.getByTestId('portal-code').fill(totpCode(secret, totpStep(new Date())));
+    await page.getByTestId('portal-login-submit').click();
+    await expect(page.getByTestId('portal-account')).toContainText('Maman Pauline');
   });
 });

@@ -194,7 +194,9 @@
     "fiscalYear_day_open": "Une journée de cette année est encore ouverte : faites d'abord son rapport Z.",
     "fiscalYear_previous_open": "Clôturez d'abord l'exercice de l'année précédente.",
     "demoLocked": "Fermé dans la démonstration en ligne. Installez Servelly pour l’essayer en entier.",
-    "cloudWeakPassword": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail."
+    "cloudWeakPassword": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail.",
+    "cloudTotpRequired": "Ce compte est protégé : tapez aussi le code à 6 chiffres de votre téléphone.",
+    "cloudInvalidCode": "Code à 6 chiffres incorrect ou déjà utilisé. Attendez le code suivant."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -1039,7 +1041,8 @@
       "establishment": "Nom de l’établissement",
       "activity": "Activité",
       "email": "E-mail",
-      "password": "Mot de passe"
+      "password": "Mot de passe",
+      "code": "Code à 6 chiffres"
     },
     "activities": {
       "restaurant": "Restaurant",
@@ -2011,7 +2014,12 @@
       "WEAK_PASSWORD": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail.",
       "LINK_EXPIRED": "Ce lien n'est plus valable (déjà utilisé ou trop ancien). Demandez-en un nouveau.",
       "ALREADY_VERIFIED": "Votre adresse est déjà confirmée.",
-      "SESSION_NOT_FOUND": "Cet appareil est déjà déconnecté."
+      "SESSION_NOT_FOUND": "Cet appareil est déjà déconnecté.",
+      "TOTP_REQUIRED": "Tapez le code à 6 chiffres de votre téléphone.",
+      "INVALID_CODE": "Code incorrect ou déjà utilisé. Attendez le code suivant.",
+      "TOTP_ALREADY_ENABLED": "Le code à 6 chiffres est déjà actif.",
+      "TOTP_NOT_ENABLED": "Le code à 6 chiffres n'est pas actif.",
+      "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé."
     },
     "tabs": {
       "establishments": "Établissements",
@@ -2225,6 +2233,29 @@
       "bannerText": "Nous avons envoyé un lien à {{email}}. Il sert aussi en cas de mot de passe oublié.",
       "resend": "Renvoyer le lien",
       "resent": "Lien renvoyé."
+    },
+    "totp": {
+      "title": "Code à 6 chiffres",
+      "help": "Recommandé : en plus du mot de passe, chaque connexion demandera un code affiché sur votre téléphone. Même si quelqu'un vole votre mot de passe, il ne pourra pas entrer.",
+      "start": "Activer le code à 6 chiffres",
+      "step1": "Installez une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator…).",
+      "step2": "Ajoutez un compte avec la clé ci-dessous (ou ouvrez le lien depuis le téléphone).",
+      "step3": "Tapez le code à 6 chiffres que l'application affiche.",
+      "key": "Clé à saisir dans l'application",
+      "openOnPhone": "Ouvrir dans l'application du téléphone",
+      "code": "Code à 6 chiffres",
+      "codeHelp": "Le code de votre application d'authentification. Téléphone perdu : tapez un code de secours.",
+      "enable": "Activer",
+      "cancel": "Annuler",
+      "recoveryTitle": "Codes de secours",
+      "recoveryHelp": "Notez ces 8 codes sur papier et gardez-les en lieu sûr. Chacun remplace une seule fois le téléphone s'il est perdu. Ils ne seront plus affichés.",
+      "noted": "J'ai noté les codes de secours",
+      "done": "Terminer",
+      "on": "Le code à 6 chiffres protège votre compte.",
+      "disableLabel": "Code actuel, pour le retirer",
+      "disable": "Retirer le code",
+      "loginTitle": "Code à 6 chiffres",
+      "loginLead": "Votre compte est protégé. Tapez le code affiché par votre application d'authentification."
     }
   },
   "admin": {

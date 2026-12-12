@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { registerAdmin } from './admin';
 import { createAccountSecurity, registerSecurity, userAgentOf } from './security';
 import { RateLimiter } from './rate-limit';
+import { hasSecondFactor, registerSecondFactor, useSecondFactor } from './second-factor';
 import { clearSessionCookie, requestToken, setSessionCookie } from './session-token';
 import { registerPublic } from './public';
 import { googleConfigFromEnv, registerGoogle, type GoogleConfig, type GoogleFetch } from './google';
@@ -306,6 +307,19 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       await fail('ACCOUNT_BLOCKED');
       throw new CloudAppError(403, 'ACCOUNT_BLOCKED');
     }
+    // Sécurité, lot 2 bis — code à 6 chiffres choisi par le titulaire
+    if (hasSecondFactor(acc)) {
+      if (!input.code) throw new CloudAppError(401, 'TOTP_REQUIRED');
+      if (!(await useSecondFactor(db, acc, input.code, now()))) {
+        await fail('INVALID_CODE');
+        const count = (f && f.until === 0 ? f.count : 0) + 1;
+        failures.set(input.email, {
+          count,
+          until: count >= MAX_FAILURES ? now().getTime() + LOCK_MS : 0,
+        });
+        throw new CloudAppError(401, 'INVALID_CODE');
+      }
+    }
     const session = await openSession(acc.id, request);
     await security.recordLogin(request, {
       accountId: acc.id,
@@ -396,6 +410,16 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
   });
   // Sécurité, lot 1 — phrase anti-hameçonnage, signalements
+  registerSecondFactor(app, {
+    db,
+    now,
+    mailer,
+    log: (msg) => app.log.warn(msg),
+    sessionAccount,
+    openSession,
+    security,
+    setCookie: (reply, token) => setSessionCookie(reply, token, SESSION_MS / 1000, https),
+  });
   registerSecurity(app, {
     db,
     now,

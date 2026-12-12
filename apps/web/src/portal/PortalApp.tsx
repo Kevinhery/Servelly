@@ -27,6 +27,7 @@ import {
 } from '../components/icons';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   PASSWORD_MIN_LENGTH,
   SECURITY_REPORT_CHANNELS,
@@ -74,6 +75,10 @@ import {
   useReportSuspicious,
   useResendVerification,
   useResetPassword,
+  useTotpSetup,
+  useEnableTotp,
+  useDisableTotp,
+  useMfaLogin,
   useRevokeSession,
   useSessions,
   useVerifyEmail,
@@ -125,15 +130,95 @@ function readLinkToken(): string {
 }
 const backToPortal = () => window.history.replaceState(null, '', '/portal');
 
+/** Lot 2 bis — connexion Google d'un compte protégé : « #mfa=… » lu une fois */
+function readMfaChallenge(): string {
+  const m = /^#mfa=([\w-]+)$/.exec(window.location.hash);
+  if (m) window.history.replaceState(null, '', window.location.pathname);
+  return m?.[1] ?? '';
+}
+
+/** Lot 2 bis — le serveur a demandé le code à 6 chiffres */
+const needsCode = (err: unknown) =>
+  err instanceof PortalError && ['TOTP_REQUIRED', 'INVALID_CODE'].includes(err.code);
+
+/** Champ du code à 6 chiffres (ou code de secours) */
+function CodeField({
+  value,
+  onChange,
+  testId,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <PillInput
+        icon={<ShieldCheck size={15} />}
+        label={t('portal.totp.code')}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={11}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+        autoFocus
+        data-testid={testId}
+      />
+      <p className="-mt-1 text-xs text-muted">{t('portal.totp.codeHelp')}</p>
+    </>
+  );
+}
+
+/** Lot 2 bis — fin de la connexion Google : le code de l'application */
+function MfaLogin({ challenge, onCancel }: { challenge: string; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const mfa = useMfaLogin();
+  const [code, setCode] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    mfa.mutate({ challenge, code: code.trim() });
+  };
+  return (
+    <AuthScene testId="portal-mfa-page">
+      <AuthCard title={t('portal.totp.loginTitle')} lead={t('portal.totp.loginLead')}>
+        <form onSubmit={submit} className="flex flex-col gap-3.5" data-testid="portal-mfa">
+          <CodeField value={code} onChange={setCode} testId="portal-mfa-code" />
+          {mfa.isError && <AuthError>{errorMessage(mfa.error)}</AuthError>}
+          <div className="mt-2">
+            <AuthSubmit pending={mfa.isPending} testId="portal-mfa-submit">
+              {t('portal.login.submit')}
+            </AuthSubmit>
+          </div>
+        </form>
+        <p className="mt-4 text-center text-sm">
+          <button
+            type="button"
+            className="font-bold text-primary-ink underline underline-offset-4"
+            onClick={onCancel}
+          >
+            {t('portal.reset.backToLogin')}
+          </button>
+        </p>
+      </AuthCard>
+    </AuthScene>
+  );
+}
+
 export function PortalApp() {
   const signedIn = useSignedIn();
   const [path, setPath] = useState(() => window.location.pathname);
+  const [challenge, setChallenge] = useState(readMfaChallenge);
   const done = () => {
     backToPortal();
     setPath('/portal');
   };
   if (path.startsWith('/portal/nouveau-mot-de-passe')) return <ResetPassword onDone={done} />;
   if (path.startsWith('/portal/verifier')) return <VerifyEmail onDone={done} />;
+  if (challenge && !signedIn)
+    return <MfaLogin challenge={challenge} onCancel={() => setChallenge('')} />;
   return signedIn ? <Shell /> : <Login />;
 }
 
@@ -146,13 +231,19 @@ function ResetPassword({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [askCode, setAskCode] = useState(false);
+  if (needsCode(reset.error) && !askCode) setAskCode(true);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const weak = passwordProblem(password);
     if (weak) return setProblem(t(`auth.passwordProblems.${weak}`, { min: PASSWORD_MIN_LENGTH }));
     if (password !== confirm) return setProblem(t('auth.passwordsDiffer'));
     setProblem(null);
-    reset.mutate({ token, password }, { onSuccess: onDone });
+    reset.mutate(
+      { token, password, ...(askCode && code ? { code: code.trim() } : {}) },
+      { onSuccess: onDone },
+    );
   };
   return (
     <AuthScene testId="portal-reset-page">
@@ -179,6 +270,7 @@ function ResetPassword({ onDone }: { onDone: () => void }) {
               required
               data-testid="portal-reset-confirm"
             />
+            {askCode && <CodeField value={code} onChange={setCode} testId="portal-reset-code" />}
             {(problem ?? reset.isError) && (
               <AuthError>{problem ?? errorMessage(reset.error)}</AuthError>
             )}
@@ -299,9 +391,16 @@ function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [forgotten, setForgotten] = useState(false);
+  const [code, setCode] = useState('');
+  const [askCode, setAskCode] = useState(false);
+  if (needsCode(login.error) && !askCode) setAskCode(true);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    login.mutate({ email: email.trim(), password });
+    login.mutate({
+      email: email.trim(),
+      password,
+      ...(askCode && code ? { code: code.trim() } : {}),
+    });
   };
   if (forgotten)
     return (
@@ -341,6 +440,7 @@ function Login() {
             required
             data-testid="portal-password"
           />
+          {askCode && <CodeField value={code} onChange={setCode} testId="portal-code" />}
           <button
             type="button"
             className="-mt-1 self-end text-sm font-semibold text-primary-ink underline underline-offset-4"
@@ -349,7 +449,10 @@ function Login() {
           >
             {t('portal.forgot.link')}
           </button>
-          {login.isError && <AuthError>{errorMessage(login.error)}</AuthError>}
+          {login.isError &&
+            !(login.error instanceof PortalError && login.error.code === 'TOTP_REQUIRED') && (
+              <AuthError>{errorMessage(login.error)}</AuthError>
+            )}
           <div className="mt-2">
             <AuthSubmit pending={login.isPending} testId="portal-login-submit">
               {t('portal.login.submit')}
@@ -1472,6 +1575,187 @@ function Devices() {
  * Sécurité, lot 1 — anti-hameçonnage : phrase reprise dans chaque e-mail,
  * règles simples pour reconnaître une arnaque, signalement d'un message suspect.
  */
+/** Sécurité, lot 2 bis — code à 6 chiffres, au choix du titulaire */
+function TwoFactor({ enabled }: { enabled: boolean }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const [starting, setStarting] = useState(false);
+  const setup = useTotpSetup(starting && !enabled);
+  const enable = useEnableTotp();
+  const disable = useDisableTotp();
+  const qc = useQueryClient();
+  const [code, setCode] = useState('');
+  const [offCode, setOffCode] = useState('');
+  const [noted, setNoted] = useState(false);
+  const groups = setup.data?.secret.match(/.{1,4}/g) ?? [];
+  const finish = () => {
+    setStarting(false);
+    setNoted(false);
+    enable.reset();
+    void qc.invalidateQueries({ queryKey: ['portal', 'overview'] });
+  };
+  return (
+    <div className={`${cardCls} flex flex-col gap-3 p-5`} data-testid="portal-totp">
+      <h3 className="font-semibold">{t('portal.totp.title')}</h3>
+      <p className="text-sm text-muted">{t('portal.totp.help')}</p>
+      {enable.data ? (
+        <div className="flex flex-col gap-3" data-testid="portal-totp-recovery">
+          <p className="text-sm font-semibold">{t('portal.totp.recoveryTitle')}</p>
+          <p className="text-sm text-muted">{t('portal.totp.recoveryHelp')}</p>
+          <ul className="grid max-w-md grid-cols-2 gap-2 rounded-2xl bg-sunken p-3 font-mono text-sm">
+            {enable.data.recoveryCodes.map((c) => (
+              <li key={c} data-testid="portal-recovery-code">
+                {c}
+              </li>
+            ))}
+          </ul>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={noted}
+              onChange={(e) => setNoted(e.target.checked)}
+              data-testid="portal-recovery-noted"
+            />
+            {t('portal.totp.noted')}
+          </label>
+          <button
+            type="button"
+            className={`${primaryBtn} self-start`}
+            disabled={!noted}
+            onClick={finish}
+            data-testid="portal-totp-done"
+          >
+            {t('portal.totp.done')}
+          </button>
+        </div>
+      ) : enabled ? (
+        <>
+          <p
+            className="rounded-xl bg-success-soft px-4 py-3 text-sm font-semibold text-success-ink"
+            data-testid="portal-totp-on"
+          >
+            {t('portal.totp.on')}
+          </p>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              disable.mutate(offCode.trim(), { onSuccess: () => setOffCode('') });
+            }}
+          >
+            <Field label={t('portal.totp.disableLabel')}>
+              <input
+                className={`${inputCls} w-48`}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={11}
+                value={offCode}
+                onChange={(e) => setOffCode(e.target.value)}
+                required
+                data-testid="portal-totp-off-code"
+              />
+            </Field>
+            <button
+              type="submit"
+              className={secondaryBtn}
+              disabled={disable.isPending}
+              data-testid="portal-totp-disable"
+            >
+              {t('portal.totp.disable')}
+            </button>
+          </form>
+          {disable.isError && (
+            <p role="alert" className="text-sm text-danger-ink">
+              {errorMessage(disable.error)}
+            </p>
+          )}
+        </>
+      ) : !starting ? (
+        <button
+          type="button"
+          className={`${primaryBtn} self-start`}
+          onClick={() => setStarting(true)}
+          data-testid="portal-totp-start"
+        >
+          {t('portal.totp.start')}
+        </button>
+      ) : (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enable.mutate(code.replace(/\s/g, ''), { onSuccess: () => setCode('') });
+          }}
+          data-testid="portal-totp-setup"
+        >
+          <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
+            <li>{t('portal.totp.step1')}</li>
+            <li>{t('portal.totp.step2')}</li>
+            <li>{t('portal.totp.step3')}</li>
+          </ol>
+          {setup.isError && (
+            <p role="alert" className="text-sm text-danger-ink">
+              {errorMessage(setup.error)}
+            </p>
+          )}
+          {setup.data && (
+            <div className="flex max-w-md flex-col gap-2 rounded-2xl bg-sunken p-3 text-center">
+              <span className="text-xs text-muted">{t('portal.totp.key')}</span>
+              <code
+                className="flex flex-wrap justify-center gap-x-2 font-mono text-base font-bold tracking-wider"
+                data-testid="portal-totp-secret"
+              >
+                {groups.map((g, k) => (
+                  <span key={k} className="whitespace-nowrap">
+                    {g}
+                  </span>
+                ))}
+              </code>
+              <a
+                href={setup.data.otpauthUrl}
+                className="text-sm font-semibold text-primary-ink underline underline-offset-4"
+              >
+                {t('portal.totp.openOnPhone')}
+              </a>
+            </div>
+          )}
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label={t('portal.totp.code')}>
+              <input
+                className={`${inputCls} w-48`}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={7}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+                data-testid="portal-totp-code"
+              />
+            </Field>
+            <button
+              type="submit"
+              className={primaryBtn}
+              disabled={enable.isPending}
+              data-testid="portal-totp-enable"
+            >
+              {t('portal.totp.enable')}
+            </button>
+            <button type="button" className={secondaryBtn} onClick={() => setStarting(false)}>
+              {t('portal.totp.cancel')}
+            </button>
+          </div>
+          {enable.isError && (
+            <p role="alert" className="text-sm text-danger-ink">
+              {errorMessage(enable.error)}
+            </p>
+          )}
+        </form>
+      )}
+    </div>
+  );
+}
+
 function Security({ overview }: { overview: PortalOverview }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
@@ -1552,6 +1836,7 @@ function Security({ overview }: { overview: PortalOverview }) {
         )}
       </div>
 
+      <TwoFactor enabled={overview.account.totpEnabled === true} />
       <Devices />
 
       <div className={`${cardCls} flex flex-col gap-2 p-5`} data-testid="portal-security-rules">

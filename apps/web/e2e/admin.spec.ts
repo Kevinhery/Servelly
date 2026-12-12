@@ -6,6 +6,8 @@ const CLOUD = `http://localhost:${CLOUD_PORT}`;
 
 test.describe('F17.12 — console Servelly du propriétaire', () => {
   test('connexion, recherche, boutique, coupon, blocage, journal', async ({ page, request }) => {
+    // Lot 2 bis — on attend parfois le code suivant (30 s)
+    test.setTimeout(120_000);
     const email = `client-${Date.now()}@exemple.cd`;
     const signup = await request.post(`${CLOUD}/v1/accounts`, {
       data: {
