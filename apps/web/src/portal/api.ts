@@ -17,35 +17,73 @@ import {
   type SecurityReportInput,
 } from '@restokasa/shared';
 
-const TOKEN_KEY = 'servelly.portal.token';
+/**
+ * Sécurité, lot 3 — la session vit dans un cookie HttpOnly posé par le
+ * serveur : aucun script de la page ne peut la lire. Le navigateur ne garde
+ * ici qu'un repère « connecté » (sans valeur secrète) pour choisir l'écran.
+ */
+const SIGNED_KEY = 'servelly.portal.signedIn';
+/** Ancien emplacement du jeton (avant le lot 3), et lien du site « #session=… » */
+const LEGACY_TOKEN_KEY = 'servelly.portal.token';
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+function readSigned(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
-function setToken(token: string | null) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+function setSignedIn(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SIGNED_KEY, '1');
+    else localStorage.removeItem(SIGNED_KEY);
+  } catch {
+    // stockage indisponible : l'écran se recalera au prochain appel
+  }
   notify();
 }
-/**
- * F17.14 — session ouverte par le site (création du compte, connexion
- * Google) : le jeton arrive dans le fragment de l'adresse, jamais envoyé au
- * serveur ; on le garde puis on l'efface de la barre d'adresse.
- */
-if (typeof window !== 'undefined' && window.location.hash.startsWith('#session=')) {
-  const token = decodeURIComponent(window.location.hash.slice('#session='.length));
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+/** Jeton venu d'ailleurs : échangé une fois contre le cookie protégé, puis oublié */
+let adopting: Promise<void> | null = null;
+if (typeof window !== 'undefined') {
+  let legacy: string | null = null;
+  if (window.location.hash.startsWith('#session=')) {
+    legacy = decodeURIComponent(window.location.hash.slice('#session='.length));
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  try {
+    legacy = legacy || localStorage.getItem(LEGACY_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+  } catch {
+    // rien à reprendre
+  }
+  if (legacy) {
+    setSignedIn(true);
+    adopting = fetch('/v1/sessions/cookie', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${legacy}` },
+    })
+      .then((r) => {
+        if (!r.ok) setSignedIn(false);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        adopting = null;
+      });
+  }
 }
 
-export function useToken(): string | null {
+export function useSignedIn(): boolean {
   return useSyncExternalStore((l) => {
     listeners.add(l);
     return () => listeners.delete(l);
-  }, getToken);
+  }, readSigned);
 }
+
+/** En-têtes de chaque appel : l'en-tête anti-falsification accompagne le cookie */
+const CSRF = { 'x-servelly-csrf': '1' } as const;
 
 export class PortalError extends Error {
   constructor(
@@ -57,14 +95,15 @@ export class PortalError extends Error {
 }
 
 async function call(path: string, init: { method?: string; body?: unknown } = {}) {
-  const token = getToken();
+  if (adopting) await adopting;
   let res: Response;
   try {
     res = await fetch(path, {
       method: init.method ?? 'GET',
+      credentials: 'same-origin',
       headers: {
         ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...CSRF,
       },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     });
@@ -75,7 +114,7 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
   if (!res.ok) {
     const code = (json as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
     // Session finie (12 h) ou retirée : retour à la connexion
-    if (res.status === 401 && token && path !== '/v1/sessions') setToken(null);
+    if (res.status === 401 && readSigned() && path !== '/v1/sessions') setSignedIn(false);
     throw new PortalError(res.status, code);
   }
   return json;
@@ -86,9 +125,9 @@ export function useLogin() {
   return useMutation({
     mutationFn: async (body: { email: string; password: string }) =>
       cloudSessionResponseSchema.parse(await call('/v1/sessions', { method: 'POST', body })),
-    onSuccess: (s) => {
+    onSuccess: () => {
       qc.clear();
-      setToken(s.token);
+      setSignedIn(true);
     },
   });
 }
@@ -100,7 +139,7 @@ export function useLogout() {
       await call('/v1/sessions', { method: 'DELETE' }).catch(() => undefined);
     },
     onSettled: () => {
-      setToken(null);
+      setSignedIn(false);
       qc.clear();
     },
   });
@@ -171,9 +210,9 @@ export const useInvoices = () =>
 
 /** Ouvre le PDF (jeton dans l'en-tête, jamais dans l'adresse) */
 export async function openInvoicePdf(id: string) {
-  const token = getToken();
   const res = await fetch(`/v1/portal/invoices/${id}/pdf`, {
-    headers: token ? { authorization: `Bearer ${token}` } : {},
+    credentials: 'same-origin',
+    headers: CSRF,
   });
   if (!res.ok) throw new PortalError(res.status, 'INVOICE_NOT_FOUND');
   const url = URL.createObjectURL(await res.blob());
@@ -214,9 +253,9 @@ export function useResetPassword() {
   return useMutation({
     mutationFn: async (body: { token: string; password: string }) =>
       cloudSessionResponseSchema.parse(await call('/v1/password/reset', { method: 'POST', body })),
-    onSuccess: (s) => {
+    onSuccess: () => {
       qc.clear();
-      setToken(s.token);
+      setSignedIn(true);
     },
   });
 }

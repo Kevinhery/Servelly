@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { registerAdmin } from './admin';
 import { createAccountSecurity, registerSecurity, userAgentOf } from './security';
 import { RateLimiter } from './rate-limit';
+import { clearSessionCookie, requestToken, setSessionCookie } from './session-token';
 import { registerPublic } from './public';
 import { googleConfigFromEnv, registerGoogle, type GoogleConfig, type GoogleFetch } from './google';
 import { establishmentPublic, profileValues, publicOf } from './profile';
@@ -72,8 +73,33 @@ const SESSION_MS = 12 * 60 * 60 * 1000;
 const MAX_FAILURES = 5;
 const LOCK_MS = 5 * 60 * 1000;
 
+/**
+ * Sécurité, lot 3 — seules les ressources de Servelly lui-même : aucun script,
+ * police ou image venant d'ailleurs (un script injecté ne peut rien charger ni
+ * rien envoyer ailleurs). Styles en ligne permis (attributs posés par React).
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 export const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
+
+/** Session du titulaire : Bearer (caisse) ou cookie protégé (portail, lot 3) */
+function ownerToken(request: FastifyRequest): string {
+  const token = requestToken(request);
+  if (!token) throw new CloudAppError(401, 'UNAUTHORIZED');
+  return token;
+}
 
 function bearer(request: FastifyRequest): string {
   const h = request.headers.authorization ?? '';
@@ -109,6 +135,20 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
   const loginByIp = new RateLimiter(30, 10 * 60 * 1000, now);
   const signupByIp = new RateLimiter(10, 60 * 60 * 1000, now);
   const redeemByIp = new RateLimiter(30, 10 * 60 * 1000, now);
+
+  // Sécurité, lot 3 — en-têtes sur toutes les réponses (site, portail, console, API)
+  const https = publicUrl.startsWith('https:');
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'strict-origin-when-cross-origin');
+    // Jamais affiché dans le cadre d'un autre site (faux site qui encadre le vrai portail)
+    reply.header('x-frame-options', 'DENY');
+    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    reply.header('cross-origin-opener-policy', 'same-origin');
+    reply.header('content-security-policy', CONTENT_SECURITY_POLICY);
+    if (https) reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    return payload;
+  });
 
   // Erreurs : jamais de détail interne renvoyé
   app.setErrorHandler((err: FastifyError | Error, request, reply) => {
@@ -155,7 +195,10 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       .from(ownerSession)
       .innerJoin(account, eq(account.id, ownerSession.accountId))
       .where(
-        and(eq(ownerSession.tokenHash, sha256(bearer(request))), gt(ownerSession.expiresAt, now())),
+        and(
+          eq(ownerSession.tokenHash, sha256(ownerToken(request))),
+          gt(ownerSession.expiresAt, now()),
+        ),
       );
     if (!s) throw new CloudAppError(401, 'UNAUTHORIZED');
     if (s.blockedAt) throw new CloudAppError(403, 'ACCOUNT_BLOCKED');
@@ -224,11 +267,12 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       ok: true,
       method: 'password',
     });
+    setSessionCookie(reply, session.token, SESSION_MS / 1000, https);
     return reply.status(201).send(session);
   });
 
   // Connexion du titulaire (e-mail + mot de passe)
-  app.post('/v1/sessions', async (request) => {
+  app.post('/v1/sessions', async (request, reply) => {
     const input = ownerLoginSchema.parse(request.body);
     const f = failures.get(input.email);
     const tooMany = (f && f.until > now().getTime()) || !loginByIp.hit(request.ip);
@@ -269,6 +313,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       ok: true,
       method: 'password',
     });
+    setSessionCookie(reply, session.token, SESSION_MS / 1000, https);
     return session;
   });
 
@@ -320,9 +365,26 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     return { status: 'ok', reason: null };
   });
 
+  // Sécurité, lot 3 — jeton reçu autrement (ancien portail, lien du site) → cookie protégé
+  app.post('/v1/sessions/cookie', async (request, reply) => {
+    const accountId = await sessionAccount(request);
+    const token = bearer(request);
+    const [s] = await db
+      .select({ expiresAt: ownerSession.expiresAt })
+      .from(ownerSession)
+      .where(and(eq(ownerSession.tokenHash, sha256(token)), eq(ownerSession.accountId, accountId)));
+    const seconds = s
+      ? Math.max(1, Math.floor((s.expiresAt.getTime() - now().getTime()) / 1000))
+      : 0;
+    setSessionCookie(reply, token, seconds, https);
+    return { ok: true };
+  });
+
   // E17 (règle 7) — déconnexion du titulaire
-  app.delete('/v1/sessions', async (request) => {
-    await db.delete(ownerSession).where(eq(ownerSession.tokenHash, sha256(bearer(request))));
+  app.delete('/v1/sessions', async (request, reply) => {
+    const token = requestToken(request);
+    if (token) await db.delete(ownerSession).where(eq(ownerSession.tokenHash, sha256(token)));
+    clearSessionCookie(reply, https);
     return { ok: true };
   });
 
@@ -334,7 +396,14 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
   });
   // Sécurité, lot 1 — phrase anti-hameçonnage, signalements
-  registerSecurity(app, { db, now, sessionAccount, openSession, security });
+  registerSecurity(app, {
+    db,
+    now,
+    sessionAccount,
+    openSession,
+    security,
+    setCookie: (reply, token) => setSessionCookie(reply, token, SESSION_MS / 1000, https),
+  });
   // Console Servelly — espace du propriétaire du SaaS
   registerAdmin(app, {
     db,
@@ -349,6 +418,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     ...(options.googleFetch ? { fetch: options.googleFetch } : {}),
     openSession,
     security,
+    setCookie: (reply, token) => setSessionCookie(reply, token, SESSION_MS / 1000, https),
   });
   // F17.14 — site vitrine : offres et téléchargement
   registerPublic(app, {

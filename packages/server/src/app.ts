@@ -127,6 +127,13 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   });
 
   registerErrorHandling(app);
+  // Sécurité, lot 3 — en-têtes de base (réseau local et démonstration en ligne)
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'same-origin');
+    reply.header('x-frame-options', 'SAMEORIGIN');
+    return payload;
+  });
   if (options.publicDemo) registerPublicDemoGuard(app);
   // E6 — appairage : hors du poste, seuls les appareils appairés accèdent à l'API
   app.addHook(

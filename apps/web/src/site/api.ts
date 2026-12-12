@@ -14,7 +14,8 @@ import {
 } from '@restokasa/shared';
 
 /** Même clé que le portail : le compte créé ici y est déjà connecté */
-const PORTAL_TOKEN_KEY = 'servelly.portal.token';
+/** Sécurité, lot 3 — repère « connecté » du portail (la session est dans un cookie HttpOnly) */
+const PORTAL_SIGNED_KEY = 'servelly.portal.signedIn';
 
 export class SiteError extends Error {
   constructor(
@@ -79,7 +80,8 @@ export function useAuthOptions() {
 
 function keepSession(s: CloudSessionResponse) {
   try {
-    localStorage.setItem(PORTAL_TOKEN_KEY, s.token);
+    // Le serveur a posé le cookie de session : le portail s'ouvre déjà connecté
+    localStorage.setItem(PORTAL_SIGNED_KEY, '1');
   } catch {
     // stockage indisponible : le titulaire se reconnectera au portail
   }

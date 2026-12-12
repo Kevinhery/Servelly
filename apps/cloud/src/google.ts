@@ -9,7 +9,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { eq } from 'drizzle-orm';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { uuidv7 } from '@restokasa/core';
 import { googleSignupSchema, passwordProblem, type CloudSessionResponse } from '@restokasa/shared';
 import type { CloudDb } from './db';
@@ -75,6 +75,8 @@ export function registerGoogle(
     openSession: (accountId: string, request?: FastifyRequest) => Promise<CloudSessionResponse>;
     /** Sécurité, lot 2 — journal des connexions */
     security?: AccountSecurity;
+    /** Sécurité, lot 3 — cookie de session du portail */
+    setCookie?: (reply: FastifyReply, token: string) => void;
   },
 ) {
   const { db, config } = options;
@@ -165,7 +167,8 @@ export function registerGoogle(
         ok: true,
         method: 'google',
       });
-      return reply.redirect(`/portal#session=${session.token}`);
+      options.setCookie?.(reply, session.token);
+      return reply.redirect('/portal');
     }
     // Nouveau : le site demande la boutique et le mot de passe de la caisse
     const token = randomBytes(24).toString('base64url');
@@ -223,6 +226,7 @@ export function registerGoogle(
       ok: true,
       method: 'google',
     });
+    options.setCookie?.(reply, session.token);
     return reply.status(201).send(session);
   });
 }

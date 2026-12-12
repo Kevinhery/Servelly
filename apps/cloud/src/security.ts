@@ -17,7 +17,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { and, count, desc, eq, gt, gte, isNull, ne } from 'drizzle-orm';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { uuidv7 } from '@restokasa/core';
 import {
@@ -35,6 +35,7 @@ import { CloudAppError } from './errors';
 import type { Mailer } from './mailer';
 import { RateLimiter, describeDevice } from './rate-limit';
 import { account, accountToken, loginEvent, ownerSession, securityReport } from './schema';
+import { requestToken } from './session-token';
 
 const REPORTS_PER_DAY = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,8 +49,8 @@ const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 const sessionId = (tokenHash: string) => sha256(`session:${tokenHash}`).slice(0, 20);
 
 function bearerHash(request: FastifyRequest): string | null {
-  const m = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? '');
-  return m?.[1] ? sha256(m[1]) : null;
+  const token = requestToken(request);
+  return token ? sha256(token) : null;
 }
 
 export function userAgentOf(request: FastifyRequest): string | null {
@@ -204,10 +205,12 @@ export interface SecurityOptions {
   sessionAccount: (request: FastifyRequest) => Promise<string>;
   openSession: (accountId: string, request?: FastifyRequest) => Promise<CloudSessionResponse>;
   security: AccountSecurity;
+  /** Lot 3 — pose le cookie de session du portail */
+  setCookie: (reply: FastifyReply, token: string) => void;
 }
 
 export function registerSecurity(app: FastifyInstance, options: SecurityOptions): void {
-  const { db, now, sessionAccount, openSession, security } = options;
+  const { db, now, sessionAccount, openSession, security, setCookie } = options;
   // Limites : par adresse IP et par e-mail (une heure)
   const forgotByIp = new RateLimiter(10, 60 * 60 * 1000, now);
   const forgotByEmail = new RateLimiter(3, 60 * 60 * 1000, now);
@@ -242,7 +245,7 @@ export function registerSecurity(app: FastifyInstance, options: SecurityOptions)
   });
 
   // Nouveau mot de passe : toutes les sessions sont fermées, puis une nouvelle s'ouvre
-  app.post('/v1/password/reset', async (request) => {
+  app.post('/v1/password/reset', async (request, reply) => {
     if (!tokenByIp.hit(request.ip)) throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
     const input = resetPasswordSchema.parse(request.body);
     const t = await tokenOr400(input.token, 'reset');
@@ -277,7 +280,9 @@ export function registerSecurity(app: FastifyInstance, options: SecurityOptions)
       ok: true,
       method: 'reset',
     });
-    return openSession(acc.id, request);
+    const session = await openSession(acc.id, request);
+    setCookie(reply, session.token);
+    return session;
   });
 
   // Confirmation de l'adresse e-mail

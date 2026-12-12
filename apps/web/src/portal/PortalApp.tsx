@@ -79,7 +79,7 @@ import {
   useVerifyEmail,
   useRevokeStation,
   useSetPhrase,
-  useToken,
+  useSignedIn,
   useZDetail,
   useZList,
 } from './api';
@@ -126,7 +126,7 @@ function readLinkToken(): string {
 const backToPortal = () => window.history.replaceState(null, '', '/portal');
 
 export function PortalApp() {
-  const token = useToken();
+  const signedIn = useSignedIn();
   const [path, setPath] = useState(() => window.location.pathname);
   const done = () => {
     backToPortal();
@@ -134,7 +134,7 @@ export function PortalApp() {
   };
   if (path.startsWith('/portal/nouveau-mot-de-passe')) return <ResetPassword onDone={done} />;
   if (path.startsWith('/portal/verifier')) return <VerifyEmail onDone={done} />;
-  return token ? <Shell /> : <Login />;
+  return signedIn ? <Shell /> : <Login />;
 }
 
 /** Sécurité, lot 2 — choisir un nouveau mot de passe avec le lien reçu */

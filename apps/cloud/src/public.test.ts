@@ -240,7 +240,11 @@ describe('F17.14 site vitrine', () => {
       url: `/auth/google/callback?code=bon-code&state=${state2}`,
       headers: { cookie: cookie2 },
     });
-    expect(cb2.headers.location).toMatch(/^\/portal#session=/);
+    // Sécurité, lot 3 — session dans un cookie protégé, plus dans l'adresse
+    expect(cb2.headers.location).toBe('/portal');
+    expect(String(cb2.headers['set-cookie'])).toMatch(
+      /sv_session=[\w-]+; HttpOnly; SameSite=Strict; Path=\/v1/,
+    );
 
     // E-mail non vérifié par Google : refusé
     idClaims = { ...idClaims, email_verified: false };

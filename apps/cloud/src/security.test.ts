@@ -192,4 +192,39 @@ describe('Sécurité, lot 2 — comptes', () => {
       401,
     );
   });
+
+  it('lot 3 : en-têtes de sécurité ; cookie protégé accepté seulement avec l’en-tête anti-falsification', async () => {
+    const health = await app.inject('/v1/health');
+    expect(health.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(health.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(health.headers['x-frame-options']).toBe('DENY');
+    expect(health.headers['x-content-type-options']).toBe('nosniff');
+    // https://servelly.test : HTTPS forcé
+    expect(health.headers['strict-transport-security']).toContain('max-age=');
+    const res = await login('cookie@bar.test', PASSWORD);
+    expect(res.statusCode).toBe(401);
+    await signup('cookie@bar.test');
+    const ok = await login('cookie@bar.test', PASSWORD);
+    const setCookie = String(ok.headers['set-cookie']);
+    expect(setCookie).toMatch(/HttpOnly; SameSite=Strict; Path=\/v1; Max-Age=43200; Secure/);
+    const cookie = setCookie.split(';')[0] as string;
+    // Cookie seul (requête venue d'un autre site) : refusé
+    expect((await app.inject({ url: '/v1/portal', headers: { cookie } })).statusCode).toBe(401);
+    const withHeader = await app.inject({
+      url: '/v1/portal',
+      headers: { cookie, 'x-servelly-csrf': '1' },
+    });
+    expect(withHeader.statusCode).toBe(200);
+    // Déconnexion : le cookie est effacé et la session fermée
+    const out = await app.inject({
+      method: 'DELETE',
+      url: '/v1/sessions',
+      headers: { cookie, 'x-servelly-csrf': '1' },
+    });
+    expect(String(out.headers['set-cookie'])).toContain('Max-Age=0');
+    expect(
+      (await app.inject({ url: '/v1/portal', headers: { cookie, 'x-servelly-csrf': '1' } }))
+        .statusCode,
+    ).toBe(401);
+  });
 });
