@@ -17,6 +17,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  Mail,
 } from '../components/icons';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +28,17 @@ import {
   type PortalOverview,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
+import {
+  AuthCard,
+  AuthError,
+  AuthScene,
+  AuthSubmit,
+  GoogleButton,
+  OrLine,
+  PasswordInput,
+  PillInput,
+} from '../components/auth';
+import { useAuthOptions } from '../site/api';
 import {
   Field,
   Modal,
@@ -92,6 +104,7 @@ export function PortalApp() {
 function Login() {
   const { t } = useTranslation();
   const login = useLogin();
+  const auth = useAuthOptions();
   const errorMessage = useErrorMessage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -100,20 +113,22 @@ function Login() {
     login.mutate({ email: email.trim(), password });
   };
   return (
-    <main className="flex min-h-screen items-center justify-center bg-page p-4 text-ink">
-      <form
-        onSubmit={submit}
-        className={`${cardCls} flex w-full max-w-sm flex-col gap-4 p-6`}
-        data-testid="portal-login"
-      >
-        <Logo size={44} tagline />
-        <div>
-          <h1 className="text-xl font-bold">{t('portal.login.title')}</h1>
-          <p className="text-sm text-muted">{t('portal.login.hint')}</p>
-        </div>
-        <Field label={t('portal.login.email')}>
-          <input
-            className={inputCls}
+    <AuthScene testId="portal-login-page">
+      <AuthCard title={t('portal.login.title')} lead={t('portal.login.hint')}>
+        {auth.data?.google && (
+          <>
+            <GoogleButton
+              href="/auth/google"
+              label={t('portal.login.google')}
+              testId="portal-google"
+            />
+            <OrLine>{t('portal.login.or')}</OrLine>
+          </>
+        )}
+        <form onSubmit={submit} className="flex flex-col gap-3.5" data-testid="portal-login">
+          <PillInput
+            icon={<Mail size={15} />}
+            label={t('portal.login.email')}
             type="email"
             autoComplete="username"
             value={email}
@@ -121,33 +136,32 @@ function Login() {
             required
             data-testid="portal-email"
           />
-        </Field>
-        <Field label={t('portal.login.password')}>
-          <input
-            className={inputCls}
-            type="password"
+          <PasswordInput
+            label={t('portal.login.password')}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             data-testid="portal-password"
           />
-        </Field>
-        {login.isError && (
-          <p role="alert" className="text-sm text-danger-ink">
-            {errorMessage(login.error)}
+          {login.isError && <AuthError>{errorMessage(login.error)}</AuthError>}
+          <div className="mt-2">
+            <AuthSubmit pending={login.isPending} testId="portal-login-submit">
+              {t('portal.login.submit')}
+            </AuthSubmit>
+          </div>
+          <p className="text-center text-sm text-muted">
+            {t('auth.noAccount')}{' '}
+            <a
+              href="/creer-mon-compte"
+              className="font-bold text-primary-ink underline underline-offset-4"
+            >
+              {t('auth.createAccount')}
+            </a>
           </p>
-        )}
-        <button
-          type="submit"
-          className={primaryBtn}
-          disabled={login.isPending}
-          data-testid="portal-login-submit"
-        >
-          {t('portal.login.submit')}
-        </button>
-      </form>
-    </main>
+        </form>
+      </AuthCard>
+    </AuthScene>
   );
 }
 

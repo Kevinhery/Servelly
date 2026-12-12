@@ -81,6 +81,17 @@ import {
   faCopy,
   faRightFromBracket,
   faDesktop,
+  faImage,
+  faCamera,
+  faUser,
+  faEnvelope,
+  faEye,
+  faEyeSlash,
+  faMartiniGlass,
+  faStore,
+  faLocationDot,
+  faPhone,
+  faDownload,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
@@ -187,3 +198,15 @@ export const Building2 = fa(faBuilding);
 export const Copy = fa(faCopy);
 export const LogOut = fa(faRightFromBracket);
 export const MonitorSmartphone = fa(faDesktop);
+// Catalogue (photo) et pages de connexion / inscription
+export const ImagePlus = fa(faImage);
+export const Camera = fa(faCamera);
+export const User = fa(faUser);
+export const Mail = fa(faEnvelope);
+export const Eye = fa(faEye);
+export const EyeOff = fa(faEyeSlash);
+export const MartiniGlass = fa(faMartiniGlass);
+export const Store = fa(faStore);
+export const MapPin = fa(faLocationDot);
+export const Phone = fa(faPhone);
+export const Download = fa(faDownload);

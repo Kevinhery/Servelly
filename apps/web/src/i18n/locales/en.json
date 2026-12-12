@@ -200,7 +200,7 @@
     "pinDigits": "{{count}} digits entered",
     "clear": "Clear",
     "ok": "OK",
-    "back": "Back",
+    "back": "Back to the site",
     "lock": "Lock",
     "badgeHint": "You can also swipe your badge.",
     "invalidPin": "Wrong PIN.",
@@ -216,7 +216,18 @@
       "idle": "Screen locked after a period of inactivity.",
       "expired": "Session ended. Please sign in again.",
       "manual": "Screen locked."
-    }
+    },
+    "tagline": "Your whole service,",
+    "taglineEnd": "in one place.",
+    "modules": {
+      "table": "Table",
+      "bar": "Bar",
+      "stay": "Stay"
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "noAccount": "No account yet?",
+    "createAccount": "Create my account"
   },
   "roles": {
     "owner": "Manager",
@@ -380,7 +391,16 @@
     "icon": "Icon",
     "iconOf": "Icon for {{name}}",
     "featured": "Dish of the day (shown on the home screen)",
-    "printer": "Ticket printer (e.g. tcp:192.168.1.60)"
+    "printer": "Ticket printer (e.g. tcp:192.168.1.60)",
+    "cancel": "Cancel",
+    "newFamilyName": "Family name, e.g. Drinks",
+    "noFamilyYet": "No family yet. Create one below (e.g. Drinks, Dishes).",
+    "addFamilyInline": "+ New family",
+    "chooseFamily": "Choose a family for this product.",
+    "choosePhoto": "Choose a photo",
+    "changePhoto": "Change photo",
+    "takePhoto": "Take a photo",
+    "photoUnreadable": "This image can’t be read. Choose a JPEG or PNG photo."
   },
   "import": {
     "title": "Excel import / export",
@@ -1930,11 +1950,13 @@
     "back": "Back",
     "logout": "Sign out",
     "login": {
-      "title": "Owner portal",
-      "hint": "Sign in with the e-mail and password of your Servelly account.",
+      "title": "Sign in",
+      "hint": "Find your shops, closings and subscriptions.",
       "email": "E-mail",
       "password": "Password",
-      "submit": "Sign in"
+      "submit": "Sign in",
+      "google": "Continue with Google",
+      "or": "or with your email"
     },
     "errors": {
       "INVALID_CREDENTIALS": "Wrong e-mail or password.",
@@ -2062,7 +2084,7 @@
     "reason": "Reason",
     "login": {
       "title": "Servelly console",
-      "hint": "For the owner of Servelly only. Sign in with your administrator account.",
+      "hint": "For the owner of Servelly only.",
       "email": "Email",
       "password": "Password",
       "submit": "Sign in"
@@ -2458,17 +2480,19 @@
       "shop": "Your shop",
       "more": "Address, tax ID and RCCM (optional, fill in later)",
       "fields": {
-        "name": "Your name",
+        "name": "Full name",
         "email": "Email",
         "password": "Password",
         "tillPassword": "Till password",
         "shop": "Shop name",
-        "activity": "Business",
+        "activity": "Your activity",
         "city": "City",
         "phone": "Phone",
-        "address": "Address",
-        "taxId": "Tax ID (NIF)",
-        "rccm": "RCCM"
+        "address": "Address (optional)",
+        "taxId": "Tax ID (NIF, optional)",
+        "rccm": "RCCM (optional)",
+        "cityPlaceholder": "City (e.g. Kinshasa)",
+        "phonePlaceholder": "Phone (+243 …)"
       },
       "passwordHint": "At least 8 characters. The till will ask for it to connect to your account.",
       "submit": "Create my account",
@@ -2484,6 +2508,31 @@
         "NETWORK": "No connection. Check the Internet and try again.",
         "UNKNOWN": "Something went wrong. Try again in a moment.",
         "VALIDATION": "Check the fields: something is missing or not valid."
+      },
+      "step1": {
+        "title": "Create your account",
+        "lead": "Join Servelly and run your restaurant, bar and hotel from one platform."
+      },
+      "step2": {
+        "title": "Your shop",
+        "lead": "Its name and where to find you. The till picks it up on its own."
+      },
+      "step3": {
+        "title": "Last details",
+        "lead": "Optional: you can fill these in later in the till."
+      },
+      "stepOf": "Step {{step}} of {{total}}",
+      "next": "Continue",
+      "back": "Previous step",
+      "recap": {
+        "account": "Account",
+        "shop": "Shop",
+        "where": "City"
+      },
+      "activities": {
+        "restaurant": "Restaurant",
+        "bar": "Bar",
+        "hotel": "Hotel"
       }
     },
     "done": {

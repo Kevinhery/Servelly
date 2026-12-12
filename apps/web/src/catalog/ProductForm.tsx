@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Camera, ImagePlus } from '../components/icons';
 import { useTranslation } from 'react-i18next';
 import {
   formatMoney,
@@ -33,6 +34,18 @@ export function familyLabel(catalog: CatalogResponse, familyId: string): string 
 }
 
 /** F7.1 — fiche produit : nom, famille, prix TTC, TVA, poste, couleur, code-barres, photo. */
+/**
+ * Famille proposée pour un nouveau produit : la première sous-famille, sinon la
+ * première famille. Jamais une valeur vide quand une famille existe (le menu
+ * afficherait un nom sans qu'il soit vraiment choisi).
+ */
+export function defaultFamilyId(catalog: CatalogResponse): string {
+  return (catalog.families.find((f) => f.parentId) ?? catalog.families[0])?.id ?? '';
+}
+
+/** Couleurs proposées aux nouvelles familles, à tour de rôle */
+const FAMILY_COLORS = ['#0F3D4C', '#C2410C', '#15803D', '#7C3AED', '#B45309', '#0E7490', '#BE123C'];
+
 export function ProductForm({
   catalog,
   product,
@@ -48,7 +61,7 @@ export function ProductForm({
   const defaultTax = catalog.taxRates.find((r) => r.rateBp === 1600) ?? catalog.taxRates[0];
   const [form, setForm] = useState({
     name: product?.name ?? '',
-    familyId: product?.familyId ?? catalog.families.find((f) => f.parentId)?.id ?? '',
+    familyId: product?.familyId ?? defaultFamilyId(catalog),
     currency: product?.currency ?? ('CDF' as 'CDF' | 'USD'),
     price: product ? moneyToInput(product.basePrice, product.currency) : '',
     taxRateId: product?.taxRateId ?? defaultTax?.id ?? '',
@@ -59,11 +72,51 @@ export function ProductForm({
     featured: product?.featured ?? false,
   });
   const [error, setError] = useState<string | null>(null);
+  const [addingFamily, setAddingFamily] = useState(false);
+  const [familyName, setFamilyName] = useState('');
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+
+  /** Nouvelle famille créée depuis la fiche produit, puis choisie */
+  const addFamily = async () => {
+    const name = familyName.trim();
+    if (!name) return;
+    setError(null);
+    try {
+      const created = await save.mutateAsync({
+        entity: 'families',
+        body: {
+          name,
+          parentId: null,
+          color: FAMILY_COLORS[catalog.families.length % FAMILY_COLORS.length],
+          icon: null,
+        },
+      });
+      if (created) {
+        set({ familyId: created.id });
+        setAddingFamily(false);
+      }
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  /** Photo choisie ou prise : réduite, sinon message clair (format non lu, ex. HEIC) */
+  const pickPhoto = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    setError(null);
+    try {
+      set({ photo: await resizePhoto(file) });
+    } catch {
+      setError(t('catalog.photoUnreadable'));
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!form.familyId) return setError(t('catalog.chooseFamily'));
     const basePrice = parseMoneyInput(form.price, form.currency);
     if (basePrice === null) return setError(t('catalog.invalidPrice'));
     try {
@@ -112,20 +165,76 @@ export function ProductForm({
             data-testid="product-name"
           />
         </Field>
-        <Field label={t('catalog.family')}>
-          <select
-            className={inputCls}
-            required
-            value={form.familyId}
-            onChange={(e) => set({ familyId: e.target.value })}
-          >
-            {catalog.families.map((f) => (
-              <option key={f.id} value={f.id}>
-                {familyLabel(catalog, f.id)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <div className="flex flex-col gap-1 text-left text-base font-medium">
+          <span id="product-family-label">{t('catalog.family')}</span>
+          {addingFamily ? (
+            <div className="flex gap-2">
+              <input
+                className={inputCls}
+                autoFocus
+                maxLength={60}
+                placeholder={t('catalog.newFamilyName')}
+                aria-labelledby="product-family-label"
+                value={familyName}
+                onChange={(e) => setFamilyName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void addFamily();
+                  }
+                }}
+                data-testid="product-new-family-name"
+              />
+              <button
+                type="button"
+                className={primaryBtn}
+                disabled={!familyName.trim() || save.isPending}
+                onClick={() => void addFamily()}
+                data-testid="product-new-family-save"
+              >
+                {t('catalog.add')}
+              </button>
+              <button type="button" className={secondaryBtn} onClick={() => setAddingFamily(false)}>
+                {t('catalog.cancel')}
+              </button>
+            </div>
+          ) : catalog.families.length === 0 ? (
+            <p
+              className="rounded-xl border border-dashed border-line-strong px-3 py-2 text-sm font-normal text-muted"
+              data-testid="product-no-family"
+            >
+              {t('catalog.noFamilyYet')}
+            </p>
+          ) : (
+            <select
+              className={inputCls}
+              required
+              aria-labelledby="product-family-label"
+              value={form.familyId}
+              onChange={(e) => set({ familyId: e.target.value })}
+              data-testid="product-family"
+            >
+              {catalog.families.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {familyLabel(catalog, f.id)}
+                </option>
+              ))}
+            </select>
+          )}
+          {!addingFamily && (
+            <button
+              type="button"
+              className="self-start text-sm font-semibold text-primary-ink underline-offset-4 hover:underline"
+              onClick={() => {
+                setFamilyName('');
+                setAddingFamily(true);
+              }}
+              data-testid="product-add-family"
+            >
+              {t('catalog.addFamilyInline')}
+            </button>
+          )}
+        </div>
         <Field label={t('catalog.priceTtc')}>
           <div className="flex gap-2">
             <input
@@ -208,27 +317,52 @@ export function ProductForm({
             )}
           </div>
         </Field>
-        <Field label={t('catalog.photo')}>
-          <div className="flex items-center gap-3">
-            {form.photo && (
-              <img src={form.photo} alt="" className="h-14 w-14 rounded-lg object-cover" />
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              className="text-base"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (file) set({ photo: await resizePhoto(file) });
-              }}
-            />
-            {form.photo && (
-              <button type="button" className={secondaryBtn} onClick={() => set({ photo: null })}>
-                {t('catalog.removePhoto')}
-              </button>
-            )}
-          </div>
-        </Field>
+        <div className="sm:col-span-2">
+          <Field label={t('catalog.photo')}>
+            <div className="flex flex-wrap items-center gap-3">
+              {form.photo ? (
+                <img
+                  src={form.photo}
+                  alt=""
+                  className="h-20 w-20 rounded-xl border border-line object-cover"
+                  data-testid="product-photo-preview"
+                />
+              ) : (
+                <span className="flex h-20 w-20 items-center justify-center rounded-xl border border-dashed border-line-strong text-muted">
+                  <ImagePlus size={26} aria-hidden />
+                </span>
+              )}
+              <label className={`${secondaryBtn} cursor-pointer`}>
+                <ImagePlus size={18} aria-hidden />
+                {form.photo ? t('catalog.changePhoto') : t('catalog.choosePhoto')}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => void pickPhoto(e.currentTarget)}
+                  data-testid="product-photo"
+                />
+              </label>
+              {/* Téléphone ou tablette : l'appareil photo s'ouvre directement */}
+              <label className={`${secondaryBtn} cursor-pointer [@media(pointer:fine)]:hidden`}>
+                <Camera size={18} aria-hidden />
+                {t('catalog.takePhoto')}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => void pickPhoto(e.currentTarget)}
+                />
+              </label>
+              {form.photo && (
+                <button type="button" className={secondaryBtn} onClick={() => set({ photo: null })}>
+                  {t('catalog.removePhoto')}
+                </button>
+              )}
+            </div>
+          </Field>
+        </div>
 
         {error && (
           <p role="alert" className="text-base text-danger-ink sm:col-span-2">

@@ -19,6 +19,7 @@ import {
   type LicensedModule,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
+import { AuthCard, AuthScene, AuthSubmit, PasswordInput, PillInput } from '../components/auth';
 import {
   Field,
   Modal,
@@ -42,6 +43,7 @@ import {
   Search,
   ShieldCheck,
   Users,
+  Mail,
 } from '../components/icons';
 import {
   AdminError,
@@ -117,23 +119,22 @@ function Login() {
     login.mutate({ email: email.trim(), password });
   };
   return (
-    <main className="flex min-h-screen items-center justify-center bg-page p-4 text-ink">
-      <form
-        onSubmit={submit}
-        className={`${cardCls} flex w-full max-w-sm flex-col gap-4 p-6`}
-        data-testid="admin-login"
+    <AuthScene testId="admin-login-page">
+      <AuthCard
+        top={
+          <p className="mb-3 flex justify-center text-primary-ink">
+            <span className="inline-flex size-12 items-center justify-center rounded-full bg-accent-soft">
+              <ShieldCheck size={22} aria-hidden="true" />
+            </span>
+          </p>
+        }
+        title={t('admin.login.title')}
+        lead={t('admin.login.hint')}
       >
-        <Logo size={44} tagline />
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold">
-            <ShieldCheck size={20} aria-hidden="true" />
-            {t('admin.login.title')}
-          </h1>
-          <p className="text-sm text-muted">{t('admin.login.hint')}</p>
-        </div>
-        <Field label={t('admin.login.email')}>
-          <input
-            className={inputCls}
+        <form onSubmit={submit} className="flex flex-col gap-3.5" data-testid="admin-login">
+          <PillInput
+            icon={<Mail size={15} />}
+            label={t('admin.login.email')}
             type="email"
             autoComplete="username"
             value={email}
@@ -141,29 +142,23 @@ function Login() {
             required
             data-testid="admin-email"
           />
-        </Field>
-        <Field label={t('admin.login.password')}>
-          <input
-            className={inputCls}
-            type="password"
+          <PasswordInput
+            label={t('admin.login.password')}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             data-testid="admin-password"
           />
-        </Field>
-        <ErrorLine error={login.error} />
-        <button
-          type="submit"
-          className={primaryBtn}
-          disabled={login.isPending}
-          data-testid="admin-login-submit"
-        >
-          {t('admin.login.submit')}
-        </button>
-      </form>
-    </main>
+          <ErrorLine error={login.error} />
+          <div className="mt-2">
+            <AuthSubmit pending={login.isPending} testId="admin-login-submit">
+              {t('admin.login.submit')}
+            </AuthSubmit>
+          </div>
+        </form>
+      </AuthCard>
+    </AuthScene>
   );
 }
 

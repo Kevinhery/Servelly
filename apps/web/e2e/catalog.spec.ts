@@ -50,6 +50,41 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
     await expect(page.getByTestId('product-row-Gin tonic')).toContainText('6,50 $');
   });
 
+  test('F7.1 : famille créée depuis la fiche produit et photo ajoutée', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('nav-catalog').click();
+    await page.getByTestId('new-product').click();
+    await page.getByTestId('product-name').fill('Tarte maison');
+    await page.getByTestId('product-add-family').click();
+    await page.getByTestId('product-new-family-name').fill('Desserts');
+    await page.getByTestId('product-new-family-save').click();
+    await expect(page.getByTestId('product-family').locator('option:checked')).toHaveText(
+      'Desserts',
+    );
+    await page.getByTestId('product-price').fill('5000');
+    // Image illisible : message clair, rien n'est cassé
+    await page.getByTestId('product-photo').setInputFiles({
+      name: 'photo.heic',
+      mimeType: 'image/heic',
+      buffer: Buffer.from('pas une image'),
+    });
+    await expect(page.getByTestId('product-form').getByRole('alert')).toContainText(
+      'ne peut pas être lue',
+    );
+    // Une vraie image (PNG 1×1) : aperçu affiché puis enregistré
+    await page.getByTestId('product-photo').setInputFiles({
+      name: 'tarte.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(page.getByTestId('product-photo-preview')).toBeVisible();
+    await page.getByTestId('product-save').click();
+    await expect(page.getByTestId('product-row-Tarte maison')).toContainText('Desserts');
+  });
+
   test('F7.4 : deux happy hours qui se chevauchent sont refusés avec un message clair', async ({
     page,
   }) => {

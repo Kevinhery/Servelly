@@ -17,6 +17,8 @@ export function SiteApp() {
     document.documentElement.lang = i18n.language;
     document.title = signup ? t('site.signup.pageTitle') : t('site.pageTitle');
   }, [i18n.language, signup, t]);
+  // Création du compte : page à part, sur le modèle des pages de connexion
+  if (signup) return <Signup />;
   return (
     <div className="site min-h-full bg-sunken text-ink">
       <a
@@ -25,8 +27,10 @@ export function SiteApp() {
       >
         {t('site.skip')}
       </a>
-      <Header compact={signup} />
-      <main id="contenu">{signup ? <Signup /> : <Home />}</main>
+      <Header compact={false} />
+      <main id="contenu">
+        <Home />
+      </main>
       <Footer />
     </div>
   );

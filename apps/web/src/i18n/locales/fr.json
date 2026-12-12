@@ -200,7 +200,7 @@
     "pinDigits": "{{count}} chiffres saisis",
     "clear": "Effacer",
     "ok": "Valider",
-    "back": "Retour",
+    "back": "Retour au site",
     "lock": "Verrouiller",
     "badgeHint": "Vous pouvez aussi passer votre badge.",
     "invalidPin": "Code PIN incorrect.",
@@ -216,7 +216,18 @@
       "idle": "Écran verrouillé après une période sans activité.",
       "expired": "Session terminée. Reconnectez-vous.",
       "manual": "Écran verrouillé."
-    }
+    },
+    "tagline": "Tout votre service,",
+    "taglineEnd": "au même endroit.",
+    "modules": {
+      "table": "Table",
+      "bar": "Bar",
+      "stay": "Stay"
+    },
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
+    "noAccount": "Pas encore de compte ?",
+    "createAccount": "Créer mon compte"
   },
   "roles": {
     "owner": "Gérant",
@@ -380,7 +391,16 @@
     "icon": "Icône",
     "iconOf": "Icône de {{name}}",
     "featured": "Plat du jour (mis en avant sur l'accueil)",
-    "printer": "Imprimante des bons (ex. tcp:192.168.1.60)"
+    "printer": "Imprimante des bons (ex. tcp:192.168.1.60)",
+    "cancel": "Annuler",
+    "newFamilyName": "Nom de la famille, ex. Boissons",
+    "noFamilyYet": "Aucune famille pour l’instant. Créez-en une ci-dessous (ex. Boissons, Plats).",
+    "addFamilyInline": "+ Nouvelle famille",
+    "chooseFamily": "Choisissez une famille pour ce produit.",
+    "choosePhoto": "Choisir une photo",
+    "changePhoto": "Changer la photo",
+    "takePhoto": "Prendre une photo",
+    "photoUnreadable": "Cette image ne peut pas être lue. Choisissez une photo JPEG ou PNG."
   },
   "import": {
     "title": "Import / export Excel",
@@ -1930,11 +1950,13 @@
     "back": "Retour",
     "logout": "Se déconnecter",
     "login": {
-      "title": "Portail du titulaire",
-      "hint": "Connectez-vous avec l'e-mail et le mot de passe de votre compte Servelly.",
+      "title": "Se connecter",
+      "hint": "Retrouvez vos boutiques, vos clôtures et vos abonnements.",
       "email": "E-mail",
       "password": "Mot de passe",
-      "submit": "Se connecter"
+      "submit": "Se connecter",
+      "google": "Continuer avec Google",
+      "or": "ou avec votre e-mail"
     },
     "errors": {
       "INVALID_CREDENTIALS": "E-mail ou mot de passe incorrect.",
@@ -2062,7 +2084,7 @@
     "reason": "Motif",
     "login": {
       "title": "Console Servelly",
-      "hint": "Réservée au propriétaire de Servelly. Connectez-vous avec votre compte administrateur.",
+      "hint": "Réservée au propriétaire de Servelly.",
       "email": "E-mail",
       "password": "Mot de passe",
       "submit": "Se connecter"
@@ -2458,17 +2480,19 @@
       "shop": "Votre boutique",
       "more": "Adresse, NIF et RCCM (facultatif, à compléter plus tard)",
       "fields": {
-        "name": "Votre nom",
+        "name": "Nom complet",
         "email": "E-mail",
         "password": "Mot de passe",
         "tillPassword": "Mot de passe de la caisse",
         "shop": "Nom de la boutique",
-        "activity": "Activité",
+        "activity": "Votre activité",
         "city": "Ville",
         "phone": "Téléphone",
-        "address": "Adresse",
-        "taxId": "NIF",
-        "rccm": "RCCM"
+        "address": "Adresse (facultatif)",
+        "taxId": "NIF (facultatif)",
+        "rccm": "RCCM (facultatif)",
+        "cityPlaceholder": "Ville (ex. Kinshasa)",
+        "phonePlaceholder": "Téléphone (+243 …)"
       },
       "passwordHint": "Au moins 8 caractères. La caisse vous le demandera pour se connecter à votre compte.",
       "submit": "Créer mon compte",
@@ -2484,6 +2508,31 @@
         "NETWORK": "Pas de connexion. Vérifiez Internet puis réessayez.",
         "UNKNOWN": "Une erreur est survenue. Réessayez dans un instant.",
         "VALIDATION": "Vérifiez les champs : un renseignement manque ou n’est pas valable."
+      },
+      "step1": {
+        "title": "Créer votre compte",
+        "lead": "Rejoignez Servelly et gérez restaurant, bar et hôtel depuis une seule plateforme."
+      },
+      "step2": {
+        "title": "Votre boutique",
+        "lead": "Son nom et où vous trouver. La caisse la reprendra toute seule."
+      },
+      "step3": {
+        "title": "Derniers détails",
+        "lead": "Facultatif : vous pourrez compléter plus tard dans la caisse."
+      },
+      "stepOf": "Étape {{step}} sur {{total}}",
+      "next": "Continuer",
+      "back": "Étape précédente",
+      "recap": {
+        "account": "Compte",
+        "shop": "Boutique",
+        "where": "Ville"
+      },
+      "activities": {
+        "restaurant": "Restaurant",
+        "bar": "Bar",
+        "hotel": "Hôtel"
       }
     },
     "done": {
