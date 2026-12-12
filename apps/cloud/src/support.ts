@@ -85,8 +85,10 @@ function summaryOf(
   t: ThreadRow,
   estName: string | null,
   side: 'client' | 'admin',
+  preview: string | null = null,
 ): SupportThreadSummary {
   return {
+    preview,
     id: t.id,
     subject: t.subject,
     establishmentId: t.establishmentId,
@@ -97,6 +99,20 @@ function summaryOf(
     lastFrom: t.lastFrom as SupportThreadSummary['lastFrom'],
     unread: unreadFor(t, side),
   };
+}
+
+/** Début du dernier message de chaque conversation (liste façon messagerie) */
+async function previewsOf(db: CloudDb, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([supportMessage.threadId], {
+      threadId: supportMessage.threadId,
+      body: supportMessage.body,
+    })
+    .from(supportMessage)
+    .where(inArray(supportMessage.threadId, ids))
+    .orderBy(supportMessage.threadId, desc(supportMessage.createdAt), desc(supportMessage.id));
+  return new Map(rows.map((r) => [r.threadId, r.body.replace(/\s+/g, ' ').slice(0, 120)]));
 }
 
 async function messagesOf(
@@ -276,7 +292,13 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
       .where(eq(supportThread.accountId, accountId))
       .orderBy(desc(supportThread.lastMessageAt))
       .limit(100);
-    return { threads: rows.map((r) => summaryOf(r.t, r.estName, 'client')) };
+    const previews = await previewsOf(
+      db,
+      rows.map((r) => r.t.id),
+    );
+    return {
+      threads: rows.map((r) => summaryOf(r.t, r.estName, 'client', previews.get(r.t.id))),
+    };
   });
 
   app.post(
@@ -396,8 +418,9 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
     t: ThreadRow,
     estName: string | null,
     acc: typeof account.$inferSelect,
+    preview: string | null = null,
   ): AdminSupportThread => ({
-    ...summaryOf(t, estName, 'admin'),
+    ...summaryOf(t, estName, 'admin', preview),
     accountId: acc.id,
     accountName: acc.name,
     accountEmail: acc.email,
@@ -425,7 +448,13 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       .where(status === 'open' ? eq(supportThread.status, 'open') : undefined)
       .orderBy(desc(supportThread.lastMessageAt))
       .limit(200);
-    return { threads: rows.map((r) => adminView(r.t, r.estName, r.acc)) };
+    const previews = await previewsOf(
+      db,
+      rows.map((r) => r.t.id),
+    );
+    return {
+      threads: rows.map((r) => adminView(r.t, r.estName, r.acc, previews.get(r.t.id))),
+    };
   });
 
   app.get('/v1/admin/messages/:id', async (request): Promise<AdminSupportThreadDetail> => {

@@ -362,6 +362,8 @@ export const supportThreadSummarySchema = z.object({
   lastFrom: z.enum(['client', 'admin']),
   /** Message de l'autre côté pas encore lu */
   unread: z.boolean(),
+  /** Début du dernier message (listes seulement) */
+  preview: z.string().nullable(),
 });
 export type SupportThreadSummary = z.infer<typeof supportThreadSummarySchema>;
 

@@ -2375,7 +2375,10 @@
       "blockTitle": "Block “{{name}}”",
       "blockHint": "The client can no longer sign in to their portal or activate a station. Their tills keep selling and sending their closings.",
       "unblockTitle": "Unblock “{{name}}”",
-      "unblockHint": "The client will be able to sign in to their portal again."
+      "unblockHint": "The client will be able to sign in to their portal again.",
+      "unpaid": "Not paid yet",
+      "expired": "Subscription ended",
+      "endsSoon": "Ending soon"
     },
     "establishments": {
       "add": "Add a shop",
@@ -2528,7 +2531,8 @@
       "yearlyTtc": "{{amount}} incl. VAT",
       "yearlyAmount": "Yearly price excl. VAT, 12 months (optional)",
       "yearlyHint": "Leave empty to charge 12 times the monthly price.",
-      "yearlySaving": "The customer saves {{amount}} excl. VAT over the year, about {{months}} months free."
+      "yearlySaving": "The customer saves {{amount}} excl. VAT over the year, about {{months}} months free.",
+      "editTitle": "Edit the price: {{offer}}"
     },
     "company": {
       "title": "Legal details on invoices",
@@ -2958,6 +2962,8 @@
     "errors": {
       "IMAGE_INVALID": "Choose a PNG, JPEG or WebP image.",
       "IMAGE_TOO_LARGE": "Image too large (1.5 MB at most)."
-    }
+    },
+    "today": "Today",
+    "yesterday": "Yesterday"
   }
 }

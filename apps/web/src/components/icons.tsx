@@ -66,6 +66,7 @@ import {
   faVault,
   faWallet,
   faComments,
+  faPaperPlane,
   faPaperclip,
   faWandMagicSparkles,
   faWineGlass,
@@ -205,6 +206,7 @@ export const ImagePlus = fa(faImage);
 // Paiements, lot 2 — portail d'échange
 export const Messages = fa(faComments);
 export const Paperclip = fa(faPaperclip);
+export const Send = fa(faPaperPlane);
 export const Camera = fa(faCamera);
 export const User = fa(faUser);
 export const Mail = fa(faEnvelope);

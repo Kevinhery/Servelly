@@ -2375,7 +2375,10 @@
       "blockTitle": "Bloquer « {{name}} »",
       "blockHint": "Le client ne pourra plus se connecter à son portail ni activer de poste. Ses caisses continuent de vendre et d'envoyer leurs clôtures.",
       "unblockTitle": "Débloquer « {{name}} »",
-      "unblockHint": "Le client pourra de nouveau se connecter à son portail."
+      "unblockHint": "Le client pourra de nouveau se connecter à son portail.",
+      "unpaid": "Pas encore payé",
+      "expired": "Abonnement terminé",
+      "endsSoon": "Se termine bientôt"
     },
     "establishments": {
       "add": "Ajouter une boutique",
@@ -2528,7 +2531,8 @@
       "yearlyTtc": "{{amount}} TTC",
       "yearlyAmount": "Tarif annuel HT, 12 mois (facultatif)",
       "yearlyHint": "Laissez vide pour facturer 12 fois le prix mensuel.",
-      "yearlySaving": "Le client économise {{amount}} HT sur l'année, soit environ {{months}} mois offerts."
+      "yearlySaving": "Le client économise {{amount}} HT sur l'année, soit environ {{months}} mois offerts.",
+      "editTitle": "Modifier le prix : {{offer}}"
     },
     "company": {
       "title": "Mentions légales sur les factures",
@@ -2958,6 +2962,8 @@
     "errors": {
       "IMAGE_INVALID": "Choisissez une image PNG, JPEG ou WebP.",
       "IMAGE_TOO_LARGE": "Image trop lourde (1,5 Mo au plus)."
-    }
+    },
+    "today": "Aujourd'hui",
+    "yesterday": "Hier"
   }
 }

@@ -43,7 +43,7 @@ import {
   type PortalOverview,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
-import { Composer, MessageList } from '../support/Conversation';
+import { ChatHeader, Composer, MessageList, ThreadRow } from '../support/Conversation';
 import {
   AuthCard,
   AuthError,
@@ -2295,12 +2295,11 @@ function DeclareModal({
 }
 
 /**
- * Paiements d'abonnement, lot 2 — portail d'échange : écrire à Servelly
- * (question, preuve de paiement avec capture) et lire ses réponses.
+ * Paiements d'abonnement, lot 2 — portail d'échange, façon messagerie de
+ * téléphone : liste des conversations, puis fil avec bulles et saisie en bas.
  */
 function PortalMessages({ overview }: { overview: PortalOverview }) {
   const { t } = useTranslation();
-  const { dateTime } = useFormat();
   const { data, error } = useSupportThreads();
   const errorText = useErrorMessage();
   const [open, setOpen] = useState<string | 'new' | null>(null);
@@ -2323,37 +2322,27 @@ function PortalMessages({ overview }: { overview: PortalOverview }) {
         </button>
       </div>
       {error && <p className="text-sm text-danger-ink">{errorText(error)}</p>}
-      {data && data.threads.length === 0 && (
-        <p className={`${cardCls} p-4 text-sm text-muted`}>{t('support.none')}</p>
-      )}
-      <ul className="flex flex-col gap-2">
-        {(data?.threads ?? []).map((x) => (
-          <li key={x.id}>
-            <button
-              type="button"
-              onClick={() => setOpen(x.id)}
-              className={`${cardCls} flex w-full flex-col gap-1 p-3 text-left`}
-              data-testid={`portal-thread-${x.id}`}
-            >
-              <span className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className={`text-base ${x.unread ? 'font-bold' : 'font-semibold'}`}>
-                  {x.subject}
-                </span>
-                {x.unread && (
-                  <span className="rounded-full bg-danger px-2 text-xs leading-6 text-white">
-                    {t('support.newReply')}
-                  </span>
-                )}
-              </span>
-              <span className="text-xs text-muted">
-                {x.establishmentName ? `${x.establishmentName} · ` : ''}
-                {dateTime(x.lastMessageAt)} ·{' '}
-                {t(x.status === 'closed' ? 'support.closed' : 'support.open')}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className={`${cardCls} overflow-hidden`}>
+        {data && data.threads.length === 0 && (
+          <p className="p-4 text-sm text-muted">{t('support.none')}</p>
+        )}
+        <ul>
+          {(data?.threads ?? []).map((x) => (
+            <li key={x.id}>
+              <ThreadRow
+                title={x.subject}
+                subtitle={x.establishmentName}
+                preview={x.preview}
+                at={x.lastMessageAt}
+                unread={x.unread}
+                closed={x.status === 'closed'}
+                onClick={() => setOpen(x.id)}
+                testId={`portal-thread-${x.id}`}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -2372,40 +2361,36 @@ function NewThread({
   const [tried, setTried] = useState(false);
   const [establishmentId, setEstablishmentId] = useState(overview.establishments[0]?.id ?? '');
   return (
-    <section className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="portal-message-form">
-      <button
-        type="button"
-        className="self-start text-sm font-semibold text-primary"
-        onClick={() => onDone(null)}
-      >
-        {t('support.back')}
-      </button>
-      <h2 className="text-lg font-bold">{t('support.new')}</h2>
-      <Field label={t('support.subject')}>
-        <input
-          className={inputCls}
-          value={subject}
-          maxLength={120}
-          onChange={(ev) => setSubject(ev.target.value)}
-          placeholder={t('support.subjectPlaceholder')}
-          data-testid="portal-message-subject"
-        />
-      </Field>
-      {overview.establishments.length > 1 && (
-        <Field label={t('support.establishment')}>
-          <select
+    <section className={`${cardCls} overflow-hidden`} data-testid="portal-message-form">
+      <ChatHeader title="Servelly" subtitle={t('support.new')} onBack={() => onDone(null)} />
+      <div className="flex flex-col gap-3 p-3">
+        <Field label={t('support.subject')}>
+          <input
             className={inputCls}
-            value={establishmentId}
-            onChange={(ev) => setEstablishmentId(ev.target.value)}
-          >
-            {overview.establishments.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
+            value={subject}
+            maxLength={120}
+            onChange={(ev) => setSubject(ev.target.value)}
+            placeholder={t('support.subjectPlaceholder')}
+            data-testid="portal-message-subject"
+          />
         </Field>
-      )}
+        {overview.establishments.length > 1 && (
+          <Field label={t('support.establishment')}>
+            <select
+              className={inputCls}
+              value={establishmentId}
+              onChange={(ev) => setEstablishmentId(ev.target.value)}
+            >
+              {overview.establishments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <p className="text-xs text-muted">{t('portal.security.paymentWarning')}</p>
+      </div>
       <Composer
         placeholder={t('support.bodyPlaceholder')}
         pending={create.isPending}
@@ -2430,7 +2415,6 @@ function NewThread({
           );
         }}
       />
-      <p className="text-xs text-muted">{t('portal.security.paymentWarning')}</p>
     </section>
   );
 }
@@ -2442,24 +2426,24 @@ function PortalThread({ id, onBack }: { id: string; onBack: () => void }) {
   const reply = useReplyThread(id);
   const qc = useQueryClient();
   return (
-    <section className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="portal-thread">
-      <button
-        type="button"
-        className="self-start text-sm font-semibold text-primary"
-        onClick={onBack}
-      >
-        {t('support.back')}
-      </button>
-      {error && <p className="text-sm text-danger-ink">{errorText(error)}</p>}
+    <section className={`${cardCls} overflow-hidden`} data-testid="portal-thread">
+      <ChatHeader
+        title="Servelly"
+        subtitle={
+          data
+            ? [data.thread.subject, data.thread.establishmentName].filter(Boolean).join(' · ')
+            : '…'
+        }
+        onBack={onBack}
+      />
+      {error && <p className="p-3 text-sm text-danger-ink">{errorText(error)}</p>}
       {data && (
         <>
-          <h2 className="text-lg font-bold">{data.thread.subject}</h2>
-          {data.thread.establishmentName && (
-            <p className="-mt-2 text-sm text-muted">{data.thread.establishmentName}</p>
-          )}
           <MessageList messages={data.messages} side="client" load={loadAttachment} />
           {data.thread.status === 'closed' && (
-            <p className="text-sm text-muted">{t('support.closedHint')}</p>
+            <p className="bg-sunken px-3 pb-2 text-center text-xs text-muted">
+              {t('support.closedHint')}
+            </p>
           )}
           <Composer
             placeholder={t('support.replyPlaceholder')}

@@ -69,6 +69,11 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-price-yearly').fill('200');
     await page.getByTestId('admin-price-save').click();
     await expect(page.getByTestId('admin-price-yearly-bar')).toContainText('232,00');
+    // « Modifier » remplit le formulaire et l'annonce
+    await page.getByTestId('admin-price-edit-bar').click();
+    await expect(page.getByTestId('admin-price-form-title')).toContainText('Servelly Bar');
+    await expect(page.getByTestId('admin-price-yearly')).toHaveValue('200');
+    await expect(page.getByTestId('admin-price-amount')).toBeFocused();
 
     // Paiements d'abonnement, lot 1 — un client paie 1 an et le déclare dans son portail
     const payer = `payeur-${Date.now()}@exemple.cd`;
@@ -168,6 +173,7 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-tab-accounts').click();
     await page.getByTestId('admin-search').fill('Didier');
     await page.getByTestId('admin-search-submit').click();
+    await expect(page.getByTestId(`admin-account-${email}`)).toContainText('Pas encore payé');
     await page.getByTestId(`admin-account-${email}`).click();
     await expect(page.getByTestId('admin-account-detail')).toContainText('Papa Didier');
 

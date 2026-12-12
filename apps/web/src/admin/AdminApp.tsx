@@ -5,7 +5,7 @@
  * postes, coupons, blocage) et journal des actions. Jamais le détail des
  * ventes des clients (F17.7).
  */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   LICENSED_MODULES,
@@ -21,7 +21,7 @@ import {
   type LicensedModule,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
-import { Composer, MessageList } from '../support/Conversation';
+import { ChatHeader, Composer, MessageList, ThreadRow } from '../support/Conversation';
 import { AuthCard, AuthScene, AuthSubmit, PasswordInput, PillInput } from '../components/auth';
 import {
   Field,
@@ -619,9 +619,25 @@ function AccountTable({
                     <span className="font-semibold text-danger-ink">
                       {t('admin.accounts.blocked')}
                     </span>
+                  ) : !a.expiresOn ? (
+                    // Jamais payé : à activer, pas « en règle »
+                    <span
+                      className="font-semibold text-accent-ink"
+                      data-testid="admin-status-unpaid"
+                    >
+                      {t('admin.accounts.unpaid')}
+                    </span>
+                  ) : tone === 'danger' ? (
+                    <span className="font-semibold text-danger-ink">
+                      {t('admin.accounts.expired')}
+                    </span>
                   ) : a.lateUploads ? (
                     <span className="font-semibold text-warning-ink">
                       {t('admin.accounts.late')}
+                    </span>
+                  ) : tone === 'warning' ? (
+                    <span className="font-semibold text-warning-ink">
+                      {t('admin.accounts.endsSoon')}
                     </span>
                   ) : (
                     <span className="text-success-ink">{t('admin.accounts.ok')}</span>
@@ -1212,7 +1228,6 @@ function RejectPayment({ p, onClose }: { p: AdminPayment; onClose: () => void })
  */
 function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation();
-  const { dateTime } = useFormat();
   const [status, setStatus] = useState<'open' | 'all'>('open');
   const [openId, setOpenId] = useState<string | null>(null);
   const { data, error } = useSupportThreads(status);
@@ -1242,41 +1257,28 @@ function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
       </div>
       <ErrorLine error={error} />
-      {data && data.threads.length === 0 && (
-        <p className={`${cardCls} p-4 text-sm text-muted`}>{t('support.none')}</p>
-      )}
-      <ul className="flex flex-col gap-2">
-        {(data?.threads ?? []).map((x) => (
-          <li key={x.id}>
-            <button
-              type="button"
-              onClick={() => setOpenId(x.id)}
-              className={`${cardCls} flex w-full flex-col gap-1 p-3 text-left`}
-              data-testid={`admin-thread-${x.id}`}
-            >
-              <span className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className={`text-base ${x.unread ? 'font-bold' : 'font-semibold'}`}>
-                  {x.subject}
-                </span>
-                {x.unread ? (
-                  <span className="rounded-full bg-danger px-2 text-xs leading-6 text-white">
-                    {t('support.toAnswer')}
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted">
-                    {t(x.status === 'closed' ? 'support.closed' : 'support.open')}
-                  </span>
-                )}
-              </span>
-              <span className="text-xs text-muted">
-                {x.accountName} · {x.accountEmail}
-                {x.establishmentName ? ` · ${x.establishmentName}` : ''} ·{' '}
-                {dateTime(x.lastMessageAt)}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className={`${cardCls} overflow-hidden`}>
+        {data && data.threads.length === 0 && (
+          <p className="p-4 text-sm text-muted">{t('support.none')}</p>
+        )}
+        <ul>
+          {(data?.threads ?? []).map((x) => (
+            <li key={x.id}>
+              <ThreadRow
+                title={x.accountName}
+                subtitle={[x.subject, x.establishmentName].filter(Boolean).join(' · ')}
+                preview={x.preview}
+                at={x.lastMessageAt}
+                unread={x.unread}
+                closed={x.status === 'closed'}
+                onClick={() => setOpenId(x.id)}
+                testId={`admin-thread-${x.id}`}
+                tone="accent"
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -1296,36 +1298,36 @@ function AdminThread({
   const reply = useReplyThread(id);
   const close = useCloseThread();
   return (
-    <section className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="admin-thread">
-      <button type="button" className={`${secondaryBtn} self-start`} onClick={onBack}>
-        <ChevronLeft size={16} aria-hidden="true" />
-        {t('support.back')}
-      </button>
-      <ErrorLine error={error ?? close.error} />
-      {data && (
-        <>
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold">{data.thread.subject}</h2>
-              <button
-                type="button"
-                className="text-left text-sm font-semibold text-primary"
-                onClick={() => onOpen(data.thread.accountId)}
-              >
-                {data.thread.accountName} · {data.thread.accountEmail}
-                {data.thread.establishmentName ? ` · ${data.thread.establishmentName}` : ''}
-              </button>
-            </div>
+    <section className={`${cardCls} overflow-hidden`} data-testid="admin-thread">
+      <ChatHeader
+        title={data?.thread.accountName ?? '…'}
+        subtitle={
+          data
+            ? [data.thread.subject, data.thread.accountEmail, data.thread.establishmentName]
+                .filter(Boolean)
+                .join(' · ')
+            : ''
+        }
+        onBack={onBack}
+        tone="accent"
+        {...(data ? { onTitleClick: () => onOpen(data.thread.accountId) } : {})}
+        action={
+          data && (
             <button
               type="button"
-              className={secondaryBtn}
+              className="min-h-10 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-sunken"
               disabled={close.isPending}
               onClick={() => close.mutate({ id, open: data.thread.status === 'closed' })}
               data-testid="admin-thread-close"
             >
               {t(data.thread.status === 'closed' ? 'support.reopen' : 'support.close')}
             </button>
-          </div>
+          )
+        }
+      />
+      <ErrorLine error={error ?? close.error} />
+      {data && (
+        <>
           <MessageList messages={data.messages} side="admin" load={loadAttachment} />
           <Composer
             placeholder={t('support.replyPlaceholder')}
@@ -2106,10 +2108,20 @@ function Prices() {
   const yearCents = yearAmount.trim() === '' ? null : parseUsdToCents(yearAmount);
   const yearInvalid = yearAmount.trim() !== '' && yearCents === null;
   const toText = (c: number) => String(c / 100).replace('.', ',');
+  // « Modifier » remplit le formulaire plus bas : on l'amène à l'écran et on met le curseur dans le prix
+  const formRef = useRef<HTMLFormElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const edit = (m: LicensedModule[], c: number, y: number | null) => {
     setModules(m);
     setAmount(toText(c));
     setYearAmount(y === null ? '' : toText(y));
+    setEditing(m.map((x) => t(`portal.modules.${x}`)).join(' + '));
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      amountRef.current?.focus({ preventScroll: true });
+      amountRef.current?.select();
+    });
   };
   const ttc = (c: number) => c + Math.floor((c * (data?.vatRateBp ?? 1600) + 5000) / 10000);
   const label = (m: LicensedModule[]) => m.map((x) => t(`portal.modules.${x}`)).join(' + ');
@@ -2168,8 +2180,9 @@ function Prices() {
                   <td className="p-3 text-right">
                     <button
                       type="button"
-                      className="min-h-10 px-2 font-semibold text-primary"
+                      className="min-h-10 whitespace-nowrap px-2 font-semibold text-primary"
                       onClick={() => edit(p.modules, p.monthlyHtCents, p.yearlyHtCents)}
+                      data-testid={`admin-price-edit-${p.key}`}
                     >
                       {t('admin.prices.edit')}
                     </button>
@@ -2188,6 +2201,7 @@ function Prices() {
         </div>
       )}
       <form
+        ref={formRef}
         className={`${cardCls} flex flex-col gap-3 p-4`}
         onSubmit={(e) => {
           e.preventDefault();
@@ -2199,12 +2213,15 @@ function Prices() {
                 setModules([]);
                 setAmount('');
                 setYearAmount('');
+                setEditing(null);
               },
             },
           );
         }}
       >
-        <h3 className="text-base font-bold">{t('admin.prices.formTitle')}</h3>
+        <h3 className="text-base font-bold" data-testid="admin-price-form-title">
+          {editing ? t('admin.prices.editTitle', { offer: editing }) : t('admin.prices.formTitle')}
+        </h3>
         <fieldset className="flex flex-wrap gap-4">
           <legend className="mb-1 text-sm text-muted">{t('admin.prices.formHint')}</legend>
           {LICENSED_MODULES.map((m) => (
@@ -2234,6 +2251,7 @@ function Prices() {
             onChange={(e) => setAmount(e.target.value)}
             placeholder="25,00"
             required
+            ref={amountRef}
             data-testid="admin-price-amount"
           />
         </Field>
