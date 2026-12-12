@@ -386,7 +386,7 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot 3 — Navigateur : en-têtes de sécurité (CSP sans ressource extérieure, HSTS en HTTPS, cadres interdits) sur le serveur en ligne, en-têtes de base sur la caisse, session du portail dans un cookie HttpOnly SameSite=Strict + en-tête anti-falsification
 - [x] Lot 4 — Surveillance : onglet Sécurité du portail (connexions), page Sécurité de la console (échecs sur 24 h, adresses les plus actives, blocage d'une adresse pour une durée limitée), alerte par e-mail aux administrateurs en cas de vague d'essais
 - [x] Lot 5 — Caisse : PIN trop faciles refusés à l'assistant (suites, répétitions, 1212, 2580…) ; verrouillage automatique déjà en place (F12.1, 2 min par défaut, réglable)
-- [ ] Lot 5 bis — Caisse : base chiffrée (better-sqlite3-multiple-ciphers, clé protégée par Windows, sauvegardes chiffrées) : validé par Nygma le 2026-12-12, prévu en lot 4 des paiements
+- [x] Lot 5 bis — Caisse : base chiffrée (better-sqlite3-multiple-ciphers, clé tirée du code de secours et protégée par Windows, sauvegardes chiffrées) : déjà en place depuis E12, vérifié le 2026-12-12 sur la caisse installée (fichier illisible sans la clé)
 
 ### Paiements d'abonnement (plan validé par Nygma le 2026-12-12)
 
@@ -395,8 +395,8 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot 1 — E-mail à chaque administrateur et badge dans la console ; validation (coupon + facture envoyés au client) ou refus avec motif (e-mail au client) ; rien ne s'active seul
 - [x] Lot 1 — Garde-fous : une déclaration en attente par établissement, 5 par jour, référence d'opérateur unique, montant différent signalé, rappel aux administrateurs après 2 heures
 - [x] Lot 2 — Portail d'échange : onglet Messages du portail et de la console (badges), captures d'écran vérifiées, e-mail à chaque message, « Écrire au client » depuis la fiche du compte, conversations terminées puis rouvertes
-- [ ] Lot 3 — Notifications sur le téléphone de l'administrateur (console installable)
-- [ ] Lot 4 — Caisse : base chiffrée (voir Lot 5 bis ci-dessus)
+- [ ] Lot 3 — Notifications sur le téléphone de l'administrateur (console installable) : attend l'adresse publique HTTPS du site
+- [x] Lot 4 — Caisse : base chiffrée — déjà fait en E12 (voir Lot 5 bis ci-dessus), rien à ajouter
 
 ## Version 2 (hors périmètre v1)
 
