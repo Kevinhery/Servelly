@@ -5,13 +5,14 @@
  */
 import { z } from 'zod';
 import { cashReportSchema } from './cash';
-import { LICENSED_MODULES } from './licence';
+import { LICENSED_MODULES, establishmentProfileSchema } from './licence';
 
 const perCurrency = z.object({ CDF: z.number().int(), USD: z.number().int() });
 const moduleList = z.array(z.enum(LICENSED_MODULES));
 
 export const portalEstablishmentCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
+  profile: establishmentProfileSchema.optional(),
 });
 
 export const portalStationSchema = z.object({
@@ -141,3 +142,27 @@ export const portalCouponListSchema = z.object({
   coupons: z.array(portalCouponSchema),
 });
 export type PortalCouponList = z.infer<typeof portalCouponListSchema>;
+
+/** F17.14 — offres affichées sur le site vitrine (prix de la console) */
+export const publicOffersSchema = z.object({
+  currency: z.literal('USD'),
+  vatRateBp: z.number().int(),
+  offers: z.array(
+    z.object({
+      key: z.string(),
+      modules: moduleList,
+      monthlyHtCents: z.number().int(),
+      monthlyTtcCents: z.number().int(),
+    }),
+  ),
+});
+export type PublicOffers = z.infer<typeof publicOffersSchema>;
+
+/** F17.14 — installateur Windows proposé après la création du compte */
+export const publicDownloadSchema = z.object({
+  available: z.boolean(),
+  version: z.string().nullable(),
+  sizeBytes: z.number().int().nullable(),
+  url: z.string().nullable(),
+});
+export type PublicDownload = z.infer<typeof publicDownloadSchema>;

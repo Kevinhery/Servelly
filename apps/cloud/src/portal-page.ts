@@ -40,7 +40,23 @@ export async function registerPortalPage(
     reply.header('cache-control', 'no-cache');
     return reply.sendFile('portal.html', dir);
   };
-  app.get('/', async (_request, reply) => reply.redirect('/portal'));
+  // F17.14 — site vitrine à la racine (entrée « site.html ») ; sans lui, le portail
+  if (existsSync(join(dir, 'site.html'))) {
+    const sendSite = async (
+      _request: unknown,
+      reply: {
+        sendFile: (f: string, root: string) => unknown;
+        header: (k: string, v: string) => unknown;
+      },
+    ) => {
+      reply.header('cache-control', 'no-cache');
+      return reply.sendFile('site.html', dir);
+    };
+    app.get('/', sendSite);
+    app.get('/creer-mon-compte', sendSite);
+  } else {
+    app.get('/', async (_request, reply) => reply.redirect('/portal'));
+  }
   app.get('/portal', send);
   app.get('/portal/*', send);
   // Console Servelly — page à part (entrée « admin.html »)

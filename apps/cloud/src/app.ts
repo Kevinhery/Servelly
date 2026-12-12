@@ -18,6 +18,9 @@ import { registerPortalPage } from './portal-page';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerAdmin } from './admin';
+import { registerPublic } from './public';
+import { googleConfigFromEnv, registerGoogle, type GoogleConfig, type GoogleFetch } from './google';
+import { establishmentPublic, profileValues, publicOf } from './profile';
 import { fileMailer, type Mailer } from './mailer';
 import { uuidv7 } from '@restokasa/core';
 import {
@@ -44,6 +47,11 @@ export interface CloudAppOptions {
   payment?: PaymentNumbers;
   /** E17 — dossier des pages construites (apps/web/dist) ; null : pas de page servie */
   portalDir?: string | null;
+  /** F17.14 — connexion Google (par défaut : variables d'environnement) */
+  google?: GoogleConfig | null;
+  googleFetch?: GoogleFetch;
+  /** Dossier de l'installateur Windows (par défaut apps/desktop/release) */
+  downloadDir?: string;
   /** Console Servelly — clé privée des coupons (PEM) ; absente : pas d'émission depuis la console */
   couponPrivateKey?: string | null;
   /** F17.12 — envoi des e-mails ; par défaut, fichiers .eml dans le dossier temporaire */
@@ -96,7 +104,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     });
     const [acc] = await db.select().from(account).where(eq(account.id, accountId));
     const ests = await db
-      .select({ id: establishment.id, name: establishment.name })
+      .select(establishmentPublic)
       .from(establishment)
       .where(eq(establishment.accountId, accountId));
     if (!acc) throw new CloudAppError(404, 'ACCOUNT_NOT_FOUND');
@@ -159,9 +167,12 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
           passwordHash,
           activity: input.activity,
         });
-        await tx
-          .insert(establishment)
-          .values({ id: uuidv7(), accountId, name: input.establishmentName });
+        await tx.insert(establishment).values({
+          id: uuidv7(),
+          accountId,
+          name: input.establishmentName,
+          ...profileValues(input.profile),
+        });
       });
     } catch {
       // Deux créations simultanées avec le même e-mail : l'index unique tranche
@@ -213,9 +224,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       tokenHash: sha256(token),
       signingKey: signingKeyOf(token),
     });
-    return reply
-      .status(201)
-      .send({ stationId, stationToken: token, establishment: { id: est.id, name: est.name } });
+    return reply.status(201).send({ stationId, stationToken: token, establishment: publicOf(est) });
   });
 
   // F17.9 — contrôle en ligne d'un coupon saisi sur la caisse (usage unique)
@@ -261,6 +270,15 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     couponPrivateKey: options.couponPrivateKey ?? null,
     mailer: options.mailer ?? fileMailer(join(tmpdir(), 'servelly-mails')),
   });
+  registerGoogle(app, {
+    db,
+    now,
+    config: options.google === undefined ? googleConfigFromEnv(process.env) : options.google,
+    ...(options.googleFetch ? { fetch: options.googleFetch } : {}),
+    openSession,
+  });
+  // F17.14 — site vitrine : offres et téléchargement
+  registerPublic(app, { db, ...(options.downloadDir ? { downloadDir: options.downloadDir } : {}) });
   if (options.portalDir !== null) await registerPortalPage(app, options.portalDir);
 
   // E16 — réception des clôtures (changements + Z), envois signés par le poste

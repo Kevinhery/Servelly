@@ -32,6 +32,7 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         portal: fileURLToPath(new URL('./portal.html', import.meta.url)),
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)),
+        site: fileURLToPath(new URL('./site.html', import.meta.url)),
       },
     },
   },

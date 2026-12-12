@@ -1,0 +1,94 @@
+/* F17.14 — site vitrine : quelques matières propres au site (ticket, coupon) */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+}
+.site ::selection {
+  background: var(--sv-accent);
+  color: var(--sv-on-accent);
+}
+.site a:focus-visible,
+.site button:focus-visible,
+.site summary:focus-visible {
+  outline: 3px solid var(--sv-accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+.site h1,
+.site h2,
+.site h3 {
+  text-wrap: balance;
+}
+.site p {
+  text-wrap: pretty;
+}
+/* Bord dentelé du ticket thermique (haut et bas) */
+.sv-paper {
+  --tooth: 9px;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+      calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 1px) no-repeat;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+      calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 1px) no-repeat;
+}
+/* Coupon : encoches rondes de part et d'autre de la ligne de découpe */
+.sv-coupon-main {
+  -webkit-mask:
+    radial-gradient(circle at 100% 0, #0000 18px, #000 19px) top / 100% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 18px, #000 19px) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at 100% 0, #0000 18px, #000 19px) top / 100% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 18px, #000 19px) bottom / 100% 51% no-repeat;
+}
+.sv-coupon-stub {
+  -webkit-mask:
+    radial-gradient(circle at 0 0, #0000 18px, #000 19px) top / 100% 51% no-repeat,
+    radial-gradient(circle at 0 100%, #0000 18px, #000 19px) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at 0 0, #0000 18px, #000 19px) top / 100% 51% no-repeat,
+    radial-gradient(circle at 0 100%, #0000 18px, #000 19px) bottom / 100% 51% no-repeat;
+}
+@media (max-width: 767px) {
+  .sv-coupon-main {
+    -webkit-mask:
+      radial-gradient(circle at 0 100%, #0000 18px, #000 19px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 100%, #0000 18px, #000 19px) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle at 0 100%, #0000 18px, #000 19px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 100%, #0000 18px, #000 19px) right / 51% 100% no-repeat;
+  }
+  .sv-coupon-stub {
+    -webkit-mask:
+      radial-gradient(circle at 0 0, #0000 18px, #000 19px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 0, #0000 18px, #000 19px) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle at 0 0, #0000 18px, #000 19px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 0, #0000 18px, #000 19px) right / 51% 100% no-repeat;
+  }
+}
+/* Le ticket sort de la caisse une seule fois, au chargement */
+@keyframes sv-print {
+  from {
+    clip-path: inset(0 0 45% 0);
+    transform: translateY(-24px) rotate(-3deg);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0) rotate(-3deg);
+  }
+}
+.sv-print {
+  transform: rotate(-3deg);
+  animation: sv-print 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-print {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -26,6 +26,17 @@ function setToken(token: string | null) {
   else localStorage.removeItem(TOKEN_KEY);
   notify();
 }
+/**
+ * F17.14 — session ouverte par le site (création du compte, connexion
+ * Google) : le jeton arrive dans le fragment de l'adresse, jamais envoyé au
+ * serveur ; on le garde puis on l'efface de la barre d'adresse.
+ */
+if (typeof window !== 'undefined' && window.location.hash.startsWith('#session=')) {
+  const token = decodeURIComponent(window.location.hash.slice('#session='.length));
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
 export function useToken(): string | null {
   return useSyncExternalStore((l) => {
     listeners.add(l);

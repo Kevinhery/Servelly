@@ -528,28 +528,10 @@
         "amount": "Montant",
         "free": "Offert"
       },
-      "discountReasons": [
-        "Client fidèle",
-        "Retard du service",
-        "Geste commercial",
-        "Personnel"
-      ],
-      "freeReasons": [
-        "Offert maison",
-        "Erreur de commande",
-        "Plat raté",
-        "Client fidèle"
-      ],
-      "voidReasons": [
-        "Erreur de saisie",
-        "Client parti",
-        "Plat raté",
-        "Rupture"
-      ],
-      "cancelReasons": [
-        "Erreur",
-        "Changement d'avis"
-      ],
+      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
+      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
+      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
+      "cancelReasons": ["Erreur", "Changement d'avis"],
       "stockOutcome": "Que devient l’article ?",
       "stock": {
         "restock": "Remis en stock",
@@ -643,12 +625,7 @@
     "submit": "Créer l'avoir",
     "done": "Avoir enregistré.",
     "giveBack": "Rendre au client : {{amount}}",
-    "reasons": [
-      "Erreur de caisse",
-      "Client mécontent",
-      "Plat raté",
-      "Article non servi"
-    ],
+    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"],
     "restock": "Remettre la marchandise en stock",
     "print": "Imprimer l'avoir",
     "printed": "Imprimé"
@@ -1005,7 +982,7 @@
       "establishment": "Nom de l’établissement",
       "activity": "Activité",
       "email": "E-mail",
-      "password": "Mot de passe (8 caractères minimum)"
+      "password": "Mot de passe"
     },
     "activities": {
       "restaurant": "Restaurant",
@@ -1041,7 +1018,8 @@
       "grace_one": "{{modules}} : abonnement terminé depuis 1 jour. Renouvelez pour continuer à vendre.",
       "grace_other": "{{modules}} : abonnement terminé depuis {{count}} jours. Renouvelez pour continuer à vendre.",
       "readonly": "{{modules}} : abonnement terminé, lecture seule. Saisissez un nouveau coupon."
-    }
+    },
+    "noAccountYet": "Pas encore de compte Servelly ? Créez votre compte et votre boutique sur le site Servelly, puis revenez ici pour vous connecter. Les informations de la boutique seront reprises automatiquement."
   },
   "upload": {
     "title": "Envoi des clôtures en ligne",
@@ -2279,6 +2257,248 @@
       "email": "E-mail",
       "save": "Enregistrer les mentions",
       "saved": "Mentions enregistrées : elles s'appliquent aux prochaines factures."
+    }
+  },
+  "site": {
+    "pageTitle": "Servelly — Caisse pour restaurant, bar et hôtel, même sans Internet",
+    "skip": "Aller au contenu",
+    "home": "Servelly, accueil",
+    "nav": {
+      "label": "Menu principal",
+      "restaurant": "Restaurant",
+      "bar": "Bar & lounge",
+      "hotel": "Hôtel",
+      "pricing": "Tarifs",
+      "login": "Se connecter",
+      "menu": "Menu"
+    },
+    "cta": {
+      "demo": "Télécharger la démo",
+      "signup": "Créer mon compte"
+    },
+    "hero": {
+      "title": "Toute votre salle, reliée. Même sans Internet.",
+      "lead": "La caisse, l’écran cuisine, les téléphones des serveurs et le menu QR travaillent ensemble sur votre Wi-Fi. Le courant ou Internet coupe ? Les ventes continuent.",
+      "facts": {
+        "currencies": "Francs et dollars",
+        "mobileMoney": "M-Pesa, Airtel Money, Orange Money",
+        "multi": "Plusieurs postes"
+      }
+    },
+    "devices": {
+      "till": "Caisse principale",
+      "tillAlt": "Écran de commande de la caisse Servelly : produits par couleur et ticket de la table 1",
+      "kitchen": "Écran cuisine",
+      "kitchenAlt": "Écran cuisine Servelly avec trois bons à préparer",
+      "qr": "Menu QR à table",
+      "qrAlt": "Menu ouvert par le QR code de la table 1 sur un téléphone"
+    },
+    "receipt": {
+      "aria": "Ticket de démonstration : 7 000 francs payés par M-Pesa, soit 2,46 dollars",
+      "place": "Bar-Restaurant · Table 1",
+      "or": "soit",
+      "demo": "TICKET DE DÉMONSTRATION"
+    },
+    "stations": {
+      "title": "Un service complet, poste par poste.",
+      "lead": "Images réelles de Servelly sur la boutique de démonstration.",
+      "offline": {
+        "title": "Plusieurs postes, et aucune vente perdue",
+        "text": "Un poste principal et des postes secondaires reliés par votre Wi-Fi. Si le réseau tombe, chaque poste continue de vendre et tout se remet d’accord au retour.",
+        "points": [
+          "Marche sans Internet : il ne sert qu’à l’activation et à l’envoi des clôtures",
+          "Pas de vente perdue pendant une coupure de courant",
+          "Plan de salle : tables libres, occupées, addition demandée"
+        ],
+        "alt": "Plan de salle Servelly avec tables libres et occupées"
+      },
+      "kitchen": {
+        "title": "La cuisine sous contrôle",
+        "text": "Chaque commande part au bon poste, cuisine ou bar, sur un écran. Vous voyez depuis combien de temps elle attend et quand elle est prête.",
+        "points": [
+          "Bons séparés par poste : cuisine, bar, room service",
+          "Temps d’attente visible sur chaque bon",
+          "Le serveur est prévenu quand c’est prêt"
+        ],
+        "alt": "Écran cuisine avec les bons des tables 1 et 3"
+      },
+      "qr": {
+        "title": "Le client commande par QR code",
+        "text": "Un QR code par table. Le client ouvre le menu sur son téléphone, choisit et envoie ; le serveur confirme avant que la commande parte en cuisine.",
+        "points": [
+          "Aucune application à installer pour le client",
+          "Le serveur garde la main : il confirme chaque commande",
+          "QR codes imprimables depuis la caisse"
+        ],
+        "alt": "Menu QR sur téléphone",
+        "altAdmin": "Liste des QR codes des tables dans la caisse"
+      },
+      "waiter": {
+        "title": "Des serveurs indépendants",
+        "text": "Chaque serveur prend les commandes sur son téléphone Android, à table, et les envoie directement en cuisine. Plus d’allers-retours au comptoir.",
+        "points": [
+          "Connexion avec son code personnel",
+          "Fonctionne sur le Wi-Fi local, sans Internet",
+          "Chacun suit ses tables et ses additions"
+        ],
+        "alt": "Prise de commande sur le téléphone d’une serveuse"
+      },
+      "money": {
+        "title": "Francs, dollars et Mobile Money",
+        "text": "Encaissez en francs, en dollars ou les deux à la fois, au taux du jour que vous fixez. M-Pesa, Airtel Money et Orange Money sont enregistrés avec leur référence.",
+        "points": [
+          "Paiement mixte CDF et USD, monnaie rendue arrondie",
+          "Taux du jour gardé sur chaque paiement",
+          "Clôture de caisse claire, même pour un débutant"
+        ]
+      }
+    },
+    "modules": {
+      "title": "Un module pour chaque métier.",
+      "lead": "Prenez seulement ce qu’il vous faut, ou combinez-les. Une même caisse pour tout l’établissement.",
+      "table": {
+        "name": "Servelly Table",
+        "for": "Restaurants, maquis, terrasses",
+        "text": "Plan de salle, commandes à table, écran cuisine, menu QR, partage de l’addition et clôture du jour."
+      },
+      "bar": {
+        "name": "Servelly Bar",
+        "for": "Bars, lounges, boîtes de nuit",
+        "text": "Vente rapide au comptoir, bouteilles et verres, stock des boissons suivi à chaque vente, serveurs sur téléphone."
+      },
+      "stay": {
+        "name": "Servelly Stay",
+        "for": "Hôtels, motels, résidences",
+        "text": "Chambres et réservations, arrivées et départs, consommations reportées sur la chambre, ménage."
+      }
+    },
+    "coupon": {
+      "title": "Essayez avant de payer.",
+      "label": "Coupon de démonstration",
+      "name": "Servelly Table + Bar + Stay",
+      "text": "Installez Servelly sur votre PC Windows : il démarre avec une boutique d’exemple pour tout essayer, seul, à votre rythme.",
+      "includes": [
+        "Caisse et plan de salle",
+        "Écran cuisine",
+        "Serveurs sur téléphone",
+        "Menu QR à table"
+      ],
+      "free": "Gratuit",
+      "freeNote": "Sans carte, sans Internet",
+      "version": "Windows · version {{version}} · {{size}} Mo",
+      "soon": "Le téléchargement arrive bientôt. Contactez-nous sur WhatsApp en attendant.",
+      "steps": [
+        "Essayez la démo",
+        "Créez votre compte et votre boutique en ligne",
+        "Payez par Mobile Money",
+        "Recevez votre code d’activation par e-mail"
+      ]
+    },
+    "pricing": {
+      "title": "Tarifs",
+      "lead": "Un abonnement par mois, par établissement. Payez par Mobile Money, recevez votre code et votre facture par e-mail.",
+      "loading": "Chargement des tarifs…",
+      "empty": "Les tarifs seront bientôt affichés ici. Contactez-nous sur WhatsApp pour un devis.",
+      "combo": "Offre combinée",
+      "perMonth": "/ mois",
+      "ht": "{{amount}} hors taxe",
+      "note": "Prix en dollars, TVA 16 % comprise. Payables aussi en francs au taux du jour."
+    },
+    "faq": {
+      "title": "Questions fréquentes",
+      "lead": "Une autre question ? Écrivez-nous.",
+      "items": [
+        {
+          "q": "Faut-il Internet pour travailler ?",
+          "a": "Non. La vente, l’encaissement, la cuisine, le stock et la clôture marchent sans Internet, sur votre réseau Wi-Fi. Internet sert à activer le poste principal et à envoyer chaque clôture."
+        },
+        {
+          "q": "Que se passe-t-il pendant une coupure de courant ?",
+          "a": "Chaque vente validée est enregistrée tout de suite sur le poste. Au retour du courant, vous reprenez là où vous étiez. Un onduleur sur le poste principal est conseillé."
+        },
+        {
+          "q": "De quel matériel ai-je besoin ?",
+          "a": "Un PC Windows pour la caisse principale, une imprimante de tickets si vous voulez imprimer, et si vous le souhaitez des téléphones Android pour les serveurs et une tablette pour la cuisine."
+        },
+        {
+          "q": "Comment payer l’abonnement ?",
+          "a": "Par Mobile Money (M-Pesa, Airtel Money, Orange Money). Vous recevez par e-mail votre code d’activation et votre facture."
+        },
+        {
+          "q": "Mes données sont-elles en sécurité ?",
+          "a": "Elles restent sur vos postes ; seules les clôtures sont envoyées à Servelly pour votre suivi à distance. Les codes du personnel sont protégés et chaque action importante est tracée."
+        },
+        {
+          "q": "Puis-je essayer avant de payer ?",
+          "a": "Oui : téléchargez la démo, elle démarre avec une boutique d’exemple. Créez votre compte seulement quand vous êtes prêt."
+        }
+      ]
+    },
+    "footer": {
+      "about": "Logiciel de caisse et de gestion pour restaurants, bars, lounges et hôtels en République démocratique du Congo.",
+      "contact": "Contact",
+      "sample": "Coordonnées d’exemple, bientôt remplacées.",
+      "links": "Liens",
+      "rdc": "Fait pour la RDC"
+    },
+    "signup": {
+      "pageTitle": "Créer mon compte — Servelly",
+      "title": "Créez votre compte et votre boutique.",
+      "lead": "Deux minutes suffisent. Vous téléchargez ensuite Servelly et la caisse reprend votre boutique toute seule.",
+      "steps": [
+        "Créez votre compte ici",
+        "Téléchargez et installez Servelly",
+        "Dans la caisse, connectez-vous avec cet e-mail et ce mot de passe",
+        "Payez par Mobile Money et recevez votre code d’activation"
+      ],
+      "google": "Continuer avec Google",
+      "or": "ou avec votre e-mail",
+      "googleOk": "Compte Google vérifié : {{email}}. Il reste votre boutique et le mot de passe de la caisse.",
+      "you": "Vous",
+      "shop": "Votre boutique",
+      "more": "Adresse, NIF et RCCM (facultatif, à compléter plus tard)",
+      "fields": {
+        "name": "Votre nom",
+        "email": "E-mail",
+        "password": "Mot de passe",
+        "tillPassword": "Mot de passe de la caisse",
+        "shop": "Nom de la boutique",
+        "activity": "Activité",
+        "city": "Ville",
+        "phone": "Téléphone",
+        "address": "Adresse",
+        "taxId": "NIF",
+        "rccm": "RCCM"
+      },
+      "passwordHint": "Au moins 8 caractères. La caisse vous le demandera pour se connecter à votre compte.",
+      "submit": "Créer mon compte",
+      "creating": "Création en cours…",
+      "already": "Déjà un compte ?",
+      "errors": {
+        "EMAIL_TAKEN": "Cet e-mail a déjà un compte. Connectez-vous au portail.",
+        "GOOGLE_EXPIRED": "La connexion Google a expiré. Recommencez avec « Continuer avec Google ».",
+        "GOOGLE_FAILED": "La connexion avec Google n’a pas abouti. Réessayez ou utilisez votre e-mail.",
+        "GOOGLE_CANCELLED": "Connexion Google annulée.",
+        "GOOGLE_DISABLED": "La connexion avec Google n’est pas encore disponible. Utilisez votre e-mail.",
+        "ACCOUNT_BLOCKED": "Ce compte est suspendu. Contactez Servelly.",
+        "NETWORK": "Pas de connexion. Vérifiez Internet puis réessayez.",
+        "UNKNOWN": "Une erreur est survenue. Réessayez dans un instant.",
+        "VALIDATION": "Vérifiez les champs : un renseignement manque ou n’est pas valable."
+      }
+    },
+    "done": {
+      "badge": "Compte créé",
+      "title": "« {{shop}} » est prête.",
+      "lead": "Votre compte {{email}} est créé. Votre boutique attend son code d’activation, envoyé par e-mail après votre paiement.",
+      "downloadTitle": "Téléchargez Servelly",
+      "downloadText": "Installez-le sur le PC de la caisse principale.",
+      "download": "Télécharger pour Windows ({{version}}, {{size}} Mo)",
+      "steps": [
+        "Installez Servelly, puis ouvrez Paramètres > Compte Servelly",
+        "Connectez-vous avec votre e-mail et votre mot de passe : la boutique est reprise",
+        "Payez par Mobile Money, puis collez le code d’activation reçu par e-mail"
+      ],
+      "portal": "Ouvrir mon portail"
     }
   }
 }

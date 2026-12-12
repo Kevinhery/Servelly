@@ -3,7 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCloudApp, issueCoupon, openCloudDb, type CloudDbHandle } from '@restokasa/cloud';
 import { createCloudLink, type CloudFetch } from '@restokasa/cloud-link';
-import { openDatabase, seedDemo, verifyAuditChain, type DatabaseHandle } from '@restokasa/db';
+import {
+  establishment,
+  openDatabase,
+  seedDemo,
+  verifyAuditChain,
+  type DatabaseHandle,
+} from '@restokasa/db';
 import type { LicenceResponse, LoginResponse, LoginUser } from '@restokasa/shared';
 import { buildServer } from './app';
 
@@ -27,7 +33,9 @@ const toCloud: CloudFetch = async (url, init) => {
     method: init.method as 'POST',
     url: url.replace(/^https?:\/\/[^/]+/, ''),
     headers: init.headers,
-    ...(init.body ? { payload: typeof init.body === 'string' ? init.body : Buffer.from(init.body) } : {}),
+    ...(init.body
+      ? { payload: typeof init.body === 'string' ? init.body : Buffer.from(init.body) }
+      : {}),
   });
   return { status: res.statusCode, json: async () => res.json() as unknown };
 };
@@ -48,11 +56,16 @@ async function loginAs(name: string, pin: string) {
 const post = (url: string, payload: object) =>
   app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${token}` }, payload });
 const licence = async () => (await app.inject('/api/licence')).json() as LicenceResponse;
-const statusOf = (l: LicenceResponse) => Object.fromEntries(l.modules.map((m) => [m.module, m.status]));
+const statusOf = (l: LicenceResponse) =>
+  Object.fromEntries(l.modules.map((m) => [m.module, m.status]));
 
 beforeAll(async () => {
   cloudHandle = await openCloudDb();
-  cloudApp = await buildCloudApp({ db: cloudHandle.db, couponPublicKey: publicKey, now: () => clock });
+  cloudApp = await buildCloudApp({
+    db: cloudHandle.db,
+    couponPublicKey: publicKey,
+    now: () => clock,
+  });
   h = openDatabase(':memory:');
   await seedDemo(h.db);
   app = await buildServer({
@@ -96,6 +109,8 @@ describe('E15 activation du poste principal et licences', () => {
         password: 'motdepasse1',
         activity: 'restaurant',
         establishmentName: 'Chez Mama',
+        // F17.14 — fiche saisie sur le site
+        profile: { city: 'Kinshasa', phone: '+243 81 222 3333', taxId: 'A7654321Z' },
       },
     };
     internet = false;
@@ -105,8 +120,19 @@ describe('E15 activation du poste principal et licences', () => {
     const res = await post('/api/licence/activate', signup);
     expect(res.statusCode).toBe(200);
     const l = res.json() as LicenceResponse;
-    expect(l).toMatchObject({ mode: 'activated', establishment: { name: 'Chez Mama', accountEmail: 'mama@exemple.cd' } });
+    expect(l).toMatchObject({
+      mode: 'activated',
+      establishment: { name: 'Chez Mama', accountEmail: 'mama@exemple.cd' },
+    });
     expect(statusOf(l)).toEqual({ table: 'unlicensed', bar: 'unlicensed', stay: 'unlicensed' });
+    // F17.14 — la fiche en ligne complète la boutique locale sans écraser l'adresse
+    const est = h.db.select().from(establishment).get();
+    expect(est).toMatchObject({
+      address: 'Avenue Mama Yemo, Lubumbashi',
+      taxId: 'A7654321Z',
+      receiptHeader: 'Tél. +243 81 222 3333',
+    });
+    expect(verifyAuditChain(h.db).ok).toBe(true);
     const again = await post('/api/licence/activate', signup);
     expect(again.json()).toMatchObject({ error: { code: 'ALREADY_ACTIVATED' } });
   });
@@ -125,7 +151,9 @@ describe('E15 activation du poste principal et licences', () => {
       privatePem,
     );
     // Collé depuis WhatsApp, avec un retour à la ligne
-    const res = await post('/api/licence/coupons', { code: `${c.code.slice(0, 50)}\n${c.code.slice(50)}` });
+    const res = await post('/api/licence/coupons', {
+      code: `${c.code.slice(0, 50)}\n${c.code.slice(50)}`,
+    });
     expect(res.statusCode).toBe(200);
     const l = res.json() as LicenceResponse;
     expect(statusOf(l)).toEqual({ table: 'active', bar: 'active', stay: 'unlicensed' });
@@ -138,15 +166,30 @@ describe('E15 activation du poste principal et licences', () => {
     const other = await cloudApp.inject({
       method: 'POST',
       url: '/v1/accounts',
-      payload: { name: 'Autre', email: 'autre@exemple.cd', password: 'motdepasse1', activity: 'bar', establishmentName: 'Autre bar' },
+      payload: {
+        name: 'Autre',
+        email: 'autre@exemple.cd',
+        password: 'motdepasse1',
+        activity: 'bar',
+        establishmentName: 'Autre bar',
+      },
     });
     expect(other.statusCode).toBe(201);
-    const foreign = await issueCoupon(cloudHandle.db, { email: 'autre@exemple.cd', modules: ['stay'], months: 1, today: clock }, privatePem);
+    const foreign = await issueCoupon(
+      cloudHandle.db,
+      { email: 'autre@exemple.cd', modules: ['stay'], months: 1, today: clock },
+      privatePem,
+    );
     expect((await post('/api/licence/coupons', { code: foreign.code })).json()).toMatchObject({
       error: { code: 'COUPON_OTHER_ESTABLISHMENT' },
     });
-    const mine = await issueCoupon(cloudHandle.db, { email: 'mama@exemple.cd', modules: ['stay'], months: 1, today: clock }, privatePem);
-    const tampered = mine.code.slice(0, 30) + (mine.code[30] === 'A' ? 'B' : 'A') + mine.code.slice(31);
+    const mine = await issueCoupon(
+      cloudHandle.db,
+      { email: 'mama@exemple.cd', modules: ['stay'], months: 1, today: clock },
+      privatePem,
+    );
+    const tampered =
+      mine.code.slice(0, 30) + (mine.code[30] === 'A' ? 'B' : 'A') + mine.code.slice(31);
     expect((await post('/api/licence/coupons', { code: tampered })).json()).toMatchObject({
       error: { code: 'COUPON_INVALID' },
     });
@@ -156,7 +199,11 @@ describe('E15 activation du poste principal et licences', () => {
   it('tout marche sans Internet ; coupon saisi hors ligne confirmé au retour', async () => {
     internet = false;
     expect((await post('/api/tickets', { type: 'tab', tabName: 'Kabeya' })).statusCode).toBe(201);
-    const stay = await issueCoupon(cloudHandle.db, { email: 'mama@exemple.cd', modules: ['stay'], months: 1, today: clock }, privatePem);
+    const stay = await issueCoupon(
+      cloudHandle.db,
+      { email: 'mama@exemple.cd', modules: ['stay'], months: 1, today: clock },
+      privatePem,
+    );
     const res = await post('/api/licence/coupons', { code: stay.code });
     expect(res.statusCode).toBe(200);
     const l = res.json() as LicenceResponse;

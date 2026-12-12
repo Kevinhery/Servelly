@@ -7,7 +7,6 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import {
-  ACTIVITIES,
   activateChoiceSchema,
   licenceResponseSchema,
   type ActivateRequest,
@@ -47,11 +46,17 @@ export function useModuleVisible(): (m: LicensedModule) => boolean {
 }
 
 function formatDate(iso: string, locale: string): string {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 }
 
 /** Message du bandeau pour l'état le plus urgent */
-function bannerOf(l: LicenceResponse): { kind: ModuleStatus; modules: LicensedModule[]; days: number; date: string | null } | null {
+function bannerOf(
+  l: LicenceResponse,
+): { kind: ModuleStatus; modules: LicensedModule[]; days: number; date: string | null } | null {
   if (l.mode === 'demo') return { kind: 'demo', modules: [], days: 0, date: null };
   for (const kind of ['readonly', 'grace', 'expiring'] as const) {
     const list = l.modules.filter((m) => m.status === kind);
@@ -64,7 +69,8 @@ function bannerOf(l: LicenceResponse): { kind: ModuleStatus; modules: LicensedMo
       };
     }
   }
-  if (l.modules.every((m) => m.status === 'unlicensed')) return { kind: 'unlicensed', modules: [], days: 0, date: null };
+  if (l.modules.every((m) => m.status === 'unlicensed'))
+    return { kind: 'unlicensed', modules: [], days: 0, date: null };
   return null;
 }
 
@@ -79,7 +85,9 @@ export function LicenceBanner() {
   if (!b) return null;
   const names = b.modules.map((m) => t(`modules.${m}`)).join(' + ');
   const tone =
-    b.kind === 'demo' || b.kind === 'expiring' ? 'bg-accent-soft text-ink' : 'bg-danger-soft text-danger-ink';
+    b.kind === 'demo' || b.kind === 'expiring'
+      ? 'bg-accent-soft text-ink'
+      : 'bg-danger-soft text-danger-ink';
   return (
     <div
       role="status"
@@ -103,19 +111,20 @@ export function LicenceBanner() {
   );
 }
 
+/**
+ * F17.14 — le compte et la boutique se créent sur le site Servelly ; la caisse
+ * ne fait que s'y connecter (un seul chemin), puis reprend la fiche en ligne.
+ */
 function ActivationForm({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [activity, setActivity] = useState<(typeof ACTIVITIES)[number]>('restaurant');
-  const [establishmentName, setEstablishmentName] = useState('');
   const [choices, setChoices] = useState<CloudEstablishment[] | null>(null);
 
   const activate = useMutation({
-    mutationFn: async (body: ActivateRequest) => api('/api/licence/activate', { method: 'POST', body }),
+    mutationFn: async (body: ActivateRequest) =>
+      api('/api/licence/activate', { method: 'POST', body }),
     onSuccess: (res) => {
       const choice = activateChoiceSchema.safeParse(res);
       if (choice.success) setChoices(choice.data.choose);
@@ -125,11 +134,7 @@ function ActivationForm({ onDone }: { onDone: () => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    activate.mutate(
-      mode === 'signup'
-        ? { mode, account: { name, email, password, activity, establishmentName } }
-        : { mode, email, password },
-    );
+    activate.mutate({ mode: 'login', email, password });
   };
 
   if (choices) {
@@ -142,9 +147,12 @@ function ActivationForm({ onDone }: { onDone: () => void }) {
             type="button"
             className={secondaryBtn}
             disabled={activate.isPending}
-            onClick={() => activate.mutate({ mode: 'login', email, password, establishmentId: c.id })}
+            onClick={() =>
+              activate.mutate({ mode: 'login', email, password, establishmentId: c.id })
+            }
           >
             {c.name}
+            {c.city ? ` · ${c.city}` : ''}
           </button>
         ))}
       </div>
@@ -153,51 +161,9 @@ function ActivationForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" data-testid="activation-form">
-      <div role="group" className="flex gap-2">
-        {(['signup', 'login'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={mode === m}
-            className={`${secondaryBtn} aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary`}
-            onClick={() => {
-              setMode(m);
-              activate.reset();
-            }}
-          >
-            {t(`licence.mode.${m}`)}
-          </button>
-        ))}
-      </div>
-      {mode === 'signup' && (
-        <>
-          <Field label={t('licence.fields.name')}>
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoComplete="name" />
-          </Field>
-          <Field label={t('licence.fields.establishment')}>
-            <input
-              className={inputCls}
-              value={establishmentName}
-              onChange={(e) => setEstablishmentName(e.target.value)}
-              required
-              minLength={2}
-            />
-          </Field>
-          <Field label={t('licence.fields.activity')}>
-            <select
-              className={inputCls}
-              value={activity}
-              onChange={(e) => setActivity(e.target.value as (typeof ACTIVITIES)[number])}
-            >
-              {ACTIVITIES.map((a) => (
-                <option key={a} value={a}>
-                  {t(`licence.activities.${a}`)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </>
-      )}
+      <p className="rounded-lg bg-sunken p-3 text-sm" data-testid="activation-site-hint">
+        {t('licence.noAccountYet')}
+      </p>
       <Field label={t('licence.fields.email')}>
         <input
           className={inputCls}
@@ -215,13 +181,12 @@ function ActivationForm({ onDone }: { onDone: () => void }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-          minLength={mode === 'signup' ? 8 : 1}
-          autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+          autoComplete="current-password"
         />
       </Field>
       <p className="text-xs text-muted">{t('licence.internetOnce')}</p>
       <button type="submit" className={`${primaryBtn} self-start`} disabled={activate.isPending}>
-        {t(mode === 'signup' ? 'licence.createAndActivate' : 'licence.loginAndActivate')}
+        {t('licence.loginAndActivate')}
       </button>
       {activate.isError && (
         <p role="alert" className="text-sm text-danger-ink">
@@ -239,7 +204,9 @@ function CouponForm() {
   const [code, setCode] = useState('');
   const apply = useMutation({
     mutationFn: async () =>
-      licenceResponseSchema.parse(await api('/api/licence/coupons', { method: 'POST', body: { code } })),
+      licenceResponseSchema.parse(
+        await api('/api/licence/coupons', { method: 'POST', body: { code } }),
+      ),
     onSuccess: (data) => {
       qc.setQueryData(LICENCE_KEY, data);
       setCode('');
@@ -264,7 +231,11 @@ function CouponForm() {
         />
       </Field>
       <p className="text-xs text-muted">{t('licence.couponHint')}</p>
-      <button type="submit" className={`${primaryBtn} self-start`} disabled={apply.isPending || code.trim().length < 10}>
+      <button
+        type="submit"
+        className={`${primaryBtn} self-start`}
+        disabled={apply.isPending || code.trim().length < 10}
+      >
         {t('licence.applyCoupon')}
       </button>
       {apply.isSuccess && <p className="text-sm text-success-ink">{t('licence.couponApplied')}</p>}
@@ -294,7 +265,11 @@ export function LicenceSettings() {
   const { data } = useLicence();
   if (!data || !can('settings.manage')) return null;
   return (
-    <section id="servelly" className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="settings-licence">
+    <section
+      id="servelly"
+      className={`${cardCls} flex flex-col gap-3 p-4`}
+      data-testid="settings-licence"
+    >
       <h3 className="flex items-center gap-2 text-lg font-bold">
         <ShieldCheck className="h-5 w-5" aria-hidden />
         {t('licence.title')}
@@ -311,11 +286,18 @@ export function LicenceSettings() {
       )}
       <ul className="grid gap-2 sm:grid-cols-3" data-testid="licence-modules">
         {data.modules.map((m) => (
-          <li key={m.module} className="rounded-xl border border-line p-3" data-testid={`licence-${m.module}`} data-status={m.status}>
+          <li
+            key={m.module}
+            className="rounded-xl border border-line p-3"
+            data-testid={`licence-${m.module}`}
+            data-status={m.status}
+          >
             <span className="block font-semibold">{t(`modules.${m.module}`)}</span>
             <span className={`text-sm ${STATUS_TONE[m.status]}`}>
               {t(`licence.status.${m.status}`)}
-              {m.expiresOn ? ` · ${t('licence.until', { date: formatDate(m.expiresOn, i18n.language) })}` : ''}
+              {m.expiresOn
+                ? ` · ${t('licence.until', { date: formatDate(m.expiresOn, i18n.language) })}`
+                : ''}
             </span>
           </li>
         ))}
@@ -326,7 +308,9 @@ export function LicenceSettings() {
         <>
           <CouponForm />
           {data.pendingOnlineCheck > 0 && (
-            <p className="text-xs text-muted">{t('licence.pendingOnline', { count: data.pendingOnlineCheck })}</p>
+            <p className="text-xs text-muted">
+              {t('licence.pendingOnline', { count: data.pendingOnlineCheck })}
+            </p>
           )}
           {data.coupons.some((c) => c.rejectedReason) && (
             <p className="text-sm text-danger-ink">{t('licence.couponRejected')}</p>

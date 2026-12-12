@@ -22,7 +22,14 @@ export const COUPON_PREFIX = 'SVL1-';
  * - `readonly` : grâce finie, effectif à l'ouverture de journée suivante ;
  * - `unlicensed` : module non acheté, masqué.
  */
-export const MODULE_STATUSES = ['demo', 'active', 'expiring', 'grace', 'readonly', 'unlicensed'] as const;
+export const MODULE_STATUSES = [
+  'demo',
+  'active',
+  'expiring',
+  'grace',
+  'readonly',
+  'unlicensed',
+] as const;
 export type ModuleStatus = (typeof MODULE_STATUSES)[number];
 
 export const moduleLicenceSchema = z.object({
@@ -50,7 +57,12 @@ export type LicenceCouponView = z.infer<typeof licenceCouponViewSchema>;
 export const licenceResponseSchema = z.object({
   mode: z.enum(['demo', 'activated']),
   establishment: z
-    .object({ cloudId: z.string(), name: z.string(), accountEmail: z.string(), activatedAt: z.string() })
+    .object({
+      cloudId: z.string(),
+      name: z.string(),
+      accountEmail: z.string(),
+      activatedAt: z.string(),
+    })
     .nullable(),
   modules: z.array(moduleLicenceSchema),
   coupons: z.array(licenceCouponViewSchema),
@@ -67,6 +79,27 @@ const email = z
   .refine((v) => v.length <= 200);
 const password = z.string().min(8).max(200);
 
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === '' ? undefined : v))
+    .optional();
+
+/**
+ * F17.14 — fiche de la boutique saisie en ligne ; elle descend dans la caisse
+ * à l'activation (pré-remplit l'assistant de premier démarrage).
+ */
+export const establishmentProfileSchema = z.object({
+  city: optionalText(80),
+  phone: optionalText(40),
+  address: optionalText(200),
+  taxId: optionalText(60),
+  rccm: optionalText(60),
+});
+export type EstablishmentProfile = z.infer<typeof establishmentProfileSchema>;
+
 /** Création du compte Servelly (F17.1) */
 export const signupSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -74,13 +107,36 @@ export const signupSchema = z.object({
   password,
   activity: activitySchema,
   establishmentName: z.string().trim().min(2).max(120),
+  /** F17.14 — fiche de la boutique (facultative : la caisse ancienne ne l'envoie pas) */
+  profile: establishmentProfileSchema.optional(),
 });
 export type SignupRequest = z.infer<typeof signupSchema>;
+
+/** F17.14 — fin d'une création de compte commencée avec Google */
+export const googleSignupSchema = z.object({
+  googleToken: z.string().min(10).max(200),
+  /** Mot de passe de la caisse (elle se connecte par e-mail et mot de passe) */
+  password,
+  activity: activitySchema,
+  establishmentName: z.string().trim().min(2).max(120),
+  profile: establishmentProfileSchema.optional(),
+});
+export type GoogleSignupRequest = z.infer<typeof googleSignupSchema>;
 
 export const ownerLoginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export type OwnerLoginRequest = z.infer<typeof ownerLoginSchema>;
 
-export const cloudEstablishmentSchema = z.object({ id: z.string(), name: z.string() });
+const profileField = z.string().nullable().optional();
+export const cloudEstablishmentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  // F17.14 — fiche saisie sur le site (absente d'un ancien serveur)
+  city: profileField,
+  phone: profileField,
+  address: profileField,
+  taxId: profileField,
+  rccm: profileField,
+});
 export type CloudEstablishment = z.infer<typeof cloudEstablishmentSchema>;
 
 /** Réponse du serveur en ligne à la création du compte ou à la connexion */
@@ -113,7 +169,12 @@ export type CloudRedeemResponse = z.infer<typeof cloudRedeemResponseSchema>;
 
 /** Activation depuis la caisse : connexion OU création du compte, puis choix de l'établissement */
 export const activateRequestSchema = z.union([
-  z.object({ mode: z.literal('login'), email, password: z.string().min(1).max(200), establishmentId: z.string().optional() }),
+  z.object({
+    mode: z.literal('login'),
+    email,
+    password: z.string().min(1).max(200),
+    establishmentId: z.string().optional(),
+  }),
   z.object({ mode: z.literal('signup'), account: signupSchema }),
 ]);
 export type ActivateRequest = z.infer<typeof activateRequestSchema>;

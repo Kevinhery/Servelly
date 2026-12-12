@@ -40,6 +40,12 @@ export const establishment = pgTable(
       .notNull()
       .references(() => account.id),
     name: text('name').notNull(),
+    // F17.14 — fiche saisie sur le site, reprise par la caisse à l'activation
+    city: text('city'),
+    phone: text('phone'),
+    address: text('address'),
+    taxId: text('tax_id'),
+    rccm: text('rccm'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('establishment_account_idx').on(t.accountId)],

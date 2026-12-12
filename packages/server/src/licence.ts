@@ -27,6 +27,7 @@ import {
 } from '@restokasa/core';
 import {
   activation,
+  establishment,
   couponsToConfirm,
   currentActivation,
   findLicenceCoupon,
@@ -66,11 +67,11 @@ export interface LicenceOptions {
 
 function grants(db: Db): Array<LicenceGrant & { row: LicenceCouponRow }> {
   return listLicenceCoupons(db).map((row) => ({
-      row,
-      modules: row.modules.split(',').filter(Boolean) as LicenceModule[],
-      expiresOn: row.expiresOn,
-      rejected: row.rejectedReason !== null,
-    }));
+    row,
+    modules: row.modules.split(',').filter(Boolean) as LicenceModule[],
+    expiresOn: row.expiresOn,
+    rejected: row.rejectedReason !== null,
+  }));
 }
 
 function openDayStart(db: Db): Date | null {
@@ -131,13 +132,20 @@ function cloudFailure(err: unknown): AppError {
     case 'EMAIL_TAKEN':
       return new AppError(409, 'CLOUD_EMAIL_TAKEN', 'errors.cloudEmailTaken');
     case 'ESTABLISHMENT_NOT_FOUND':
-      return new AppError(404, 'CLOUD_ESTABLISHMENT_NOT_FOUND', 'errors.cloudEstablishmentNotFound');
+      return new AppError(
+        404,
+        'CLOUD_ESTABLISHMENT_NOT_FOUND',
+        'errors.cloudEstablishmentNotFound',
+      );
     default:
       return new AppError(502, 'CLOUD_ERROR', 'errors.cloudError');
   }
 }
 
-export function registerLicence(app: FastifyInstance, options: LicenceOptions): { recheck(): Promise<void> } {
+export function registerLicence(
+  app: FastifyInstance,
+  options: LicenceOptions,
+): { recheck(): Promise<void> } {
   const { db, auth } = options;
   const now = options.now ?? (() => new Date());
   let cloud = options.cloud ?? null;
@@ -170,7 +178,8 @@ export function registerLicence(app: FastifyInstance, options: LicenceOptions): 
       const s = states.find((x) => x.module === m);
       return s ? isModuleUsable(s.status) : false;
     });
-    if (!usable) throw new AppError(403, 'MODULE_READ_ONLY', 'errors.moduleReadOnly', { modules: needed });
+    if (!usable)
+      throw new AppError(403, 'MODULE_READ_ONLY', 'errors.moduleReadOnly', { modules: needed });
   });
 
   /** Confirme en ligne les coupons pas encore vérifiés (silencieux sans Internet) */
@@ -202,11 +211,13 @@ export function registerLicence(app: FastifyInstance, options: LicenceOptions): 
 
   // F17.3 — activation du poste principal (Internet requis une seule fois)
   app.post('/api/licence/activate', manage, async (request) => {
-    if (currentActivation(db)) throw new AppError(409, 'ALREADY_ACTIVATED', 'errors.alreadyActivated');
+    if (currentActivation(db))
+      throw new AppError(409, 'ALREADY_ACTIVATED', 'errors.alreadyActivated');
     const input = activateRequestSchema.parse(request.body);
     let session: CloudSessionResponse;
     try {
-      session = input.mode === 'signup' ? await link().signup(input.account) : await link().login(input);
+      session =
+        input.mode === 'signup' ? await link().signup(input.account) : await link().login(input);
     } catch (err) {
       throw cloudFailure(err);
     }
@@ -221,7 +232,10 @@ export function registerLicence(app: FastifyInstance, options: LicenceOptions): 
     const label = stationName(db, options.stationId) ?? options.stationId;
     let activated;
     try {
-      activated = await link().activate(session.token, { establishmentId: est.id, stationLabel: label });
+      activated = await link().activate(session.token, {
+        establishmentId: est.id,
+        stationLabel: label,
+      });
     } catch (err) {
       throw cloudFailure(err);
     }
@@ -233,6 +247,29 @@ export function registerLicence(app: FastifyInstance, options: LicenceOptions): 
         accountEmail: session.account.email,
         activatedAt: at,
       });
+      // F17.14 — la fiche saisie sur le site complète la boutique locale,
+      // sans jamais écraser ce que le gérant a déjà renseigné
+      const online = activated.establishment;
+      const local = tx.db.select().from(establishment).limit(1).get();
+      if (local) {
+        const patch: Partial<typeof establishment.$inferInsert> = {};
+        if (!local.address && (online.address || online.city)) {
+          patch.address = [online.address, online.city].filter(Boolean).join(', ');
+        }
+        if (!local.taxId && online.taxId) patch.taxId = online.taxId;
+        if (!local.rccm && online.rccm) patch.rccm = online.rccm;
+        if (!local.receiptHeader && online.phone) patch.receiptHeader = `Tél. ${online.phone}`;
+        if (Object.keys(patch).length > 0) {
+          const after = tx.update(establishment, local.id, patch);
+          tx.audit({
+            action: 'establishment.update',
+            entity: 'establishment',
+            entityId: local.id,
+            before: local,
+            after,
+          });
+        }
+      }
       // Jeton du poste : table locale, jamais synchronisée
       saveCloudCredential(tx.db, activated.stationToken, link().baseUrl, at, activated.stationId);
       tx.audit({
@@ -283,7 +320,10 @@ export function registerLicence(app: FastifyInstance, options: LicenceOptions): 
   });
 
   if (options.recheckIntervalMs !== false) {
-    const timer = setInterval(() => void recheck().catch(() => undefined), options.recheckIntervalMs ?? 30 * 60_000);
+    const timer = setInterval(
+      () => void recheck().catch(() => undefined),
+      options.recheckIntervalMs ?? 30 * 60_000,
+    );
     timer.unref();
     app.addHook('onClose', async () => clearInterval(timer));
   }

@@ -29,6 +29,7 @@ import {
 import { invoicePdf, invoiceSummaries } from './billing';
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
+import { profileValues } from './profile';
 import {
   account,
   coupon,
@@ -258,9 +259,9 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
   // Règle 2 — un établissement de plus ; son poste principal s'active depuis la caisse
   app.post('/v1/portal/establishments', async (request, reply) => {
     const accountId = await sessionAccount(request);
-    const { name } = portalEstablishmentCreateSchema.parse(request.body);
+    const { name, profile } = portalEstablishmentCreateSchema.parse(request.body);
     const id = uuidv7();
-    await db.insert(establishment).values({ id, accountId, name });
+    await db.insert(establishment).values({ id, accountId, name, ...profileValues(profile) });
     return reply.status(201).send({ id, name });
   });
 

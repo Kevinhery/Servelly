@@ -528,28 +528,10 @@
         "amount": "Amount",
         "free": "Free"
       },
-      "discountReasons": [
-        "Loyal customer",
-        "Slow service",
-        "Goodwill",
-        "Staff"
-      ],
-      "freeReasons": [
-        "On the house",
-        "Order mistake",
-        "Failed dish",
-        "Loyal customer"
-      ],
-      "voidReasons": [
-        "Entry mistake",
-        "Customer left",
-        "Failed dish",
-        "Out of stock"
-      ],
-      "cancelReasons": [
-        "Mistake",
-        "Changed mind"
-      ],
+      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
+      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
+      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
+      "cancelReasons": ["Mistake", "Changed mind"],
       "stockOutcome": "What happens to the item?",
       "stock": {
         "restock": "Back in stock",
@@ -643,12 +625,7 @@
     "submit": "Create credit note",
     "done": "Credit note saved.",
     "giveBack": "Give back to customer: {{amount}}",
-    "reasons": [
-      "Till mistake",
-      "Unhappy customer",
-      "Failed dish",
-      "Item not served"
-    ],
+    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"],
     "restock": "Put the goods back in stock",
     "print": "Print credit note",
     "printed": "Printed"
@@ -1005,7 +982,7 @@
       "establishment": "Establishment name",
       "activity": "Business",
       "email": "E-mail",
-      "password": "Password (at least 8 characters)"
+      "password": "Password"
     },
     "activities": {
       "restaurant": "Restaurant",
@@ -1041,7 +1018,8 @@
       "grace_one": "{{modules}}: subscription ended 1 day ago. Renew to keep selling.",
       "grace_other": "{{modules}}: subscription ended {{count}} days ago. Renew to keep selling.",
       "readonly": "{{modules}}: subscription ended, read only. Enter a new coupon."
-    }
+    },
+    "noAccountYet": "No Servelly account yet? Create your account and your shop on the Servelly website, then come back here to sign in. Your shop details will be filled in automatically."
   },
   "upload": {
     "title": "Sending closings online",
@@ -2279,6 +2257,248 @@
       "email": "Email",
       "save": "Save details",
       "saved": "Details saved: they apply to the next invoices."
+    }
+  },
+  "site": {
+    "pageTitle": "Servelly — POS for restaurants, bars and hotels, even without Internet",
+    "skip": "Skip to content",
+    "home": "Servelly, home",
+    "nav": {
+      "label": "Main menu",
+      "restaurant": "Restaurant",
+      "bar": "Bar & lounge",
+      "hotel": "Hotel",
+      "pricing": "Pricing",
+      "login": "Sign in",
+      "menu": "Menu"
+    },
+    "cta": {
+      "demo": "Download the demo",
+      "signup": "Create my account"
+    },
+    "hero": {
+      "title": "Your whole floor, connected. Even without Internet.",
+      "lead": "The till, the kitchen screen, your waiters’ phones and the QR menu work together over your Wi-Fi. Power or Internet goes down? Sales keep going.",
+      "facts": {
+        "currencies": "Francs and dollars",
+        "mobileMoney": "M-Pesa, Airtel Money, Orange Money",
+        "multi": "Several stations"
+      }
+    },
+    "devices": {
+      "till": "Main till",
+      "tillAlt": "Servelly order screen: colour-coded products and the ticket for table 1",
+      "kitchen": "Kitchen screen",
+      "kitchenAlt": "Servelly kitchen screen with three tickets to prepare",
+      "qr": "QR menu at the table",
+      "qrAlt": "Menu opened from table 1’s QR code on a phone"
+    },
+    "receipt": {
+      "aria": "Demo receipt: 7,000 francs paid with M-Pesa, that is 2.46 dollars",
+      "place": "Bar-Restaurant · Table 1",
+      "or": "or",
+      "demo": "DEMO RECEIPT"
+    },
+    "stations": {
+      "title": "Full service, station by station.",
+      "lead": "Real Servelly screens, from the demo shop.",
+      "offline": {
+        "title": "Several stations, no lost sales",
+        "text": "A main station and secondary stations linked over your Wi-Fi. If the network drops, each station keeps selling and everything syncs back up afterwards.",
+        "points": [
+          "Works without Internet: it is only used for activation and sending closings",
+          "No lost sales during a power cut",
+          "Floor plan: free tables, busy tables, bill requested"
+        ],
+        "alt": "Servelly floor plan with free and busy tables"
+      },
+      "kitchen": {
+        "title": "The kitchen under control",
+        "text": "Each order goes to the right station, kitchen or bar, on a screen. You see how long it has been waiting and when it is ready.",
+        "points": [
+          "Tickets split by station: kitchen, bar, room service",
+          "Waiting time shown on each ticket",
+          "The waiter is told when it is ready"
+        ],
+        "alt": "Kitchen screen with tickets for tables 1 and 3"
+      },
+      "qr": {
+        "title": "Guests order with a QR code",
+        "text": "One QR code per table. The guest opens the menu on their phone, picks and sends; the waiter confirms before the order goes to the kitchen.",
+        "points": [
+          "No app for the guest to install",
+          "The waiter stays in charge and confirms each order",
+          "QR codes printable from the till"
+        ],
+        "alt": "QR menu on a phone",
+        "altAdmin": "Table QR codes listed in the till"
+      },
+      "waiter": {
+        "title": "Independent waiters",
+        "text": "Each waiter takes orders on their Android phone at the table and sends them straight to the kitchen. No more trips to the counter.",
+        "points": [
+          "Sign in with a personal code",
+          "Runs on local Wi-Fi, no Internet",
+          "Everyone follows their own tables and bills"
+        ],
+        "alt": "Taking an order on a waitress’s phone"
+      },
+      "money": {
+        "title": "Francs, dollars and Mobile Money",
+        "text": "Take francs, dollars or both at once, at the daily rate you set. M-Pesa, Airtel Money and Orange Money are recorded with their reference.",
+        "points": [
+          "Mixed CDF and USD payment, rounded change",
+          "The daily rate is kept on every payment",
+          "A clear cash closing, even for a beginner"
+        ]
+      }
+    },
+    "modules": {
+      "title": "A module for each trade.",
+      "lead": "Take only what you need, or combine them. One till for the whole venue.",
+      "table": {
+        "name": "Servelly Table",
+        "for": "Restaurants, maquis, terraces",
+        "text": "Floor plan, table orders, kitchen screen, QR menu, bill splitting and the daily closing."
+      },
+      "bar": {
+        "name": "Servelly Bar",
+        "for": "Bars, lounges, nightclubs",
+        "text": "Fast counter sales, bottles and glasses, drink stock tracked on every sale, waiters on phones."
+      },
+      "stay": {
+        "name": "Servelly Stay",
+        "for": "Hotels, motels, residences",
+        "text": "Rooms and bookings, check-in and check-out, charges posted to the room, housekeeping."
+      }
+    },
+    "coupon": {
+      "title": "Try before you pay.",
+      "label": "Demo coupon",
+      "name": "Servelly Table + Bar + Stay",
+      "text": "Install Servelly on your Windows PC: it starts with a sample shop so you can try everything on your own, at your pace.",
+      "includes": [
+        "Till and floor plan",
+        "Kitchen screen",
+        "Waiters on phones",
+        "QR menu at the table"
+      ],
+      "free": "Free",
+      "freeNote": "No card, no Internet",
+      "version": "Windows · version {{version}} · {{size}} MB",
+      "soon": "The download is coming soon. Contact us on WhatsApp meanwhile.",
+      "steps": [
+        "Try the demo",
+        "Create your account and shop online",
+        "Pay with Mobile Money",
+        "Get your activation code by email"
+      ]
+    },
+    "pricing": {
+      "title": "Pricing",
+      "lead": "One monthly subscription per venue. Pay with Mobile Money, get your code and invoice by email.",
+      "loading": "Loading prices…",
+      "empty": "Prices will be shown here soon. Contact us on WhatsApp for a quote.",
+      "combo": "Bundle",
+      "perMonth": "/ month",
+      "ht": "{{amount}} before tax",
+      "note": "Prices in dollars, 16% VAT included. Also payable in francs at the daily rate."
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "lead": "Another question? Write to us.",
+      "items": [
+        {
+          "q": "Do I need Internet to work?",
+          "a": "No. Selling, payments, kitchen, stock and closing all work without Internet, on your Wi-Fi network. Internet is used to activate the main station and to send each closing."
+        },
+        {
+          "q": "What happens during a power cut?",
+          "a": "Every confirmed sale is saved on the station right away. When power returns, you pick up where you left off. A UPS on the main station is recommended."
+        },
+        {
+          "q": "What hardware do I need?",
+          "a": "A Windows PC for the main till, a receipt printer if you want to print, and optionally Android phones for waiters and a tablet for the kitchen."
+        },
+        {
+          "q": "How do I pay the subscription?",
+          "a": "With Mobile Money (M-Pesa, Airtel Money, Orange Money). You receive your activation code and invoice by email."
+        },
+        {
+          "q": "Is my data safe?",
+          "a": "It stays on your stations; only closings are sent to Servelly so you can follow your business remotely. Staff codes are protected and every important action is logged."
+        },
+        {
+          "q": "Can I try before paying?",
+          "a": "Yes: download the demo, it starts with a sample shop. Create your account only when you are ready."
+        }
+      ]
+    },
+    "footer": {
+      "about": "Point-of-sale and management software for restaurants, bars, lounges and hotels in the Democratic Republic of the Congo.",
+      "contact": "Contact",
+      "sample": "Sample contact details, to be replaced soon.",
+      "links": "Links",
+      "rdc": "Made for the DRC"
+    },
+    "signup": {
+      "pageTitle": "Create my account — Servelly",
+      "title": "Create your account and your shop.",
+      "lead": "It takes two minutes. Then you download Servelly and the till picks up your shop by itself.",
+      "steps": [
+        "Create your account here",
+        "Download and install Servelly",
+        "In the till, sign in with this email and password",
+        "Pay with Mobile Money and get your activation code"
+      ],
+      "google": "Continue with Google",
+      "or": "or with your email",
+      "googleOk": "Google account verified: {{email}}. Your shop and the till password are left.",
+      "you": "You",
+      "shop": "Your shop",
+      "more": "Address, tax ID and RCCM (optional, fill in later)",
+      "fields": {
+        "name": "Your name",
+        "email": "Email",
+        "password": "Password",
+        "tillPassword": "Till password",
+        "shop": "Shop name",
+        "activity": "Business",
+        "city": "City",
+        "phone": "Phone",
+        "address": "Address",
+        "taxId": "Tax ID (NIF)",
+        "rccm": "RCCM"
+      },
+      "passwordHint": "At least 8 characters. The till will ask for it to connect to your account.",
+      "submit": "Create my account",
+      "creating": "Creating…",
+      "already": "Already have an account?",
+      "errors": {
+        "EMAIL_TAKEN": "This email already has an account. Sign in to the portal.",
+        "GOOGLE_EXPIRED": "The Google sign-in expired. Start again with “Continue with Google”.",
+        "GOOGLE_FAILED": "Signing in with Google did not work. Try again or use your email.",
+        "GOOGLE_CANCELLED": "Google sign-in cancelled.",
+        "GOOGLE_DISABLED": "Google sign-in is not available yet. Use your email.",
+        "ACCOUNT_BLOCKED": "This account is suspended. Contact Servelly.",
+        "NETWORK": "No connection. Check the Internet and try again.",
+        "UNKNOWN": "Something went wrong. Try again in a moment.",
+        "VALIDATION": "Check the fields: something is missing or not valid."
+      }
+    },
+    "done": {
+      "badge": "Account created",
+      "title": "“{{shop}}” is ready.",
+      "lead": "Your account {{email}} is created. Your shop is waiting for its activation code, sent by email after payment.",
+      "downloadTitle": "Download Servelly",
+      "downloadText": "Install it on the main till PC.",
+      "download": "Download for Windows ({{version}}, {{size}} MB)",
+      "steps": [
+        "Install Servelly, then open Settings > Servelly account",
+        "Sign in with your email and password: your shop is picked up",
+        "Pay with Mobile Money, then paste the activation code received by email"
+      ],
+      "portal": "Open my portal"
     }
   }
 }

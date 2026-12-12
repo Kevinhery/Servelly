@@ -43,6 +43,13 @@
       "when": 1797077772064,
       "tag": "0005_expiry_reminder",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797081798379,
+      "tag": "0006_establishment_profile",
+      "breakpoints": true
     }
   ]
 }
