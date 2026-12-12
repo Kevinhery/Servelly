@@ -70,6 +70,10 @@ import {
   useSetCompany,
   useSetPrice,
   useToken,
+  useEnableTotp,
+  useSetupRequired,
+  useTotpSetup,
+  finishTotpSetup,
 } from './api';
 
 type Tab = 'overview' | 'accounts' | 'prices' | 'security' | 'audit';
@@ -108,7 +112,130 @@ function ErrorLine({ error }: { error: unknown }) {
 }
 
 export function AdminApp() {
-  return useToken() ? <Shell /> : <Login />;
+  const token = useToken();
+  const setup = useSetupRequired();
+  if (!token) return <Login />;
+  return setup ? <TotpSetup /> : <Shell />;
+}
+
+/**
+ * Sécurité, lot 2 bis — première connexion : relier une application
+ * d'authentification au compte, puis noter les codes de secours.
+ */
+function TotpSetup() {
+  const { t } = useTranslation();
+  const logout = useLogout();
+  const setup = useTotpSetup();
+  const enable = useEnableTotp();
+  const [code, setCode] = useState('');
+  const [noted, setNoted] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    enable.mutate(code.replace(/\s/g, ''));
+  };
+  const groups = setup.data?.secret.match(/.{1,4}/g) ?? [];
+  return (
+    <AuthScene testId="admin-totp-page">
+      <AuthCard
+        top={
+          <p className="mb-3 flex justify-center text-primary-ink">
+            <span className="inline-flex size-12 items-center justify-center rounded-full bg-accent-soft">
+              <ShieldCheck size={22} aria-hidden="true" />
+            </span>
+          </p>
+        }
+        title={t('admin.totp.title')}
+        lead={t('admin.totp.lead')}
+      >
+        {enable.data ? (
+          <div className="flex flex-col gap-3" data-testid="admin-totp-recovery">
+            <p className="text-sm font-semibold">{t('admin.totp.recoveryTitle')}</p>
+            <p className="text-sm text-muted">{t('admin.totp.recoveryHelp')}</p>
+            <ul className="grid grid-cols-2 gap-2 rounded-2xl bg-sunken p-3 font-mono text-sm">
+              {enable.data.recoveryCodes.map((c) => (
+                <li key={c} data-testid="admin-recovery-code">
+                  {c}
+                </li>
+              ))}
+            </ul>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={noted}
+                onChange={(e) => setNoted(e.target.checked)}
+                data-testid="admin-recovery-noted"
+              />
+              {t('admin.totp.noted')}
+            </label>
+            <button
+              type="button"
+              className={primaryBtn}
+              disabled={!noted}
+              onClick={finishTotpSetup}
+              data-testid="admin-totp-done"
+            >
+              {t('admin.totp.open')}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="flex flex-col gap-3.5" data-testid="admin-totp-setup">
+            <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
+              <li>{t('admin.totp.step1')}</li>
+              <li>{t('admin.totp.step2')}</li>
+              <li>{t('admin.totp.step3')}</li>
+            </ol>
+            <ErrorLine error={setup.error} />
+            {setup.data && (
+              <div className="flex flex-col gap-2 rounded-2xl bg-sunken p-3 text-center">
+                <span className="text-xs text-muted">{t('admin.totp.key')}</span>
+                <code
+                  className="flex flex-wrap justify-center gap-x-2 font-mono text-base font-bold tracking-wider"
+                  data-testid="admin-totp-secret"
+                >
+                  {groups.map((g, k) => (
+                    <span key={k} className="whitespace-nowrap">
+                      {g}
+                    </span>
+                  ))}
+                </code>
+                <a
+                  href={setup.data.otpauthUrl}
+                  className="text-sm font-semibold text-primary-ink underline underline-offset-4"
+                >
+                  {t('admin.totp.openOnPhone')}
+                </a>
+              </div>
+            )}
+            <PillInput
+              icon={<ShieldCheck size={15} />}
+              label={t('admin.totp.code')}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={7}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              required
+              data-testid="admin-totp-code"
+            />
+            <ErrorLine error={enable.error} />
+            <div className="mt-2">
+              <AuthSubmit pending={enable.isPending} testId="admin-totp-enable">
+                {t('admin.totp.enable')}
+              </AuthSubmit>
+            </div>
+            <button
+              type="button"
+              className="text-sm font-semibold text-muted underline underline-offset-4"
+              onClick={() => logout.mutate()}
+            >
+              {t('admin.logout')}
+            </button>
+          </form>
+        )}
+      </AuthCard>
+    </AuthScene>
+  );
 }
 
 function Login() {
@@ -116,9 +243,16 @@ function Login() {
   const login = useLogin();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Sécurité, lot 2 bis — le serveur demande le code à 6 chiffres après le mot de passe
+  const [code, setCode] = useState('');
+  const needCode =
+    login.error instanceof AdminError &&
+    ['TOTP_REQUIRED', 'INVALID_CODE'].includes(login.error.code);
+  const [askCode, setAskCode] = useState(false);
+  if (needCode && !askCode) setAskCode(true);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    login.mutate({ email: email.trim(), password });
+    login.mutate({ email: email.trim(), password, ...(askCode && code ? { code } : {}) });
   };
   return (
     <AuthScene testId="admin-login-page">
@@ -152,7 +286,24 @@ function Login() {
             required
             data-testid="admin-password"
           />
-          <ErrorLine error={login.error} />
+          {askCode && (
+            <PillInput
+              icon={<ShieldCheck size={15} />}
+              label={t('admin.totp.code')}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={11}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              required
+              autoFocus
+              data-testid="admin-code"
+            />
+          )}
+          {askCode && <p className="text-xs text-muted">{t('admin.totp.codeHelp')}</p>}
+          {!(login.error instanceof AdminError && login.error.code === 'TOTP_REQUIRED') && (
+            <ErrorLine error={login.error} />
+          )}
           <div className="mt-2">
             <AuthSubmit pending={login.isPending} testId="admin-login-submit">
               {t('admin.login.submit')}

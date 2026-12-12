@@ -98,7 +98,7 @@ pnpm db:seed            # données de démo (PIN : Gérant 1111, Caissier 2222, 
 pnpm --filter @restokasa/cloud dev     # serveur Servelly en ligne en local (http://localhost:4320, PGlite dans apps/cloud/.data)
 pnpm --filter @restokasa/cloud coupon -- --email client@x.cd --modules table,bar --mois 1   # émettre un coupon
 pnpm --filter @restokasa/web build && pnpm --filter @restokasa/cloud dev   # portail du titulaire : http://localhost:4320/portal
-pnpm --filter @restokasa/cloud admin -- --email moi@servelly.cd --nom "Mon nom"   # créer un administrateur (mot de passe demandé)
+pnpm --filter @restokasa/cloud admin -- --email moi@servelly.cd --nom "Mon nom"   # créer un administrateur (mot de passe demandé ; code à 6 chiffres mis en place à sa première connexion)
 # console du propriétaire de Servelly : http://localhost:4320/admin (clé des coupons : SERVELLY_COUPON_KEY)
 # démonstration en ligne (caisse de démo publique, remise à zéro chaque nuit) : pnpm --filter @restokasa/server demo → http://localhost:4330/pos ; l'annoncer au site, au portail et à l'APK avec SERVELLY_DEMO_URL
 # site vitrine : http://localhost:4320/ (après pnpm --filter @restokasa/web build) ; installateur pris dans apps/desktop/release (SERVELLY_DOWNLOAD_DIR)

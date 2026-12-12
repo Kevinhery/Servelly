@@ -2366,7 +2366,9 @@
         "price.set": "Prix enregistré",
         "price.delete": "Prix retiré",
         "settings.update": "Mentions légales modifiées",
-        "security_report.handle": "Signalement traité"
+        "security_report.handle": "Signalement traité",
+        "admin.totp_enable": "Code à 6 chiffres activé",
+        "admin.recovery_code_used": "Code de secours utilisé"
       }
     },
     "errors": {
@@ -2389,7 +2391,12 @@
       "DISCOUNT_TOO_HIGH": "La remise dépasse le montant hors taxe.",
       "DISCOUNT_REASON_REQUIRED": "Indiquez le motif de la remise.",
       "EMAIL_FAILED": "L'e-mail n'est pas parti. Réessayez plus tard.",
-      "INVOICE_NOT_FOUND": "Cette facture n'existe pas."
+      "INVOICE_NOT_FOUND": "Cette facture n'existe pas.",
+      "TOTP_REQUIRED": "Tapez le code à 6 chiffres de votre téléphone.",
+      "INVALID_CODE": "Code incorrect ou déjà utilisé. Attendez le code suivant.",
+      "TOTP_SETUP_REQUIRED": "Activez d'abord le code à 6 chiffres.",
+      "TOTP_ALREADY_ENABLED": "Le code à 6 chiffres est déjà actif.",
+      "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé."
     },
     "quote": {
       "monthlyCombo": "Prix mensuel HT (prix de l'offre)",
@@ -2441,6 +2448,22 @@
       "none": "Aucun signalement pour le moment.",
       "markHandled": "Marquer comme traité",
       "handledOn": "Traité le {{date}}"
+    },
+    "totp": {
+      "title": "Code à 6 chiffres",
+      "lead": "Pour protéger la console, chaque connexion demandera aussi un code affiché sur votre téléphone.",
+      "step1": "Installez une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator…).",
+      "step2": "Ajoutez un compte avec la clé ci-dessous (ou ouvrez le lien depuis le téléphone).",
+      "step3": "Tapez le code à 6 chiffres que l'application affiche.",
+      "key": "Clé à saisir dans l'application",
+      "openOnPhone": "Ouvrir dans l'application du téléphone",
+      "code": "Code à 6 chiffres",
+      "codeHelp": "Le code de votre application d'authentification. Téléphone perdu : tapez un code de secours.",
+      "enable": "Activer",
+      "recoveryTitle": "Codes de secours",
+      "recoveryHelp": "Notez ces 8 codes sur papier et gardez-les en lieu sûr. Chacun remplace une seule fois le téléphone s'il est perdu. Ils ne seront plus affichés.",
+      "noted": "J'ai noté les codes de secours",
+      "open": "Ouvrir la console"
     }
   },
   "site": {

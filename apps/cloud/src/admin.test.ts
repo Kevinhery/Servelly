@@ -12,6 +12,8 @@ import type {
   AdminQuoteResponse,
   AdminSecurityReportList,
   AdminSessionResponse,
+  AdminTotpEnabled,
+  AdminTotpSetup,
   CloudActivateResponse,
   CloudSessionResponse,
 } from '@restokasa/shared';
@@ -22,6 +24,7 @@ import { buildCloudApp } from './app';
 import { openCloudDb, type CloudDbHandle } from './db';
 import type { Mail, Mailer } from './mailer';
 import { referenceOf } from './portal';
+import { totpCode, totpStep } from './totp';
 
 /** Console Servelly — les 7 règles validées par Nygma le 2026-12-11 */
 const keys = generateKeyPairSync('ed25519');
@@ -42,6 +45,8 @@ const mailer: Mailer & { failing: boolean } = {
 let handle: CloudDbHandle;
 let app: FastifyInstance;
 let admin: AdminSessionResponse;
+let totpSecret = '';
+let recoveryCodes: string[] = [];
 const clock = { now: new Date('2026-12-11T09:00:00Z') };
 const ADMIN = { name: 'Nygma', email: 'admin@servelly.test', password: 'une-phrase-tres-longue' };
 
@@ -63,6 +68,22 @@ beforeAll(async () => {
       payload: { email: ADMIN.email, password: ADMIN.password },
     })
   ).json<AdminSessionResponse>();
+  // Sécurité, lot 2 bis — première connexion : mise en place du code à 6 chiffres
+  expect(admin.totpSetupRequired).toBe(true);
+  const setup = (
+    await app.inject({
+      url: '/v1/admin/totp/setup',
+      headers: { authorization: `Bearer ${admin.token}` },
+    })
+  ).json<AdminTotpSetup>();
+  totpSecret = setup.secret;
+  const enabled = await app.inject({
+    method: 'POST',
+    url: '/v1/admin/totp/enable',
+    headers: { authorization: `Bearer ${admin.token}` },
+    payload: { code: totpCode(setup.secret, totpStep(clock.now)) },
+  });
+  recoveryCodes = enabled.json<AdminTotpEnabled>().recoveryCodes;
   // F17.12 — tarifs de départ (sinon pas de coupon : PRICE_MISSING)
   for (const [modules, monthlyHtCents] of [
     [['table'], 2500],
@@ -448,12 +469,12 @@ describe('F17.12 tarifs et factures', () => {
     const saved = clock.now;
     clock.now = new Date('2027-01-02T09:00:00Z');
     try {
-      // La session de 8 h a expiré : nouvelle connexion
+      // La session de 8 h a expiré : nouvelle connexion (code de secours : l'horloge saute en 2027)
       const fresh = (
         await app.inject({
           method: 'POST',
           url: '/v1/admin/sessions',
-          payload: { email: ADMIN.email, password: ADMIN.password },
+          payload: { email: ADMIN.email, password: ADMIN.password, code: recoveryCodes[7] },
         })
       ).json<AdminSessionResponse>();
       const issued = await app
@@ -583,5 +604,71 @@ describe('Sécurité, lot 1 — anti-hameçonnage', () => {
     expect((await app.inject({ url: '/v1/admin/security/reports', headers: h })).statusCode).toBe(
       401,
     );
+  });
+});
+
+describe('Sécurité, lot 2 bis — code à 6 chiffres de la console', () => {
+  const login = (payload: object) =>
+    app.inject({ method: 'POST', url: '/v1/admin/sessions', payload });
+
+  it('mot de passe seul : code demandé ; mauvais code refusé ; bon code accepté une seule fois', async () => {
+    const base = { email: ADMIN.email, password: ADMIN.password };
+    expect((await login(base)).json()).toEqual({ error: { code: 'TOTP_REQUIRED' } });
+    expect((await login({ ...base, code: '000000' })).json()).toEqual({
+      error: { code: 'INVALID_CODE' },
+    });
+    // Pas suivant (le code de la mise en place a déjà servi)
+    clock.now = new Date(clock.now.getTime() + 30_000);
+    const code = totpCode(totpSecret, totpStep(clock.now));
+    const ok = await login({ ...base, code });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json<AdminSessionResponse>().totpSetupRequired).toBeUndefined();
+    // Le même code ne sert pas deux fois
+    expect((await login({ ...base, code })).json()).toEqual({ error: { code: 'INVALID_CODE' } });
+  });
+
+  it('un code de secours remplace le téléphone, une seule fois ; c’est inscrit au journal', async () => {
+    const base = { email: ADMIN.email, password: ADMIN.password };
+    const recovery = recoveryCodes[0] as string;
+    expect((await login({ ...base, code: recovery.toLowerCase() })).statusCode).toBe(200);
+    expect((await login({ ...base, code: recovery })).statusCode).toBe(401);
+    const audit = await aget<AdminAuditList>('/v1/admin/audit');
+    const actions = audit.body.entries.map((e) => e.action);
+    expect(actions).toContain('admin.recovery_code_used');
+    expect(actions).toContain('admin.totp_enable');
+  });
+
+  it('nouvel administrateur : rien d’autre que la mise en place tant que le code n’est pas actif', async () => {
+    await createAdmin(handle.db, {
+      name: 'Second',
+      email: 'second@servelly.test',
+      password: 'une-autre-phrase-longue',
+    });
+    const s = (
+      await login({ email: 'second@servelly.test', password: 'une-autre-phrase-longue' })
+    ).json<AdminSessionResponse>();
+    const h = { authorization: `Bearer ${s.token}` };
+    expect((await app.inject({ url: '/v1/admin/accounts', headers: h })).json()).toEqual({
+      error: { code: 'TOTP_SETUP_REQUIRED' },
+    });
+    const setup = (
+      await app.inject({ url: '/v1/admin/totp/setup', headers: h })
+    ).json<AdminTotpSetup>();
+    expect(setup.otpauthUrl).toContain('otpauth://totp/Servelly%3Asecond%40servelly.test');
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/v1/admin/totp/enable',
+      headers: h,
+      payload: { code: '123456' },
+    });
+    expect(bad.statusCode).toBe(400);
+    const good = await app.inject({
+      method: 'POST',
+      url: '/v1/admin/totp/enable',
+      headers: h,
+      payload: { code: totpCode(setup.secret, totpStep(clock.now)) },
+    });
+    expect(good.json<AdminTotpEnabled>().recoveryCodes).toHaveLength(8);
+    expect((await app.inject({ url: '/v1/admin/accounts', headers: h })).statusCode).toBe(200);
   });
 });

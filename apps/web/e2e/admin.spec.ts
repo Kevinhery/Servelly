@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { totpCode, totpStep } from '../../cloud/src/totp';
 import { CLOUD_PORT, E2E_ADMIN } from '../playwright.config';
 
 const CLOUD = `http://localhost:${CLOUD_PORT}`;
@@ -25,6 +26,27 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await expect(page.getByRole('alert')).toContainText('incorrect');
     await page.getByTestId('admin-email').fill(E2E_ADMIN.email);
     await page.getByTestId('admin-password').fill(E2E_ADMIN.password);
+    await page.getByTestId('admin-login-submit').click();
+    // Sécurité, lot 2 bis — première connexion : code à 6 chiffres obligatoire
+    await expect(page.getByTestId('admin-totp-setup')).toBeVisible();
+    const secret = (await page.getByTestId('admin-totp-secret').innerText()).replace(/\s/g, '');
+    await page.getByTestId('admin-totp-code').fill(totpCode(secret, totpStep(new Date())));
+    await page.getByTestId('admin-totp-enable').click();
+    await expect(page.getByTestId('admin-recovery-code')).toHaveCount(8);
+    await expect(page.getByTestId('admin-totp-done')).toBeDisabled();
+    await page.getByTestId('admin-recovery-noted').check();
+    await page.getByTestId('admin-totp-done').click();
+    await expect(page.getByTestId('admin-overview')).toBeVisible();
+    // Déconnexion puis reconnexion : le code est demandé après le mot de passe
+    await page.getByTestId('admin-logout').click();
+    await page.getByTestId('admin-email').fill(E2E_ADMIN.email);
+    await page.getByTestId('admin-password').fill(E2E_ADMIN.password);
+    await page.getByTestId('admin-login-submit').click();
+    await expect(page.getByTestId('admin-code')).toBeVisible();
+    // Le code de l'activation a déjà servi : on attend le pas suivant
+    const used = totpStep(new Date());
+    await expect.poll(() => totpStep(new Date()), { timeout: 35_000 }).toBeGreaterThan(used);
+    await page.getByTestId('admin-code').fill(totpCode(secret, totpStep(new Date())));
     await page.getByTestId('admin-login-submit').click();
     await expect(page.getByTestId('admin-overview')).toBeVisible();
 

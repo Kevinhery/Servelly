@@ -15,6 +15,8 @@ import {
   adminQuoteResponseSchema,
   adminSecurityReportListSchema,
   adminSessionResponseSchema,
+  adminTotpEnabledSchema,
+  adminTotpSetupSchema,
   companyResponseSchema,
   type AdminCouponIssue,
   type Company,
@@ -23,19 +25,36 @@ import {
 
 const TOKEN_KEY = 'servelly.admin.token';
 const NAME_KEY = 'servelly.admin.name';
+/** Sécurité, lot 2 bis — session limitée à la mise en place du code à 6 chiffres */
+const SETUP_KEY = 'servelly.admin.totpSetup';
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
 export const getAdminName = () => sessionStorage.getItem(NAME_KEY);
-function setSession(token: string | null, name?: string) {
+function setSession(token: string | null, name?: string, setupRequired = false) {
   if (token) {
     sessionStorage.setItem(TOKEN_KEY, token);
     sessionStorage.setItem(NAME_KEY, name ?? '');
+    if (setupRequired) sessionStorage.setItem(SETUP_KEY, '1');
+    else sessionStorage.removeItem(SETUP_KEY);
   } else {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(NAME_KEY);
+    sessionStorage.removeItem(SETUP_KEY);
   }
+  notify();
+}
+const getSetupRequired = () => sessionStorage.getItem(SETUP_KEY) === '1';
+export function useSetupRequired(): boolean {
+  return useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }, getSetupRequired);
+}
+/** Mise en place terminée (codes de secours notés) : la console s'ouvre */
+export function finishTotpSetup() {
+  sessionStorage.removeItem(SETUP_KEY);
   notify();
 }
 export function useToken(): string | null {
@@ -81,11 +100,11 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string }) =>
+    mutationFn: async (body: { email: string; password: string; code?: string }) =>
       adminSessionResponseSchema.parse(await call('/v1/admin/sessions', { method: 'POST', body })),
     onSuccess: (s) => {
       qc.clear();
-      setSession(s.token, s.admin.name);
+      setSession(s.token, s.admin.name, s.totpSetupRequired === true);
     },
   });
 }
@@ -234,3 +253,19 @@ export async function openInvoicePdf(id: string) {
 
 export const useHandleReport = () =>
   useAction((id: string) => call(`/v1/admin/security/reports/${id}/handle`, { method: 'POST' }));
+
+// --- Sécurité, lot 2 bis — code à 6 chiffres ---
+export const useTotpSetup = () =>
+  useQuery({
+    queryKey: ['admin', 'totp', 'setup'],
+    queryFn: async () => adminTotpSetupSchema.parse(await call('/v1/admin/totp/setup')),
+    staleTime: Infinity,
+  });
+
+export const useEnableTotp = () =>
+  useMutation({
+    mutationFn: async (code: string) =>
+      adminTotpEnabledSchema.parse(
+        await call('/v1/admin/totp/enable', { method: 'POST', body: { code } }),
+      ),
+  });

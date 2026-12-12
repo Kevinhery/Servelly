@@ -176,6 +176,13 @@ export const adminUser = pgTable(
     passwordHash: text('password_hash').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    /** Sécurité, lot 2 bis — secret du code à 6 chiffres (base32) ; actif dès totpEnabledAt */
+    totpSecret: text('totp_secret'),
+    totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
+    /** Dernier pas de 30 s accepté : un code ne sert qu'une fois */
+    totpLastStep: bigint('totp_last_step', { mode: 'number' }),
+    /** Empreintes SHA-256 des codes de secours restants (JSON) */
+    recoveryCodesJson: text('recovery_codes_json').notNull().default('[]'),
   },
   (t) => [uniqueIndex('admin_user_email_unique').on(t.email)],
 );
@@ -188,6 +195,8 @@ export const adminSession = pgTable('admin_session', {
     .references(() => adminUser.id),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Sécurité, lot 2 bis — session limitée à la mise en place du code à 6 chiffres */
+  setupOnly: boolean('setup_only').notNull().default(false),
 });
 
 /**

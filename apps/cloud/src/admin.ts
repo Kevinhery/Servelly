@@ -26,6 +26,7 @@ import {
   adminCouponIssueSchema,
   adminEstablishmentCreateSchema,
   adminLoginSchema,
+  adminTotpEnableSchema,
   adminReasonSchema,
   adminPriceSetSchema,
   adminQuoteSchema,
@@ -37,6 +38,8 @@ import {
   type AdminAccountSummary,
   type AdminAuditList,
   type AdminSecurityReportList,
+  type AdminTotpEnabled,
+  type AdminTotpSetup,
   type AdminCoupon,
   type AdminCouponIssued,
   type AdminEstablishment,
@@ -57,6 +60,7 @@ import {
   type InvoiceLine,
 } from './billing';
 import { couponMail } from './emails';
+import { newRecoveryCodes, newTotpSecret, otpauthUrl, recoveryHash, verifyTotp } from './totp';
 import type { Mailer } from './mailer';
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
@@ -215,16 +219,30 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
   const { db, now } = options;
   const failures = new Map<string, { count: number; until: number }>();
 
+  /** Session complète : refusée tant que le code à 6 chiffres n'est pas en place */
   async function sessionAdmin(request: FastifyRequest) {
+    const s = await anySessionAdmin(request);
+    if (s.setupOnly) throw new CloudAppError(403, 'TOTP_SETUP_REQUIRED');
+    return s.adminId;
+  }
+
+  async function anySessionAdmin(request: FastifyRequest) {
     const [s] = await db
-      .select({ adminId: adminSession.adminId, disabledAt: adminUser.disabledAt })
+      .select({
+        adminId: adminSession.adminId,
+        disabledAt: adminUser.disabledAt,
+        setupOnly: adminSession.setupOnly,
+        email: adminUser.email,
+        totpEnabledAt: adminUser.totpEnabledAt,
+        totpSecret: adminUser.totpSecret,
+      })
       .from(adminSession)
       .innerJoin(adminUser, eq(adminUser.id, adminSession.adminId))
       .where(
         and(eq(adminSession.tokenHash, sha256(bearer(request))), gt(adminSession.expiresAt, now())),
       );
     if (!s || s.disabledAt) throw new CloudAppError(401, 'UNAUTHORIZED');
-    return s.adminId;
+    return s;
   }
 
   /** Suivi des établissements (règles 3 et 6) : jamais le contenu des ventes */
@@ -338,25 +356,101 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     const [admin] = await db.select().from(adminUser).where(eq(adminUser.email, input.email));
     const ok =
       admin && !admin.disabledAt ? await verify(admin.passwordHash, input.password) : false;
-    if (!admin || !ok) {
+    const fail = (code: string) => {
       const c = (f && f.until === 0 ? f.count : 0) + 1;
       failures.set(input.email, {
         count: c,
         until: c >= MAX_FAILURES ? now().getTime() + LOCK_MS : 0,
       });
-      throw new CloudAppError(401, 'INVALID_CREDENTIALS');
+      return new CloudAppError(401, code);
+    };
+    if (!admin || !ok) throw fail('INVALID_CREDENTIALS');
+    // Sécurité, lot 2 bis — code à 6 chiffres (ou code de secours) quand il est en place
+    let recoveryUsed: string | null = null;
+    let step: number | null = null;
+    if (admin.totpEnabledAt && admin.totpSecret) {
+      if (!input.code) throw new CloudAppError(401, 'TOTP_REQUIRED');
+      step = verifyTotp(admin.totpSecret, input.code, now(), admin.totpLastStep);
+      if (step === null) {
+        const h = recoveryHash(input.code);
+        const codes = JSON.parse(admin.recoveryCodesJson) as string[];
+        if (!codes.includes(h)) throw fail('INVALID_CODE');
+        recoveryUsed = h;
+      }
     }
     failures.delete(input.email);
+    const setupOnly = !admin.totpEnabledAt;
     const token = randomBytes(32).toString('base64url');
     await db.transaction(async (tx) => {
       await tx.insert(adminSession).values({
         tokenHash: sha256(token),
         adminId: admin.id,
         expiresAt: new Date(now().getTime() + SESSION_MS),
+        setupOnly,
       });
+      if (step !== null)
+        await tx.update(adminUser).set({ totpLastStep: step }).where(eq(adminUser.id, admin.id));
+      if (recoveryUsed) {
+        const left = (JSON.parse(admin.recoveryCodesJson) as string[]).filter(
+          (c) => c !== recoveryUsed,
+        );
+        await tx
+          .update(adminUser)
+          .set({ recoveryCodesJson: JSON.stringify(left) })
+          .where(eq(adminUser.id, admin.id));
+        await appendAdminAudit(tx, {
+          at: now(),
+          adminId: admin.id,
+          action: 'admin.recovery_code_used',
+          details: { left: left.length },
+        });
+      }
       await appendAdminAudit(tx, { at: now(), adminId: admin.id, action: 'admin.login' });
     });
-    return { token, admin: { id: admin.id, name: admin.name, email: admin.email } };
+    return {
+      token,
+      admin: { id: admin.id, name: admin.name, email: admin.email },
+      ...(setupOnly ? { totpSetupRequired: true } : {}),
+    };
+  });
+
+  // Sécurité, lot 2 bis — mise en place du code à 6 chiffres (session limitée acceptée)
+  app.get('/v1/admin/totp/setup', async (request): Promise<AdminTotpSetup> => {
+    const s = await anySessionAdmin(request);
+    if (s.totpEnabledAt) throw new CloudAppError(409, 'TOTP_ALREADY_ENABLED');
+    let secret = s.totpSecret;
+    if (!secret) {
+      secret = newTotpSecret();
+      await db.update(adminUser).set({ totpSecret: secret }).where(eq(adminUser.id, s.adminId));
+    }
+    return { secret, otpauthUrl: otpauthUrl(secret, s.email) };
+  });
+
+  app.post('/v1/admin/totp/enable', async (request): Promise<AdminTotpEnabled> => {
+    const s = await anySessionAdmin(request);
+    if (s.totpEnabledAt) throw new CloudAppError(409, 'TOTP_ALREADY_ENABLED');
+    if (!s.totpSecret) throw new CloudAppError(400, 'TOTP_NOT_STARTED');
+    const { code } = adminTotpEnableSchema.parse(request.body);
+    const step = verifyTotp(s.totpSecret, code, now(), null);
+    if (step === null) throw new CloudAppError(400, 'INVALID_CODE');
+    const recoveryCodes = newRecoveryCodes();
+    await db.transaction(async (tx) => {
+      await tx
+        .update(adminUser)
+        .set({
+          totpEnabledAt: now(),
+          totpLastStep: step,
+          recoveryCodesJson: JSON.stringify(recoveryCodes.map(recoveryHash)),
+        })
+        .where(eq(adminUser.id, s.adminId));
+      // Les sessions de cet administrateur deviennent complètes
+      await tx
+        .update(adminSession)
+        .set({ setupOnly: false })
+        .where(eq(adminSession.adminId, s.adminId));
+      await appendAdminAudit(tx, { at: now(), adminId: s.adminId, action: 'admin.totp_enable' });
+    });
+    return { recoveryCodes };
   });
 
   app.delete('/v1/admin/sessions', async (request) => {

@@ -2366,7 +2366,9 @@
         "price.set": "Price saved",
         "price.delete": "Price removed",
         "settings.update": "Legal details changed",
-        "security_report.handle": "Report handled"
+        "security_report.handle": "Report handled",
+        "admin.totp_enable": "6-digit code turned on",
+        "admin.recovery_code_used": "Recovery code used"
       }
     },
     "errors": {
@@ -2389,7 +2391,12 @@
       "DISCOUNT_TOO_HIGH": "The discount is higher than the amount before tax.",
       "DISCOUNT_REASON_REQUIRED": "Enter the discount reason.",
       "EMAIL_FAILED": "The email was not sent. Try again later.",
-      "INVOICE_NOT_FOUND": "This invoice does not exist."
+      "INVOICE_NOT_FOUND": "This invoice does not exist.",
+      "TOTP_REQUIRED": "Type the 6-digit code from your phone.",
+      "INVALID_CODE": "Wrong or already used code. Wait for the next one.",
+      "TOTP_SETUP_REQUIRED": "Turn on the 6-digit code first.",
+      "TOTP_ALREADY_ENABLED": "The 6-digit code is already on.",
+      "TOTP_NOT_STARTED": "Reload the page to show the key."
     },
     "quote": {
       "monthlyCombo": "Monthly price before tax (offer price)",
@@ -2441,6 +2448,22 @@
       "none": "No reports yet.",
       "markHandled": "Mark as handled",
       "handledOn": "Handled on {{date}}"
+    },
+    "totp": {
+      "title": "6-digit code",
+      "lead": "To protect the console, each sign-in will also ask for a code shown on your phone.",
+      "step1": "Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator…).",
+      "step2": "Add an account with the key below (or open the link on the phone).",
+      "step3": "Type the 6-digit code the app shows.",
+      "key": "Key to enter in the app",
+      "openOnPhone": "Open in the phone app",
+      "code": "6-digit code",
+      "codeHelp": "The code from your authenticator app. Lost phone: type a recovery code.",
+      "enable": "Turn on",
+      "recoveryTitle": "Recovery codes",
+      "recoveryHelp": "Write these 8 codes on paper and keep them safe. Each one replaces the phone once if it is lost. They will not be shown again.",
+      "noted": "I have written down the recovery codes",
+      "open": "Open the console"
     }
   },
   "site": {

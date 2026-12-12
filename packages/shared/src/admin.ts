@@ -17,12 +17,23 @@ const reason = z.string().trim().min(3).max(300);
 export const adminLoginSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(1).max(200),
+  /** Sécurité, lot 2 bis — code à 6 chiffres, ou code de secours (XXXXX-XXXXX) */
+  code: z.string().trim().max(20).optional(),
 });
 
 export const adminSessionResponseSchema = z.object({
   token: z.string(),
   admin: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  /** Sécurité, lot 2 bis — code à 6 chiffres pas encore mis en place : seule la mise en place est ouverte */
+  totpSetupRequired: z.boolean().optional(),
 });
+
+/** Sécurité, lot 2 bis — mise en place du code à 6 chiffres */
+export const adminTotpSetupSchema = z.object({ secret: z.string(), otpauthUrl: z.string() });
+export type AdminTotpSetup = z.infer<typeof adminTotpSetupSchema>;
+export const adminTotpEnableSchema = z.object({ code: z.string().trim().min(6).max(10) });
+export const adminTotpEnabledSchema = z.object({ recoveryCodes: z.array(z.string()) });
+export type AdminTotpEnabled = z.infer<typeof adminTotpEnabledSchema>;
 export type AdminSessionResponse = z.infer<typeof adminSessionResponseSchema>;
 
 /** Établissement vu de la console : suivi, sans le détail des ventes */
@@ -168,6 +179,8 @@ export const ADMIN_ACTIONS = [
   'settings.update',
   'station.revoke',
   'security_report.handle',
+  'admin.totp_enable',
+  'admin.recovery_code_used',
 ] as const;
 
 export const adminAuditEntrySchema = z.object({
