@@ -32,7 +32,7 @@ export function AuthScene({
   const { t } = useTranslation();
   return (
     <div
-      className="relative isolate flex min-h-screen flex-col overflow-hidden bg-page text-ink"
+      className="sv-auth relative isolate flex min-h-screen flex-col overflow-hidden bg-page text-ink"
       data-testid={testId}
     >
       {/* Formes décoratives (maquette) : disque orange, pavé pêche, cercle pointillé */}
@@ -138,7 +138,7 @@ export function AuthCard({
 
 const pillCls =
   'flex min-h-[52px] items-center gap-3 rounded-full bg-[color-mix(in_srgb,var(--sv-sunken)_55%,var(--sv-surface))] py-1.5 pr-4 pl-1.5 ' +
-  'ring-accent/70 transition-shadow focus-within:ring-2';
+  'ring-accent transition-shadow focus-within:ring-2';
 
 /**
  * Champ arrondi avec pastille d'icône. Le libellé reste lisible par les

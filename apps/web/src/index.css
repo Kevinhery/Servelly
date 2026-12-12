@@ -140,6 +140,19 @@ body {
   outline: 3px solid var(--sv-primary-ink);
   outline-offset: 2px;
 }
+/*
+ * Connexion et inscription : le champ arrondi porte déjà un contour orange au
+ * focus (maquette). Pas de second contour sombre sur le champ lui-même ; les
+ * boutons gardent un contour visible au clavier, en orange.
+ */
+.sv-auth input:focus,
+.sv-auth input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.sv-auth :focus-visible {
+  outline-color: var(--sv-accent);
+}
 
 /*
  * F16.6 — style « verre » (fonds translucides floutés) et animations douces.
