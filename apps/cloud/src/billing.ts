@@ -78,6 +78,60 @@ export interface Buyer {
   email: string;
   establishmentName: string;
   reference: string;
+  /** Lot C — coordonnées de l'entreprise cliente, figées sur la facture (absentes avant) */
+  legalName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  taxId?: string | null;
+  rccm?: string | null;
+  idNat?: string | null;
+}
+
+/** Lot C — bloc « Client » d'une facture, d'après l'établissement au moment de l'émission */
+export function buyerOf(
+  acc: { name: string; email: string },
+  est: {
+    id: string;
+    name: string;
+    legalName: string | null;
+    address: string | null;
+    city: string | null;
+    taxId: string | null;
+    rccm: string | null;
+    idNat: string | null;
+  },
+  reference: string,
+): Buyer {
+  return {
+    accountName: acc.name,
+    email: acc.email,
+    establishmentName: est.name,
+    reference,
+    legalName: est.legalName,
+    address: est.address,
+    city: est.city,
+    taxId: est.taxId,
+    rccm: est.rccm,
+    idNat: est.idNat,
+  };
+}
+
+/** Lignes du bloc « Client » de la facture PDF */
+export function buyerLines(b: Buyer): string[] {
+  const ids = [
+    b.rccm ? `RCCM : ${b.rccm}` : null,
+    b.idNat ? `Id. Nat. : ${b.idNat}` : null,
+    b.taxId ? `NIF : ${b.taxId}` : null,
+  ].filter((x): x is string => x !== null);
+  return [
+    b.legalName ?? b.accountName,
+    ...(b.legalName ? [`À l'attention de ${b.accountName}`] : []),
+    ...(b.address ? b.address.split('\n') : []),
+    ...(b.city ? [b.city] : []),
+    b.email,
+    `${b.establishmentName} (${b.reference})`,
+    ...ids,
+  ];
 }
 
 /**
@@ -274,14 +328,12 @@ export function invoicePdf(
     pdf.text(`Annule la facture ${original.number} du ${frDate(original.issuedAt)}`);
 
   pdf.font('Helvetica-Bold').fontSize(10).text('Client', 330, 140);
-  pdf
-    .font('Helvetica')
-    .text(buyer.accountName, 330)
-    .text(buyer.email, 330)
-    .text(`${buyer.establishmentName} (${buyer.reference})`, 330);
+  pdf.font('Helvetica');
+  for (const l of buyerLines(buyer)) pdf.text(l, 330, undefined, { width: right - 330 });
 
   // Lignes
-  let y = 240;
+  // Lot C : le bloc « Client » peut être long ; les lignes commencent dessous
+  let y = Math.max(240, pdf.y + 16);
   const cols = [left, 330, 390, 470];
   pdf.font('Helvetica-Bold').fontSize(9);
   pdf.text('Désignation', cols[0], y);

@@ -17,6 +17,7 @@ import {
   type AdminEstablishment,
   type AdminQuoteResponse,
   accountStatus,
+  billingComplete,
   ADMIN_PAGE_SIZE,
   type AccountFilter,
   type AccountStatus,
@@ -955,6 +956,27 @@ function EstablishmentCard({ e, coupons }: { e: AdminEstablishment; coupons: Adm
           ` · ${t('admin.establishments.lastZ', { number: e.lastZ.number, at: dateTime(e.lastZ.receivedAt) })}`}
         {` · ${t('admin.establishments.zCount', { count: e.zCount })}`}
       </p>
+      {/* Lot C — coordonnées de facturation du client */}
+      <div className="text-sm" data-testid={`admin-billing-${e.reference}`}>
+        {billingComplete(e.billing) && e.billing ? (
+          <p className="text-muted">
+            <span className="font-semibold text-ink">{t('admin.billing.title')} : </span>
+            {[
+              e.billing.legalName,
+              e.billing.address,
+              e.billing.city,
+              e.billing.taxId && `NIF ${e.billing.taxId}`,
+              e.billing.rccm && `RCCM ${e.billing.rccm}`,
+              e.billing.idNat && `Id. Nat. ${e.billing.idNat}`,
+              e.billing.billingEmail,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        ) : (
+          <p className="font-semibold text-warning-ink">{t('admin.billing.incomplete')}</p>
+        )}
+      </div>
 
       <div className="border-t border-line pt-2">
         <h4 className="text-sm font-semibold">{t('admin.stations.title')}</h4>

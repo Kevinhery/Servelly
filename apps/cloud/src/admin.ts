@@ -64,8 +64,8 @@ import {
   summaryOf as invoiceSummaryOf,
   type InvoiceLine,
 } from './billing';
-import { couponMail } from './emails';
-import { quoteFor } from './billing';
+import { couponMail, invoiceCopyMail } from './emails';
+import { buyerOf, quoteFor, usd } from './billing';
 import { pendingPaymentCount, registerAdminPayments } from './payments';
 import { registerAdminSupport, unreadSupportCount } from './support';
 import { describeDevice } from './rate-limit';
@@ -75,7 +75,7 @@ import { newRecoveryCodes, newTotpSecret, otpauthUrl, recoveryHash, verifyTotp }
 import type { Mailer } from './mailer';
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
-import { isoDay, modulesOf, referenceOf, subscriptionAt, uploadsState } from './portal';
+import { isoDay, modulesOf, referenceOf, subscriptionAt, uploadsState, billingOf } from './portal';
 import {
   account,
   adminAudit,
@@ -325,6 +325,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
           : null,
         zCount: own.length,
         uploads: uploadsState(last?.receivedAt ?? null, now()),
+        billing: billingOf(e),
       };
     });
   }
@@ -944,12 +945,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
           },
         ],
         seller: company,
-        buyer: {
-          accountName: acc.name,
-          email: acc.email,
-          establishmentName: est.name,
-          reference: referenceOf(est.id),
-        },
+        buyer: buyerOf(acc, est, referenceOf(est.id)),
         adminId,
       });
       await appendAdminAudit(tx, {
@@ -1019,6 +1015,26 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
           attachments: await invoiceAttachments(couponId),
         }),
       );
+      // Lot C — la facture seule à l'adresse de facturation, si elle diffère
+      const receipt = await receiptOf(couponId);
+      const billingTo = r.est.billingEmail;
+      if (receipt && billingTo && billingTo.toLowerCase() !== r.acc.email.toLowerCase()) {
+        try {
+          await options.mailer.send(
+            invoiceCopyMail({
+              to: billingTo,
+              accountName: r.est.legalName ?? r.acc.name,
+              establishmentName: r.est.name,
+              reference: referenceOf(r.est.id),
+              invoiceNumber: receipt.number,
+              amount: usd(receipt.ttcCents),
+              attachments: await invoiceAttachments(couponId),
+            }),
+          );
+        } catch (err) {
+          app.log.warn({ couponId, err: (err as Error).name }, 'copie de la facture non envoyée');
+        }
+      }
       return { emailed: true, emailTo: r.acc.email };
     } catch (err) {
       // Jamais les identifiants SMTP : seulement le type d'erreur

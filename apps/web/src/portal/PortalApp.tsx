@@ -41,6 +41,9 @@ import {
   type PortalDashboard,
   type PortalEstablishment,
   type PortalOverview,
+  billingComplete,
+  billingDetailsSchema,
+  type BillingDetails,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
 import { ChatHeader, Composer, MessageList, ThreadRow } from '../support/Conversation';
@@ -98,6 +101,7 @@ import {
   useSessions,
   useVerifyEmail,
   useRevokeStation,
+  useSaveBilling,
   useSetPhrase,
   useSignedIn,
   useZDetail,
@@ -903,6 +907,7 @@ function EstablishmentCard({ e, onShowZ }: { e: PortalEstablishment; onShowZ: ()
           </p>
         )}
       </div>
+      <BillingPanel e={e} />
       {revoking && (
         <RevokeStation
           name={e.stations.find((s) => s.id === revoking)?.label ?? ''}
@@ -911,6 +916,131 @@ function EstablishmentCard({ e, onShowZ }: { e: PortalEstablishment; onShowZ: ()
         />
       )}
     </article>
+  );
+}
+
+const EMPTY_BILLING: BillingDetails = {
+  legalName: null,
+  address: null,
+  city: null,
+  phone: null,
+  taxId: null,
+  rccm: null,
+  idNat: null,
+  billingEmail: null,
+};
+
+/**
+ * Lot C — coordonnées de facturation : reprises dans le bloc « Client » des
+ * factures Servelly ; l'adresse de facturation reçoit une copie de chaque facture.
+ */
+function BillingPanel({ e }: { e: PortalEstablishment }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const save = useSaveBilling(e.id);
+  const saved = e.billing ?? EMPTY_BILLING;
+  const [form, setForm] = useState<BillingDetails | null>(null);
+  const complete = billingComplete(saved);
+  const parsed = form ? billingDetailsSchema.safeParse(form) : null;
+  const field = (key: keyof BillingDetails, wide = false, type = 'text') =>
+    form && (
+      <Field label={t(`portal.billing.fields.${key}`)}>
+        <input
+          className={`${inputCls} ${wide ? 'sm:col-span-2' : ''}`}
+          type={type}
+          value={form[key] ?? ''}
+          maxLength={200}
+          onChange={(ev) => {
+            save.reset();
+            setForm({ ...form, [key]: ev.target.value });
+          }}
+          data-testid={`portal-billing-${key}`}
+        />
+      </Field>
+    );
+  return (
+    <div
+      className="flex flex-col gap-2 border-t border-line pt-2"
+      data-testid={`portal-billing-${e.id}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{t('portal.billing.title')}</p>
+        {!form && (
+          <button
+            type="button"
+            className={secondaryBtn}
+            onClick={() => setForm(saved)}
+            data-testid={`portal-billing-edit-${e.id}`}
+          >
+            {t(complete ? 'portal.billing.edit' : 'portal.billing.complete')}
+          </button>
+        )}
+      </div>
+      {!form &&
+        (complete ? (
+          <p className="whitespace-pre-line text-sm text-muted">
+            {[
+              saved.legalName,
+              saved.address,
+              saved.city,
+              [
+                saved.taxId && `NIF ${saved.taxId}`,
+                saved.rccm && `RCCM ${saved.rccm}`,
+                saved.idNat && `Id. Nat. ${saved.idNat}`,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              saved.billingEmail && t('portal.billing.copyTo', { email: saved.billingEmail }),
+            ]
+              .filter(Boolean)
+              .join('\n')}
+          </p>
+        ) : (
+          <p className="text-sm text-muted">{t('portal.billing.missing')}</p>
+        ))}
+      {form && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            if (parsed?.success) save.mutate(parsed.data, { onSuccess: () => setForm(null) });
+          }}
+        >
+          <p className="text-sm text-muted">{t('portal.billing.hint')}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {field('legalName', true)}
+            {field('address', true)}
+            {field('city')}
+            {field('phone', false, 'tel')}
+            {field('taxId')}
+            {field('rccm')}
+            {field('idNat')}
+            {field('billingEmail', false, 'email')}
+          </div>
+          {parsed && !parsed.success && (
+            <p className="text-sm text-danger-ink">{t('portal.billing.invalid')}</p>
+          )}
+          {save.isError && (
+            <p role="alert" className="text-sm text-danger-ink">
+              {errorMessage(save.error)}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              className={primaryBtn}
+              disabled={save.isPending || !parsed?.success}
+              data-testid={`portal-billing-save-${e.id}`}
+            >
+              {t('portal.billing.save')}
+            </button>
+            <button type="button" className={secondaryBtn} onClick={() => setForm(null)}>
+              {t('portal.billing.cancel')}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 

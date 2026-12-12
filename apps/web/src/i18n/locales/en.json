@@ -2306,6 +2306,27 @@
         "rejected": "Refused",
         "cancelled": "Cancelled"
       }
+    },
+    "billing": {
+      "title": "Billing details",
+      "edit": "Edit",
+      "complete": "Complete",
+      "missing": "Add your company's address and tax ID so they appear on your Servelly invoices.",
+      "hint": "They appear on your next Servelly invoices. Invoices already issued do not change.",
+      "copyTo": "Invoice copies to {{email}}",
+      "invalid": "Check the billing email address.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "fields": {
+        "legalName": "Registered name",
+        "address": "Address",
+        "city": "City",
+        "phone": "Phone",
+        "taxId": "Tax ID (NIF)",
+        "rccm": "Trade register (RCCM)",
+        "idNat": "National ID (Id. Nat.)",
+        "billingEmail": "Billing email (e.g. your accountant)"
+      }
     }
   },
   "admin": {
@@ -2653,6 +2674,10 @@
       "range": "{{from}} to {{to}} of {{total}}",
       "prev": "Previous",
       "next": "Next"
+    },
+    "billing": {
+      "title": "Billing",
+      "incomplete": "Billing details incomplete: the invoice will only carry the client's name and email."
     }
   },
   "site": {

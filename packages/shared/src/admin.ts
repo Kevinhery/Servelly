@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { LICENSED_MODULES } from './licence';
 import {
+  billingDetailsSchema,
   supportMessageSchema,
   supportThreadSummarySchema,
   portalPaymentSchema,
@@ -56,6 +57,8 @@ export const adminEstablishmentSchema = z.object({
     .nullable(),
   zCount: z.number().int(),
   uploads: z.enum(UPLOAD_STATES),
+  /** Lot C — coordonnées de facturation saisies par le client */
+  billing: billingDetailsSchema.optional(),
 });
 export type AdminEstablishment = z.infer<typeof adminEstablishmentSchema>;
 

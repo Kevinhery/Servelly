@@ -16,6 +16,8 @@ import {
   LICENSED_MODULES,
   cashReportSchema,
   portalEstablishmentCreateSchema,
+  billingDetailsSchema,
+  type BillingDetails,
   type CashReport,
   type LicensedModule,
   type InvoiceList,
@@ -41,6 +43,21 @@ import {
 } from './schema';
 
 /** Numéros Mobile Money de Servelly (variable SERVELLY_MOBILE_MONEY : « M-Pesa=+243…;Airtel Money=+243… ») */
+
+/** Lot C — coordonnées de facturation telles que le client les voit et les modifie */
+export function billingOf(e: typeof establishment.$inferSelect): BillingDetails {
+  return {
+    legalName: e.legalName,
+    address: e.address,
+    city: e.city,
+    phone: e.phone,
+    taxId: e.taxId,
+    rccm: e.rccm,
+    idNat: e.idNat,
+    billingEmail: e.billingEmail,
+  };
+}
+
 export interface PaymentNumbers {
   numbers: { network: string; number: string }[];
   example: boolean;
@@ -247,6 +264,7 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
             }
           : null,
         uploads,
+        billing: billingOf(e),
       };
     });
     return {
@@ -260,6 +278,28 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
       establishments,
       payment: options.payment,
     };
+  });
+
+  // Lot C — coordonnées de facturation d'un établissement (factures Servelly)
+  app.put('/v1/portal/establishments/:id/billing', async (request) => {
+    const accountId = await sessionAccount(request);
+    const est = await ownEstablishment(accountId, idParams.parse(request.params).id);
+    const b = billingDetailsSchema.parse(request.body);
+    const [row] = await db
+      .update(establishment)
+      .set({
+        legalName: b.legalName,
+        address: b.address,
+        city: b.city,
+        phone: b.phone,
+        taxId: b.taxId,
+        rccm: b.rccm,
+        idNat: b.idNat,
+        billingEmail: b.billingEmail,
+      })
+      .where(eq(establishment.id, est.id))
+      .returning();
+    return { billing: billingOf(row ?? est) };
   });
 
   // Règle 2 — un établissement de plus ; son poste principal s'active depuis la caisse

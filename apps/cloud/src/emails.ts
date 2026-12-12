@@ -527,3 +527,27 @@ export function supportAdminReplyMail(
     note: 'Servelly ne vous demandera jamais votre mot de passe, votre code à 6 chiffres ni le PIN de votre caisse.',
   });
 }
+
+/**
+ * Lot C — copie de la facture à l'adresse de facturation (comptable) : la
+ * facture seule, jamais le code d'activation.
+ */
+export function invoiceCopyMail(
+  input: AccountMailBase & {
+    establishmentName: string;
+    reference: string;
+    invoiceNumber: string;
+    amount: string;
+    attachments: MailAttachment[];
+  },
+): Mail {
+  const mail = accountMail({
+    ...input,
+    subject: `Facture Servelly ${input.invoiceNumber} : ${input.establishmentName}`,
+    paragraphs: [
+      `Vous trouverez ci-jointe la facture Servelly n° ${input.invoiceNumber} (${input.amount}) pour l'abonnement de ${input.establishmentName} (référence ${input.reference}).`,
+      'Cette adresse a été indiquée comme adresse de facturation par le titulaire du compte.',
+    ],
+  });
+  return { ...mail, attachments: input.attachments };
+}

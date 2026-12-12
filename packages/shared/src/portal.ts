@@ -49,8 +49,43 @@ export const portalEstablishmentSchema = z.object({
     .object({ number: z.number().int(), businessDate: z.string(), receivedAt: z.string() })
     .nullable(),
   uploads: z.enum(UPLOAD_STATES),
+  /** Lot C — coordonnées de facturation (factures Servelly) */
+  billing: z.lazy(() => billingDetailsSchema).optional(),
 });
 export type PortalEstablishment = z.infer<typeof portalEstablishmentSchema>;
+
+/**
+ * Lot C — coordonnées de l'entreprise cliente, imprimées dans le bloc
+ * « Client » des factures Servelly (pour sa comptabilité).
+ */
+const billingText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === '' ? null : v))
+    .nullable();
+export const billingDetailsSchema = z.object({
+  legalName: billingText(160),
+  address: billingText(200),
+  city: billingText(80),
+  phone: billingText(40),
+  taxId: billingText(60),
+  rccm: billingText(60),
+  idNat: billingText(60),
+  billingEmail: z
+    .string()
+    .trim()
+    .max(160)
+    .transform((v) => (v === '' ? null : v))
+    .pipe(z.string().email().nullable())
+    .nullable(),
+});
+export type BillingDetails = z.infer<typeof billingDetailsSchema>;
+
+/** Coordonnées suffisantes pour une facture d'entreprise : raison sociale (ou nom), adresse et NIF */
+export const billingComplete = (b: BillingDetails | undefined | null): boolean =>
+  !!b && !!b.address && !!b.taxId;
 
 export const portalPaymentNumberSchema = z.object({ network: z.string(), number: z.string() });
 

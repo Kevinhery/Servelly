@@ -25,6 +25,7 @@ import {
   type LicensedModule,
   type PortalPaymentDeclare,
   type SecurityReportInput,
+  type BillingDetails,
 } from '@restokasa/shared';
 
 /**
@@ -199,6 +200,16 @@ export function useAddEstablishment() {
     mutationFn: async (name: string) =>
       call('/v1/portal/establishments', { method: 'POST', body: { name } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portal'] }),
+  });
+}
+
+/** Lot C — coordonnées de facturation d'un établissement */
+export function useSaveBilling(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: BillingDetails) =>
+      call(`/v1/portal/establishments/${id}/billing`, { method: 'PUT', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'overview'] }),
   });
 }
 

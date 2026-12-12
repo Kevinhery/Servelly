@@ -427,6 +427,72 @@ describe('F17.12 tarifs et factures', () => {
     await aput('/v1/admin/prices', { modules: ['stay'], monthlyHtCents: 4000 });
   });
 
+  it('lot C : coordonnées de facturation du client sur la facture, copie au comptable sans le code', async () => {
+    const s = await signup('societe@resto.test', 'Resto Société');
+    const estId = s.establishments[0]?.id as string;
+    const billing = {
+      legalName: 'Resto Société SARL',
+      address: 'Av. Lumumba 7',
+      city: 'Lubumbashi',
+      phone: '',
+      taxId: 'A9999999Z',
+      rccm: 'CD/LSH/RCCM/25-B-0042',
+      idNat: '05-12-N99999',
+      billingEmail: 'compta@societe.test',
+    };
+    const put = (payload: object) =>
+      app.inject({
+        method: 'PUT',
+        url: `/v1/portal/establishments/${estId}/billing`,
+        headers: { authorization: `Bearer ${s.token}` },
+        payload,
+      });
+    expect((await put({ ...billing, billingEmail: 'pas-un-mail' })).statusCode).toBe(400);
+    const saved = await put(billing);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ billing: { taxId: 'A9999999Z', phone: null } });
+    // Un autre client ne peut pas modifier cet établissement
+    const other = await signup('voisin@resto.test', 'Voisin');
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/v1/portal/establishments/${estId}/billing`,
+          headers: { authorization: `Bearer ${other.token}` },
+          payload: billing,
+        })
+      ).statusCode,
+    ).toBe(404);
+    // La console les voit
+    const detail = await aget<AdminAccountDetail>(`/v1/admin/accounts/${s.account.id}`);
+    expect(detail.body.establishmentsList[0]?.billing).toMatchObject({
+      legalName: 'Resto Société SARL',
+    });
+    const issued = await apost<AdminCouponIssued>('/v1/admin/coupons', {
+      establishmentId: estId,
+      modules: ['table'],
+      months: 1,
+      paymentRef: 'MP-SOCIETE-1',
+    });
+    expect(issued.status).toBe(201);
+    // Facture figée : bloc « Client » avec les coordonnées de l'entreprise
+    const res = (await handle.db.execute(
+      sql`select buyer_json from invoice where buyer_json like ${'%Resto Société SARL%'}`,
+    )) as unknown as { rows: { buyer_json: string }[] };
+    const inv = res.rows[0];
+    expect(JSON.parse(inv?.buyer_json ?? '{}')).toMatchObject({
+      taxId: 'A9999999Z',
+      idNat: '05-12-N99999',
+    });
+    // Copie au comptable : la facture jointe, jamais le code d'activation
+    const copy = sent.filter((m) => m.to === 'compta@societe.test').at(-1);
+    expect(copy?.attachments?.length).toBeGreaterThan(0);
+    const code = issued.body.coupon.code as string;
+    expect(code).toBeTruthy();
+    expect(copy?.text).not.toContain(code);
+    expect(copy?.html ?? '').not.toContain(code);
+  });
+
   it('règles 3 à 7 : facture payée à l’émission, remise avec motif, numéros sans trou, PDF joint, avoir', async () => {
     const s = await signup('facture@resto.test', 'Resto Facture');
     const estId = s.establishments[0]?.id as string;

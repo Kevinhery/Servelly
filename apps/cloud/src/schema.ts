@@ -56,6 +56,10 @@ export const establishment = pgTable(
     address: text('address'),
     taxId: text('tax_id'),
     rccm: text('rccm'),
+    // Lot C — coordonnées de facturation, reprises sur les factures Servelly
+    legalName: text('legal_name'),
+    idNat: text('id_nat'),
+    billingEmail: text('billing_email'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('establishment_account_idx').on(t.accountId)],

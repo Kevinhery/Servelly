@@ -56,6 +56,16 @@ test.describe('E17 — portail en ligne du titulaire', () => {
       "En attente d'activation",
     );
 
+    // Lot C — coordonnées de facturation de l'établissement
+    await page.locator('[data-testid^="portal-billing-edit-"]').first().click();
+    await page.getByTestId('portal-billing-legalName').fill('Chez Pauline SARL');
+    await page.getByTestId('portal-billing-address').fill('Av. Kasa-Vubu 3');
+    await page.getByTestId('portal-billing-taxId').fill('A1112223B');
+    await page.getByTestId('portal-billing-billingEmail').fill('compta@pauline.test');
+    await page.locator('[data-testid^="portal-billing-save-"]').first().click();
+    await expect(page.getByText('Copie des factures à compta@pauline.test')).toBeVisible();
+    await expect(page.getByText('NIF A1112223B')).toBeVisible();
+
     // Règle 2 — un établissement de plus
     await page.getByTestId('portal-add-establishment').click();
     await page.getByTestId('portal-establishment-name').fill('Pauline Lounge');

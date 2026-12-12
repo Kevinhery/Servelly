@@ -2306,6 +2306,27 @@
         "rejected": "Refusé",
         "cancelled": "Annulé"
       }
+    },
+    "billing": {
+      "title": "Coordonnées de facturation",
+      "edit": "Modifier",
+      "complete": "Compléter",
+      "missing": "Ajoutez l'adresse et le NIF de votre entreprise pour qu'ils figurent sur vos factures Servelly.",
+      "hint": "Elles figurent sur vos prochaines factures Servelly. Les factures déjà faites ne changent pas.",
+      "copyTo": "Copie des factures à {{email}}",
+      "invalid": "Vérifiez l'adresse e-mail de facturation.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "fields": {
+        "legalName": "Raison sociale",
+        "address": "Adresse",
+        "city": "Ville",
+        "phone": "Téléphone",
+        "taxId": "NIF",
+        "rccm": "RCCM",
+        "idNat": "Id. Nat.",
+        "billingEmail": "E-mail de facturation (ex. votre comptable)"
+      }
     }
   },
   "admin": {
@@ -2653,6 +2674,10 @@
       "range": "{{from}} à {{to}} sur {{total}}",
       "prev": "Précédent",
       "next": "Suivant"
+    },
+    "billing": {
+      "title": "Facturation",
+      "incomplete": "Coordonnées de facturation incomplètes : la facture ne portera que le nom et l'e-mail du client."
     }
   },
   "site": {
