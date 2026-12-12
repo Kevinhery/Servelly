@@ -54,6 +54,8 @@ declare module 'fastify' {
   }
 }
 
+import { discardTransport, registerPublicDemoGuard } from './public-demo';
+
 export interface ServerOptions {
   db: Db;
   stationId: string;
@@ -93,6 +95,11 @@ export interface ServerOptions {
   backup?: BackupHostOptions;
   /** E12 — mises à jour par clé USB (appli Windows seulement) */
   update?: UpdateHostOptions;
+  /**
+   * F17.15 — démonstration publique en ligne : routes sensibles fermées, pas
+   * d'appairage exigé, impression sans envoi, aucun échange avec Servelly.
+   */
+  publicDemo?: boolean;
   /** E15 — serveur Servelly en ligne (client, clé des coupons, relance) — injectable pour les tests */
   cloud?: Pick<LicenceOptions, 'cloud' | 'couponPublicKey' | 'recheckIntervalMs'> & {
     /** E16 — reprise automatique de l'envoi des clôtures (ms) ; `false` pour la couper */
@@ -120,13 +127,18 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   });
 
   registerErrorHandling(app);
+  if (options.publicDemo) registerPublicDemoGuard(app);
   // E6 — appairage : hors du poste, seuls les appareils appairés accèdent à l'API
   app.addHook(
     'onRequest',
     createDeviceGate({
       db: options.db,
       ...(options.now ? { now: options.now } : {}),
-      ...(options.requirePairing !== undefined ? { requirePairing: options.requirePairing } : {}),
+      ...(options.publicDemo
+        ? { requirePairing: false }
+        : options.requirePairing !== undefined
+          ? { requirePairing: options.requirePairing }
+          : {}),
     }),
   );
   await app.register(fastifyWebsocket);
@@ -141,6 +153,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       role: options.role === null ? null : (options.role ?? 'principal'),
       database,
       time: new Date().toISOString(),
+      ...(options.publicDemo ? { publicDemo: true } : {}),
       needsWizard:
         options.role !== null &&
         (options.role ?? 'principal') === 'principal' &&
@@ -202,7 +215,9 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     app.addHook('onClose', async () => stop());
   }
   // E15 — compte Servelly, activation, coupons ; nouvelles ventes selon la licence
-  const { uploadIntervalMs, ...cloudOptions } = options.cloud ?? {};
+  const { uploadIntervalMs, ...cloudOptions } = options.publicDemo
+    ? { uploadIntervalMs: false as const, recheckIntervalMs: false as const }
+    : (options.cloud ?? {});
   registerLicence(app, {
     db: options.db,
     stationId: options.stationId,
@@ -252,7 +267,11 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     db: options.db,
     stationId: options.stationId,
     ...nowOption,
-    ...(options.printTransport ? { transportFor: options.printTransport } : {}),
+    ...(options.publicDemo
+      ? { transportFor: discardTransport }
+      : options.printTransport
+        ? { transportFor: options.printTransport }
+        : {}),
     log: (message) => app.log.warn(message),
   });
   app.decorate('print', print);

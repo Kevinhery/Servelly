@@ -32,6 +32,7 @@ beforeAll(async () => {
     couponPublicKey: 'x',
     portalDir: null,
     downloadDir,
+    demoUrl: 'https://demo.servelly.test/',
     google,
     googleFetch: async (url, init) => {
       expect(url).toBe('https://oauth2.googleapis.com/token');
@@ -157,6 +158,12 @@ describe('F17.14 site vitrine', () => {
     expect(apk.headers['content-type']).toBe('application/vnd.android.package-archive');
     expect(apk.headers['content-disposition']).toContain('Servelly-Android-1.2.0.apk');
     expect(apk.body).toBe('signé');
+  });
+
+  it('démonstration en ligne : adresse de la caisse de démo', async () => {
+    expect((await app.inject('/v1/public/demo')).json()).toEqual({
+      url: 'https://demo.servelly.test/pos',
+    });
   });
 
   it('connexion Google : état vérifié, nouveau compte terminé sur le site, puis connexion directe', async () => {

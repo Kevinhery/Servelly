@@ -9,7 +9,8 @@
   elle ouvre celle de la caisse sur le Wi-Fi local (http://adresse:4310).
   Première fois : adresse + code d'appairage affichés dans Paramètres > Appareils.
   Ensuite : la dernière adresse est rouverte directement (/device redirige vers
-  l'écran de l'appareil : serveur ou écran cuisine). Aucun appel vers Internet.
+  l'écran de l'appareil : serveur ou écran cuisine). Aucun appel vers Internet,
+  sauf le bouton « Essayer la démo » (démonstration en ligne de Servelly, F17.15).
 -->
 <style>
   :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
@@ -22,6 +23,8 @@
   input { min-height: 3rem; border: 1px solid #c9c2b2; border-radius: .75rem; padding: 0 .75rem; font-size: 1.1rem; }
   button { min-height: 3rem; border: 0; border-radius: .75rem; background: #0F3D4C; color: #fff; font-weight: 700; font-size: 1rem; }
   #error { color: #b42318; font-weight: 600; min-height: 1.2em; }
+  #demo { display: none; flex-direction: column; gap: .5rem; padding-top: 1rem; border-top: 1px solid #c9c2b2; }
+  #demo a { min-height: 3rem; display: flex; align-items: center; justify-content: center; border-radius: .75rem; background: #F2A33A; color: #0F3D4C; font-weight: 800; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -36,7 +39,13 @@
   </label>
   <p id="error" role="alert"></p>
   <button type="submit">Relier</button>
+  <!-- F17.15 — pas encore de caisse : la démonstration en ligne (Internet nécessaire) -->
+  <div id="demo">
+    <p>Pas encore de caisse ? Essayez Servelly avec la boutique de démonstration.</p>
+    <a id="demo-link" href="#">Essayer la démo (en ligne)</a>
+  </div>
 </form>
+<script src="demo-config.js"></script>
 <script>
   var KEY = 'servelly.till';
   var form = document.getElementById('f');
@@ -52,6 +61,11 @@
   function check(url) {
     // Réponse opaque (autre origine) : seule compte la joignabilité de la caisse
     return fetch(url + '/api/health', { cache: 'no-store', mode: 'no-cors' });
+  }
+  // Adresse de la démonstration en ligne, fixée à la construction de l'APK
+  if (window.SERVELLY_DEMO_URL) {
+    document.getElementById('demo').style.display = 'flex';
+    document.getElementById('demo-link').href = window.SERVELLY_DEMO_URL.replace(/\/+$/, '') + '/pos';
   }
   var saved = localStorage.getItem(KEY);
   if (saved && !/[?&]reset/.test(location.search)) {

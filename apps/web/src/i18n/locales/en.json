@@ -192,7 +192,8 @@
     "fiscalYearClosed": "This financial year is already closed.",
     "fiscalYear_year_not_over": "The year is not over yet.",
     "fiscalYear_day_open": "A day of this year is still open: run its Z report first.",
-    "fiscalYear_previous_open": "Close the previous year first."
+    "fiscalYear_previous_open": "Close the previous year first.",
+    "demoLocked": "Closed in the online demo. Install Servelly to try everything."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -548,10 +549,28 @@
         "amount": "Amount",
         "free": "Free"
       },
-      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
-      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
-      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
-      "cancelReasons": ["Mistake", "Changed mind"],
+      "discountReasons": [
+        "Loyal customer",
+        "Slow service",
+        "Goodwill",
+        "Staff"
+      ],
+      "freeReasons": [
+        "On the house",
+        "Order mistake",
+        "Failed dish",
+        "Loyal customer"
+      ],
+      "voidReasons": [
+        "Entry mistake",
+        "Customer left",
+        "Failed dish",
+        "Out of stock"
+      ],
+      "cancelReasons": [
+        "Mistake",
+        "Changed mind"
+      ],
       "stockOutcome": "What happens to the item?",
       "stock": {
         "restock": "Back in stock",
@@ -645,7 +664,12 @@
     "submit": "Create credit note",
     "done": "Credit note saved.",
     "giveBack": "Give back to customer: {{amount}}",
-    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"],
+    "reasons": [
+      "Till mistake",
+      "Unhappy customer",
+      "Failed dish",
+      "Item not served"
+    ],
     "restock": "Put the goods back in stock",
     "print": "Print credit note",
     "printed": "Printed"
@@ -748,7 +772,11 @@
     },
     "showOthers_one": "Other users ({{count}})",
     "showOthers_other": "Other users ({{count}})",
-    "hideOthers": "Hide other users"
+    "hideOthers": "Hide other users",
+    "publicDemo": {
+      "title": "Online demo: tap a name, then type its code.",
+      "codes": "Gérant (manager) 1111 · Caissier (cashier) 2222 · Serveur (waiter) 3333 · Serveuse 4444. Everything is reset every night."
+    }
   },
   "newOrder": {
     "title": "New order",
@@ -2083,7 +2111,8 @@
         "title": "Try the demo",
         "text": "Install Servelly on the till computer and try it with the demo shop: orders, kitchen, payment, closing. No account and no Internet needed.",
         "button": "Download for Windows",
-        "note": "Nothing is sent online during the demo."
+        "note": "Nothing is sent online during the demo.",
+        "online": "Or try it online right now (phones too)"
       },
       "activate": {
         "title": "Switch to your shop",
@@ -2323,7 +2352,8 @@
     },
     "cta": {
       "demo": "Download the demo",
-      "signup": "Create my account"
+      "signup": "Create my account",
+      "online": "Try it online, even on your phone"
     },
     "hero": {
       "title": "Your whole floor, connected. Even without Internet.",

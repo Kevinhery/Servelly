@@ -65,10 +65,17 @@ export function latestApk(
 
 export function registerPublic(
   app: FastifyInstance,
-  options: { db: CloudDb; downloadDir?: string },
+  options: { db: CloudDb; downloadDir?: string; demoUrl?: string | null },
 ) {
   const downloadDir =
     options.downloadDir ?? process.env['SERVELLY_DOWNLOAD_DIR'] ?? DEFAULT_DOWNLOAD_DIR;
+
+  // F17.15 — démonstration publique en ligne (caisse de démo hébergée), si elle tourne
+  const demoUrl =
+    options.demoUrl !== undefined ? options.demoUrl : (process.env['SERVELLY_DEMO_URL'] ?? null);
+  app.get('/v1/public/demo', async () => ({
+    url: demoUrl ? `${demoUrl.replace(/\/+$/, '')}/pos` : null,
+  }));
 
   app.get('/v1/public/offers', async (): Promise<PublicOffers> => {
     const rows = await listPrices(options.db);

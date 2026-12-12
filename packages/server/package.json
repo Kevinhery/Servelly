@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "test": "vitest run --exclude src/reports.perf.test.ts && vitest run src/reports.perf.test.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "demo": "tsx src/demo-main.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

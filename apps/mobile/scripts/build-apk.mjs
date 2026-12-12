@@ -2,7 +2,7 @@
 // production signé ; sans elle : APK de debug, pour les essais.
 //   pnpm build:apk
 import { execSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,15 @@ if (existsSync(join(tools, 'sdk'))) {
   process.env['TEMP'] = tmp;
   process.env['JAVA_TOOL_OPTIONS'] = `-Djdk.net.unixdomain.tmpdir=${tmp} -Djava.io.tmpdir=${tmp}`;
 }
+
+// F17.15 — adresse de la démonstration en ligne (bouton « Essayer la démo »)
+const demoUrl = process.env['SERVELLY_DEMO_URL'] ?? null;
+writeFileSync(
+  join(here, 'www', 'demo-config.js'),
+  '// Généré par `pnpm build:apk` à partir de SERVELLY_DEMO_URL (démonstration en ligne, F17.15).\n' +
+    '// null : pas de bouton « Essayer la démo ».\n' +
+    `window.SERVELLY_DEMO_URL = ${JSON.stringify(demoUrl)};\n`,
+);
 
 execSync('pnpm exec cap sync android', { cwd: here, stdio: 'inherit' });
 execSync(`"${gradlew}" ${release ? 'assembleRelease' : 'assembleDebug'}`, {

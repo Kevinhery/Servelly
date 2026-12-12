@@ -192,7 +192,8 @@
     "fiscalYearClosed": "Cet exercice est déjà clôturé.",
     "fiscalYear_year_not_over": "L'année n'est pas encore finie.",
     "fiscalYear_day_open": "Une journée de cette année est encore ouverte : faites d'abord son rapport Z.",
-    "fiscalYear_previous_open": "Clôturez d'abord l'exercice de l'année précédente."
+    "fiscalYear_previous_open": "Clôturez d'abord l'exercice de l'année précédente.",
+    "demoLocked": "Fermé dans la démonstration en ligne. Installez Servelly pour l’essayer en entier."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -748,7 +749,11 @@
     },
     "showOthers_one": "Autres utilisateurs ({{count}})",
     "showOthers_other": "Autres utilisateurs ({{count}})",
-    "hideOthers": "Masquer les autres utilisateurs"
+    "hideOthers": "Masquer les autres utilisateurs",
+    "publicDemo": {
+      "title": "Démonstration en ligne : touchez un nom, puis tapez son code.",
+      "codes": "Gérant 1111 · Caissier 2222 · Serveur 3333 · Serveuse 4444. Tout est remis à zéro chaque nuit."
+    }
   },
   "newOrder": {
     "title": "Nouvelle commande",
@@ -2083,7 +2088,8 @@
         "title": "Essayer en mode démo",
         "text": "Installez Servelly sur l’ordinateur de la caisse et essayez-le avec la boutique de démonstration : commandes, cuisine, encaissement, clôture. Sans compte et sans Internet.",
         "button": "Télécharger pour Windows",
-        "note": "Rien n’est envoyé en ligne pendant la démo."
+        "note": "Rien n’est envoyé en ligne pendant la démo.",
+        "online": "Ou essayer tout de suite en ligne (téléphone compris)"
       },
       "activate": {
         "title": "Passer à votre boutique",
@@ -2323,7 +2329,8 @@
     },
     "cta": {
       "demo": "Télécharger la démo",
-      "signup": "Créer mon compte"
+      "signup": "Créer mon compte",
+      "online": "Essayer en ligne, même sur téléphone"
     },
     "hero": {
       "title": "Toute votre salle, reliée. Même sans Internet.",

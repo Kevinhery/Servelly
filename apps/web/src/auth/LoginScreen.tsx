@@ -7,7 +7,7 @@ import {
   type LoginRequest,
   type LoginUser,
 } from '@restokasa/shared';
-import { api, ApiError } from '../api';
+import { api, ApiError, useHealth } from '../api';
 import { PIN_LENGTH, PinPad } from '../components/PinPad';
 import { Logo } from '../brand/Logo';
 import { ServerStatus } from '../components/Layout';
@@ -125,6 +125,8 @@ function ModuleTiles() {
  * comporte comme un clavier) connecte directement. Aucun besoin d'Internet.
  */
 export function LoginScreen({ title }: { title?: string }) {
+  // F17.15 — démonstration publique en ligne : les codes sont affichés
+  const publicDemo = useHealth().data?.publicDemo === true;
   const { t } = useTranslation();
   // Le nom du profil n'est plus affiché à l'écran, seulement dans l'onglet
   useEffect(() => {
@@ -228,6 +230,15 @@ export function LoginScreen({ title }: { title?: string }) {
           className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-surface p-5 shadow-xl lg:p-6"
           data-testid="login-card"
         >
+          {publicDemo && (
+            <div
+              className="w-full rounded-2xl border border-accent bg-accent-soft px-4 py-3 text-sm text-ink"
+              data-testid="public-demo-codes"
+            >
+              <p className="font-bold">{t('login.publicDemo.title')}</p>
+              <p className="mt-1">{t('login.publicDemo.codes')}</p>
+            </div>
+          )}
           {lockReason && !login.isError && (
             <p className="w-full rounded-xl bg-accent-soft px-4 py-2 text-center text-ink">
               {t(`auth.lockReason.${lockReason}`)}

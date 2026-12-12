@@ -43,7 +43,7 @@ import {
   PasswordInput,
   PillInput,
 } from '../components/auth';
-import { useAuthOptions, useDownloads } from '../site/api';
+import { useAuthOptions, useDownloads, useOnlineDemo } from '../site/api';
 import {
   Field,
   Modal,
@@ -178,6 +178,7 @@ function Login() {
 function Downloads({ overview }: { overview: PortalOverview }) {
   const { t } = useTranslation();
   const dl = useDownloads();
+  const online = useOnlineDemo();
   const mb = (n: number | null) => (n ? Math.round(n / 1_000_000) : null);
   const shop = overview.establishments[0]?.name ?? '';
   const win = dl.data?.windows;
@@ -221,6 +222,18 @@ function Downloads({ overview }: { overview: PortalOverview }) {
             <p className="text-center text-xs text-muted">
               {t('portal.downloads.version', { version: win.version, size: mb(win.sizeBytes) })}
             </p>
+          )}
+          {online.data?.url && (
+            <a
+              href={online.data.url}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-10 items-center justify-center gap-2 text-sm font-bold text-primary-ink underline underline-offset-4"
+              data-testid="portal-demo-online"
+            >
+              <Smartphone size={16} aria-hidden="true" />
+              {t('portal.downloads.demo.online')}
+            </a>
           )}
           <p className="text-xs text-muted">{t('portal.downloads.demo.note')}</p>
         </li>

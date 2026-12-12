@@ -62,6 +62,14 @@ export function useDownloads() {
   });
 }
 
+/** F17.15 — démonstration en ligne (navigateur, téléphone compris) ; null si elle ne tourne pas */
+export function useOnlineDemo() {
+  return useQuery({
+    queryKey: ['site', 'demo'],
+    queryFn: async () => (await call('/v1/public/demo')) as { url: string | null },
+  });
+}
+
 export function useAuthOptions() {
   return useQuery({
     queryKey: ['site', 'auth'],

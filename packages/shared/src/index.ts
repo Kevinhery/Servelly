@@ -25,6 +25,8 @@ export const healthResponseSchema = z.object({
   time: z.string(),
   /** E12 — poste principal sans établissement : l'assistant de premier démarrage s'ouvre */
   needsWizard: z.boolean().optional(),
+  /** F17.15 — démonstration publique en ligne (codes affichés, réglages sensibles fermés) */
+  publicDemo: z.boolean().optional(),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 

@@ -19,7 +19,7 @@ import {
   Wallet,
   type IconType,
 } from '../components/icons';
-import { useDownload, useOffers } from './api';
+import { useDownload, useOffers, useOnlineDemo } from './api';
 import { DemoReceipt, Laptop, Phone, Tablet, Tag } from './parts';
 import { CONTACT, DOWNLOAD_URL, SIGNUP_PATH } from './links';
 import floor from './shots/floor.webp';
@@ -64,6 +64,7 @@ function Hero() {
             {t('site.cta.signup')}
           </a>
         </div>
+        <OnlineDemoLink className="mt-4" testId="site-hero-online" />
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-primary-ink">
           {(['currencies', 'mobileMoney', 'multi'] as const).map((k) => (
             <li key={k} className="flex items-center gap-2">
@@ -241,6 +242,26 @@ function Modules() {
   );
 }
 
+/** F17.15 — « Essayer en ligne, même sur téléphone », seulement si la démo en ligne tourne */
+function OnlineDemoLink({ className = '', testId }: { className?: string; testId: string }) {
+  const { t } = useTranslation();
+  const demo = useOnlineDemo();
+  if (!demo.data?.url) return null;
+  return (
+    <a
+      href={demo.data.url}
+      target="_blank"
+      rel="noopener"
+      className={`inline-flex min-h-10 items-center gap-2 font-bold text-primary-ink underline underline-offset-4 hover:no-underline ${className}`}
+      data-testid={testId}
+    >
+      <Smartphone size={16} aria-hidden="true" />
+      {t('site.cta.online')}
+      <ArrowRight size={14} aria-hidden="true" />
+    </a>
+  );
+}
+
 function CouponSection() {
   const { t } = useTranslation();
   const download = useDownload();
@@ -284,6 +305,7 @@ function CouponSection() {
               >
                 {t('site.cta.demo')}
               </a>
+              <OnlineDemoLink className="justify-center text-sm" testId="site-coupon-online" />
               <p className="text-center text-xs font-bold" data-testid="site-download-info">
                 {download.data?.available
                   ? t('site.coupon.version', { version: download.data.version, size })

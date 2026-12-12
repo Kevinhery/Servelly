@@ -52,6 +52,8 @@ export interface CloudAppOptions {
   googleFetch?: GoogleFetch;
   /** Dossier de l'installateur Windows (par défaut apps/desktop/release) */
   downloadDir?: string;
+  /** F17.15 — adresse de la démonstration en ligne (sinon SERVELLY_DEMO_URL) */
+  demoUrl?: string | null;
   /** Console Servelly — clé privée des coupons (PEM) ; absente : pas d'émission depuis la console */
   couponPrivateKey?: string | null;
   /** F17.12 — envoi des e-mails ; par défaut, fichiers .eml dans le dossier temporaire */
@@ -278,7 +280,11 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     openSession,
   });
   // F17.14 — site vitrine : offres et téléchargement
-  registerPublic(app, { db, ...(options.downloadDir ? { downloadDir: options.downloadDir } : {}) });
+  registerPublic(app, {
+    db,
+    ...(options.downloadDir ? { downloadDir: options.downloadDir } : {}),
+    ...(options.demoUrl !== undefined ? { demoUrl: options.demoUrl } : {}),
+  });
   if (options.portalDir !== null) await registerPortalPage(app, options.portalDir);
 
   // E16 — réception des clôtures (changements + Z), envois signés par le poste
