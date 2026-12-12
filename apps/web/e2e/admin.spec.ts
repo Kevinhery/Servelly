@@ -52,6 +52,11 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-login-submit').click();
     await expect(page.getByTestId('admin-overview')).toBeVisible();
 
+    // Sécurité, lot 4 — la tentative du client sur la console apparaît dans la surveillance
+    await page.getByTestId('admin-tab-security').click();
+    await expect(page.getByTestId('admin-activity-recent')).toContainText(email);
+    await page.getByTestId('admin-tab-overview').click();
+
     // F17.12 — tarifs : Bar à 20 $ HT par mois
     await page.getByTestId('admin-tab-prices').click();
     await page.getByTestId('admin-price-module-bar').check();

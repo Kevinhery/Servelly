@@ -70,6 +70,9 @@ import {
   useSetCompany,
   useSetPrice,
   useToken,
+  useSecurityActivity,
+  useBlockIp,
+  useUnblockIp,
   useEnableTotp,
   useSetupRequired,
   useTotpSetup,
@@ -356,7 +359,10 @@ function Shell() {
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 px-3" aria-label={t('admin.title')}>
+        <nav
+          className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3"
+          aria-label={t('admin.title')}
+        >
           {tabs.map((x) => (
             <button
               key={x.id}
@@ -365,7 +371,7 @@ function Shell() {
                 setTab(x.id);
                 if (x.id === 'accounts') setAccountId(null);
               }}
-              className={`flex min-h-10 items-center gap-2 border-b-2 px-3 text-sm font-semibold ${
+              className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold ${
                 tab === x.id ? 'border-primary text-primary' : 'border-transparent text-muted'
               }`}
               aria-current={tab === x.id ? 'page' : undefined}
@@ -1140,6 +1146,210 @@ function AddEstablishment({ accountId, onClose }: { accountId: string; onClose: 
 }
 
 /** Sécurité, lot 1 — messages suspects signalés par les clients */
+/** Sécurité, lot 4 — surveillance des connexions (portail et console, 24 h) */
+function Activity() {
+  const { t } = useTranslation();
+  const { dateTime } = useFormat();
+  const { data, error } = useSecurityActivity();
+  const block = useBlockIp();
+  const unblock = useUnblockIp();
+  const [target, setTarget] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [hours, setHours] = useState(24);
+  const wave = data ? data.failed10min >= data.alertThreshold : false;
+  const submitBlock = (e: FormEvent) => {
+    e.preventDefault();
+    if (!target) return;
+    block.mutate(
+      { ip: target, reason: reason.trim(), hours },
+      {
+        onSuccess: () => {
+          setTarget(null);
+          setReason('');
+        },
+      },
+    );
+  };
+  return (
+    <div className="flex flex-col gap-4" data-testid="admin-activity">
+      <div>
+        <h2 className="text-lg font-bold">{t('admin.activity.title')}</h2>
+        <p className="text-sm text-muted">
+          {t('admin.activity.help', { threshold: data?.alertThreshold ?? 50 })}
+        </p>
+      </div>
+      <ErrorLine error={error ?? block.error ?? unblock.error} />
+      {wave && (
+        <p
+          role="alert"
+          className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-semibold text-danger-ink"
+          data-testid="admin-activity-wave"
+        >
+          {t('admin.activity.wave', { count: data?.failed10min ?? 0 })}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Stat label={t('admin.activity.ok24h')} value={data?.ok24h ?? 0} />
+        <Stat
+          label={t('admin.activity.failed24h')}
+          value={data?.failed24h ?? 0}
+          {...((data?.failed24h ?? 0) > 0 ? { tone: 'warning' as const } : {})}
+        />
+        <Stat
+          label={t('admin.activity.failed10min')}
+          value={data?.failed10min ?? 0}
+          {...(wave ? { tone: 'danger' as const } : {})}
+        />
+      </div>
+
+      <div className={`${cardCls} flex flex-col gap-3 p-4`}>
+        <h3 className="font-semibold">{t('admin.activity.topIps')}</h3>
+        {data && data.topIps.length === 0 && (
+          <p className="text-sm text-muted">{t('admin.activity.noFailures')}</p>
+        )}
+        <ul className="flex flex-col divide-y divide-line">
+          {(data?.topIps ?? []).map((ip) => (
+            <li
+              key={ip.ip}
+              className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+              data-testid={`admin-ip-${ip.ip}`}
+            >
+              <span className="flex flex-col">
+                <span className="font-mono font-semibold">{ip.ip}</span>
+                <span className="text-xs text-muted">
+                  {t('admin.activity.ipLine', {
+                    failed: ip.failed,
+                    emails: ip.emails,
+                    when: dateTime(ip.lastAt),
+                  })}
+                </span>
+              </span>
+              {ip.blocked ? (
+                <span className="rounded-full bg-danger-soft px-3 py-1 text-xs font-semibold text-danger-ink">
+                  {t('admin.activity.blockedTag')}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className={secondaryBtn}
+                  onClick={() => setTarget(ip.ip)}
+                  data-testid={`admin-ip-block-${ip.ip}`}
+                >
+                  <Ban size={14} aria-hidden="true" /> {t('admin.activity.block')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {(data?.blocked.length ?? 0) > 0 && (
+        <div className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="admin-blocked-ips">
+          <h3 className="font-semibold">{t('admin.activity.blockedTitle')}</h3>
+          <ul className="flex flex-col divide-y divide-line">
+            {(data?.blocked ?? []).map((b) => (
+              <li
+                key={b.ip}
+                className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+              >
+                <span className="flex flex-col">
+                  <span className="font-mono font-semibold">{b.ip}</span>
+                  <span className="text-xs text-muted">
+                    {t('admin.activity.blockedLine', {
+                      reason: b.reason,
+                      until: dateTime(b.expiresAt),
+                    })}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className={secondaryBtn}
+                  disabled={unblock.isPending}
+                  onClick={() => unblock.mutate(b.ip)}
+                  data-testid={`admin-ip-unblock-${b.ip}`}
+                >
+                  {t('admin.activity.unblock')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className={`${cardCls} flex flex-col gap-2 p-4`}>
+        <h3 className="font-semibold">{t('admin.activity.recent')}</h3>
+        {data && data.recent.length === 0 && (
+          <p className="text-sm text-muted">{t('admin.activity.noFailures')}</p>
+        )}
+        <ul className="flex flex-col gap-1 text-sm" data-testid="admin-activity-recent">
+          {(data?.recent ?? []).map((e, i) => (
+            <li key={`${e.at}-${i}`} className="flex flex-wrap gap-x-3">
+              <span className="text-muted">{dateTime(e.at)}</span>
+              <span className="font-semibold">{e.email}</span>
+              <span className="font-mono text-muted">{e.ip ?? '—'}</span>
+              <span className="text-muted">
+                {t(`admin.activity.methods.${e.method}`, { defaultValue: e.method })} ·{' '}
+                {t(`admin.activity.reasons.${e.reason ?? 'OTHER'}`, {
+                  defaultValue: e.reason ?? '',
+                })}{' '}
+                · {e.device}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {target && (
+        <Modal
+          title={t('admin.activity.blockTitle', { ip: target })}
+          onClose={() => setTarget(null)}
+        >
+          <form className="flex flex-col gap-3" onSubmit={submitBlock}>
+            <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-ink">
+              {t('admin.activity.sharedIpWarning')}
+            </p>
+            <Field label={t('admin.activity.reason')}>
+              <input
+                className={inputCls}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                required
+                minLength={3}
+                maxLength={200}
+                data-testid="admin-block-reason"
+              />
+            </Field>
+            <Field label={t('admin.activity.duration')}>
+              <select
+                className={inputCls}
+                value={hours}
+                onChange={(e) => setHours(Number(e.target.value))}
+                data-testid="admin-block-hours"
+              >
+                {[1, 24, 168, 720].map((h) => (
+                  <option key={h} value={h}>
+                    {t(`admin.activity.hours.${h}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                className={dangerBtn}
+                disabled={block.isPending}
+                data-testid="admin-block-confirm"
+              >
+                {t('admin.activity.block')}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 function Security({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   const { dateTime } = useFormat();
@@ -1148,6 +1358,7 @@ function Security({ onOpen }: { onOpen: (id: string) => void }) {
   const open = data?.reports.filter((r) => !r.handledAt).length ?? 0;
   return (
     <section className="flex flex-col gap-4" data-testid="admin-security">
+      <Activity />
       <ErrorLine error={error ?? handle.error} />
       <div>
         <h2 className="text-lg font-bold">{t('admin.security.reports')}</h2>

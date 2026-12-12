@@ -366,3 +366,15 @@ export const loginEvent = pgTable(
     index('login_event_at_idx').on(t.at),
   ],
 );
+
+/**
+ * Sécurité, lot 4 — adresse IP bloquée par un administrateur, pour une durée
+ * limitée (une IP de réseau mobile est souvent partagée par beaucoup de clients).
+ */
+export const blockedIp = pgTable('blocked_ip', {
+  ip: text('ip').primaryKey(),
+  reason: text('reason').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdBy: uuid('created_by').references(() => adminUser.id),
+});

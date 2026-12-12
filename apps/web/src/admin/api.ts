@@ -15,6 +15,7 @@ import {
   adminQuoteResponseSchema,
   adminSecurityReportListSchema,
   adminSessionResponseSchema,
+  adminSecurityActivitySchema,
   adminTotpEnabledSchema,
   adminTotpSetupSchema,
   companyResponseSchema,
@@ -269,3 +270,22 @@ export const useEnableTotp = () =>
         await call('/v1/admin/totp/enable', { method: 'POST', body: { code } }),
       ),
   });
+
+// --- Sécurité, lot 4 — surveillance ---
+export const useSecurityActivity = () =>
+  useQuery({
+    queryKey: ['admin', 'security', 'activity'],
+    queryFn: async () =>
+      adminSecurityActivitySchema.parse(await call('/v1/admin/security/activity')),
+    refetchInterval: 60_000,
+  });
+
+export const useBlockIp = () =>
+  useAction((body: { ip: string; reason: string; hours: number }) =>
+    call('/v1/admin/security/blocked-ips', { method: 'POST', body }),
+  );
+
+export const useUnblockIp = () =>
+  useAction((ip: string) =>
+    call(`/v1/admin/security/blocked-ips/${encodeURIComponent(ip)}`, { method: 'DELETE' }),
+  );

@@ -384,7 +384,7 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot 2 bis — Code à 6 chiffres obligatoire pour la console du propriétaire (mise en place à la première connexion, 8 codes de secours)
 - [x] Lot 2 bis — Code à 6 chiffres au choix pour les clients : onglet Sécurité du portail, demandé à la connexion (mot de passe, Google, nouveau mot de passe par e-mail, activation de la caisse)
 - [x] Lot 3 — Navigateur : en-têtes de sécurité (CSP sans ressource extérieure, HSTS en HTTPS, cadres interdits) sur le serveur en ligne, en-têtes de base sur la caisse, session du portail dans un cookie HttpOnly SameSite=Strict + en-tête anti-falsification
-- [ ] Lot 4 — Surveillance : onglet Sécurité du portail (connexions), page Sécurité de la console, alerte en cas de vague d'essais
+- [x] Lot 4 — Surveillance : onglet Sécurité du portail (connexions), page Sécurité de la console (échecs sur 24 h, adresses les plus actives, blocage d'une adresse pour une durée limitée), alerte par e-mail aux administrateurs en cas de vague d'essais
 - [ ] Lot 5 — Caisse : base chiffrée, verrouillage automatique, PIN trop simples refusés
 
 ## Version 2 (hors périmètre v1)

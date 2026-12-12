@@ -73,6 +73,8 @@ export interface AccountSecurityOptions {
   /** Adresse publique du site (liens des e-mails) */
   publicUrl: string;
   log: (msg: string) => void;
+  /** Lot 4 — après chaque connexion échouée (alerte des vagues d'échecs) */
+  onFailure?: () => Promise<void>;
 }
 
 /** Outils partagés par la connexion, l'inscription et Google */
@@ -139,6 +141,7 @@ export function createAccountSecurity(options: AccountSecurityOptions) {
         method: e.method,
         reason: e.reason ?? null,
       });
+      if (!e.ok) await options.onFailure?.();
       if (isNewDevice && e.accountId) {
         const [acc] = await db.select().from(account).where(eq(account.id, e.accountId));
         if (acc)

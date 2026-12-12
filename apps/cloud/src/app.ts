@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { registerAdmin } from './admin';
 import { createAccountSecurity, registerSecurity, userAgentOf } from './security';
 import { RateLimiter } from './rate-limit';
+import { createSurveillance } from './surveillance';
 import { hasSecondFactor, registerSecondFactor, useSecondFactor } from './second-factor';
 import { clearSessionCookie, requestToken, setSessionCookie } from './session-token';
 import { registerPublic } from './public';
@@ -65,6 +66,8 @@ export interface CloudAppOptions {
   mailer?: Mailer;
   /** Sécurité, lot 2 — adresse publique des liens des e-mails (sinon SERVELLY_PUBLIC_URL) */
   publicUrl?: string;
+  /** Sécurité, lot 4 — échecs de connexion en 10 minutes avant l'alerte aux administrateurs */
+  alertThreshold?: number;
 }
 
 /** Paramètres OWASP argon2id, comme les PIN de la caisse */
@@ -125,12 +128,30 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     process.env['SERVELLY_PUBLIC_URL'] ??
     'http://localhost:4320'
   ).replace(/\/$/, '');
+  // Sécurité, lot 4 — alerte des vagues d'échecs, adresses IP bloquées
+  const surveillance = createSurveillance({
+    db,
+    now,
+    mailer,
+    log: (msg) => app.log.warn(msg),
+    ...(options.alertThreshold ? { threshold: options.alertThreshold } : {}),
+  });
+  await surveillance.reloadBlocked();
+  app.addHook('onRequest', async (request, reply) => {
+    const url = request.url;
+    // La console reste joignable (code à 6 chiffres) : un administrateur ne s'enferme pas dehors
+    if (!url.startsWith('/v1/') && !url.startsWith('/auth/')) return;
+    if (url.startsWith('/v1/admin') || url.startsWith('/v1/health')) return;
+    if (surveillance.isBlocked(request.ip))
+      return reply.code(403).send({ error: { code: 'IP_BLOCKED' } });
+  });
   const security = createAccountSecurity({
     db,
     now,
     mailer,
     publicUrl,
     log: (msg) => app.log.warn(msg),
+    onFailure: () => surveillance.afterFailure(),
   });
   // Sécurité, lot 2 — limites par adresse IP (un robot qui essaie beaucoup d'e-mails)
   const loginByIp = new RateLimiter(30, 10 * 60 * 1000, now);
@@ -434,6 +455,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     now,
     couponPrivateKey: options.couponPrivateKey ?? null,
     mailer,
+    surveillance,
   });
   registerGoogle(app, {
     db,

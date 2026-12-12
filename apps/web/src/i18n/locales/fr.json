@@ -2019,7 +2019,8 @@
       "INVALID_CODE": "Code incorrect ou déjà utilisé. Attendez le code suivant.",
       "TOTP_ALREADY_ENABLED": "Le code à 6 chiffres est déjà actif.",
       "TOTP_NOT_ENABLED": "Le code à 6 chiffres n'est pas actif.",
-      "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé."
+      "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé.",
+      "IP_BLOCKED": "Votre réseau est temporairement bloqué après des essais suspects. Réessayez plus tard ou écrivez au support Servelly."
     },
     "tabs": {
       "establishments": "Établissements",
@@ -2399,7 +2400,9 @@
         "settings.update": "Mentions légales modifiées",
         "security_report.handle": "Signalement traité",
         "admin.totp_enable": "Code à 6 chiffres activé",
-        "admin.recovery_code_used": "Code de secours utilisé"
+        "admin.recovery_code_used": "Code de secours utilisé",
+        "ip.block": "Adresse IP bloquée",
+        "ip.unblock": "Adresse IP débloquée"
       }
     },
     "errors": {
@@ -2427,7 +2430,8 @@
       "INVALID_CODE": "Code incorrect ou déjà utilisé. Attendez le code suivant.",
       "TOTP_SETUP_REQUIRED": "Activez d'abord le code à 6 chiffres.",
       "TOTP_ALREADY_ENABLED": "Le code à 6 chiffres est déjà actif.",
-      "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé."
+      "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé.",
+      "OWN_IP": "C'est votre propre adresse : vous ne pouvez pas la bloquer."
     },
     "quote": {
       "monthlyCombo": "Prix mensuel HT (prix de l'offre)",
@@ -2495,6 +2499,47 @@
       "recoveryHelp": "Notez ces 8 codes sur papier et gardez-les en lieu sûr. Chacun remplace une seule fois le téléphone s'il est perdu. Ils ne seront plus affichés.",
       "noted": "J'ai noté les codes de secours",
       "open": "Ouvrir la console"
+    },
+    "activity": {
+      "title": "Surveillance des connexions",
+      "help": "Portail des clients et console, sur les dernières 24 heures. Un e-mail vous prévient si plus de {{threshold}} connexions échouent en 10 minutes.",
+      "wave": "{{count}} connexions échouées ces 10 dernières minutes : cela ressemble à une attaque. Regardez les adresses ci-dessous.",
+      "ok24h": "Connexions réussies (24 h)",
+      "failed24h": "Connexions échouées (24 h)",
+      "failed10min": "Échecs ces 10 minutes",
+      "topIps": "Adresses avec le plus d'échecs",
+      "noFailures": "Aucune connexion échouée.",
+      "ipLine": "{{failed}} échecs, {{emails}} comptes visés, dernier le {{when}}",
+      "blockedTag": "Bloquée",
+      "block": "Bloquer",
+      "blockedTitle": "Adresses bloquées",
+      "blockedLine": "{{reason}} · jusqu'au {{until}}",
+      "unblock": "Débloquer",
+      "recent": "Derniers échecs",
+      "blockTitle": "Bloquer l'adresse {{ip}}",
+      "sharedIpWarning": "Au Congo, beaucoup de clients d'un même réseau mobile partagent la même adresse. Bloquez pour une courte durée, sauf attaque évidente. La console reste toujours joignable.",
+      "reason": "Motif",
+      "duration": "Durée",
+      "hours": {
+        "1": "1 heure",
+        "24": "24 heures",
+        "168": "7 jours",
+        "720": "30 jours"
+      },
+      "methods": {
+        "password": "Mot de passe",
+        "google": "Google",
+        "reset": "Nouveau mot de passe",
+        "admin": "Console"
+      },
+      "reasons": {
+        "INVALID_CREDENTIALS": "identifiants faux",
+        "TOO_MANY_ATTEMPTS": "trop d'essais",
+        "ACCOUNT_BLOCKED": "compte bloqué",
+        "INVALID_CODE": "code à 6 chiffres faux",
+        "TOTP_REQUIRED": "code manquant",
+        "OTHER": ""
+      }
     }
   },
   "site": {
@@ -2726,7 +2771,8 @@
         "UNKNOWN": "Une erreur est survenue. Réessayez dans un instant.",
         "VALIDATION": "Vérifiez les champs : un renseignement manque ou n’est pas valable.",
         "WEAK_PASSWORD": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail.",
-        "TOO_MANY_ATTEMPTS": "Trop d'essais depuis cette connexion. Réessayez dans une heure."
+        "TOO_MANY_ATTEMPTS": "Trop d'essais depuis cette connexion. Réessayez dans une heure.",
+        "IP_BLOCKED": "Votre réseau est temporairement bloqué après des essais suspects. Réessayez plus tard."
       },
       "step1": {
         "title": "Créer votre compte",

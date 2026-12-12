@@ -181,6 +181,8 @@ export const ADMIN_ACTIONS = [
   'security_report.handle',
   'admin.totp_enable',
   'admin.recovery_code_used',
+  'ip.block',
+  'ip.unblock',
 ] as const;
 
 export const adminAuditEntrySchema = z.object({
@@ -275,3 +277,47 @@ export const adminSecurityReportListSchema = z.object({
 });
 export type AdminSecurityReport = z.infer<typeof adminSecurityReportSchema>;
 export type AdminSecurityReportList = z.infer<typeof adminSecurityReportListSchema>;
+
+/** Sécurité, lot 4 — surveillance des connexions (portail et console) */
+export const adminSecurityActivitySchema = z.object({
+  failed24h: z.number().int(),
+  ok24h: z.number().int(),
+  failed10min: z.number().int(),
+  alertThreshold: z.number().int(),
+  topIps: z.array(
+    z.object({
+      ip: z.string(),
+      failed: z.number().int(),
+      emails: z.number().int(),
+      lastAt: z.string(),
+      blocked: z.boolean(),
+    }),
+  ),
+  recent: z.array(
+    z.object({
+      at: z.string(),
+      email: z.string(),
+      ip: z.string().nullable(),
+      method: z.string(),
+      reason: z.string().nullable(),
+      device: z.string(),
+    }),
+  ),
+  blocked: z.array(
+    z.object({
+      ip: z.string(),
+      reason: z.string(),
+      createdAt: z.string(),
+      expiresAt: z.string(),
+    }),
+  ),
+});
+export type AdminSecurityActivity = z.infer<typeof adminSecurityActivitySchema>;
+export const adminBlockIpSchema = z.object({
+  ip: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F:.]{3,64}$/),
+  reason: z.string().trim().min(3).max(200),
+  hours: z.number().int().min(1).max(720).default(24),
+});

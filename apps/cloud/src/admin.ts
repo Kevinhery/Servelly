@@ -16,7 +16,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { invoiceTotals, moduleKey, monthlyPrice, uuidv7, VAT_RATE_BP } from '@restokasa/core';
@@ -26,6 +26,7 @@ import {
   adminCouponIssueSchema,
   adminEstablishmentCreateSchema,
   adminLoginSchema,
+  adminBlockIpSchema,
   adminTotpEnableSchema,
   adminReasonSchema,
   adminPriceSetSchema,
@@ -39,6 +40,7 @@ import {
   type AdminAuditList,
   type AdminSecurityReportList,
   type AdminTotpEnabled,
+  type AdminSecurityActivity,
   type AdminTotpSetup,
   type AdminCoupon,
   type AdminCouponIssued,
@@ -60,6 +62,9 @@ import {
   type InvoiceLine,
 } from './billing';
 import { couponMail } from './emails';
+import { describeDevice } from './rate-limit';
+import { userAgentOf } from './security';
+import type { Surveillance } from './surveillance';
 import { newRecoveryCodes, newTotpSecret, otpauthUrl, recoveryHash, verifyTotp } from './totp';
 import type { Mailer } from './mailer';
 import type { CloudDb } from './db';
@@ -70,9 +75,11 @@ import {
   adminAudit,
   adminSession,
   adminUser,
+  blockedIp,
   coupon,
   establishment,
   invoice,
+  loginEvent,
   ownerSession,
   price,
   stationActivation,
@@ -201,6 +208,8 @@ interface AdminOptions {
   couponPrivateKey: string | null;
   /** F17.12 — envoi des e-mails aux clients (coupon, facture) */
   mailer: Mailer;
+  /** Sécurité, lot 4 — alerte des vagues d'échecs, adresses IP bloquées */
+  surveillance?: Surveillance;
 }
 
 /** 12/12/2026 — dates lisibles sur la facture */
@@ -356,7 +365,23 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     const [admin] = await db.select().from(adminUser).where(eq(adminUser.email, input.email));
     const ok =
       admin && !admin.disabledAt ? await verify(admin.passwordHash, input.password) : false;
+    // Sécurité, lot 4 — tentatives de connexion à la console, dans le même journal
+    const record = async (ok: boolean, reason?: string) => {
+      await db.insert(loginEvent).values({
+        id: uuidv7(),
+        accountId: null,
+        email: input.email,
+        at: now(),
+        ip: request.ip ?? null,
+        userAgent: userAgentOf(request),
+        ok,
+        method: 'admin',
+        reason: reason ?? null,
+      });
+      if (!ok) await options.surveillance?.afterFailure();
+    };
     const fail = (code: string) => {
+      void record(false, code);
       const c = (f && f.until === 0 ? f.count : 0) + 1;
       failures.set(input.email, {
         count: c,
@@ -379,6 +404,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       }
     }
     failures.delete(input.email);
+    await record(true);
     const setupOnly = !admin.totpEnabledAt;
     const token = randomBytes(32).toString('base64url');
     await db.transaction(async (tx) => {
@@ -598,6 +624,129 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
   });
 
   // Sécurité, lot 1 — messages suspects signalés par les clients, plus récents d'abord
+  // Sécurité, lot 4 — surveillance des connexions (24 h)
+  app.get('/v1/admin/security/activity', async (request): Promise<AdminSecurityActivity> => {
+    await sessionAdmin(request);
+    const since = new Date(now().getTime() - 24 * 60 * 60 * 1000);
+    const since10 = new Date(now().getTime() - 10 * 60 * 1000);
+    const [okRow] = await db
+      .select({ n: count() })
+      .from(loginEvent)
+      .where(and(eq(loginEvent.ok, true), gt(loginEvent.at, since)));
+    const [koRow] = await db
+      .select({ n: count() })
+      .from(loginEvent)
+      .where(and(eq(loginEvent.ok, false), gt(loginEvent.at, since)));
+    const [ko10] = await db
+      .select({ n: count() })
+      .from(loginEvent)
+      .where(and(eq(loginEvent.ok, false), gt(loginEvent.at, since10)));
+    const top = await db
+      .select({
+        ip: loginEvent.ip,
+        n: count(),
+        emails: sql<number>`count(distinct ${loginEvent.email})`,
+        lastAt: sql<string>`max(${loginEvent.at})`,
+      })
+      .from(loginEvent)
+      .where(and(eq(loginEvent.ok, false), gt(loginEvent.at, since)))
+      .groupBy(loginEvent.ip)
+      .orderBy(desc(count()))
+      .limit(10);
+    const recent = await db
+      .select()
+      .from(loginEvent)
+      .where(and(eq(loginEvent.ok, false), gt(loginEvent.at, since)))
+      .orderBy(desc(loginEvent.at), desc(loginEvent.id))
+      .limit(30);
+    const blocked = await db
+      .select()
+      .from(blockedIp)
+      .where(gt(blockedIp.expiresAt, now()))
+      .orderBy(desc(blockedIp.createdAt));
+    const blockedSet = new Set(blocked.map((b) => b.ip));
+    return {
+      ok24h: Number(okRow?.n ?? 0),
+      failed24h: Number(koRow?.n ?? 0),
+      failed10min: Number(ko10?.n ?? 0),
+      alertThreshold: options.surveillance?.threshold ?? 50,
+      topIps: top
+        .filter((t) => t.ip)
+        .map((t) => ({
+          ip: t.ip as string,
+          failed: Number(t.n),
+          emails: Number(t.emails),
+          lastAt: new Date(t.lastAt).toISOString(),
+          blocked: blockedSet.has(t.ip as string),
+        })),
+      recent: recent.map((e) => ({
+        at: e.at.toISOString(),
+        email: e.email,
+        ip: e.ip,
+        method: e.method,
+        reason: e.reason,
+        device: describeDevice(e.userAgent),
+      })),
+      blocked: blocked.map((b) => ({
+        ip: b.ip,
+        reason: b.reason,
+        createdAt: b.createdAt.toISOString(),
+        expiresAt: b.expiresAt.toISOString(),
+      })),
+    };
+  });
+
+  app.post('/v1/admin/security/blocked-ips', async (request) => {
+    const adminId = await sessionAdmin(request);
+    const input = adminBlockIpSchema.parse(request.body);
+    // On ne bloque pas sa propre adresse (l'administrateur et sa boutique partagent souvent la même)
+    if (input.ip === request.ip) throw new CloudAppError(400, 'OWN_IP');
+    const expiresAt = new Date(now().getTime() + input.hours * 60 * 60 * 1000);
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(blockedIp)
+        .values({
+          ip: input.ip,
+          reason: input.reason,
+          createdAt: now(),
+          expiresAt,
+          createdBy: adminId,
+        })
+        .onConflictDoUpdate({
+          target: blockedIp.ip,
+          set: { reason: input.reason, createdAt: now(), expiresAt, createdBy: adminId },
+        });
+      await appendAdminAudit(tx, {
+        at: now(),
+        adminId,
+        action: 'ip.block',
+        targetType: 'ip',
+        targetId: input.ip,
+        reason: input.reason,
+        details: { hours: input.hours },
+      });
+    });
+    await options.surveillance?.reloadBlocked();
+    return { ok: true };
+  });
+
+  app.delete('/v1/admin/security/blocked-ips/:ip', async (request) => {
+    const adminId = await sessionAdmin(request);
+    const { ip } = z.object({ ip: z.string().min(3).max(64) }).parse(request.params);
+    await db.transaction(async (tx) => {
+      await tx.delete(blockedIp).where(eq(blockedIp.ip, ip));
+      await appendAdminAudit(tx, {
+        at: now(),
+        adminId,
+        action: 'ip.unblock',
+        targetType: 'ip',
+        targetId: ip,
+      });
+    });
+    await options.surveillance?.reloadBlocked();
+    return { ok: true };
+  });
+
   app.get('/v1/admin/security/reports', async (request): Promise<AdminSecurityReportList> => {
     await sessionAdmin(request);
     const rows = await db
