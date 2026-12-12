@@ -19,7 +19,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { invoiceTotals, moduleKey, monthlyPrice, uuidv7, VAT_RATE_BP } from '@restokasa/core';
+import { invoiceTotals, moduleKey, periodPrice, uuidv7, VAT_RATE_BP } from '@restokasa/core';
 import type { ADMIN_ACTIONS, Company, LicensedModule } from '@restokasa/shared';
 import {
   adminAccountQuerySchema,
@@ -845,17 +845,24 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     discountCents?: number | undefined;
   }): Promise<AdminQuoteResponse> {
     const prices = await listPrices(db);
-    const monthly = monthlyPrice(prices, input.modules);
-    if (!monthly) throw new CloudAppError(409, 'PRICE_MISSING');
+    // Tarif annuel propre pour 12 mois (Nygma, 2026-12-12)
+    const period = periodPrice(prices, input.modules, input.months);
+    if (!period) throw new CloudAppError(409, 'PRICE_MISSING');
     const discount = input.discountCents ?? 0;
-    const gross = monthly.monthlyHtCents * input.months;
-    if (discount > gross) throw new CloudAppError(400, 'DISCOUNT_TOO_HIGH');
+    if (discount > period.grossHtCents) throw new CloudAppError(400, 'DISCOUNT_TOO_HIGH');
     const totals = invoiceTotals({
-      monthlyHtCents: monthly.monthlyHtCents,
+      monthlyHtCents: period.unitHtCents,
       months: input.months,
       discountCents: discount,
+      grossHtCents: period.grossHtCents,
     });
-    return { ...monthly, ...totals, vatRateBp: VAT_RATE_BP };
+    return {
+      monthlyHtCents: period.unitHtCents,
+      source: period.source,
+      yearly: period.yearly,
+      ...totals,
+      vatRateBp: VAT_RATE_BP,
+    };
   }
 
   app.post('/v1/admin/coupons/quote', async (request): Promise<AdminQuoteResponse> => {
@@ -913,6 +920,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
             months: input.months,
             monthlyHtCents: quote.monthlyHtCents,
             totalHtCents: quote.grossHtCents,
+            ...(quote.yearly ? { yearly: true } : {}),
           },
         ],
         seller: company,
@@ -1090,6 +1098,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
         key: p.key,
         modules: modulesOf(p.key.replace(/\+/g, ',')),
         monthlyHtCents: p.monthlyHtCents,
+        yearlyHtCents: p.yearlyHtCents,
         updatedAt: p.updatedAt.toISOString(),
       })),
       vatRateBp: VAT_RATE_BP,
@@ -1105,10 +1114,21 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       const [before] = await tx.select().from(price).where(eq(price.key, key));
       await tx
         .insert(price)
-        .values({ key, monthlyHtCents: input.monthlyHtCents, updatedAt: at, updatedBy: adminId })
+        .values({
+          key,
+          monthlyHtCents: input.monthlyHtCents,
+          yearlyHtCents: input.yearlyHtCents ?? null,
+          updatedAt: at,
+          updatedBy: adminId,
+        })
         .onConflictDoUpdate({
           target: price.key,
-          set: { monthlyHtCents: input.monthlyHtCents, updatedAt: at, updatedBy: adminId },
+          set: {
+            monthlyHtCents: input.monthlyHtCents,
+            yearlyHtCents: input.yearlyHtCents ?? null,
+            updatedAt: at,
+            updatedBy: adminId,
+          },
         });
       await appendAdminAudit(tx, {
         at,
@@ -1116,7 +1136,12 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
         action: 'price.set',
         targetType: 'price',
         targetId: key,
-        details: { from: before?.monthlyHtCents ?? null, to: input.monthlyHtCents },
+        details: {
+          from: before?.monthlyHtCents ?? null,
+          to: input.monthlyHtCents,
+          yearlyFrom: before?.yearlyHtCents ?? null,
+          yearlyTo: input.yearlyHtCents ?? null,
+        },
       });
     });
     return { ok: true, key };

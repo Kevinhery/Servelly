@@ -113,10 +113,13 @@ const apost = <T>(url: string, payload: object = {}) =>
     .inject({ method: 'POST', url, headers: asAdmin(), payload })
     .then((r) => ({ status: r.statusCode, body: r.json<T>() }));
 
+let signupCount = 0;
 async function signup(email: string, establishmentName: string) {
   const res = await app.inject({
     method: 'POST',
     url: '/v1/accounts',
+    // Une adresse par inscription : la limite de 10 inscriptions par heure et par IP ne gêne pas
+    remoteAddress: `10.1.0.${++signupCount}`,
     payload: {
       name: 'Client',
       email,
@@ -366,6 +369,43 @@ describe('F17.12 tarifs et factures', () => {
       months: 1,
     });
     expect(missing.body.error.code).toBe('PRICE_MISSING');
+    await aput('/v1/admin/prices', { modules: ['stay'], monthlyHtCents: 4000 });
+  });
+
+  it('tarif annuel propre (Nygma) : 12 mois facturés au prix annuel, facture et e-mail le disent', async () => {
+    await aput('/v1/admin/prices', {
+      modules: ['stay'],
+      monthlyHtCents: 4000,
+      yearlyHtCents: 40_000,
+    });
+    const list = await aget<AdminPriceList>('/v1/admin/prices');
+    expect(list.body.prices.find((p) => p.key === 'stay')?.yearlyHtCents).toBe(40_000);
+    const year = await apost<AdminQuoteResponse>('/v1/admin/coupons/quote', {
+      modules: ['stay'],
+      months: 12,
+    });
+    expect(year.body).toMatchObject({ yearly: true, htCents: 40_000, ttcCents: 46_400 });
+    // 6 mois : toujours le prix mensuel
+    const half = await apost<AdminQuoteResponse>('/v1/admin/coupons/quote', {
+      modules: ['stay'],
+      months: 6,
+    });
+    expect(half.body).toMatchObject({ yearly: false, htCents: 24_000 });
+    const s = await signup('annuel@hotel.test', 'Hôtel Annuel');
+    const issued = await apost<AdminCouponIssued>('/v1/admin/coupons', {
+      establishmentId: s.establishments[0]?.id,
+      modules: ['stay'],
+      months: 12,
+      paymentRef: 'MP-ANNUEL-1',
+    });
+    expect(issued.body.invoice).toMatchObject({ ttcCents: 46_400 });
+    const mail = sent.filter((m) => m.to === 'annuel@hotel.test').at(-1);
+    expect(mail?.text).toContain('12 mois, tarif annuel');
+    // Les sites voient l'offre annuelle
+    const offers = (await app.inject('/v1/public/offers')).json<{
+      offers: { key: string; yearlyTtcCents: number | null }[];
+    }>();
+    expect(offers.offers.find((o) => o.key === 'stay')?.yearlyTtcCents).toBe(46_400);
     await aput('/v1/admin/prices', { modules: ['stay'], monthlyHtCents: 4000 });
   });
 

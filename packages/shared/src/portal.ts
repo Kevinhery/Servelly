@@ -162,6 +162,9 @@ export const publicOffersSchema = z.object({
       modules: moduleList,
       monthlyHtCents: z.number().int(),
       monthlyTtcCents: z.number().int(),
+      /** Tarif annuel propre (12 mois), s'il est fixé */
+      yearlyHtCents: z.number().int().nullable().optional(),
+      yearlyTtcCents: z.number().int().nullable().optional(),
     }),
   ),
 });

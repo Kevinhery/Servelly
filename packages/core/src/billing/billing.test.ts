@@ -3,6 +3,7 @@ import {
   creditTotals,
   invoiceNumber,
   invoiceTotals,
+  periodPrice,
   moduleKey,
   monthlyPrice,
   parseUsdToCents,
@@ -88,5 +89,62 @@ describe('F17.12 facturation des abonnements', () => {
     expect(parseUsdToCents('-3')).toBeNull();
     expect(parseUsdToCents('2,555')).toBeNull();
     expect(parseUsdToCents('abc')).toBeNull();
+  });
+});
+
+describe('Tarif annuel propre (Nygma, 2026-12-12)', () => {
+  const prices = [
+    { key: 'table', monthlyHtCents: 2500, yearlyHtCents: 25_000 },
+    { key: 'bar', monthlyHtCents: 2000 },
+    { key: 'table+bar', monthlyHtCents: 4000, yearlyHtCents: 40_000 },
+    { key: 'stay', monthlyHtCents: 3000, yearlyHtCents: null },
+  ];
+
+  it('12 mois : le prix annuel remplace 12 × le mensuel', () => {
+    expect(periodPrice(prices, ['table'], 12)).toEqual({
+      grossHtCents: 25_000,
+      unitHtCents: 25_000,
+      yearly: true,
+      source: 'combo',
+    });
+    expect(periodPrice(prices, ['bar', 'table'], 12)).toMatchObject({
+      grossHtCents: 40_000,
+      yearly: true,
+      source: 'combo',
+    });
+  });
+
+  it('sans prix annuel : 12 × le mensuel ; mélange : chaque module à son tarif', () => {
+    expect(periodPrice(prices, ['bar'], 12)).toEqual({
+      grossHtCents: 24_000,
+      unitHtCents: 2000,
+      yearly: false,
+      source: 'combo',
+    });
+    // Table annuel (250 $) + Stay 12 × 30 $ (360 $)
+    expect(periodPrice(prices, ['table', 'stay'], 12)).toMatchObject({
+      grossHtCents: 61_000,
+      yearly: true,
+    });
+  });
+
+  it('autres durées : mensuel × mois ; module sans prix : null', () => {
+    expect(periodPrice(prices, ['table'], 6)).toMatchObject({
+      grossHtCents: 15_000,
+      yearly: false,
+    });
+    expect(periodPrice([{ key: 'table', monthlyHtCents: 2500 }], ['bar'], 12)).toBeNull();
+  });
+
+  it('les totaux de la facture partent du prix de la période', () => {
+    expect(
+      invoiceTotals({ monthlyHtCents: 25_000, months: 12, grossHtCents: 25_000, discountCents: 0 }),
+    ).toEqual({
+      grossHtCents: 25_000,
+      discountCents: 0,
+      htCents: 25_000,
+      vatCents: 4000,
+      ttcCents: 29_000,
+    });
   });
 });

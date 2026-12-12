@@ -205,8 +205,9 @@ export const usePrices = () =>
   });
 
 export const useSetPrice = () =>
-  useAction((body: { modules: LicensedModule[]; monthlyHtCents: number }) =>
-    call('/v1/admin/prices', { method: 'PUT', body }),
+  useAction(
+    (body: { modules: LicensedModule[]; monthlyHtCents: number; yearlyHtCents: number | null }) =>
+      call('/v1/admin/prices', { method: 'PUT', body }),
   );
 
 export const useDeletePrice = () =>

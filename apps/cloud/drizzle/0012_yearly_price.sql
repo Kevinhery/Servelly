@@ -1,0 +1,1 @@
+ALTER TABLE "price" ADD COLUMN "yearly_ht_cents" integer;

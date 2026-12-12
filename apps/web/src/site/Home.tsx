@@ -386,6 +386,13 @@ function Pricing() {
                       amount: formatMoney(o.monthlyHtCents, 'USD', i18n.language),
                     })}
                   </span>
+                  {o.yearlyTtcCents != null && (
+                    <span className="block text-sm font-bold text-accent-ink">
+                      {t('site.pricing.yearly', {
+                        amount: formatMoney(o.yearlyTtcCents, 'USD', i18n.language),
+                      })}
+                    </span>
+                  )}
                 </p>
               </div>
             ))}

@@ -145,6 +145,8 @@ export const adminQuoteSchema = adminCouponIssueSchema.pick({
 });
 export const adminQuoteResponseSchema = z.object({
   monthlyHtCents: z.number().int(),
+  /** Tarif annuel appliqué (12 mois) */
+  yearly: z.boolean().optional(),
   source: z.enum(['combo', 'sum']),
   grossHtCents: z.number().int(),
   discountCents: z.number().int(),
@@ -234,6 +236,8 @@ export const adminPriceSchema = z.object({
   key: z.string(),
   modules: moduleList,
   monthlyHtCents: z.number().int(),
+  /** Tarif annuel propre (12 mois) ; null : 12 × le prix mensuel */
+  yearlyHtCents: z.number().int().nullable(),
   updatedAt: z.string(),
 });
 export type AdminPrice = z.infer<typeof adminPriceSchema>;
@@ -245,6 +249,7 @@ export type AdminPriceList = z.infer<typeof adminPriceListSchema>;
 export const adminPriceSetSchema = z.object({
   modules: moduleList.min(1),
   monthlyHtCents: z.number().int().min(0).max(MAX_CENTS),
+  yearlyHtCents: z.number().int().min(0).max(MAX_CENTS).nullable().optional(),
 });
 
 /** Mentions légales de Servelly imprimées sur les factures */

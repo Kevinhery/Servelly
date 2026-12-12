@@ -61,6 +61,8 @@ export interface InvoiceLine {
   months: number;
   monthlyHtCents: number;
   totalHtCents: number;
+  /** Tarif annuel : `monthlyHtCents` porte alors le prix des 12 mois */
+  yearly?: boolean;
 }
 
 export interface Buyer {
@@ -285,7 +287,10 @@ export function invoicePdf(
   for (const l of lines) {
     pdf.text(l.label, cols[0], y, { width: 270 });
     pdf.text(String(l.months), cols[1], y, { width: 50, align: 'right' });
-    pdf.text(usd(l.monthlyHtCents), cols[2], y, { width: 75, align: 'right' });
+    pdf.text(l.yearly ? `${usd(l.monthlyHtCents)} / an` : usd(l.monthlyHtCents), cols[2], y, {
+      width: 75,
+      align: 'right',
+    });
     pdf.text(usd(l.totalHtCents), cols[3], y, {
       width: right - (cols[3] as number),
       align: 'right',

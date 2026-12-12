@@ -2441,7 +2441,8 @@
       "discount": "Discount",
       "ht": "Total before tax",
       "vat": "VAT {{rate}}%",
-      "ttc": "Total to collect"
+      "ttc": "Total to collect",
+      "yearly": "Yearly price excl. VAT"
     },
     "invoices": {
       "title": "Invoices",
@@ -2452,8 +2453,8 @@
       "creditedBy": "cancelled by credit note {{number}}"
     },
     "prices": {
-      "title": "Monthly prices",
-      "hint": "Price per month, before tax, in dollars. {{rate}}% VAT is added on the invoice. An offer price (several modules) takes priority over the sum of modules. Changing a price never alters an invoice already made.",
+      "title": "Prices",
+      "hint": "Prices excl. VAT, in dollars, per month and, if you wish, for one year. {{rate}}% VAT is added on the invoice. An offer price (several modules) comes before the sum of the modules. Changing a price never changes an invoice already issued.",
       "offer": "Module or offer",
       "monthlyHt": "Monthly price before tax",
       "monthlyTtc": "Incl. tax",
@@ -2463,7 +2464,13 @@
       "formTitle": "Add or change a price",
       "formHint": "Tick one module, or several for a combined offer.",
       "amount": "Monthly price before tax (dollars)",
-      "save": "Save price"
+      "save": "Save price",
+      "yearlyHt": "Yearly price excl. VAT",
+      "yearlyDefault": "12 × monthly ({{amount}})",
+      "yearlyTtc": "{{amount}} incl. VAT",
+      "yearlyAmount": "Yearly price excl. VAT, 12 months (optional)",
+      "yearlyHint": "Leave empty to charge 12 times the monthly price.",
+      "yearlySaving": "The customer saves {{amount}} excl. VAT over the year, about {{months}} months free."
     },
     "company": {
       "title": "Legal details on invoices",
@@ -2688,7 +2695,8 @@
       "combo": "Bundle",
       "perMonth": "/ month",
       "ht": "{{amount}} before tax",
-      "note": "Prices in dollars, 16% VAT included. Also payable in francs at the daily rate."
+      "note": "Prices in dollars, 16% VAT included. Also payable in francs at the daily rate.",
+      "yearly": "or {{amount}} incl. VAT for one year"
     },
     "faq": {
       "title": "Frequently asked questions",

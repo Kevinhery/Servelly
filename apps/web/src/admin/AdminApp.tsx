@@ -1489,9 +1489,13 @@ function QuoteBox({
       data-testid="admin-quote"
     >
       <dt className="text-muted">
-        {t(quote.source === 'combo' ? 'admin.quote.monthlyCombo' : 'admin.quote.monthlySum')}
+        {quote.yearly
+          ? t('admin.quote.yearly')
+          : t(quote.source === 'combo' ? 'admin.quote.monthlyCombo' : 'admin.quote.monthlySum')}
       </dt>
-      <dd className="text-right">{usd(quote.monthlyHtCents)}</dd>
+      <dd className="text-right" data-testid="admin-quote-unit">
+        {usd(quote.monthlyHtCents)}
+      </dd>
       {quote.discountCents > 0 && (
         <>
           <dt className="text-muted">{t('admin.quote.discount')}</dt>
@@ -1590,10 +1594,17 @@ function Prices() {
   const [modules, setModules] = useState<LicensedModule[]>([]);
   const [amount, setAmount] = useState('');
   const cents = parseUsdToCents(amount);
-  const edit = (m: LicensedModule[], c: number) => {
+  // Tarif annuel propre (facultatif) : vide = 12 × le prix mensuel
+  const [yearAmount, setYearAmount] = useState('');
+  const yearCents = yearAmount.trim() === '' ? null : parseUsdToCents(yearAmount);
+  const yearInvalid = yearAmount.trim() !== '' && yearCents === null;
+  const toText = (c: number) => String(c / 100).replace('.', ',');
+  const edit = (m: LicensedModule[], c: number, y: number | null) => {
     setModules(m);
-    setAmount(String(c / 100).replace('.', ','));
+    setAmount(toText(c));
+    setYearAmount(y === null ? '' : toText(y));
   };
+  const ttc = (c: number) => c + Math.floor((c * (data?.vatRateBp ?? 1600) + 5000) / 10000);
   const label = (m: LicensedModule[]) => m.map((x) => t(`portal.modules.${x}`)).join(' + ');
   return (
     <section className="flex flex-col gap-4" data-testid="admin-prices">
@@ -1612,13 +1623,14 @@ function Prices() {
                 <th className="p-3">{t('admin.prices.offer')}</th>
                 <th className="p-3 text-right">{t('admin.prices.monthlyHt')}</th>
                 <th className="p-3 text-right">{t('admin.prices.monthlyTtc')}</th>
+                <th className="p-3 text-right">{t('admin.prices.yearlyHt')}</th>
                 <th className="p-3" />
               </tr>
             </thead>
             <tbody>
               {data.prices.length === 0 && (
                 <tr>
-                  <td className="p-3 text-muted" colSpan={4}>
+                  <td className="p-3 text-muted" colSpan={5}>
                     {t('admin.prices.none')}
                   </td>
                 </tr>
@@ -1630,18 +1642,27 @@ function Prices() {
                   data-testid={`admin-price-${p.key}`}
                 >
                   <td className="p-3 font-semibold">{label(p.modules)}</td>
-                  <td className="p-3 text-right">{usd(p.monthlyHtCents)}</td>
-                  <td className="p-3 text-right text-muted">
-                    {usd(
-                      p.monthlyHtCents +
-                        Math.floor((p.monthlyHtCents * data.vatRateBp + 5000) / 10000),
+                  <td className="whitespace-nowrap p-3 text-right">{usd(p.monthlyHtCents)}</td>
+                  <td className="p-3 text-right text-muted">{usd(ttc(p.monthlyHtCents))}</td>
+                  <td className="p-3 text-right" data-testid={`admin-price-yearly-${p.key}`}>
+                    {p.yearlyHtCents === null ? (
+                      <span className="text-muted">
+                        {t('admin.prices.yearlyDefault', { amount: usd(p.monthlyHtCents * 12) })}
+                      </span>
+                    ) : (
+                      <>
+                        {usd(p.yearlyHtCents)}
+                        <span className="block text-xs text-muted">
+                          {t('admin.prices.yearlyTtc', { amount: usd(ttc(p.yearlyHtCents)) })}
+                        </span>
+                      </>
                     )}
                   </td>
                   <td className="p-3 text-right">
                     <button
                       type="button"
                       className="min-h-10 px-2 font-semibold text-primary"
-                      onClick={() => edit(p.modules, p.monthlyHtCents)}
+                      onClick={() => edit(p.modules, p.monthlyHtCents, p.yearlyHtCents)}
                     >
                       {t('admin.prices.edit')}
                     </button>
@@ -1663,13 +1684,14 @@ function Prices() {
         className={`${cardCls} flex flex-col gap-3 p-4`}
         onSubmit={(e) => {
           e.preventDefault();
-          if (cents === null || modules.length === 0) return;
+          if (cents === null || modules.length === 0 || yearInvalid) return;
           setPrice.mutate(
-            { modules, monthlyHtCents: cents },
+            { modules, monthlyHtCents: cents, yearlyHtCents: yearCents },
             {
               onSuccess: () => {
                 setModules([]);
                 setAmount('');
+                setYearAmount('');
               },
             },
           );
@@ -1708,14 +1730,32 @@ function Prices() {
             data-testid="admin-price-amount"
           />
         </Field>
-        {amount.trim() !== '' && cents === null && (
+        <Field label={t('admin.prices.yearlyAmount')}>
+          <input
+            className={`${inputCls} max-w-48`}
+            inputMode="decimal"
+            value={yearAmount}
+            onChange={(e) => setYearAmount(e.target.value)}
+            placeholder={cents !== null ? toText(cents * 12) : '250,00'}
+            data-testid="admin-price-yearly"
+          />
+        </Field>
+        <p className="-mt-1 text-xs text-muted">
+          {cents !== null && yearCents !== null && yearCents < cents * 12
+            ? t('admin.prices.yearlySaving', {
+                amount: usd(cents * 12 - yearCents),
+                months: Math.round(((cents * 12 - yearCents) / (cents || 1)) * 10) / 10,
+              })
+            : t('admin.prices.yearlyHint')}
+        </p>
+        {((amount.trim() !== '' && cents === null) || yearInvalid) && (
           <p className="text-sm text-danger-ink">{t('admin.coupons.discountInvalid')}</p>
         )}
         <ErrorLine error={setPrice.error ?? del.error} />
         <button
           type="submit"
           className={`${primaryBtn} self-start`}
-          disabled={setPrice.isPending || cents === null || modules.length === 0}
+          disabled={setPrice.isPending || cents === null || modules.length === 0 || yearInvalid}
           data-testid="admin-price-save"
         >
           {t('admin.prices.save')}

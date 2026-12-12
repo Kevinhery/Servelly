@@ -12,6 +12,9 @@
  *    remis à 1 chaque année ;
  * 6. une facture n'est jamais modifiée : l'annulation passe par un avoir ;
  * 7. mention du paiement Mobile Money avec sa référence.
+ *
+ * Ajout du 2026-12-12 (Nygma) : un tarif annuel propre. Pour 12 mois, le
+ * prix annuel HT remplace « prix mensuel × 12 » quand il est fixé.
  */
 import { LICENCE_MODULES, type LicenceModule } from '../licence/licence';
 
@@ -29,6 +32,67 @@ export interface PriceEntry {
   key: string;
   /** Prix mensuel hors taxe, en cents de dollar */
   monthlyHtCents: number;
+  /** Prix annuel hors taxe (12 mois), en cents ; null : 12 × le prix mensuel */
+  yearlyHtCents?: number | null;
+}
+
+export const YEAR_MONTHS = 12;
+
+export interface PeriodPrice {
+  /** HT de la période avant remise, en cents */
+  grossHtCents: number;
+  /** Prix mensuel retenu (pour 12 mois au tarif annuel : le prix annuel) */
+  unitHtCents: number;
+  /** true : tarif annuel appliqué */
+  yearly: boolean;
+  source: 'combo' | 'sum';
+}
+
+/**
+ * HT d'une période. Pour 12 mois : prix annuel de la combinaison s'il existe
+ * une ligne pour elle (sinon 12 × son prix mensuel) ; sans ligne de
+ * combinaison, somme des modules, chacun à son prix annuel ou 12 × son prix
+ * mensuel. Autres durées : prix mensuel × mois. null si un module n'a pas de prix.
+ */
+export function periodPrice(
+  prices: readonly PriceEntry[],
+  modules: readonly LicenceModule[],
+  months: number,
+): PeriodPrice | null {
+  if (!Number.isInteger(months) || months < 1) throw new Error('Mois invalides');
+  const monthly = monthlyPrice(prices, modules);
+  if (!monthly) return null;
+  if (months !== YEAR_MONTHS) {
+    return {
+      grossHtCents: monthly.monthlyHtCents * months,
+      unitHtCents: monthly.monthlyHtCents,
+      yearly: false,
+      source: monthly.source,
+    };
+  }
+  const byKey = new Map(prices.map((p) => [p.key, p]));
+  const yearOf = (p: PriceEntry) => p.yearlyHtCents ?? p.monthlyHtCents * YEAR_MONTHS;
+  const key = moduleKey(modules);
+  const combo = byKey.get(key);
+  let gross: number;
+  let yearly: boolean;
+  if (combo) {
+    gross = yearOf(combo);
+    yearly = combo.yearlyHtCents != null;
+  } else {
+    const parts = key.split('+').map((m) => byKey.get(m) as PriceEntry);
+    gross = parts.reduce((sum, p) => sum + yearOf(p), 0);
+    yearly = parts.some((p) => p.yearlyHtCents != null);
+  }
+  assertCents(gross, 'Prix annuel');
+  return yearly
+    ? { grossHtCents: gross, unitHtCents: gross, yearly: true, source: monthly.source }
+    : {
+        grossHtCents: gross,
+        unitHtCents: monthly.monthlyHtCents,
+        yearly: false,
+        source: monthly.source,
+      };
 }
 
 export interface MonthlyPrice {
@@ -79,10 +143,13 @@ export function invoiceTotals(input: {
   monthlyHtCents: number;
   months: number;
   discountCents?: number;
+  /** Tarif annuel : HT de la période fixé directement (remplace mensuel × mois) */
+  grossHtCents?: number;
 }): InvoiceTotals {
   assertCents(input.monthlyHtCents, 'Prix mensuel');
   if (!Number.isInteger(input.months) || input.months < 1) throw new Error('Mois invalides');
-  const grossHtCents = input.monthlyHtCents * input.months;
+  if (input.grossHtCents !== undefined) assertCents(input.grossHtCents, 'Prix de la période');
+  const grossHtCents = input.grossHtCents ?? input.monthlyHtCents * input.months;
   const discountCents = input.discountCents ?? 0;
   assertCents(discountCents, 'Remise');
   if (discountCents > grossHtCents) throw new Error('Remise supérieure au montant');

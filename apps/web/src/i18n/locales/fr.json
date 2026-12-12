@@ -2441,7 +2441,8 @@
       "discount": "Remise",
       "ht": "Total HT",
       "vat": "TVA {{rate}} %",
-      "ttc": "Total TTC à encaisser"
+      "ttc": "Total TTC à encaisser",
+      "yearly": "Tarif annuel HT"
     },
     "invoices": {
       "title": "Factures",
@@ -2452,8 +2453,8 @@
       "creditedBy": "annulée par l'avoir {{number}}"
     },
     "prices": {
-      "title": "Tarifs mensuels",
-      "hint": "Prix par mois, hors taxe, en dollars. La TVA de {{rate}} % s'ajoute sur la facture. Un prix d'offre (plusieurs modules) passe avant la somme des modules. Changer un prix ne modifie jamais une facture déjà faite.",
+      "title": "Tarifs",
+      "hint": "Prix hors taxe, en dollars, par mois et, si vous le souhaitez, pour un an. La TVA de {{rate}} % s'ajoute sur la facture. Un prix d'offre (plusieurs modules) passe avant la somme des modules. Changer un prix ne modifie jamais une facture déjà faite.",
       "offer": "Module ou offre",
       "monthlyHt": "Prix mensuel HT",
       "monthlyTtc": "Soit TTC",
@@ -2463,7 +2464,13 @@
       "formTitle": "Ajouter ou modifier un prix",
       "formHint": "Cochez un module, ou plusieurs pour une offre combinée.",
       "amount": "Prix mensuel HT (dollars)",
-      "save": "Enregistrer le prix"
+      "save": "Enregistrer le prix",
+      "yearlyHt": "Tarif annuel HT",
+      "yearlyDefault": "12 × mensuel ({{amount}})",
+      "yearlyTtc": "{{amount}} TTC",
+      "yearlyAmount": "Tarif annuel HT, 12 mois (facultatif)",
+      "yearlyHint": "Laissez vide pour facturer 12 fois le prix mensuel.",
+      "yearlySaving": "Le client économise {{amount}} HT sur l'année, soit environ {{months}} mois offerts."
     },
     "company": {
       "title": "Mentions légales sur les factures",
@@ -2688,7 +2695,8 @@
       "combo": "Offre combinée",
       "perMonth": "/ mois",
       "ht": "{{amount}} hors taxe",
-      "note": "Prix en dollars, TVA 16 % comprise. Payables aussi en francs au taux du jour."
+      "note": "Prix en dollars, TVA 16 % comprise. Payables aussi en francs au taux du jour.",
+      "yearly": "ou {{amount}} TTC pour un an"
     },
     "faq": {
       "title": "Questions fréquentes",

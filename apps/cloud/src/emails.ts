@@ -106,7 +106,7 @@ function receiptRows(r: ReceiptInput): string {
   const lines = r.lines
     .map(
       (l) =>
-        `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};color:${C.ink}">${escapeHtml(l.label)}<br><span style="color:${C.slate};font-size:13px">${l.months} mois × ${escapeHtml(usd(l.monthlyHtCents))} HT</span></td><td align="right" valign="top" style="padding:10px 0;border-bottom:1px solid ${C.line};color:${C.ink};white-space:nowrap">${escapeHtml(usd(l.totalHtCents))}</td></tr>`,
+        `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};color:${C.ink}">${escapeHtml(l.label)}<br><span style="color:${C.slate};font-size:13px">${l.yearly ? `12 mois, tarif annuel ${escapeHtml(usd(l.monthlyHtCents))} HT` : `${l.months} mois × ${escapeHtml(usd(l.monthlyHtCents))} HT`}</span></td><td align="right" valign="top" style="padding:10px 0;border-bottom:1px solid ${C.line};color:${C.ink};white-space:nowrap">${escapeHtml(usd(l.totalHtCents))}</td></tr>`,
     )
     .join('');
   return `${lines}
@@ -139,9 +139,10 @@ export function couponMail(input: CouponMailInput): Mail {
       ? [
           `Reçu de paiement Servelly — ${usd(r.ttcCents)} payés le ${paidOn}.`,
           `Facture n° ${r.number} · ${method}`,
-          ...r.lines.map(
-            (l) =>
-              `- ${l.label} : ${l.months} mois × ${usd(l.monthlyHtCents)} HT = ${usd(l.totalHtCents)}`,
+          ...r.lines.map((l) =>
+            l.yearly
+              ? `- ${l.label} : 12 mois, tarif annuel = ${usd(l.totalHtCents)} HT`
+              : `- ${l.label} : ${l.months} mois × ${usd(l.monthlyHtCents)} HT = ${usd(l.totalHtCents)}`,
           ),
           ...(r.discountCents ? [`Remise : ${usd(-r.discountCents)}`] : []),
           `Total HT : ${usd(r.htCents)} · TVA ${r.vatRateBp / 100} % : ${usd(r.vatCents)} · Montant payé : ${usd(r.ttcCents)}`,

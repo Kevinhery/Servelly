@@ -89,6 +89,9 @@ export function registerPublic(
           modules,
           monthlyHtCents: r.monthlyHtCents,
           monthlyTtcCents: r.monthlyHtCents + vatOf(r.monthlyHtCents),
+          yearlyHtCents: r.yearlyHtCents,
+          yearlyTtcCents:
+            r.yearlyHtCents === null ? null : r.yearlyHtCents + vatOf(r.yearlyHtCents),
         };
       })
       // Modules seuls d'abord (Table, Bar, Stay), puis les offres combinées

@@ -234,6 +234,8 @@ export const adminAudit = pgTable(
 export const price = pgTable('price', {
   key: text('key').primaryKey(),
   monthlyHtCents: integer('monthly_ht_cents').notNull(),
+  /** Tarif annuel propre (12 mois), HT en cents ; null : 12 × le prix mensuel */
+  yearlyHtCents: integer('yearly_ht_cents'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid('updated_by').references(() => adminUser.id),
 });
