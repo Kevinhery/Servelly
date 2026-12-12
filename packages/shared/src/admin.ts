@@ -87,6 +87,18 @@ export const adminOverviewSchema = z.object({
   lateUploads: z.number().int(),
   stations: z.number().int(),
   couponIssuing: z.boolean(),
+  /** F17.12 — boutiques créées par les clients, sans aucun coupon : à activer */
+  pending: z.array(
+    z.object({
+      establishmentId: z.string(),
+      name: z.string(),
+      reference: z.string(),
+      createdAt: z.string(),
+      accountId: z.string(),
+      accountName: z.string(),
+      accountEmail: z.string(),
+    }),
+  ),
 });
 export type AdminOverview = z.infer<typeof adminOverviewSchema>;
 

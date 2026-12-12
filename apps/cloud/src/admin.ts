@@ -357,6 +357,22 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       lateUploads: view.filter((e) => e.uploads === 'late').length,
       stations: view.reduce((n, e) => n + e.stations.filter((s) => !s.revokedAt).length, 0),
       couponIssuing: options.couponPrivateKey !== null,
+      // Aucun coupon en vigueur ni passé (hors annulés) : boutique en attente d'activation
+      pending: view
+        .filter((e) => e.subscription.expiresOn === null)
+        .map((e) => {
+          const owner = accs.find((a) => a.id === ests.find((x) => x.id === e.id)?.accountId);
+          return {
+            establishmentId: e.id,
+            name: e.name,
+            reference: e.reference,
+            createdAt: e.createdAt,
+            accountId: owner?.id ?? '',
+            accountName: owner?.name ?? '',
+            accountEmail: owner?.email ?? '',
+          };
+        })
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     };
   });
 

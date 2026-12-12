@@ -249,6 +249,7 @@ function Stat({
 
 function Overview({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation();
+  const { date } = useFormat();
   const { data, error } = useOverview();
   const accounts = useAccounts('');
   const watch = (accounts.data?.accounts ?? []).filter(
@@ -289,6 +290,40 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
             tone={data.blockedAccounts ? 'danger' : undefined}
           />
         </div>
+      )}
+      {data && data.pending.length > 0 && (
+        <section className="flex flex-col gap-2" data-testid="admin-pending">
+          <h2 className="text-lg font-bold">
+            {t('admin.overview.pending')} ({data.pending.length})
+          </h2>
+          <p className="text-sm text-muted">{t('admin.overview.pendingHint')}</p>
+          <ul className={`${cardCls} divide-y divide-line`}>
+            {data.pending.map((p) => (
+              <li
+                key={p.establishmentId}
+                className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
+              >
+                <span>
+                  <span className="block font-semibold">
+                    {p.name} · {p.reference}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {p.accountName} · {p.accountEmail} ·{' '}
+                    {t('admin.overview.pendingCreated', { date: date(p.createdAt) })}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className={primaryBtn}
+                  onClick={() => onOpen(p.accountId)}
+                  data-testid={`admin-pending-${p.reference}`}
+                >
+                  {t('admin.overview.pendingOpen')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <h2 className="text-lg font-bold">{t('admin.overview.watch')}</h2>
       {watch.length === 0 ? (

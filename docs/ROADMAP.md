@@ -317,6 +317,7 @@ Réf. F17.2, F17.5, F17.6
 - [x] Suivi des abonnements et des coupons émis, renouvellement
 
 - [x] Console Servelly du propriétaire du SaaS (F17.12) : `/admin`, clients, boutiques, coupons, blocage, journal chaîné
+- [x] Boutique créée par le client « en attente d'activation » jusqu'au coupon ; liste des boutiques en attente dans la console ; codes retirés du portail client
 
 **Terminé quand :** le titulaire voit en ligne le Z de la veille de chacun de ses établissements.
 

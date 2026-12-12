@@ -227,7 +227,7 @@ describe('E17 portail du titulaire', () => {
     }
   });
 
-  it('règle 6 : abonnement d’après les coupons ; le code d’un coupon pas encore utilisé se recopie', async () => {
+  it('règle 6 : abonnement d’après les coupons ; le client ne voit jamais le code (F17.12)', async () => {
     const c = await issueCoupon(
       handle.db,
       { establishmentId: estId, modules: ['table', 'bar'], months: 1, today: clock.now },
@@ -236,9 +236,9 @@ describe('E17 portail du titulaire', () => {
     const coupons = await get<PortalCouponList>(mama, `/v1/portal/establishments/${estId}/coupons`);
     expect(coupons.body.coupons[0]).toMatchObject({
       modules: ['table', 'bar'],
-      code: c.code,
       redeemedAt: null,
     });
+    expect(JSON.stringify(coupons.body)).not.toContain(c.code);
     const view = await get<PortalOverview>(mama, '/v1/portal');
     expect(view.body.establishments[0]?.subscription).toMatchObject({
       modules: ['table', 'bar'],

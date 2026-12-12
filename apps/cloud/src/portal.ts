@@ -374,7 +374,7 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
     };
   });
 
-  // Règle 6 — historique des coupons ; le code d'un coupon pas encore utilisé se recopie
+  // Règle 6 — historique des coupons, sans leur code (F17.12 : Servelly l'envoie au client)
   app.get('/v1/portal/establishments/:id/coupons', async (request): Promise<PortalCouponList> => {
     const accountId = await sessionAccount(request);
     const est = await ownEstablishment(accountId, idParams.parse(request.params).id);
@@ -392,7 +392,6 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
         issuedAt: c.issuedAt.toISOString(),
         redeemedAt: c.redeemedAt?.toISOString() ?? null,
         revokedAt: c.revokedAt?.toISOString() ?? null,
-        code: !c.redeemedAt && !c.revokedAt ? c.code : null,
       })),
     };
   });

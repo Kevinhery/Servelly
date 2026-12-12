@@ -133,6 +133,10 @@ describe('Console Servelly', () => {
   it('règle 4 : émettre un coupon depuis la console, valable et vérifiable ; puis l’annuler', async () => {
     const s = await signup('lounge@bar.test', 'Le Lounge');
     const estId = s.establishments[0]?.id as string;
+    // F17.12 — boutique créée par le client : en attente d'activation
+    const pendingOf = async () =>
+      (await aget<AdminOverview>('/v1/admin')).body.pending.map((p) => p.establishmentId);
+    expect(await pendingOf()).toContain(estId);
     const issued = await apost<AdminCouponIssued>('/v1/admin/coupons', {
       establishmentId: estId,
       modules: ['bar', 'table'],
@@ -145,6 +149,7 @@ describe('Console Servelly', () => {
       paymentRef: 'MP-778899',
       redeemedAt: null,
     });
+    expect(await pendingOf()).not.toContain(estId);
     const check = verifyCoupon(issued.body.coupon.code as string, publicKey);
     expect(check.ok && check.payload.establishmentId).toBe(estId);
 

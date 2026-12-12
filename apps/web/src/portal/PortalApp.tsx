@@ -3,14 +3,14 @@
  * validées par Nygma). Connexion par e-mail et mot de passe du compte, puis
  * trois onglets : établissements (postes, envois, Z), tableau de bord et
  * abonnements. Tout est en lecture seule, sauf l'ajout d'un établissement et
- * le retrait d'un poste.
+ * le retrait d'un poste. F17.12 : un établissement créé ici reste « en attente
+ * d'activation » jusqu'au coupon émis par Servelly (envoyé par SMS, jamais
+ * affiché dans le portail).
  */
 import {
   BarChart3,
   Building2,
-  Check,
   ChevronLeft,
-  Copy,
   CreditCard,
   LogOut,
   MonitorSmartphone,
@@ -296,6 +296,19 @@ function Establishments({ overview }: { overview: PortalOverview }) {
   );
 }
 
+/** F17.12 — établissement créé par le client, activé par le coupon de Servelly */
+function PendingNote({ id }: { id: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1" data-testid={`portal-pending-${id}`}>
+      <span className="self-start rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-warning-ink">
+        {t('portal.subscription.pending')}
+      </span>
+      <p className="text-sm text-muted">{t('portal.subscription.pendingHint')}</p>
+    </div>
+  );
+}
+
 function EstablishmentCard({ e, onShowZ }: { e: PortalEstablishment; onShowZ: () => void }) {
   const { t } = useTranslation();
   const { date, dateTime } = useFormat();
@@ -310,11 +323,14 @@ function EstablishmentCard({ e, onShowZ }: { e: PortalEstablishment; onShowZ: ()
           {t('portal.establishments.reference')} {e.reference}
         </span>
       </div>
-      <p className="text-sm">
-        <ModulesText modules={e.subscription.modules} />
-        {e.subscription.expiresOn &&
-          ` · ${t('portal.subscription.until', { date: date(e.subscription.expiresOn) })}`}
-      </p>
+      {e.subscription.expiresOn === null ? (
+        <PendingNote id={e.id} />
+      ) : (
+        <p className="text-sm">
+          <ModulesText modules={e.subscription.modules} />
+          {` · ${t('portal.subscription.until', { date: date(e.subscription.expiresOn) })}`}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
         <div className="text-sm">
           {e.lastZ ? (
@@ -810,7 +826,8 @@ function SubscriptionCard({
   const { t } = useTranslation();
   const { date } = useFormat();
   const { data } = useCoupons(e.id);
-  const [renew, setRenew] = useState(false);
+  const pending = e.subscription.expiresOn === null;
+  const [renew, setRenew] = useState(pending);
   return (
     <article className={`${cardCls} flex flex-col gap-3 p-4`} data-testid={`portal-sub-${e.id}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -821,20 +838,26 @@ function SubscriptionCard({
           onClick={() => setRenew((v) => !v)}
           data-testid={`portal-renew-${e.id}`}
         >
-          {t('portal.subscription.renew')}
+          {t(pending ? 'portal.subscription.activate' : 'portal.subscription.renew')}
         </button>
       </div>
-      <p className="text-sm">
-        <ModulesText modules={e.subscription.modules} />
-        {e.subscription.expiresOn &&
-          ` · ${t('portal.subscription.until', { date: date(e.subscription.expiresOn) })}`}
-      </p>
+      {pending ? (
+        <PendingNote id={e.id} />
+      ) : (
+        <p className="text-sm">
+          <ModulesText modules={e.subscription.modules} />
+          {e.subscription.expiresOn &&
+            ` · ${t('portal.subscription.until', { date: date(e.subscription.expiresOn) })}`}
+        </p>
+      )}
       {renew && (
         <div
           className="flex flex-col gap-2 rounded-xl border border-line bg-sunken p-3 text-sm"
           data-testid={`portal-renew-help-${e.id}`}
         >
-          <p className="font-semibold">{t('portal.subscription.howTo')}</p>
+          <p className="font-semibold">
+            {t(pending ? 'portal.subscription.howToActivate' : 'portal.subscription.howTo')}
+          </p>
           <ol className="list-decimal pl-5">
             <li>{t('portal.subscription.step1')}</li>
             <li>{t('portal.subscription.step2', { reference: e.reference })}</li>
@@ -880,36 +903,10 @@ function SubscriptionCard({
               <span className="text-xs text-muted">
                 {t('portal.coupons.issued', { date: date(c.issuedAt) })}
               </span>
-              {c.code && <CouponCode code={c.code} />}
             </li>
           ))}
         </ul>
       </div>
     </article>
-  );
-}
-
-function CouponCode({ code }: { code: string }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <code
-        className="break-all rounded-lg bg-sunken px-2 py-1 text-xs"
-        data-testid="portal-coupon-code"
-      >
-        {code}
-      </code>
-      <button
-        type="button"
-        className={secondaryBtn}
-        onClick={() => {
-          void navigator.clipboard?.writeText(code).then(() => setCopied(true));
-        }}
-      >
-        {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-        {copied ? t('portal.coupons.copied') : t('portal.coupons.copy')}
-      </button>
-    </div>
   );
 }

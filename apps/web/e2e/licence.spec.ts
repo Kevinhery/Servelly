@@ -36,7 +36,9 @@ test.describe('E15 — compte Servelly', () => {
 });
 
 test.describe('E16 — envoi des clôtures', () => {
-  test('poste non activé : rien à envoyer, aucun bandeau d’envoi, ouverture libre', async ({ page }) => {
+  test('poste non activé : rien à envoyer, aucun bandeau d’envoi, ouverture libre', async ({
+    page,
+  }) => {
     await loginAs(page, 'Gérant', '1111');
     await page.getByTestId('nav-cashClose').click();
     const card = page.getByTestId('upload-card');

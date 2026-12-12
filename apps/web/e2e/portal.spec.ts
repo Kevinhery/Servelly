@@ -32,6 +32,10 @@ test.describe('E17 — portail en ligne du titulaire', () => {
     await expect(page.getByTestId('portal-account')).toContainText('Maman Pauline');
     await expect(page.getByText('Chez Pauline')).toBeVisible();
     await expect(page.getByText('Aucun envoi reçu')).toBeVisible();
+    // F17.12 — sans coupon, l'établissement attend son activation par Servelly
+    await expect(page.locator('[data-testid^="portal-pending-"]').first()).toContainText(
+      "En attente d'activation",
+    );
 
     // Règle 2 — un établissement de plus
     await page.getByTestId('portal-add-establishment').click();
@@ -47,7 +51,7 @@ test.describe('E17 — portail en ligne du titulaire', () => {
     // Règle 6 — renouvellement : numéros Mobile Money et référence
     await page.getByTestId('portal-tab-subscriptions').click();
     const card = page.locator('[data-testid^="portal-sub-"]').first();
-    await card.locator('[data-testid^="portal-renew-"]').first().click();
+    // En attente : l'aide au paiement est déjà ouverte
     const help = card.locator('[data-testid^="portal-renew-help-"]');
     await expect(help).toContainText('M-Pesa');
     await expect(help).toContainText(/SRV-[0-9A-F]{4}-[0-9A-F]{4}/);

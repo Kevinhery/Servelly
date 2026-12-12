@@ -132,8 +132,7 @@ export const portalCouponSchema = z.object({
   issuedAt: z.string(),
   redeemedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
-  /** Code à recopier dans la caisse, seulement s'il n'a pas encore servi */
-  code: z.string().nullable(),
+  // F17.12 — le code n'est plus montré au client : Servelly le lui envoie (SMS)
 });
 export type PortalCoupon = z.infer<typeof portalCouponSchema>;
 

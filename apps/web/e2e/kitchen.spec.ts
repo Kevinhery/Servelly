@@ -63,9 +63,9 @@ test.describe('E6 — écran cuisine et appareils', () => {
 
     // Sur la caisse, la cloche signale les commandes du bar (caissier qui tient le bar)
     await page.getByTestId('notif-bell').click();
-    await expect(page.getByTestId('notif-panel').getByTestId('notif-kitchen').first()).toContainText(
-      /Bar : \d+ commandes? en attente/,
-    );
+    await expect(
+      page.getByTestId('notif-panel').getByTestId('notif-kitchen').first(),
+    ).toContainText(/Bar : \d+ commandes? en attente/);
     await page.getByTestId('notif-bell').click();
 
     // « Prêt » : la carte disparaît, le serveur reçoit l'alerte

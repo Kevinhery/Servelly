@@ -28,6 +28,12 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-login-submit').click();
     await expect(page.getByTestId('admin-overview')).toBeVisible();
 
+    // F17.12 — la boutique créée par le client attend son coupon
+    const pending = page.getByTestId('admin-pending');
+    await expect(pending).toContainText('Didier Lounge');
+    await pending.locator('li', { hasText: 'Didier Lounge' }).getByRole('button').click();
+    await expect(page.getByTestId('admin-account-detail')).toContainText('Papa Didier');
+
     // Règle 2 — recherche du client
     await page.getByTestId('admin-tab-accounts').click();
     await page.getByTestId('admin-search').fill('Didier');

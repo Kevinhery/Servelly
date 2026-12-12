@@ -528,28 +528,10 @@
         "amount": "Amount",
         "free": "Free"
       },
-      "discountReasons": [
-        "Loyal customer",
-        "Slow service",
-        "Goodwill",
-        "Staff"
-      ],
-      "freeReasons": [
-        "On the house",
-        "Order mistake",
-        "Failed dish",
-        "Loyal customer"
-      ],
-      "voidReasons": [
-        "Entry mistake",
-        "Customer left",
-        "Failed dish",
-        "Out of stock"
-      ],
-      "cancelReasons": [
-        "Mistake",
-        "Changed mind"
-      ],
+      "discountReasons": ["Loyal customer", "Slow service", "Goodwill", "Staff"],
+      "freeReasons": ["On the house", "Order mistake", "Failed dish", "Loyal customer"],
+      "voidReasons": ["Entry mistake", "Customer left", "Failed dish", "Out of stock"],
+      "cancelReasons": ["Mistake", "Changed mind"],
       "stockOutcome": "What happens to the item?",
       "stock": {
         "restock": "Back in stock",
@@ -643,12 +625,7 @@
     "submit": "Create credit note",
     "done": "Credit note saved.",
     "giveBack": "Give back to customer: {{amount}}",
-    "reasons": [
-      "Till mistake",
-      "Unhappy customer",
-      "Failed dish",
-      "Item not served"
-    ],
+    "reasons": ["Till mistake", "Unhappy customer", "Failed dish", "Item not served"],
     "restock": "Put the goods back in stock",
     "print": "Print credit note",
     "printed": "Printed"
@@ -1987,7 +1964,7 @@
     },
     "establishments": {
       "add": "Add a business",
-      "addHint": "Then activate the main PC of this new business from its till, as usual.",
+      "addHint": "The new establishment stays pending until its subscription is paid. Then activate its main PC from its till.",
       "name": "Business name",
       "create": "Create",
       "reference": "Ref.",
@@ -2047,8 +2024,12 @@
       "howTo": "To renew:",
       "step1": "Send the subscription amount by Mobile Money to one of the numbers below.",
       "step2": "Write the reference {{reference}} in the payment message.",
-      "step3": "Once received, Servelly issues your coupon: it appears here, ready to copy into the till.",
-      "exampleNumbers": "Example numbers: the real numbers will be shown soon."
+      "step3": "Once received, Servelly sends you the activation code by SMS. Enter it in the till: Settings > Servelly account.",
+      "exampleNumbers": "Example numbers: the real numbers will be shown soon.",
+      "activate": "Activate",
+      "howToActivate": "To activate this establishment:",
+      "pending": "Awaiting activation",
+      "pendingHint": "Pay the subscription (Subscriptions tab): Servelly then sends you the activation code by SMS."
     },
     "coupons": {
       "title": "Coupons",
@@ -2056,9 +2037,7 @@
       "issued": "Issued on {{date}}",
       "used": "Used on {{date}}",
       "unused": "Not used yet",
-      "revoked": "Cancelled",
-      "copy": "Copy",
-      "copied": "Copied"
+      "revoked": "Cancelled"
     }
   },
   "admin": {
@@ -2091,7 +2070,11 @@
       "blocked": "Blocked accounts",
       "watch": "To watch",
       "nothing": "All clear: every subscription is active and closings are arriving.",
-      "noCouponKey": "The coupon key is not installed on this server: coupons cannot be issued from the console."
+      "noCouponKey": "The coupon key is not installed on this server: coupons cannot be issued from the console.",
+      "pending": "Shops awaiting activation",
+      "pendingHint": "Created by clients, with no coupon. Issue the coupon once payment is received.",
+      "pendingCreated": "created {{date}}",
+      "pendingOpen": "Issue the coupon"
     },
     "activities": {
       "restaurant": "Restaurant",
