@@ -20,7 +20,7 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { invoiceTotals, moduleKey, monthlyPrice, uuidv7, VAT_RATE_BP } from '@restokasa/core';
-import type { ADMIN_ACTIONS, LicensedModule } from '@restokasa/shared';
+import type { ADMIN_ACTIONS, Company, LicensedModule } from '@restokasa/shared';
 import {
   adminAccountQuerySchema,
   adminCouponIssueSchema,
@@ -53,6 +53,7 @@ import {
   MODULE_NAMES,
   setCompany,
   summaryOf as invoiceSummaryOf,
+  type InvoiceLine,
 } from './billing';
 import { couponMail } from './emails';
 import type { Mailer } from './mailer';
@@ -194,6 +195,12 @@ interface AdminOptions {
   couponPrivateKey: string | null;
   /** F17.12 — envoi des e-mails aux clients (coupon, facture) */
   mailer: Mailer;
+}
+
+/** 12/12/2026 — dates lisibles sur la facture */
+function shortDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
 }
 
 function bearer(request: FastifyRequest): string {
@@ -612,7 +619,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
             label: `Abonnement ${modulesKey
               .split('+')
               .map((m) => MODULE_NAMES[m as LicensedModule])
-              .join(' + ')} — du ${c.startsOn} au ${c.expiresOn}`,
+              .join(' + ')} — du ${shortDate(c.startsOn)} au ${shortDate(c.expiresOn)}`,
             months: input.months,
             monthlyHtCents: quote.monthlyHtCents,
             totalHtCents: quote.grossHtCents,
@@ -682,6 +689,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
           startsOn: startsOn ?? null,
           expiresOn: r.c.expiresOn,
           code,
+          receipt: await receiptOf(couponId),
           attachments: await invoiceAttachments(couponId),
         }),
       );
@@ -691,6 +699,28 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       app.log.warn({ couponId, err: (err as Error).name }, 'e-mail du coupon non envoyé');
       return { emailed: false, emailTo: r.acc.email };
     }
+  }
+
+  /** F17.13 — reçu repris dans l'e-mail, d'après la facture figée */
+  async function receiptOf(couponId: string) {
+    const [inv] = await db
+      .select()
+      .from(invoice)
+      .where(and(eq(invoice.couponId, couponId), eq(invoice.kind, 'invoice')));
+    if (!inv) return null;
+    return {
+      number: inv.number,
+      issuedAt: inv.issuedAt,
+      paymentRef: inv.paymentRef,
+      lines: JSON.parse(inv.linesJson) as InvoiceLine[],
+      grossHtCents: inv.grossHtCents,
+      discountCents: inv.discountCents,
+      htCents: inv.htCents,
+      vatRateBp: inv.vatRateBp,
+      vatCents: inv.vatCents,
+      ttcCents: inv.ttcCents,
+      seller: JSON.parse(inv.sellerJson) as Company,
+    };
   }
 
   /** Facture du coupon en pièce jointe (rien pour un ancien coupon sans facture) */

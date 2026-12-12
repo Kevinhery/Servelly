@@ -1,8 +1,10 @@
 /**
  * F17.12 — contenu des e-mails envoyés aux clients (français, langue par
- * défaut de Servelly). Texte simple, sans jargon, lisible sur téléphone.
+ * défaut de Servelly). Texte simple, sans jargon, lisible sur téléphone ;
+ * version HTML en tableaux et styles en ligne (Gmail, Outlook, téléphone).
  */
-import type { LicensedModule } from '@restokasa/shared';
+import type { Company, LicensedModule } from '@restokasa/shared';
+import { usd, type InvoiceLine } from './billing';
 import type { Mail, MailAttachment } from './mailer';
 
 const MODULE_NAMES: Record<LicensedModule, string> = {
@@ -25,6 +27,21 @@ const escapeHtml = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
   );
 
+/** Reçu de paiement repris dans l'e-mail (montants en cents, déjà calculés) */
+export interface ReceiptInput {
+  number: string;
+  issuedAt: Date;
+  paymentRef: string | null;
+  lines: InvoiceLine[];
+  grossHtCents: number;
+  discountCents: number;
+  htCents: number;
+  vatRateBp: number;
+  vatCents: number;
+  ttcCents: number;
+  seller: Company;
+}
+
 export interface CouponMailInput {
   to: string;
   accountName: string;
@@ -35,43 +52,142 @@ export interface CouponMailInput {
   startsOn: string | null;
   expiresOn: string;
   code: string;
+  /** F17.13 — reçu du paiement (absent pour un ancien coupon sans facture) */
+  receipt?: ReceiptInput | null;
   attachments?: MailAttachment[];
 }
 
-/** Code d'activation : où le saisir et jusqu'à quand il vaut */
+// Couleurs de la marque (e-mail : styles en ligne, pas de feuille externe)
+const C = {
+  blue: '#0f3d4c',
+  amber: '#f2a33a',
+  cream: '#fbf9f4',
+  slate: '#5b6b70',
+  line: '#e6e1d6',
+  ink: '#1c2628',
+};
+const FONT = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+const STEPS = [
+  'Ouvrez Servelly sur le poste principal.',
+  'Allez dans Paramètres > Compte Servelly.',
+  'Collez le code ci-dessus, puis validez.',
+];
+
+function receiptRows(r: ReceiptInput): string {
+  const row = (label: string, value: string, strong = false) =>
+    `<tr><td style="padding:6px 0;color:${strong ? C.ink : C.slate};${strong ? 'font-weight:700;' : ''}">${escapeHtml(label)}</td><td align="right" style="padding:6px 0;color:${C.ink};${strong ? 'font-weight:700;' : ''}white-space:nowrap">${escapeHtml(value)}</td></tr>`;
+  const lines = r.lines
+    .map(
+      (l) =>
+        `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};color:${C.ink}">${escapeHtml(l.label)}<br><span style="color:${C.slate};font-size:13px">${l.months} mois × ${escapeHtml(usd(l.monthlyHtCents))} HT</span></td><td align="right" valign="top" style="padding:10px 0;border-bottom:1px solid ${C.line};color:${C.ink};white-space:nowrap">${escapeHtml(usd(l.totalHtCents))}</td></tr>`,
+    )
+    .join('');
+  return `${lines}
+${r.discountCents ? row('Remise', usd(-r.discountCents)) : ''}
+${row('Total HT', usd(r.htCents))}
+${row(`TVA ${r.vatRateBp / 100} %`, usd(r.vatCents))}
+<tr><td colspan="2" style="border-top:1px solid ${C.line};font-size:0;line-height:0;padding:0">&nbsp;</td></tr>
+${row('Montant payé', usd(r.ttcCents), true)}`;
+}
+
+/**
+ * F17.12–F17.13 — un seul e-mail : reçu du paiement en haut, code
+ * d'activation juste dessous, facture PDF jointe.
+ */
 export function couponMail(input: CouponMailInput): Mail {
   const modules = input.modules.map((m) => MODULE_NAMES[m]).join(' + ');
   const period = input.startsOn
     ? `du ${frDate(input.startsOn)} au ${frDate(input.expiresOn)} inclus`
     : `jusqu'au ${frDate(input.expiresOn)} inclus`;
+  const r = input.receipt ?? null;
+  const paidOn = r ? frDate(r.issuedAt.toISOString()) : null;
+  const method = r?.paymentRef ? `Mobile Money · réf. ${r.paymentRef}` : 'Mobile Money';
+
   const text = [
     `Bonjour ${input.accountName},`,
     '',
-    `Merci pour votre paiement. Voici le code d'activation de « ${input.establishmentName} » (${input.reference}).`,
-    `Modules : ${modules}, ${period}.`,
+    ...(r
+      ? [
+          `Reçu de paiement Servelly — ${usd(r.ttcCents)} payés le ${paidOn}.`,
+          `Facture n° ${r.number} · ${method}`,
+          ...r.lines.map(
+            (l) =>
+              `- ${l.label} : ${l.months} mois × ${usd(l.monthlyHtCents)} HT = ${usd(l.totalHtCents)}`,
+          ),
+          ...(r.discountCents ? [`Remise : ${usd(-r.discountCents)}`] : []),
+          `Total HT : ${usd(r.htCents)} · TVA ${r.vatRateBp / 100} % : ${usd(r.vatCents)} · Montant payé : ${usd(r.ttcCents)}`,
+          '',
+        ]
+      : ['Merci pour votre paiement.', '']),
+    `Code d'activation de « ${input.establishmentName} » (${input.reference}) — ${modules}, ${period} :`,
     '',
     input.code,
     '',
     'Pour l’activer :',
-    '1. Ouvrez Servelly sur le poste principal.',
-    '2. Allez dans Paramètres > Compte Servelly.',
-    '3. Collez le code ci-dessus, puis validez.',
+    ...STEPS.map((s, i) => `${i + 1}. ${s}`),
     '',
     'Le code ne sert qu’une fois et seulement pour cet établissement.',
+    ...(r ? ['La facture en PDF est jointe à cet e-mail.'] : []),
     '',
     'L’équipe Servelly',
+    ...(r
+      ? ['', [r.seller.name, r.seller.address, `NIF ${r.seller.nif}`].filter(Boolean).join(' · ')]
+      : []),
   ].join('\n');
-  const html = `<p>Bonjour ${escapeHtml(input.accountName)},</p>
-<p>Merci pour votre paiement. Voici le code d'activation de <strong>${escapeHtml(input.establishmentName)}</strong> (${escapeHtml(input.reference)}).<br>
-Modules : ${escapeHtml(modules)}, ${escapeHtml(period)}.</p>
-<p style="font-family:monospace;font-size:14px;word-break:break-all;background:#f1f5f9;padding:12px;border-radius:8px">${escapeHtml(input.code)}</p>
-<p><strong>Pour l’activer :</strong></p>
-<ol><li>Ouvrez Servelly sur le poste principal.</li><li>Allez dans Paramètres &gt; Compte Servelly.</li><li>Collez le code ci-dessus, puis validez.</li></ol>
-<p>Le code ne sert qu’une fois et seulement pour cet établissement.</p>
-<p>L’équipe Servelly</p>`;
+
+  const receiptBlock = r
+    ? `<tr><td style="padding:28px 32px 8px">
+  <div style="color:${C.slate};font-size:13px;text-transform:uppercase;letter-spacing:.06em">Reçu de paiement</div>
+  <div style="color:${C.blue};font-size:34px;font-weight:700;margin:6px 0 2px">${escapeHtml(usd(r.ttcCents))}</div>
+  <div style="color:${C.slate};font-size:15px">Payé le ${escapeHtml(paidOn ?? '')}</div>
+</td></tr>
+<tr><td style="padding:16px 32px 0">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:14px">
+    <tr><td style="padding:4px 0;color:${C.slate}">Facture n°</td><td align="right" style="padding:4px 0;color:${C.ink}">${escapeHtml(r.number)}</td></tr>
+    <tr><td style="padding:4px 0;color:${C.slate}">Moyen de paiement</td><td align="right" style="padding:4px 0;color:${C.ink}">${escapeHtml(method)}</td></tr>
+    <tr><td style="padding:4px 0;color:${C.slate}">Établissement</td><td align="right" style="padding:4px 0;color:${C.ink}">${escapeHtml(input.establishmentName)} (${escapeHtml(input.reference)})</td></tr>
+  </table>
+</td></tr>
+<tr><td style="padding:20px 32px 4px">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:14px;border-top:1px solid ${C.line}">
+    ${receiptRows(r)}
+  </table>
+</td></tr>`
+    : `<tr><td style="padding:28px 32px 0;color:${C.ink};font-size:15px">Merci pour votre paiement.</td></tr>`;
+
+  const html = `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Servelly</title></head>
+<body style="margin:0;padding:0;background:${C.cream};${FONT}">
+<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(r ? `Reçu ${usd(r.ttcCents)} et votre code d'activation` : "Votre code d'activation Servelly")}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${C.cream}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid ${C.line};border-radius:14px;overflow:hidden">
+<tr><td style="background:${C.blue};padding:20px 32px">
+  <span style="color:#ffffff;font-size:22px;font-weight:700;letter-spacing:.01em">Servelly</span>
+  <span style="color:${C.amber};font-size:13px;margin-left:8px">Servez mieux, gérez simplement</span>
+</td></tr>
+<tr><td style="padding:24px 32px 0;color:${C.ink};font-size:15px">Bonjour ${escapeHtml(input.accountName)},</td></tr>
+${receiptBlock}
+<tr><td style="padding:24px 32px 0">
+  <div style="color:${C.ink};font-size:16px;font-weight:700">Votre code d'activation</div>
+  <div style="color:${C.slate};font-size:14px;margin-top:4px">${escapeHtml(modules)}, ${escapeHtml(period)}</div>
+  <div style="margin-top:12px;background:${C.cream};border:1px dashed ${C.amber};border-radius:10px;padding:14px;font-family:Consolas,'Courier New',monospace;font-size:13px;color:${C.ink};word-break:break-all">${escapeHtml(input.code)}</div>
+  <ol style="color:${C.ink};font-size:14px;padding-left:20px;margin:14px 0 0">${STEPS.map((s) => `<li style="margin:4px 0">${escapeHtml(s)}</li>`).join('')}</ol>
+  <p style="color:${C.slate};font-size:13px;margin:12px 0 0">Le code ne sert qu’une fois et seulement pour cet établissement.${r ? ' La facture en PDF est jointe à cet e-mail.' : ''}</p>
+</td></tr>
+<tr><td style="padding:24px 32px 28px;color:${C.ink};font-size:14px">L’équipe Servelly</td></tr>
+${
+  r
+    ? `<tr><td style="padding:16px 32px;background:${C.cream};border-top:1px solid ${C.line};color:${C.slate};font-size:12px;line-height:1.5">${escapeHtml(r.seller.name)}<br>${escapeHtml(r.seller.address)}<br>RCCM ${escapeHtml(r.seller.rccm)} · Id. Nat. ${escapeHtml(r.seller.idNat)} · NIF ${escapeHtml(r.seller.nif)}<br>Montants en dollars américains (USD).</td></tr>`
+    : ''
+}
+</table></td></tr></table></body></html>`;
+
   return {
     to: input.to,
-    subject: `Votre code d'activation Servelly — ${input.establishmentName}`,
+    subject: r
+      ? `Reçu ${usd(r.ttcCents)} et code d'activation — ${input.establishmentName}`
+      : `Votre code d'activation Servelly — ${input.establishmentName}`,
     text,
     html,
     ...(input.attachments ? { attachments: input.attachments } : {}),

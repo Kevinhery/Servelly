@@ -382,6 +382,12 @@ describe('F17.12 tarifs et factures', () => {
     const mail = sent.at(-1);
     expect(sent.length).toBe(before + 1);
     expect(mail?.attachments?.[0]?.filename).toBe(`Facture-${inv.number}.pdf`);
+    // F17.13 — reçu dans l'e-mail : montant payé, numéro, référence Mobile Money
+    expect(mail?.subject).toContain('Reçu 46,40');
+    expect(mail?.html).toContain('Reçu de paiement');
+    expect(mail?.html).toContain(inv.number);
+    expect(mail?.html).toContain('MP-FACT-1');
+    expect(mail?.text).toContain('Montant payé : 46,40');
     expect(mail?.attachments?.[0]?.content.subarray(0, 4).toString()).toBe('%PDF');
 
     // Le numéro suivant suit sans trou
