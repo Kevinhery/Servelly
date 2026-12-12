@@ -65,6 +65,8 @@ import {
   faUtensils,
   faVault,
   faWallet,
+  faComments,
+  faPaperclip,
   faWandMagicSparkles,
   faWineGlass,
   faCheck,
@@ -200,6 +202,9 @@ export const LogOut = fa(faRightFromBracket);
 export const MonitorSmartphone = fa(faDesktop);
 // Catalogue (photo) et pages de connexion / inscription
 export const ImagePlus = fa(faImage);
+// Paiements, lot 2 — portail d'échange
+export const Messages = fa(faComments);
+export const Paperclip = fa(faPaperclip);
 export const Camera = fa(faCamera);
 export const User = fa(faUser);
 export const Mail = fa(faEnvelope);

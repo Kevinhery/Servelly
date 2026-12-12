@@ -394,7 +394,7 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot 1 — Le client choisit l'offre et la durée (1, 3, 6 mois, 1 an), voit le montant, paie par Mobile Money puis déclare son paiement (réseau, numéro, montant, référence)
 - [x] Lot 1 — E-mail à chaque administrateur et badge dans la console ; validation (coupon + facture envoyés au client) ou refus avec motif (e-mail au client) ; rien ne s'active seul
 - [x] Lot 1 — Garde-fous : une déclaration en attente par établissement, 5 par jour, référence d'opérateur unique, montant différent signalé, rappel aux administrateurs après 2 heures
-- [ ] Lot 2 — Portail d'échange : messages entre le client et Servelly (portail et console), captures d'écran, e-mails
+- [x] Lot 2 — Portail d'échange : onglet Messages du portail et de la console (badges), captures d'écran vérifiées, e-mail à chaque message, « Écrire au client » depuis la fiche du compte, conversations terminées puis rouvertes
 - [ ] Lot 3 — Notifications sur le téléphone de l'administrateur (console installable)
 - [ ] Lot 4 — Caisse : base chiffrée (voir Lot 5 bis ci-dessus)
 

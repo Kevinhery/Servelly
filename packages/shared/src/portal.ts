@@ -312,3 +312,64 @@ export const portalPaymentSchema = z.object({
 });
 export type PortalPayment = z.infer<typeof portalPaymentSchema>;
 export const portalPaymentListSchema = z.object({ payments: z.array(portalPaymentSchema) });
+
+// --- Paiements d'abonnement, lot 2 — portail d'échange ---
+
+/** Captures d'écran acceptées : 1,5 Mo au plus (vérifiées par leur contenu côté serveur) */
+export const SUPPORT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export const SUPPORT_IMAGE_MAX_BYTES = 1_500_000;
+
+export const supportAttachmentInputSchema = z.object({
+  mime: z.enum(SUPPORT_IMAGE_TYPES),
+  /** Contenu en base64 (sans le préfixe data:) */
+  dataBase64: z
+    .string()
+    .max(Math.ceil(SUPPORT_IMAGE_MAX_BYTES / 3) * 4 + 4)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+});
+
+export const supportReplySchema = z.object({
+  body: z.string().trim().min(1).max(4000),
+  attachment: supportAttachmentInputSchema.optional(),
+});
+export type SupportReply = z.infer<typeof supportReplySchema>;
+
+export const supportThreadCreateSchema = supportReplySchema.extend({
+  subject: z.string().trim().min(3).max(120),
+  establishmentId: z.uuid().optional(),
+});
+export type SupportThreadCreate = z.infer<typeof supportThreadCreateSchema>;
+
+export const supportMessageSchema = z.object({
+  id: z.string(),
+  author: z.enum(['client', 'admin']),
+  /** Nom de l'administrateur (console seulement) ; « Servelly » côté client */
+  authorName: z.string(),
+  body: z.string(),
+  createdAt: z.string(),
+  attachments: z.array(z.object({ id: z.string(), mime: z.string(), size: z.number().int() })),
+});
+export type SupportMessage = z.infer<typeof supportMessageSchema>;
+
+export const supportThreadSummarySchema = z.object({
+  id: z.string(),
+  subject: z.string(),
+  establishmentId: z.string().nullable(),
+  establishmentName: z.string().nullable(),
+  status: z.enum(['open', 'closed']),
+  createdAt: z.string(),
+  lastMessageAt: z.string(),
+  lastFrom: z.enum(['client', 'admin']),
+  /** Message de l'autre côté pas encore lu */
+  unread: z.boolean(),
+});
+export type SupportThreadSummary = z.infer<typeof supportThreadSummarySchema>;
+
+export const supportThreadListSchema = z.object({
+  threads: z.array(supportThreadSummarySchema),
+});
+export const supportThreadDetailSchema = z.object({
+  thread: supportThreadSummarySchema,
+  messages: z.array(supportMessageSchema),
+});
+export type SupportThreadDetail = z.infer<typeof supportThreadDetailSchema>;

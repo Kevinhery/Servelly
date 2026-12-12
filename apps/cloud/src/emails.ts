@@ -484,3 +484,46 @@ export function paymentReminderAdminMail(
     action: { label: 'Ouvrir la console', url: input.consoleUrl },
   });
 }
+
+// --- Paiements d'abonnement, lot 2 — portail d'échange ---
+
+const excerpt = (body: string) => (body.length > 600 ? `${body.slice(0, 600)}…` : body);
+
+/** À l'administrateur : un client a écrit */
+export function supportClientMessageMail(
+  input: AccountMailBase & {
+    clientName: string;
+    clientEmail: string;
+    subject: string;
+    body: string;
+    hasImage: boolean;
+    consoleUrl: string;
+  },
+): Mail {
+  return accountMail({
+    to: input.to,
+    accountName: input.accountName,
+    subject: `Message de ${input.clientName} : ${input.subject}`,
+    paragraphs: [
+      `${input.clientName} (${input.clientEmail}) vous a écrit :`,
+      excerpt(input.body),
+      ...(input.hasImage
+        ? ['Une capture d’écran est jointe : ouvrez la console pour la voir.']
+        : []),
+    ],
+    action: { label: 'Répondre dans la console', url: input.consoleUrl },
+  });
+}
+
+/** Au client : Servelly a répondu (le texte complet reste dans le portail) */
+export function supportAdminReplyMail(
+  input: AccountMailBase & { subject: string; body: string; portalUrl: string },
+): Mail {
+  return accountMail({
+    ...input,
+    subject: `Servelly vous a répondu : ${input.subject}`,
+    paragraphs: ['Servelly vous a répondu :', excerpt(input.body)],
+    action: { label: 'Lire et répondre dans mon portail', url: input.portalUrl },
+    note: 'Servelly ne vous demandera jamais votre mot de passe, votre code à 6 chiffres ni le PIN de votre caisse.',
+  });
+}

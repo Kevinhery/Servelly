@@ -21,6 +21,7 @@ import {
   type LicensedModule,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
+import { Composer, MessageList } from '../support/Conversation';
 import { AuthCard, AuthScene, AuthSubmit, PasswordInput, PillInput } from '../components/auth';
 import {
   Field,
@@ -47,6 +48,7 @@ import {
   Users,
   Mail,
   Wallet,
+  Messages,
 } from '../components/icons';
 import {
   AdminError,
@@ -68,6 +70,12 @@ import {
   usePayments,
   useApprovePayment,
   useRejectPayment,
+  useSupportThreads,
+  useSupportThread,
+  useReplyThread,
+  useCloseThread,
+  useWriteToClient,
+  loadAttachment,
   usePrices,
   useQuote,
   useResendCoupon,
@@ -85,7 +93,7 @@ import {
   finishTotpSetup,
 } from './api';
 
-type Tab = 'overview' | 'payments' | 'accounts' | 'prices' | 'security' | 'audit';
+type Tab = 'overview' | 'payments' | 'messages' | 'accounts' | 'prices' | 'security' | 'audit';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -334,6 +342,7 @@ function Shell() {
   const tabs: { id: Tab; icon: ReactNode }[] = [
     { id: 'overview', icon: <BarChart3 size={18} aria-hidden="true" /> },
     { id: 'payments', icon: <Wallet size={18} aria-hidden="true" /> },
+    { id: 'messages', icon: <Messages size={18} aria-hidden="true" /> },
     { id: 'accounts', icon: <Users size={18} aria-hidden="true" /> },
     { id: 'prices', icon: <Receipt size={18} aria-hidden="true" /> },
     { id: 'security', icon: <ShieldCheck size={18} aria-hidden="true" /> },
@@ -388,6 +397,15 @@ function Shell() {
             >
               {x.icon}
               {t(`admin.tabs.${x.id}`)}
+              {x.id === 'messages' && (overview.data?.unreadMessages ?? 0) > 0 && (
+                <span
+                  className="min-w-6 rounded-full bg-danger px-2 text-xs leading-6 text-white"
+                  data-testid="admin-messages-badge"
+                  aria-label={t('support.unread', { count: overview.data?.unreadMessages ?? 0 })}
+                >
+                  {overview.data?.unreadMessages}
+                </span>
+              )}
               {x.id === 'payments' && (overview.data?.pendingPayments ?? 0) > 0 && (
                 <span
                   className="min-w-6 rounded-full bg-danger px-2 text-xs leading-6 text-white"
@@ -406,6 +424,7 @@ function Shell() {
       <main className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
         {tab === 'overview' && <Overview onOpen={open} onPayments={() => setTab('payments')} />}
         {tab === 'payments' && <Payments onOpen={open} />}
+        {tab === 'messages' && <AdminMessages onOpen={open} />}
         {tab === 'accounts' &&
           (accountId ? (
             <AccountDetail id={accountId} onBack={() => setAccountId(null)} />
@@ -662,6 +681,7 @@ function AccountDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, error } = useAccount(id);
   const [blocking, setBlocking] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [writing, setWriting] = useState(false);
   return (
     <section className="flex flex-col gap-4" data-testid="admin-account-detail">
       <button type="button" className={`${secondaryBtn} self-start`} onClick={onBack}>
@@ -692,6 +712,15 @@ function AccountDetail({ id, onBack }: { id: string; onBack: () => void }) {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={secondaryBtn}
+                onClick={() => setWriting(true)}
+                data-testid="admin-write-client"
+              >
+                <Messages size={16} aria-hidden="true" />
+                {t('support.writeClient')}
+              </button>
               <button
                 type="button"
                 className={secondaryBtn}
@@ -726,6 +755,9 @@ function AccountDetail({ id, onBack }: { id: string; onBack: () => void }) {
             ))}
           </div>
           <Invoices invoices={data.invoices} />
+          {writing && (
+            <WriteToClient accountId={data.id} name={data.name} onClose={() => setWriting(false)} />
+          )}
           {blocking && (
             <ReasonModal
               title={t(
@@ -1170,6 +1202,185 @@ function RejectPayment({ p, onClose }: { p: AdminPayment; onClose: () => void })
           {t('admin.payments.rejectGo')}
         </button>
       </form>
+    </Modal>
+  );
+}
+
+/**
+ * Paiements d'abonnement, lot 2 — portail d'échange : conversations avec les
+ * clients (questions, preuves de paiement). Le client voit « Servelly ».
+ */
+function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
+  const { t } = useTranslation();
+  const { dateTime } = useFormat();
+  const [status, setStatus] = useState<'open' | 'all'>('open');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { data, error } = useSupportThreads(status);
+  if (openId) return <AdminThread id={openId} onBack={() => setOpenId(null)} onOpen={onOpen} />;
+  return (
+    <section className="flex flex-col gap-4" data-testid="admin-messages">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold">{t('support.title')}</h2>
+          <p className="text-sm text-muted">{t('support.adminHint')}</p>
+        </div>
+        <div className="flex gap-1" role="radiogroup">
+          {(['open', 'all'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={status === s}
+              onClick={() => setStatus(s)}
+              className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${
+                status === s ? 'border-primary bg-primary text-on-primary' : 'border-line'
+              }`}
+            >
+              {t(`support.filter.${s}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ErrorLine error={error} />
+      {data && data.threads.length === 0 && (
+        <p className={`${cardCls} p-4 text-sm text-muted`}>{t('support.none')}</p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {(data?.threads ?? []).map((x) => (
+          <li key={x.id}>
+            <button
+              type="button"
+              onClick={() => setOpenId(x.id)}
+              className={`${cardCls} flex w-full flex-col gap-1 p-3 text-left`}
+              data-testid={`admin-thread-${x.id}`}
+            >
+              <span className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className={`text-base ${x.unread ? 'font-bold' : 'font-semibold'}`}>
+                  {x.subject}
+                </span>
+                {x.unread ? (
+                  <span className="rounded-full bg-danger px-2 text-xs leading-6 text-white">
+                    {t('support.toAnswer')}
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted">
+                    {t(x.status === 'closed' ? 'support.closed' : 'support.open')}
+                  </span>
+                )}
+              </span>
+              <span className="text-xs text-muted">
+                {x.accountName} · {x.accountEmail}
+                {x.establishmentName ? ` · ${x.establishmentName}` : ''} ·{' '}
+                {dateTime(x.lastMessageAt)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function AdminThread({
+  id,
+  onBack,
+  onOpen,
+}: {
+  id: string;
+  onBack: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorMessage();
+  const { data, error } = useSupportThread(id);
+  const reply = useReplyThread(id);
+  const close = useCloseThread();
+  return (
+    <section className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="admin-thread">
+      <button type="button" className={`${secondaryBtn} self-start`} onClick={onBack}>
+        <ChevronLeft size={16} aria-hidden="true" />
+        {t('support.back')}
+      </button>
+      <ErrorLine error={error ?? close.error} />
+      {data && (
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold">{data.thread.subject}</h2>
+              <button
+                type="button"
+                className="text-left text-sm font-semibold text-primary"
+                onClick={() => onOpen(data.thread.accountId)}
+              >
+                {data.thread.accountName} · {data.thread.accountEmail}
+                {data.thread.establishmentName ? ` · ${data.thread.establishmentName}` : ''}
+              </button>
+            </div>
+            <button
+              type="button"
+              className={secondaryBtn}
+              disabled={close.isPending}
+              onClick={() => close.mutate({ id, open: data.thread.status === 'closed' })}
+              data-testid="admin-thread-close"
+            >
+              {t(data.thread.status === 'closed' ? 'support.reopen' : 'support.close')}
+            </button>
+          </div>
+          <MessageList messages={data.messages} side="admin" load={loadAttachment} />
+          <Composer
+            placeholder={t('support.replyPlaceholder')}
+            pending={reply.isPending}
+            error={reply.error ? errorText(reply.error) : null}
+            sendLabel={t('support.sendToClient')}
+            onSend={(body, attachment, done) =>
+              reply.mutate({ body, ...(attachment ? { attachment } : {}) }, { onSuccess: done })
+            }
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function WriteToClient({
+  accountId,
+  name,
+  onClose,
+}: {
+  accountId: string;
+  name: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorMessage();
+  const write = useWriteToClient();
+  const [subject, setSubject] = useState('');
+  return (
+    <Modal title={t('support.writeTitle', { name })} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <Field label={t('support.subject')}>
+          <input
+            className={inputCls}
+            value={subject}
+            maxLength={120}
+            onChange={(ev) => setSubject(ev.target.value)}
+            data-testid="admin-write-subject"
+          />
+        </Field>
+        <Composer
+          placeholder={t('support.bodyPlaceholder')}
+          pending={write.isPending}
+          error={write.error ? errorText(write.error) : null}
+          sendLabel={t('support.sendToClient')}
+          onSend={(body, attachment) => {
+            if (subject.trim().length < 3) return;
+            write.mutate(
+              { accountId, subject: subject.trim(), body, ...(attachment ? { attachment } : {}) },
+              { onSuccess: onClose },
+            );
+          }}
+        />
+      </div>
     </Modal>
   );
 }

@@ -24,6 +24,7 @@ import {
   Smartphone,
   Sparkles,
   Store,
+  Messages,
 } from '../components/icons';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +43,7 @@ import {
   type PortalOverview,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
+import { Composer, MessageList } from '../support/Conversation';
 import {
   AuthCard,
   AuthError,
@@ -70,6 +72,11 @@ import {
   useAddEstablishment,
   useInvoices,
   useCoupons,
+  useSupportThreads,
+  useSupportThread,
+  useCreateThread,
+  useReplyThread,
+  loadAttachment,
   useCancelPayment,
   useDeclarePayment,
   usePaymentQuote,
@@ -98,7 +105,14 @@ import {
 } from './api';
 
 type PerCurrency = { CDF: number; USD: number };
-type Tab = 'downloads' | 'establishments' | 'dashboard' | 'subscriptions' | 'invoices' | 'security';
+type Tab =
+  | 'downloads'
+  | 'establishments'
+  | 'dashboard'
+  | 'subscriptions'
+  | 'messages'
+  | 'invoices'
+  | 'security';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -625,11 +639,15 @@ function Shell() {
   // Tant qu'aucune caisse n'est reliée, on commence par « Télécharger » (démo d'abord)
   const hasStation = data?.establishments.some((e) => e.stations.some((s) => !s.revokedAt));
   const tab: Tab = chosen ?? (data && !hasStation ? 'downloads' : 'establishments');
+  // Lot 2 — réponses de Servelly pas encore lues
+  const support = useSupportThreads();
+  const unread = support.data?.threads.filter((x) => x.unread).length ?? 0;
   const tabs: { id: Tab; icon: ReactNode }[] = [
     { id: 'downloads', icon: <Download size={18} aria-hidden="true" /> },
     { id: 'establishments', icon: <Building2 size={18} aria-hidden="true" /> },
     { id: 'dashboard', icon: <BarChart3 size={18} aria-hidden="true" /> },
     { id: 'subscriptions', icon: <CreditCard size={18} aria-hidden="true" /> },
+    { id: 'messages', icon: <Messages size={18} aria-hidden="true" /> },
     { id: 'invoices', icon: <Receipt size={18} aria-hidden="true" /> },
     { id: 'security', icon: <ShieldCheck size={18} aria-hidden="true" /> },
   ];
@@ -655,13 +673,16 @@ function Shell() {
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 px-3" aria-label={t('portal.title')}>
+        <nav
+          className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3"
+          aria-label={t('portal.title')}
+        >
           {tabs.map((x) => (
             <button
               key={x.id}
               type="button"
               onClick={() => setTab(x.id)}
-              className={`flex min-h-10 items-center gap-2 border-b-2 px-3 text-sm font-semibold ${
+              className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold ${
                 tab === x.id ? 'border-primary text-primary' : 'border-transparent text-muted'
               }`}
               aria-current={tab === x.id ? 'page' : undefined}
@@ -669,6 +690,15 @@ function Shell() {
             >
               {x.icon}
               {t(`portal.tabs.${x.id}`)}
+              {x.id === 'messages' && unread > 0 && (
+                <span
+                  className="min-w-6 rounded-full bg-danger px-2 text-xs leading-6 text-white"
+                  data-testid="portal-messages-badge"
+                  aria-label={t('support.unread', { count: unread })}
+                >
+                  {unread}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -687,6 +717,7 @@ function Shell() {
         {data && tab === 'establishments' && <Establishments overview={data} />}
         {data && tab === 'dashboard' && <Dashboard overview={data} />}
         {data && tab === 'subscriptions' && <Subscriptions overview={data} />}
+        {data && tab === 'messages' && <PortalMessages overview={data} />}
         {data && tab === 'invoices' && <Invoices />}
         {data && tab === 'security' && <Security overview={data} />}
       </main>
@@ -2260,5 +2291,194 @@ function DeclareModal({
         </button>
       </form>
     </Modal>
+  );
+}
+
+/**
+ * Paiements d'abonnement, lot 2 — portail d'échange : écrire à Servelly
+ * (question, preuve de paiement avec capture) et lire ses réponses.
+ */
+function PortalMessages({ overview }: { overview: PortalOverview }) {
+  const { t } = useTranslation();
+  const { dateTime } = useFormat();
+  const { data, error } = useSupportThreads();
+  const errorText = useErrorMessage();
+  const [open, setOpen] = useState<string | 'new' | null>(null);
+  if (open === 'new') return <NewThread overview={overview} onDone={setOpen} />;
+  if (open) return <PortalThread id={open} onBack={() => setOpen(null)} />;
+  return (
+    <section className="flex flex-col gap-3" data-testid="portal-messages">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold">{t('support.title')}</h2>
+          <p className="text-sm text-muted">{t('support.portalHint')}</p>
+        </div>
+        <button
+          type="button"
+          className={primaryBtn}
+          onClick={() => setOpen('new')}
+          data-testid="portal-message-new"
+        >
+          {t('support.new')}
+        </button>
+      </div>
+      {error && <p className="text-sm text-danger-ink">{errorText(error)}</p>}
+      {data && data.threads.length === 0 && (
+        <p className={`${cardCls} p-4 text-sm text-muted`}>{t('support.none')}</p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {(data?.threads ?? []).map((x) => (
+          <li key={x.id}>
+            <button
+              type="button"
+              onClick={() => setOpen(x.id)}
+              className={`${cardCls} flex w-full flex-col gap-1 p-3 text-left`}
+              data-testid={`portal-thread-${x.id}`}
+            >
+              <span className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className={`text-base ${x.unread ? 'font-bold' : 'font-semibold'}`}>
+                  {x.subject}
+                </span>
+                {x.unread && (
+                  <span className="rounded-full bg-danger px-2 text-xs leading-6 text-white">
+                    {t('support.newReply')}
+                  </span>
+                )}
+              </span>
+              <span className="text-xs text-muted">
+                {x.establishmentName ? `${x.establishmentName} · ` : ''}
+                {dateTime(x.lastMessageAt)} ·{' '}
+                {t(x.status === 'closed' ? 'support.closed' : 'support.open')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function NewThread({
+  overview,
+  onDone,
+}: {
+  overview: PortalOverview;
+  onDone: (id: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorMessage();
+  const create = useCreateThread();
+  const [subject, setSubject] = useState('');
+  const [tried, setTried] = useState(false);
+  const [establishmentId, setEstablishmentId] = useState(overview.establishments[0]?.id ?? '');
+  return (
+    <section className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="portal-message-form">
+      <button
+        type="button"
+        className="self-start text-sm font-semibold text-primary"
+        onClick={() => onDone(null)}
+      >
+        {t('support.back')}
+      </button>
+      <h2 className="text-lg font-bold">{t('support.new')}</h2>
+      <Field label={t('support.subject')}>
+        <input
+          className={inputCls}
+          value={subject}
+          maxLength={120}
+          onChange={(ev) => setSubject(ev.target.value)}
+          placeholder={t('support.subjectPlaceholder')}
+          data-testid="portal-message-subject"
+        />
+      </Field>
+      {overview.establishments.length > 1 && (
+        <Field label={t('support.establishment')}>
+          <select
+            className={inputCls}
+            value={establishmentId}
+            onChange={(ev) => setEstablishmentId(ev.target.value)}
+          >
+            {overview.establishments.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Composer
+        placeholder={t('support.bodyPlaceholder')}
+        pending={create.isPending}
+        error={
+          create.error
+            ? errorText(create.error)
+            : tried && subject.trim().length < 3
+              ? t('support.subjectShort')
+              : null
+        }
+        onSend={(body, attachment) => {
+          setTried(true);
+          if (subject.trim().length < 3) return;
+          create.mutate(
+            {
+              subject: subject.trim(),
+              body,
+              ...(establishmentId ? { establishmentId } : {}),
+              ...(attachment ? { attachment } : {}),
+            },
+            { onSuccess: (r) => onDone(r.thread.id) },
+          );
+        }}
+      />
+      <p className="text-xs text-muted">{t('portal.security.paymentWarning')}</p>
+    </section>
+  );
+}
+
+function PortalThread({ id, onBack }: { id: string; onBack: () => void }) {
+  const { t } = useTranslation();
+  const errorText = useErrorMessage();
+  const { data, error } = useSupportThread(id);
+  const reply = useReplyThread(id);
+  const qc = useQueryClient();
+  return (
+    <section className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="portal-thread">
+      <button
+        type="button"
+        className="self-start text-sm font-semibold text-primary"
+        onClick={onBack}
+      >
+        {t('support.back')}
+      </button>
+      {error && <p className="text-sm text-danger-ink">{errorText(error)}</p>}
+      {data && (
+        <>
+          <h2 className="text-lg font-bold">{data.thread.subject}</h2>
+          {data.thread.establishmentName && (
+            <p className="-mt-2 text-sm text-muted">{data.thread.establishmentName}</p>
+          )}
+          <MessageList messages={data.messages} side="client" load={loadAttachment} />
+          {data.thread.status === 'closed' && (
+            <p className="text-sm text-muted">{t('support.closedHint')}</p>
+          )}
+          <Composer
+            placeholder={t('support.replyPlaceholder')}
+            pending={reply.isPending}
+            error={reply.error ? errorText(reply.error) : null}
+            onSend={(body, attachment, done) =>
+              reply.mutate(
+                { body, ...(attachment ? { attachment } : {}) },
+                {
+                  onSuccess: () => {
+                    done();
+                    void qc.invalidateQueries({ queryKey: ['portal', 'support', id] });
+                  },
+                },
+              )
+            }
+          />
+        </>
+      )}
+    </section>
   );
 }

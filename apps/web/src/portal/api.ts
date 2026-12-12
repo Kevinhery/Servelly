@@ -17,6 +17,10 @@ import {
   portalLoginEventListSchema,
   portalSessionListSchema,
   portalPaymentListSchema,
+  supportThreadDetailSchema,
+  supportThreadListSchema,
+  type SupportReply,
+  type SupportThreadCreate,
   portalPaymentQuoteSchema,
   type LicensedModule,
   type PortalPaymentDeclare,
@@ -388,4 +392,48 @@ export function useCancelPayment() {
     mutationFn: (id: string) => call(`/v1/portal/payments/${id}/cancel`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'payments'] }),
   });
+}
+
+// --- Paiements d'abonnement, lot 2 — portail d'échange ---
+
+export const useSupportThreads = () =>
+  useQuery({
+    queryKey: ['portal', 'support'],
+    queryFn: async () => supportThreadListSchema.parse(await call('/v1/portal/messages')),
+    refetchInterval: 60_000,
+  });
+
+export const useSupportThread = (id: string | null) =>
+  useQuery({
+    queryKey: ['portal', 'support', id],
+    queryFn: async () => supportThreadDetailSchema.parse(await call(`/v1/portal/messages/${id}`)),
+    enabled: id !== null,
+    refetchInterval: 30_000,
+  });
+
+export function useCreateThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: SupportThreadCreate) =>
+      supportThreadDetailSchema.parse(await call('/v1/portal/messages', { method: 'POST', body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'support'] }),
+  });
+}
+
+export function useReplyThread(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SupportReply) => call(`/v1/portal/messages/${id}`, { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'support'] }),
+  });
+}
+
+/** Capture d'une conversation, avec la session du portail */
+export async function loadAttachment(id: string): Promise<Blob> {
+  const res = await fetch(`/v1/portal/attachments/${id}`, {
+    credentials: 'same-origin',
+    headers: CSRF,
+  });
+  if (!res.ok) throw new PortalError(res.status, 'ATTACHMENT_NOT_FOUND');
+  return res.blob();
 }

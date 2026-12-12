@@ -99,6 +99,13 @@
       "when": 1797105001414,
       "tag": "0013_payment_request",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797106302137,
+      "tag": "0014_support_messages",
+      "breakpoints": true
     }
   ]
 }

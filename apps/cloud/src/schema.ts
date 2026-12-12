@@ -424,3 +424,63 @@ export const paymentRequest = pgTable(
     index('payment_request_ref_idx').on(t.operatorRef),
   ],
 );
+
+/**
+ * Paiements d'abonnement, lot 2 — portail d'échange : conversations entre un
+ * titulaire et Servelly (questions, preuve de paiement, suivi).
+ */
+export const supportThread = pgTable(
+  'support_thread',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id),
+    establishmentId: uuid('establishment_id').references(() => establishment.id),
+    subject: text('subject').notNull(),
+    /** open, closed */
+    status: text('status').notNull().default('open'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull(),
+    /** client ou admin : qui a écrit le dernier message */
+    lastFrom: text('last_from').notNull(),
+    clientReadAt: timestamp('client_read_at', { withTimezone: true }),
+    adminReadAt: timestamp('admin_read_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('support_thread_account_idx').on(t.accountId, t.lastMessageAt),
+    index('support_thread_status_idx').on(t.status, t.lastMessageAt),
+  ],
+);
+
+export const supportMessage = pgTable(
+  'support_message',
+  {
+    id: uuid('id').primaryKey(),
+    threadId: uuid('thread_id')
+      .notNull()
+      .references(() => supportThread.id),
+    /** client ou admin */
+    author: text('author').notNull(),
+    adminId: uuid('admin_id').references(() => adminUser.id),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('support_message_thread_idx').on(t.threadId, t.createdAt)],
+);
+
+/** Capture d'écran jointe (PNG, JPEG ou WebP vérifiés, 1,5 Mo au plus), en base64 */
+export const supportAttachment = pgTable(
+  'support_attachment',
+  {
+    id: uuid('id').primaryKey(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => supportMessage.id),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    dataBase64: text('data_base64').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('support_attachment_message_idx').on(t.messageId)],
+);

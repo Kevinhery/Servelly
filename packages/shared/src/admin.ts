@@ -7,6 +7,8 @@
 import { z } from 'zod';
 import { LICENSED_MODULES } from './licence';
 import {
+  supportMessageSchema,
+  supportThreadSummarySchema,
   portalPaymentSchema,
   portalStationSchema,
   portalSubscriptionSchema,
@@ -109,6 +111,8 @@ export const adminOverviewSchema = z.object({
   couponIssuing: z.boolean(),
   /** Paiements d'abonnement, lot 1 — paiements déclarés à vérifier */
   pendingPayments: z.number().int().optional(),
+  /** Lot 2 — conversations avec un message du client non lu */
+  unreadMessages: z.number().int().optional(),
   /** F17.12 — boutiques créées par les clients, sans aucun coupon : à activer */
   pending: z.array(
     z.object({
@@ -194,6 +198,8 @@ export const ADMIN_ACTIONS = [
   'ip.unblock',
   'payment.approve',
   'payment.reject',
+  'support.close',
+  'support.reopen',
 ] as const;
 
 export const adminAuditEntrySchema = z.object({
@@ -355,3 +361,20 @@ export const adminPaymentApproveSchema = z.object({
   discountCents: z.number().int().min(0).max(MAX_CENTS).optional(),
   discountReason: z.string().trim().min(3).max(200).optional(),
 });
+
+/** Lot 2 — conversation vue de la console : avec le client */
+export const adminSupportThreadSchema = supportThreadSummarySchema.extend({
+  accountId: z.string(),
+  accountName: z.string(),
+  accountEmail: z.string(),
+});
+export type AdminSupportThread = z.infer<typeof adminSupportThreadSchema>;
+export const adminSupportThreadListSchema = z.object({
+  threads: z.array(adminSupportThreadSchema),
+});
+
+export const adminSupportThreadDetailSchema = z.object({
+  thread: adminSupportThreadSchema,
+  messages: z.array(supportMessageSchema),
+});
+export type AdminSupportThreadDetail = z.infer<typeof adminSupportThreadDetailSchema>;

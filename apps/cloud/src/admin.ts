@@ -65,6 +65,7 @@ import {
 import { couponMail } from './emails';
 import { quoteFor } from './billing';
 import { pendingPaymentCount, registerAdminPayments } from './payments';
+import { registerAdminSupport, unreadSupportCount } from './support';
 import { describeDevice } from './rate-limit';
 import { userAgentOf } from './security';
 import type { Surveillance } from './surveillance';
@@ -213,6 +214,8 @@ interface AdminOptions {
   mailer: Mailer;
   /** Sécurité, lot 4 — alerte des vagues d'échecs, adresses IP bloquées */
   surveillance?: Surveillance;
+  /** Lot 2 — lien du portail dans les e-mails de réponse */
+  portalUrl?: string;
 }
 
 /** 12/12/2026 — dates lisibles sur la facture */
@@ -512,6 +515,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       stations: view.reduce((n, e) => n + e.stations.filter((s) => !s.revokedAt).length, 0),
       couponIssuing: options.couponPrivateKey !== null,
       pendingPayments: await pendingPaymentCount(db),
+      unreadMessages: await unreadSupportCount(db),
       // Aucun coupon en vigueur ni passé (hors annulés) : boutique en attente d'activation
       pending: view
         .filter((e) => e.subscription.expiresOn === null)
@@ -1298,6 +1302,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     sessionAdmin,
     issueFor,
     audit: (tx, entry) => appendAdminAudit(tx, { ...entry, targetType: 'payment' }),
+    log: (msg) => app.log.warn(msg),
+  });
+  // Paiements d'abonnement, lot 2 — portail d'échange
+  registerAdminSupport(app, {
+    db,
+    now,
+    mailer: options.mailer,
+    sessionAdmin,
+    audit: (tx, entry) => appendAdminAudit(tx, { ...entry, targetType: 'support_thread' }),
+    portalUrl: options.portalUrl ?? 'http://localhost:4320/portal',
     log: (msg) => app.log.warn(msg),
   });
 }

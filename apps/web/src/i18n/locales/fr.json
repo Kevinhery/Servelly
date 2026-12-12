@@ -2027,7 +2027,11 @@
       "PAYMENT_LIMIT": "Trop de déclarations aujourd'hui. Réessayez demain ou contactez Servelly.",
       "PAYMENT_REF_USED": "Cette référence de transaction a déjà été déclarée.",
       "PAYMENT_NOT_PENDING": "Ce paiement a déjà été traité.",
-      "PRICE_MISSING": "Le prix de cette offre n'est pas encore fixé. Contactez Servelly."
+      "PRICE_MISSING": "Le prix de cette offre n'est pas encore fixé. Contactez Servelly.",
+      "MESSAGE_LIMIT": "Trop de messages aujourd'hui. Réessayez demain.",
+      "IMAGE_INVALID": "Cette pièce jointe n'est pas une image PNG, JPEG ou WebP.",
+      "IMAGE_TOO_LARGE": "Image trop lourde (1,5 Mo au plus).",
+      "THREAD_NOT_FOUND": "Conversation introuvable."
     },
     "tabs": {
       "establishments": "Établissements",
@@ -2035,7 +2039,8 @@
       "subscriptions": "Abonnements",
       "invoices": "Factures",
       "downloads": "Télécharger",
-      "security": "Sécurité"
+      "security": "Sécurité",
+      "messages": "Messages"
     },
     "modules": {
       "table": "Servelly Table",
@@ -2323,7 +2328,8 @@
       "audit": "Journal",
       "prices": "Tarifs",
       "security": "Sécurité",
-      "payments": "Paiements"
+      "payments": "Paiements",
+      "messages": "Messages"
     },
     "overview": {
       "accounts": "Comptes clients",
@@ -2449,7 +2455,9 @@
         "ip.block": "Adresse IP bloquée",
         "ip.unblock": "Adresse IP débloquée",
         "payment.approve": "Paiement validé",
-        "payment.reject": "Paiement refusé"
+        "payment.reject": "Paiement refusé",
+        "support.close": "Conversation terminée",
+        "support.reopen": "Conversation rouverte"
       }
     },
     "errors": {
@@ -2480,7 +2488,10 @@
       "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé.",
       "OWN_IP": "C'est votre propre adresse : vous ne pouvez pas la bloquer.",
       "PAYMENT_NOT_PENDING": "Ce paiement a déjà été traité (peut-être par un autre administrateur).",
-      "PAYMENT_NOT_FOUND": "Paiement introuvable."
+      "PAYMENT_NOT_FOUND": "Paiement introuvable.",
+      "IMAGE_INVALID": "Cette pièce jointe n'est pas une image PNG, JPEG ou WebP.",
+      "IMAGE_TOO_LARGE": "Image trop lourde (1,5 Mo au plus).",
+      "THREAD_NOT_FOUND": "Conversation introuvable."
     },
     "quote": {
       "monthlyCombo": "Prix mensuel HT (prix de l'offre)",
@@ -2904,6 +2915,49 @@
         "Payez par Mobile Money, puis collez le code d’activation reçu par e-mail"
       ],
       "portal": "Ouvrir mon portail"
+    }
+  },
+  "support": {
+    "title": "Messages",
+    "portalHint": "Écrivez à Servelly : une question, un problème, ou la capture de votre paiement. Vous recevez la réponse ici et par e-mail.",
+    "adminHint": "Les messages de vos clients. Le client voit vos réponses signées « Servelly » et reçoit un e-mail.",
+    "new": "Nouveau message",
+    "none": "Aucune conversation pour le moment.",
+    "newReply": "Nouvelle réponse",
+    "toAnswer": "À répondre",
+    "open": "En cours",
+    "closed": "Terminée",
+    "filter": {
+      "open": "En cours",
+      "all": "Toutes"
+    },
+    "back": "Retour aux messages",
+    "subject": "Sujet",
+    "subjectPlaceholder": "ex. Preuve de paiement, question sur la caisse…",
+    "subjectShort": "Donnez un sujet d'au moins 3 caractères.",
+    "establishment": "Établissement concerné",
+    "bodyPlaceholder": "Votre message",
+    "replyPlaceholder": "Votre réponse",
+    "send": "Envoyer",
+    "sendToClient": "Envoyer au client",
+    "attach": "Joindre une capture",
+    "removeImage": "Retirer",
+    "image": "Capture d'écran jointe",
+    "imageBigger": "Agrandir la capture",
+    "imageSmaller": "Réduire la capture",
+    "imageFailed": "Capture impossible à afficher.",
+    "you": "Vous",
+    "client": "Client",
+    "closedHint": "Cette conversation est terminée. Répondre la rouvre.",
+    "close": "Marquer comme terminée",
+    "reopen": "Rouvrir",
+    "writeClient": "Écrire au client",
+    "writeTitle": "Écrire à {{name}}",
+    "unread_one": "{{count}} message non lu",
+    "unread_other": "{{count}} messages non lus",
+    "errors": {
+      "IMAGE_INVALID": "Choisissez une image PNG, JPEG ou WebP.",
+      "IMAGE_TOO_LARGE": "Image trop lourde (1,5 Mo au plus)."
     }
   }
 }

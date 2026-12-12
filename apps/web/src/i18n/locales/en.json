@@ -2027,7 +2027,11 @@
       "PAYMENT_LIMIT": "Too many declarations today. Try again tomorrow or contact Servelly.",
       "PAYMENT_REF_USED": "This transaction reference has already been declared.",
       "PAYMENT_NOT_PENDING": "This payment has already been handled.",
-      "PRICE_MISSING": "The price of this plan is not set yet. Contact Servelly."
+      "PRICE_MISSING": "The price of this plan is not set yet. Contact Servelly.",
+      "MESSAGE_LIMIT": "Too many messages today. Try again tomorrow.",
+      "IMAGE_INVALID": "This attachment is not a PNG, JPEG or WebP image.",
+      "IMAGE_TOO_LARGE": "Image too large (1.5 MB at most).",
+      "THREAD_NOT_FOUND": "Conversation not found."
     },
     "tabs": {
       "establishments": "Businesses",
@@ -2035,7 +2039,8 @@
       "subscriptions": "Subscriptions",
       "invoices": "Invoices",
       "downloads": "Download",
-      "security": "Security"
+      "security": "Security",
+      "messages": "Messages"
     },
     "modules": {
       "table": "Servelly Table",
@@ -2323,7 +2328,8 @@
       "audit": "Log",
       "prices": "Prices",
       "security": "Security",
-      "payments": "Payments"
+      "payments": "Payments",
+      "messages": "Messages"
     },
     "overview": {
       "accounts": "Client accounts",
@@ -2449,7 +2455,9 @@
         "ip.block": "IP address blocked",
         "ip.unblock": "IP address unblocked",
         "payment.approve": "Payment approved",
-        "payment.reject": "Payment refused"
+        "payment.reject": "Payment refused",
+        "support.close": "Conversation closed",
+        "support.reopen": "Conversation reopened"
       }
     },
     "errors": {
@@ -2480,7 +2488,10 @@
       "TOTP_NOT_STARTED": "Reload the page to show the key.",
       "OWN_IP": "This is your own address: you cannot block it.",
       "PAYMENT_NOT_PENDING": "This payment was already handled (maybe by another administrator).",
-      "PAYMENT_NOT_FOUND": "Payment not found."
+      "PAYMENT_NOT_FOUND": "Payment not found.",
+      "IMAGE_INVALID": "This attachment is not a PNG, JPEG or WebP image.",
+      "IMAGE_TOO_LARGE": "Image too large (1.5 MB at most).",
+      "THREAD_NOT_FOUND": "Conversation not found."
     },
     "quote": {
       "monthlyCombo": "Monthly price before tax (offer price)",
@@ -2904,6 +2915,49 @@
         "Pay with Mobile Money, then paste the activation code received by email"
       ],
       "portal": "Open my portal"
+    }
+  },
+  "support": {
+    "title": "Messages",
+    "portalHint": "Write to Servelly: a question, a problem, or a screenshot of your payment. You get the answer here and by email.",
+    "adminHint": "Messages from your customers. Customers see your replies signed “Servelly” and receive an email.",
+    "new": "New message",
+    "none": "No conversation yet.",
+    "newReply": "New reply",
+    "toAnswer": "To answer",
+    "open": "Open",
+    "closed": "Closed",
+    "filter": {
+      "open": "Open",
+      "all": "All"
+    },
+    "back": "Back to messages",
+    "subject": "Subject",
+    "subjectPlaceholder": "e.g. Proof of payment, question about the till…",
+    "subjectShort": "Give a subject of at least 3 characters.",
+    "establishment": "Establishment concerned",
+    "bodyPlaceholder": "Your message",
+    "replyPlaceholder": "Your reply",
+    "send": "Send",
+    "sendToClient": "Send to customer",
+    "attach": "Attach a screenshot",
+    "removeImage": "Remove",
+    "image": "Attached screenshot",
+    "imageBigger": "Enlarge the screenshot",
+    "imageSmaller": "Shrink the screenshot",
+    "imageFailed": "Unable to show the screenshot.",
+    "you": "You",
+    "client": "Customer",
+    "closedHint": "This conversation is closed. Replying reopens it.",
+    "close": "Mark as closed",
+    "reopen": "Reopen",
+    "writeClient": "Write to customer",
+    "writeTitle": "Write to {{name}}",
+    "unread_one": "{{count}} unread message",
+    "unread_other": "{{count}} unread messages",
+    "errors": {
+      "IMAGE_INVALID": "Choose a PNG, JPEG or WebP image.",
+      "IMAGE_TOO_LARGE": "Image too large (1.5 MB at most)."
     }
   }
 }

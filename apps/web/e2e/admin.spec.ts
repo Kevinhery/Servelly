@@ -7,7 +7,7 @@ const CLOUD = `http://localhost:${CLOUD_PORT}`;
 test.describe('F17.12 — console Servelly du propriétaire', () => {
   test('connexion, recherche, boutique, coupon, blocage, journal', async ({ page, request }) => {
     // Lot 2 bis — on attend parfois le code suivant (30 s)
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const email = `client-${Date.now()}@exemple.cd`;
     const signup = await request.post(`${CLOUD}/v1/accounts`, {
       data: {
@@ -106,8 +106,8 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     );
 
     // Servelly voit le badge, vérifie et valide : coupon et facture partent au client
-    await page.getByTestId('admin-tab-overview').click();
-    await expect(page.getByTestId('admin-payments-badge')).toHaveText('1', { timeout: 70_000 });
+    await page.reload();
+    await expect(page.getByTestId('admin-payments-badge')).toHaveText('1');
     await page.getByTestId('admin-tab-payments').click();
     const declared = page.locator('[data-testid^="admin-payment-"]', { hasText: 'Rose Bar' });
     await expect(declared).toContainText('MP-E2E-ANNUEL');
@@ -121,6 +121,40 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await client.reload();
     await client.getByTestId('portal-tab-subscriptions').click();
     await expect(client.locator('[data-testid^="portal-pay-waiting-"]')).toHaveCount(0);
+
+    // Lot 2 — portail d'échange : le client écrit avec une capture, Servelly répond
+    await client.getByTestId('portal-tab-messages').click();
+    await client.getByTestId('portal-message-new').click();
+    await client.getByTestId('portal-message-subject').fill('Merci pour le code');
+    await client.getByTestId('support-body').fill('Bien reçu, voici la capture de la caisse.');
+    await client.getByTestId('support-file').setInputFiles({
+      name: 'caisse.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(client.getByTestId('support-file-name')).toContainText('caisse.png');
+    await client.getByTestId('support-send').click();
+    await expect(client.getByTestId('portal-thread')).toContainText('Bien reçu');
+    await expect(client.getByTestId('support-messages').locator('img')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId('admin-messages-badge')).toHaveText('1');
+    await page.getByTestId('admin-tab-messages').click();
+    await page.locator('[data-testid^="admin-thread-"]', { hasText: 'Merci pour le code' }).click();
+    await expect(page.getByTestId('support-messages').locator('img')).toBeVisible();
+    await page.getByTestId('support-body').fill('Avec plaisir, bonne vente !');
+    await page.getByTestId('support-send').click();
+    await expect(page.getByTestId('admin-thread')).toContainText('Avec plaisir');
+    await expect(page.getByTestId('admin-messages-badge')).toHaveCount(0);
+    await client.reload();
+    await expect(client.getByTestId('portal-messages-badge')).toHaveText('1');
+    await client.getByTestId('portal-tab-messages').click();
+    await client.locator('[data-testid^="portal-thread-"]').first().click();
+    await expect(client.getByTestId('portal-thread')).toContainText('Avec plaisir');
+    await expect(client.getByTestId('portal-thread')).toContainText('Servelly');
     await client.close();
     await page.getByTestId('admin-tab-overview').click();
 

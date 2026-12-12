@@ -12,6 +12,10 @@ import {
   adminCouponIssuedSchema,
   adminOverviewSchema,
   adminPaymentListSchema,
+  adminSupportThreadDetailSchema,
+  adminSupportThreadListSchema,
+  type SupportReply,
+  type SupportThreadCreate,
   adminPriceListSchema,
   adminQuoteResponseSchema,
   adminSecurityReportListSchema,
@@ -313,3 +317,44 @@ export const useRejectPayment = () =>
   useAction(({ id, reason }: { id: string; reason: string }) =>
     call(`/v1/admin/payments/${id}/reject`, { method: 'POST', body: { reason } }),
   );
+
+// --- Paiements d'abonnement, lot 2 — portail d'échange ---
+
+export const useSupportThreads = (status: 'open' | 'all') =>
+  useQuery({
+    queryKey: ['admin', 'support', status],
+    queryFn: async () =>
+      adminSupportThreadListSchema.parse(await call(`/v1/admin/messages?status=${status}`)),
+    refetchInterval: 60_000,
+  });
+
+export const useSupportThread = (id: string | null) =>
+  useQuery({
+    queryKey: ['admin', 'support', 'thread', id],
+    queryFn: async () =>
+      adminSupportThreadDetailSchema.parse(await call(`/v1/admin/messages/${id}`)),
+    enabled: id !== null,
+    refetchInterval: 30_000,
+  });
+
+export const useReplyThread = (id: string) =>
+  useAction((body: SupportReply) => call(`/v1/admin/messages/${id}`, { method: 'POST', body }));
+
+export const useCloseThread = () =>
+  useAction(({ id, open }: { id: string; open: boolean }) =>
+    call(`/v1/admin/messages/${id}/${open ? 'reopen' : 'close'}`, { method: 'POST' }),
+  );
+
+export const useWriteToClient = () =>
+  useAction(({ accountId, ...body }: SupportThreadCreate & { accountId: string }) =>
+    call(`/v1/admin/accounts/${accountId}/messages`, { method: 'POST', body }),
+  );
+
+export async function loadAttachment(id: string): Promise<Blob> {
+  const token = getToken();
+  const res = await fetch(`/v1/admin/attachments/${id}`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new AdminError(res.status, 'ATTACHMENT_NOT_FOUND');
+  return res.blob();
+}

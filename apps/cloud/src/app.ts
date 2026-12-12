@@ -15,6 +15,7 @@ import { CloudAppError } from './errors';
 import { registerUploads } from './uploads';
 import { paymentNumbersFrom, registerPortal, type PaymentNumbers } from './portal';
 import { registerPortalPayments } from './payments';
+import { registerPortalSupport } from './support';
 import { registerPortalPage } from './portal-page';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -440,6 +441,15 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     consoleUrl: `${publicUrl}/admin`,
     log: (msg) => app.log.warn(msg),
   });
+  // Paiements d'abonnement, lot 2 — portail d'échange
+  registerPortalSupport(app, {
+    db,
+    now,
+    mailer,
+    sessionAccount,
+    consoleUrl: `${publicUrl}/admin`,
+    log: (msg) => app.log.warn(msg),
+  });
   // Sécurité, lot 1 — phrase anti-hameçonnage, signalements
   registerSecondFactor(app, {
     db,
@@ -466,6 +476,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     couponPrivateKey: options.couponPrivateKey ?? null,
     mailer,
     surveillance,
+    portalUrl: `${publicUrl}/portal`,
   });
   registerGoogle(app, {
     db,
