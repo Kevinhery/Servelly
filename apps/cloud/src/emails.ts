@@ -27,6 +27,30 @@ const escapeHtml = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
   );
 
+/**
+ * Sécurité, lot 1 — anti-hameçonnage. Chaque e-mail commence par la phrase
+ * choisie par le client dans son portail et finit par le même rappel : un
+ * message qui ne l'a pas n'est pas de Servelly.
+ */
+export const SECURITY_REMINDER =
+  'Servelly ne vous demandera jamais votre mot de passe, votre code PIN, ni un paiement vers un numéro absent de votre portail.';
+
+function phraseLine(phrase: string | null | undefined): string {
+  return phrase
+    ? `Votre phrase de sécurité : « ${phrase} »`
+    : 'Astuce : choisissez une phrase de sécurité dans votre portail Servelly (onglet Sécurité) pour reconnaître nos vrais e-mails.';
+}
+
+function phraseRowHtml(phrase: string | null | undefined): string {
+  return phrase
+    ? `<tr><td style="padding:12px 32px;background:#fff7ea;border-bottom:1px solid ${C.line};color:${C.ink};font-size:14px">Votre phrase de sécurité : <strong>« ${escapeHtml(phrase)} »</strong></td></tr>`
+    : `<tr><td style="padding:12px 32px;background:${C.cream};border-bottom:1px solid ${C.line};color:${C.slate};font-size:13px">${escapeHtml(phraseLine(null))}</td></tr>`;
+}
+
+function reminderRowHtml(): string {
+  return `<tr><td style="padding:14px 32px;border-top:1px solid ${C.line};color:${C.slate};font-size:12px;line-height:1.5">${escapeHtml(SECURITY_REMINDER)}</td></tr>`;
+}
+
 /** Reçu de paiement repris dans l'e-mail (montants en cents, déjà calculés) */
 export interface ReceiptInput {
   number: string;
@@ -54,6 +78,8 @@ export interface CouponMailInput {
   code: string;
   /** F17.13 — reçu du paiement (absent pour un ancien coupon sans facture) */
   receipt?: ReceiptInput | null;
+  /** Sécurité, lot 1 — phrase anti-hameçonnage du client */
+  antiPhishingPhrase?: string | null;
   attachments?: MailAttachment[];
 }
 
@@ -105,6 +131,8 @@ export function couponMail(input: CouponMailInput): Mail {
   const method = r?.paymentRef ? `Mobile Money · réf. ${r.paymentRef}` : 'Mobile Money';
 
   const text = [
+    phraseLine(input.antiPhishingPhrase),
+    '',
     `Bonjour ${input.accountName},`,
     '',
     ...(r
@@ -131,6 +159,8 @@ export function couponMail(input: CouponMailInput): Mail {
     ...(r ? ['La facture en PDF est jointe à cet e-mail.'] : []),
     '',
     'L’équipe Servelly',
+    '',
+    SECURITY_REMINDER,
     ...(r
       ? ['', [r.seller.name, r.seller.address, `NIF ${r.seller.nif}`].filter(Boolean).join(' · ')]
       : []),
@@ -166,6 +196,7 @@ export function couponMail(input: CouponMailInput): Mail {
   <span style="color:#ffffff;font-size:22px;font-weight:700;letter-spacing:.01em">Servelly</span>
   <span style="color:${C.amber};font-size:13px;margin-left:8px">Servez mieux, gérez simplement</span>
 </td></tr>
+${phraseRowHtml(input.antiPhishingPhrase)}
 <tr><td style="padding:24px 32px 0;color:${C.ink};font-size:15px">Bonjour ${escapeHtml(input.accountName)},</td></tr>
 ${receiptBlock}
 <tr><td style="padding:24px 32px 0">
@@ -176,6 +207,7 @@ ${receiptBlock}
   <p style="color:${C.slate};font-size:13px;margin:12px 0 0">Le code ne sert qu’une fois et seulement pour cet établissement.${r ? ' La facture en PDF est jointe à cet e-mail.' : ''}</p>
 </td></tr>
 <tr><td style="padding:24px 32px 28px;color:${C.ink};font-size:14px">L’équipe Servelly</td></tr>
+${reminderRowHtml()}
 ${
   r
     ? `<tr><td style="padding:16px 32px;background:${C.cream};border-top:1px solid ${C.line};color:${C.slate};font-size:12px;line-height:1.5">${escapeHtml(r.seller.name)}<br>${escapeHtml(r.seller.address)}<br>RCCM ${escapeHtml(r.seller.rccm)} · Id. Nat. ${escapeHtml(r.seller.idNat)} · NIF ${escapeHtml(r.seller.nif)}<br>Montants en dollars américains (USD).</td></tr>`
@@ -201,6 +233,8 @@ export interface ReminderMailInput {
   reference: string;
   expiresOn: string;
   daysLeft: number;
+  /** Sécurité, lot 1 — phrase anti-hameçonnage du client */
+  antiPhishingPhrase?: string | null;
 }
 
 /** F17.12 — rappel 15 jours avant la fin : comment renouveler */
@@ -210,6 +244,8 @@ export function reminderMail(input: ReminderMailInput): Mail {
       ? 'se termine aujourd’hui'
       : `se termine dans ${input.daysLeft} jour${input.daysLeft > 1 ? 's' : ''}, le ${frDate(input.expiresOn)}`;
   const text = [
+    phraseLine(input.antiPhishingPhrase),
+    '',
     `Bonjour ${input.accountName},`,
     '',
     `L’abonnement Servelly de « ${input.establishmentName} » ${when}.`,
@@ -222,6 +258,8 @@ export function reminderMail(input: ReminderMailInput): Mail {
     'Sans renouvellement, la caisse continue de fonctionner pendant 7 jours, puis le module passe en lecture seule à l’ouverture de la journée suivante.',
     '',
     'L’équipe Servelly',
+    '',
+    SECURITY_REMINDER,
   ].join('\n');
   return {
     to: input.to,

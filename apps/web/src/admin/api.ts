@@ -13,6 +13,7 @@ import {
   adminOverviewSchema,
   adminPriceListSchema,
   adminQuoteResponseSchema,
+  adminSecurityReportListSchema,
   adminSessionResponseSchema,
   companyResponseSchema,
   type AdminCouponIssue,
@@ -130,6 +131,14 @@ export const useAudit = () =>
     queryFn: async () => adminAuditListSchema.parse(await call('/v1/admin/audit')),
   });
 
+/** Sécurité, lot 1 — messages suspects signalés par les clients */
+export const useSecurityReports = () =>
+  useQuery({
+    queryKey: ['admin', 'security', 'reports'],
+    queryFn: async () =>
+      adminSecurityReportListSchema.parse(await call('/v1/admin/security/reports')),
+  });
+
 /** Toute action recharge les vues de la console */
 function useAction<T, R = unknown>(fn: (input: T) => Promise<R>) {
   const qc = useQueryClient();
@@ -222,3 +231,6 @@ export async function openInvoicePdf(id: string) {
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+export const useHandleReport = () =>
+  useAction((id: string) => call(`/v1/admin/security/reports/${id}/handle`, { method: 'POST' }));

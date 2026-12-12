@@ -17,6 +17,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  ShieldCheck,
   Download,
   Mail,
   MonitorSmartphone as Monitor,
@@ -27,6 +28,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  SECURITY_REPORT_CHANNELS,
   formatMoney,
   type PortalDashboard,
   type PortalEstablishment,
@@ -65,14 +67,16 @@ import {
   useLogin,
   useLogout,
   useOverview,
+  useReportSuspicious,
   useRevokeStation,
+  useSetPhrase,
   useToken,
   useZDetail,
   useZList,
 } from './api';
 
 type PerCurrency = { CDF: number; USD: number };
-type Tab = 'downloads' | 'establishments' | 'dashboard' | 'subscriptions' | 'invoices';
+type Tab = 'downloads' | 'establishments' | 'dashboard' | 'subscriptions' | 'invoices' | 'security';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -320,6 +324,7 @@ function Shell() {
     { id: 'dashboard', icon: <BarChart3 size={18} aria-hidden="true" /> },
     { id: 'subscriptions', icon: <CreditCard size={18} aria-hidden="true" /> },
     { id: 'invoices', icon: <Receipt size={18} aria-hidden="true" /> },
+    { id: 'security', icon: <ShieldCheck size={18} aria-hidden="true" /> },
   ];
   return (
     <div className="min-h-screen bg-page text-ink">
@@ -373,6 +378,7 @@ function Shell() {
         {data && tab === 'dashboard' && <Dashboard overview={data} />}
         {data && tab === 'subscriptions' && <Subscriptions overview={data} />}
         {data && tab === 'invoices' && <Invoices />}
+        {data && tab === 'security' && <Security overview={data} />}
       </main>
     </div>
   );
@@ -1037,6 +1043,13 @@ function SubscriptionCard({
           {payment.example && (
             <p className="text-xs text-warning-ink">{t('portal.subscription.exampleNumbers')}</p>
           )}
+          {/* Sécurité, lot 1 — seuls ces numéros sont ceux de Servelly */}
+          <p
+            className="text-xs font-semibold text-warning-ink"
+            data-testid="portal-payment-warning"
+          >
+            {t('portal.security.paymentWarning')}
+          </p>
         </div>
       )}
       <div className="overflow-x-auto border-t border-line pt-2">
@@ -1136,6 +1149,154 @@ function Invoices() {
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Sécurité, lot 1 — anti-hameçonnage : phrase reprise dans chaque e-mail,
+ * règles simples pour reconnaître une arnaque, signalement d'un message suspect.
+ */
+function Security({ overview }: { overview: PortalOverview }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const current = overview.account.antiPhishingPhrase ?? null;
+  const setPhrase = useSetPhrase();
+  const report = useReportSuspicious();
+  const [phrase, setPhraseText] = useState('');
+  const [channel, setChannel] = useState<(typeof SECURITY_REPORT_CHANNELS)[number]>('sms');
+  const [message, setMessage] = useState('');
+  const phraseOk = phrase.trim().length >= 4 && phrase.trim().length <= 40;
+  const savePhrase = (e: FormEvent) => {
+    e.preventDefault();
+    if (!phraseOk) return;
+    setPhrase.mutate(phrase.trim(), { onSuccess: () => setPhraseText('') });
+  };
+  const sendReport = (e: FormEvent) => {
+    e.preventDefault();
+    if (message.trim().length < 5) return;
+    report.mutate({ channel, message: message.trim() }, { onSuccess: () => setMessage('') });
+  };
+  return (
+    <section className="flex flex-col gap-4" data-testid="portal-security">
+      <h2 className="text-lg font-bold">{t('portal.tabs.security')}</h2>
+
+      <div className={`${cardCls} flex flex-col gap-3 p-5`}>
+        <h3 className="font-semibold">{t('portal.security.phrase.title')}</h3>
+        <p className="text-sm text-muted">{t('portal.security.phrase.help')}</p>
+        {current ? (
+          <p
+            className="rounded-xl bg-accent-soft px-4 py-3 text-sm"
+            data-testid="portal-phrase-current"
+          >
+            {t('portal.security.phrase.current')}{' '}
+            <strong className="text-accent-ink">« {current} »</strong>
+          </p>
+        ) : (
+          <p className="text-sm font-semibold text-warning-ink" data-testid="portal-phrase-none">
+            {t('portal.security.phrase.none')}
+          </p>
+        )}
+        <form className="flex flex-wrap items-end gap-2" onSubmit={savePhrase}>
+          <Field
+            label={t(current ? 'portal.security.phrase.change' : 'portal.security.phrase.choose')}
+          >
+            <input
+              className={`${inputCls} w-72 max-w-full`}
+              value={phrase}
+              maxLength={40}
+              autoComplete="off"
+              placeholder={t('portal.security.phrase.placeholder')}
+              onChange={(e) => setPhraseText(e.target.value)}
+              data-testid="portal-phrase-input"
+            />
+          </Field>
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={!phraseOk || setPhrase.isPending}
+            data-testid="portal-phrase-save"
+          >
+            {t('portal.security.phrase.save')}
+          </button>
+          {current && (
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={() => setPhrase.mutate(null)}
+              data-testid="portal-phrase-clear"
+            >
+              {t('portal.security.phrase.clear')}
+            </button>
+          )}
+        </form>
+        {setPhrase.isError && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {errorMessage(setPhrase.error)}
+          </p>
+        )}
+      </div>
+
+      <div className={`${cardCls} flex flex-col gap-2 p-5`} data-testid="portal-security-rules">
+        <h3 className="font-semibold">{t('portal.security.rules.title')}</h3>
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+          {(['never', 'numbers', 'links', 'calls', 'pin'] as const).map((k) => (
+            <li key={k}>{t(`portal.security.rules.${k}`)}</li>
+          ))}
+        </ul>
+      </div>
+
+      <form className={`${cardCls} flex flex-col gap-3 p-5`} onSubmit={sendReport}>
+        <h3 className="font-semibold">{t('portal.security.report.title')}</h3>
+        <p className="text-sm text-muted">{t('portal.security.report.help')}</p>
+        <Field label={t('portal.security.report.channel')}>
+          <select
+            className={inputCls}
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as typeof channel)}
+            data-testid="portal-report-channel"
+          >
+            {SECURITY_REPORT_CHANNELS.map((c) => (
+              <option key={c} value={c}>
+                {t(`portal.security.report.channels.${c}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('portal.security.report.message')}>
+          <textarea
+            className={`${inputCls} min-h-28 py-2`}
+            value={message}
+            maxLength={2000}
+            placeholder={t('portal.security.report.placeholder')}
+            onChange={(e) => setMessage(e.target.value)}
+            data-testid="portal-report-message"
+          />
+        </Field>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            className={primaryBtn}
+            disabled={message.trim().length < 5 || report.isPending}
+            data-testid="portal-report-send"
+          >
+            {t('portal.security.report.send')}
+          </button>
+          {report.isSuccess && (
+            <span
+              className="text-sm font-semibold text-success-ink"
+              data-testid="portal-report-sent"
+            >
+              {t('portal.security.report.sent')}
+            </span>
+          )}
+        </div>
+        {report.isError && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {errorMessage(report.error)}
+          </p>
+        )}
+      </form>
     </section>
   );
 }

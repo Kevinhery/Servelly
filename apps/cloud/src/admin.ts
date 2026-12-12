@@ -36,6 +36,7 @@ import {
   type AdminAccountList,
   type AdminAccountSummary,
   type AdminAuditList,
+  type AdminSecurityReportList,
   type AdminCoupon,
   type AdminCouponIssued,
   type AdminEstablishment,
@@ -72,6 +73,7 @@ import {
   price,
   stationActivation,
   zReceipt,
+  securityReport,
 } from './schema';
 
 /** Paramètres OWASP argon2id, comme pour les titulaires */
@@ -501,6 +503,51 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     return reply.status(201).send({ id, name, reference: referenceOf(id) });
   });
 
+  // Sécurité, lot 1 — messages suspects signalés par les clients, plus récents d'abord
+  app.get('/v1/admin/security/reports', async (request): Promise<AdminSecurityReportList> => {
+    await sessionAdmin(request);
+    const rows = await db
+      .select({ r: securityReport, name: account.name, email: account.email })
+      .from(securityReport)
+      .innerJoin(account, eq(account.id, securityReport.accountId))
+      .orderBy(desc(securityReport.createdAt))
+      .limit(200);
+    return {
+      reports: rows.map(({ r, name, email }) => ({
+        id: r.id,
+        accountId: r.accountId,
+        accountName: name,
+        accountEmail: email,
+        channel: r.channel,
+        message: r.message,
+        createdAt: r.createdAt.toISOString(),
+        handledAt: r.handledAt?.toISOString() ?? null,
+      })),
+    };
+  });
+
+  app.post('/v1/admin/security/reports/:id/handle', async (request) => {
+    const adminId = await sessionAdmin(request);
+    const { id } = idParams.parse(request.params);
+    const [r] = await db.select().from(securityReport).where(eq(securityReport.id, id));
+    if (!r) throw new CloudAppError(404, 'REPORT_NOT_FOUND');
+    if (r.handledAt) return { ok: true };
+    await db.transaction(async (tx) => {
+      await tx
+        .update(securityReport)
+        .set({ handledAt: now(), handledBy: adminId })
+        .where(eq(securityReport.id, id));
+      await appendAdminAudit(tx, {
+        at: now(),
+        adminId,
+        action: 'security_report.handle',
+        targetType: 'security_report',
+        targetId: id,
+      });
+    });
+    return { ok: true };
+  });
+
   // Règle 5 — bloquer un compte (motif obligatoire) : ses sessions du portail sont fermées
   app.post('/v1/admin/accounts/:id/block', async (request) => {
     const adminId = await sessionAdmin(request);
@@ -689,6 +736,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
           startsOn: startsOn ?? null,
           expiresOn: r.c.expiresOn,
           code,
+          antiPhishingPhrase: r.acc.antiPhishingPhrase,
           receipt: await receiptOf(couponId),
           attachments: await invoiceAttachments(couponId),
         }),

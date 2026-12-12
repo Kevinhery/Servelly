@@ -18,6 +18,7 @@ import { registerPortalPage } from './portal-page';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerAdmin } from './admin';
+import { registerSecurity } from './security';
 import { registerPublic } from './public';
 import { googleConfigFromEnv, registerGoogle, type GoogleConfig, type GoogleFetch } from './google';
 import { establishmentPublic, profileValues, publicOf } from './profile';
@@ -265,6 +266,8 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     sessionAccount,
     payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
   });
+  // Sécurité, lot 1 — phrase anti-hameçonnage, signalements
+  registerSecurity(app, { db, now, sessionAccount });
   // Console Servelly — espace du propriétaire du SaaS
   registerAdmin(app, {
     db,

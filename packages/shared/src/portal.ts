@@ -56,7 +56,12 @@ export const portalPaymentNumberSchema = z.object({ network: z.string(), number:
 
 /** GET /v1/portal — vue d'ensemble du compte */
 export const portalOverviewSchema = z.object({
-  account: z.object({ name: z.string(), email: z.string() }),
+  account: z.object({
+    name: z.string(),
+    email: z.string(),
+    /** Sécurité, lot 1 — phrase reprise dans chaque e-mail Servelly (null : pas encore choisie) */
+    antiPhishingPhrase: z.string().nullable().optional(),
+  }),
   establishments: z.array(portalEstablishmentSchema),
   payment: z.object({
     numbers: z.array(portalPaymentNumberSchema),
@@ -173,3 +178,22 @@ export const publicDownloadsSchema = z.object({
   android: publicDownloadSchema.extend({ debug: z.boolean() }),
 });
 export type PublicDownloads = z.infer<typeof publicDownloadsSchema>;
+
+/**
+ * Sécurité, lot 1 — phrase anti-hameçonnage : 4 à 40 caractères, choisie par
+ * le client ; elle figure en tête de chaque e-mail Servelly. null l'efface.
+ */
+export const antiPhishingPhraseSchema = z.object({
+  phrase: z.string().trim().min(4).max(40).nullable(),
+});
+export type AntiPhishingPhraseInput = z.infer<typeof antiPhishingPhraseSchema>;
+
+export const SECURITY_REPORT_CHANNELS = ['email', 'sms', 'call', 'whatsapp', 'other'] as const;
+export type SecurityReportChannel = (typeof SECURITY_REPORT_CHANNELS)[number];
+
+/** Sécurité, lot 1 — message suspect signalé depuis le portail */
+export const securityReportInputSchema = z.object({
+  channel: z.enum(SECURITY_REPORT_CHANNELS),
+  message: z.string().trim().min(5).max(2000),
+});
+export type SecurityReportInput = z.infer<typeof securityReportInputSchema>;

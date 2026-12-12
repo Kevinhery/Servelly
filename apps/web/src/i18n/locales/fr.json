@@ -228,7 +228,8 @@
     "showPassword": "Afficher le mot de passe",
     "hidePassword": "Masquer le mot de passe",
     "noAccount": "Pas encore de compte ?",
-    "createAccount": "Créer mon compte"
+    "createAccount": "Créer mon compte",
+    "securityReminder": "Servelly ne vous demandera jamais votre mot de passe ni votre code PIN par e-mail, SMS, WhatsApp ou téléphone."
   },
   "roles": {
     "owner": "Gérant",
@@ -549,10 +550,28 @@
         "amount": "Montant",
         "free": "Offert"
       },
-      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
-      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
-      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
-      "cancelReasons": ["Erreur", "Changement d'avis"],
+      "discountReasons": [
+        "Client fidèle",
+        "Retard du service",
+        "Geste commercial",
+        "Personnel"
+      ],
+      "freeReasons": [
+        "Offert maison",
+        "Erreur de commande",
+        "Plat raté",
+        "Client fidèle"
+      ],
+      "voidReasons": [
+        "Erreur de saisie",
+        "Client parti",
+        "Plat raté",
+        "Rupture"
+      ],
+      "cancelReasons": [
+        "Erreur",
+        "Changement d'avis"
+      ],
       "stockOutcome": "Que devient l’article ?",
       "stock": {
         "restock": "Remis en stock",
@@ -646,7 +665,12 @@
     "submit": "Créer l'avoir",
     "done": "Avoir enregistré.",
     "giveBack": "Rendre au client : {{amount}}",
-    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"],
+    "reasons": [
+      "Erreur de caisse",
+      "Client mécontent",
+      "Plat raté",
+      "Article non servi"
+    ],
     "restock": "Remettre la marchandise en stock",
     "print": "Imprimer l'avoir",
     "printed": "Imprimé"
@@ -1974,14 +1998,16 @@
       "Z_NOT_FOUND": "Rapport Z introuvable.",
       "INTERNAL": "Une erreur est survenue. Réessayez.",
       "ACCOUNT_BLOCKED": "Ce compte est suspendu. Contactez Servelly.",
-      "INVOICE_NOT_FOUND": "Cette facture n'existe pas."
+      "INVOICE_NOT_FOUND": "Cette facture n'existe pas.",
+      "TOO_MANY_REPORTS": "Vous avez déjà envoyé 10 signalements aujourd'hui. Réessayez demain."
     },
     "tabs": {
       "establishments": "Établissements",
       "dashboard": "Tableau de bord",
       "subscriptions": "Abonnements",
       "invoices": "Factures",
-      "downloads": "Télécharger"
+      "downloads": "Télécharger",
+      "security": "Sécurité"
     },
     "modules": {
       "table": "Servelly Table",
@@ -2106,6 +2132,44 @@
       },
       "requirements": "Caisse : ordinateur Windows 10 ou 11. Serveurs : téléphone Android 8 ou plus récent.",
       "version": "Version {{version}} · {{size}} Mo"
+    },
+    "security": {
+      "paymentWarning": "Ne payez jamais à un autre numéro que ceux affichés ici, même si un message ou un appel vous le demande.",
+      "phrase": {
+        "title": "Phrase anti-arnaque",
+        "help": "Choisissez une phrase que vous seul connaissez. Elle figurera en haut de chaque e-mail Servelly : un e-mail sans elle n'est pas de nous.",
+        "current": "Votre phrase :",
+        "none": "Vous n'avez pas encore choisi de phrase.",
+        "choose": "Choisir une phrase (4 à 40 caractères)",
+        "change": "Changer la phrase",
+        "placeholder": "ex. mangue bleue 42",
+        "save": "Enregistrer",
+        "clear": "Retirer la phrase"
+      },
+      "rules": {
+        "title": "Reconnaître une arnaque",
+        "never": "Servelly ne demande jamais votre mot de passe, votre code PIN ni votre code d'activation.",
+        "numbers": "Payez uniquement aux numéros Mobile Money affichés dans l'onglet Abonnements.",
+        "links": "Avant de vous connecter, vérifiez l'adresse dans la barre du navigateur.",
+        "calls": "Un « technicien Servelly » qui appelle pour un paiement urgent est un escroc : raccrochez.",
+        "pin": "Ne donnez jamais le code PIN d'un employé, même à un responsable au téléphone."
+      },
+      "report": {
+        "title": "Signaler un message suspect",
+        "help": "Vous avez reçu un message ou un appel au nom de Servelly qui vous semble faux ? Copiez-le ici : nous le vérifions et prévenons les autres clients.",
+        "channel": "Reçu par",
+        "message": "Le message (ou ce qu'on vous a dit)",
+        "placeholder": "Collez ici le texte, le numéro ou l'adresse de l'expéditeur…",
+        "send": "Envoyer le signalement",
+        "sent": "Merci, signalement envoyé.",
+        "channels": {
+          "email": "E-mail",
+          "sms": "SMS",
+          "call": "Appel",
+          "whatsapp": "WhatsApp",
+          "other": "Autre"
+        }
+      }
     }
   },
   "admin": {
@@ -2126,7 +2190,8 @@
       "overview": "Vue d'ensemble",
       "accounts": "Clients",
       "audit": "Journal",
-      "prices": "Tarifs"
+      "prices": "Tarifs",
+      "security": "Sécurité"
     },
     "overview": {
       "accounts": "Comptes clients",
@@ -2245,7 +2310,8 @@
         "coupon.email": "Code renvoyé par e-mail",
         "price.set": "Prix enregistré",
         "price.delete": "Prix retiré",
-        "settings.update": "Mentions légales modifiées"
+        "settings.update": "Mentions légales modifiées",
+        "security_report.handle": "Signalement traité"
       }
     },
     "errors": {
@@ -2312,6 +2378,14 @@
       "email": "E-mail",
       "save": "Enregistrer les mentions",
       "saved": "Mentions enregistrées : elles s'appliquent aux prochaines factures."
+    },
+    "security": {
+      "reports": "Messages suspects signalés",
+      "reportsHelp_one": "{{count}} signalement à traiter.",
+      "reportsHelp_other": "{{count}} signalements à traiter.",
+      "none": "Aucun signalement pour le moment.",
+      "markHandled": "Marquer comme traité",
+      "handledOn": "Traité le {{date}}"
     }
   },
   "site": {

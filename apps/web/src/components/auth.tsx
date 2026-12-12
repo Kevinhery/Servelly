@@ -69,7 +69,16 @@ export function AuthScene({
 
       <main className="mx-auto grid w-full max-w-[1140px] flex-1 items-center gap-10 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_minmax(0,460px)] lg:gap-16 lg:py-14">
         <Brand />
-        <div className="w-full justify-self-center lg:justify-self-end">{children}</div>
+        <div className="flex w-full flex-col gap-3 justify-self-center lg:justify-self-end">
+          {children}
+          {/* Sécurité, lot 1 — rappel anti-hameçonnage sous chaque formulaire */}
+          <p
+            className="mx-auto max-w-md px-4 text-center text-xs text-muted"
+            data-testid="auth-security-reminder"
+          >
+            {t('auth.securityReminder')}
+          </p>
+        </div>
       </main>
     </div>
   );

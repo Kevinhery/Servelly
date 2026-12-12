@@ -167,6 +167,7 @@ export const ADMIN_ACTIONS = [
   'price.delete',
   'settings.update',
   'station.revoke',
+  'security_report.handle',
 ] as const;
 
 export const adminAuditEntrySchema = z.object({
@@ -244,3 +245,20 @@ export const companySchema = z.object({
 });
 export type Company = z.infer<typeof companySchema>;
 export const companyResponseSchema = z.object({ company: companySchema, sample: z.boolean() });
+
+/** Sécurité, lot 1 — messages suspects signalés par les clients (console) */
+export const adminSecurityReportSchema = z.object({
+  id: z.string(),
+  accountId: z.string(),
+  accountName: z.string(),
+  accountEmail: z.string(),
+  channel: z.string(),
+  message: z.string(),
+  createdAt: z.string(),
+  handledAt: z.string().nullable(),
+});
+export const adminSecurityReportListSchema = z.object({
+  reports: z.array(adminSecurityReportSchema),
+});
+export type AdminSecurityReport = z.infer<typeof adminSecurityReportSchema>;
+export type AdminSecurityReportList = z.infer<typeof adminSecurityReportListSchema>;

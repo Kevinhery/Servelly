@@ -46,6 +46,7 @@ export async function sendExpiryReminders(
           reference: referenceOf(est.id),
           expiresOn: sub.expiresOn,
           daysLeft: sub.daysLeft,
+          antiPhishingPhrase: acc.antiPhishingPhrase,
         }),
       );
       await db

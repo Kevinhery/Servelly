@@ -10,6 +10,7 @@ import type {
   AdminOverview,
   AdminPriceList,
   AdminQuoteResponse,
+  AdminSecurityReportList,
   AdminSessionResponse,
   CloudActivateResponse,
   CloudSessionResponse,
@@ -508,5 +509,79 @@ describe('F17.12 tarifs et factures', () => {
     // Pas deux fois pour la même date de fin
     await sendExpiryReminders(handle.db, mailer, tenDaysBefore);
     expect(mine()).toHaveLength(1);
+  });
+});
+
+describe('Sécurité, lot 1 — anti-hameçonnage', () => {
+  it('la phrase choisie dans le portail figure dans les e-mails ; rappel toujours présent', async () => {
+    const s = await signup('phrase@resto.test', 'Resto Phrase');
+    const h = { authorization: `Bearer ${s.token}` };
+    const tooShort = await app.inject({
+      method: 'PUT',
+      url: '/v1/portal/security/phrase',
+      headers: h,
+      payload: { phrase: 'ab' },
+    });
+    expect(tooShort.statusCode).toBe(400);
+    const set = await app.inject({
+      method: 'PUT',
+      url: '/v1/portal/security/phrase',
+      headers: h,
+      payload: { phrase: '  mangue bleue 42 ' },
+    });
+    expect(set.statusCode).toBe(200);
+    const overview = await app.inject({ url: '/v1/portal', headers: h });
+    expect(
+      overview.json<{ account: { antiPhishingPhrase: string } }>().account.antiPhishingPhrase,
+    ).toBe('mangue bleue 42');
+    await apost<AdminCouponIssued>('/v1/admin/coupons', {
+      establishmentId: s.establishments[0]?.id,
+      modules: ['bar'],
+      months: 1,
+    });
+    const mail = sent.filter((m) => m.to === 'phrase@resto.test').at(-1);
+    expect(mail?.text.split('\n')[0]).toBe('Votre phrase de sécurité : « mangue bleue 42 »');
+    expect(mail?.html).toContain('« mangue bleue 42 »');
+    expect(mail?.text).toContain('ne vous demandera jamais votre mot de passe');
+    // Sans session : refusé
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/v1/portal/security/phrase',
+          payload: { phrase: null },
+        })
+      ).statusCode,
+    ).toBe(401);
+  });
+
+  it('un message suspect signalé arrive dans la console ; 10 par jour au plus', async () => {
+    const s = await signup('signal@resto.test', 'Resto Signal');
+    const h = { authorization: `Bearer ${s.token}` };
+    const report = (message: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/portal/security/reports',
+        headers: h,
+        payload: { channel: 'sms', message },
+      });
+    expect((await report('Payez 50 $ au +243 99 000 0000 pour garder Servelly')).statusCode).toBe(
+      201,
+    );
+    const list = await aget<AdminSecurityReportList>('/v1/admin/security/reports');
+    const mine = list.body.reports.find((r) => r.accountEmail === 'signal@resto.test');
+    expect(mine?.channel).toBe('sms');
+    expect(mine?.handledAt).toBeNull();
+    expect((await apost(`/v1/admin/security/reports/${mine?.id}/handle`)).status).toBe(200);
+    const after = await aget<AdminSecurityReportList>('/v1/admin/security/reports');
+    expect(after.body.reports.find((r) => r.id === mine?.id)?.handledAt).not.toBeNull();
+    const audit = await aget<AdminAuditList>('/v1/admin/audit');
+    expect(audit.body.entries.some((e) => e.action === 'security_report.handle')).toBe(true);
+    for (let i = 0; i < 9; i++) await report(`Message suspect numéro ${i}`);
+    expect((await report('Un de trop aujourd’hui')).statusCode).toBe(429);
+    // Le titulaire ne lit pas la console
+    expect((await app.inject({ url: '/v1/admin/security/reports', headers: h })).statusCode).toBe(
+      401,
+    );
   });
 });

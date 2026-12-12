@@ -52,6 +52,8 @@ import {
   useAccounts,
   useAddEstablishment,
   useAudit,
+  useHandleReport,
+  useSecurityReports,
   useBlock,
   useIssueCoupon,
   useLogin,
@@ -70,7 +72,7 @@ import {
   useToken,
 } from './api';
 
-type Tab = 'overview' | 'accounts' | 'prices' | 'audit';
+type Tab = 'overview' | 'accounts' | 'prices' | 'security' | 'audit';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -171,6 +173,7 @@ function Shell() {
     { id: 'overview', icon: <BarChart3 size={18} aria-hidden="true" /> },
     { id: 'accounts', icon: <Users size={18} aria-hidden="true" /> },
     { id: 'prices', icon: <Receipt size={18} aria-hidden="true" /> },
+    { id: 'security', icon: <ShieldCheck size={18} aria-hidden="true" /> },
     { id: 'audit', icon: <ClipboardList size={18} aria-hidden="true" /> },
   ];
   const open = (id: string) => {
@@ -232,6 +235,7 @@ function Shell() {
             <Accounts onOpen={setAccountId} />
           ))}
         {tab === 'prices' && <Prices />}
+        {tab === 'security' && <Security onOpen={open} />}
         {tab === 'audit' && <Audit />}
       </main>
     </div>
@@ -981,6 +985,66 @@ function AddEstablishment({ accountId, onClose }: { accountId: string; onClose: 
         </button>
       </form>
     </Modal>
+  );
+}
+
+/** Sécurité, lot 1 — messages suspects signalés par les clients */
+function Security({ onOpen }: { onOpen: (id: string) => void }) {
+  const { t } = useTranslation();
+  const { dateTime } = useFormat();
+  const { data, error } = useSecurityReports();
+  const handle = useHandleReport();
+  const open = data?.reports.filter((r) => !r.handledAt).length ?? 0;
+  return (
+    <section className="flex flex-col gap-4" data-testid="admin-security">
+      <ErrorLine error={error ?? handle.error} />
+      <div>
+        <h2 className="text-lg font-bold">{t('admin.security.reports')}</h2>
+        <p className="text-sm text-muted">{t('admin.security.reportsHelp', { count: open })}</p>
+      </div>
+      {data && data.reports.length === 0 && (
+        <p className="text-sm text-muted">{t('admin.security.none')}</p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {(data?.reports ?? []).map((r) => (
+          <li
+            key={r.id}
+            className={`${cardCls} flex flex-col gap-2 p-4 ${r.handledAt ? 'opacity-60' : ''}`}
+            data-testid={`admin-report-${r.id}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <button
+                type="button"
+                className="font-semibold text-primary underline-offset-2 hover:underline"
+                onClick={() => onOpen(r.accountId)}
+              >
+                {r.accountName} · {r.accountEmail}
+              </button>
+              <span className="text-muted">
+                {t(`portal.security.report.channels.${r.channel}`, { defaultValue: r.channel })} ·{' '}
+                {dateTime(r.createdAt)}
+              </span>
+            </div>
+            <p className="whitespace-pre-wrap break-words text-sm">{r.message}</p>
+            {r.handledAt ? (
+              <p className="text-xs font-semibold text-success-ink">
+                {t('admin.security.handledOn', { date: dateTime(r.handledAt) })}
+              </p>
+            ) : (
+              <button
+                type="button"
+                className={`${secondaryBtn} self-start`}
+                disabled={handle.isPending}
+                onClick={() => handle.mutate(r.id)}
+                data-testid={`admin-report-handle-${r.id}`}
+              >
+                {t('admin.security.markHandled')}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -28,6 +28,8 @@ export const account = pgTable(
     /** Console Servelly — compte bloqué (plus de connexion au portail ni d'activation) */
     blockedAt: timestamp('blocked_at', { withTimezone: true }),
     blockReason: text('block_reason'),
+    /** Sécurité, lot 1 — phrase choisie par le client, reprise dans chaque e-mail Servelly */
+    antiPhishingPhrase: text('anti_phishing_phrase'),
   },
   (t) => [uniqueIndex('account_email_unique').on(t.email)],
 );
@@ -279,4 +281,23 @@ export const expiryReminder = pgTable(
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
   },
   (t) => [uniqueIndex('expiry_reminder_idx').on(t.establishmentId, t.expiresOn)],
+);
+
+/** Sécurité, lot 1 — message suspect signalé par un client depuis son portail */
+export const securityReport = pgTable(
+  'security_report',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id),
+    /** Comment le message est arrivé : email, sms, call, whatsapp, other */
+    channel: text('channel').notNull(),
+    message: text('message').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Traité dans la console Servelly */
+    handledAt: timestamp('handled_at', { withTimezone: true }),
+    handledBy: uuid('handled_by').references(() => adminUser.id),
+  },
+  (t) => [index('security_report_account_idx').on(t.accountId)],
 );

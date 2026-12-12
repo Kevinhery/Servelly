@@ -375,6 +375,16 @@ Ne pas les développer avant la fin de E14, sauf demande explicite.
 - [ ] F10.3 Points de fidélité et récompenses
 - [ ] F12.5 Pointage des heures du personnel
 
+## Module de sécurité (demandé par Nygma le 2026-12-12)
+
+Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
+
+- [x] Lot 1 — Anti-hameçonnage : phrase anti-arnaque reprise en tête de chaque e-mail, rappel « jamais de mot de passe ni de PIN » (e-mails et pages de connexion), avertissement sur les numéros Mobile Money, signalement d'un message suspect (portail → console, 10 par jour)
+- [ ] Lot 2 — Comptes : limite d'essais, mot de passe oublié, vérification de l'e-mail, mots de passe courants refusés, code à 6 chiffres (console obligatoire), appareils connectés, alerte de connexion
+- [ ] Lot 3 — Navigateur : en-têtes de sécurité (CSP, HSTS, cadres interdits), session en cookie protégé
+- [ ] Lot 4 — Surveillance : onglet Sécurité du portail (connexions), page Sécurité de la console, alerte en cas de vague d'essais
+- [ ] Lot 5 — Caisse : base chiffrée, verrouillage automatique, PIN trop simples refusés
+
 ## Version 2 (hors périmètre v1)
 
 Commande en ligne et livraison, lecture automatique des confirmations Mobile

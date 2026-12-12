@@ -65,6 +65,20 @@ test.describe('E17 — portail en ligne du titulaire', () => {
     await expect(help).toContainText('M-Pesa');
     await expect(help).toContainText(/SRV-[0-9A-F]{4}-[0-9A-F]{4}/);
     await expect(help).toContainText("Numéros d'exemple");
+    await expect(help.getByTestId('portal-payment-warning')).toBeVisible();
+
+    // Sécurité, lot 1 — phrase anti-arnaque et signalement d'un message suspect
+    await page.getByTestId('portal-tab-security').click();
+    await expect(page.getByTestId('portal-phrase-none')).toBeVisible();
+    await page.getByTestId('portal-phrase-input').fill('mangue bleue 42');
+    await page.getByTestId('portal-phrase-save').click();
+    await expect(page.getByTestId('portal-phrase-current')).toContainText('« mangue bleue 42 »');
+    await page.getByTestId('portal-report-channel').selectOption('whatsapp');
+    await page
+      .getByTestId('portal-report-message')
+      .fill('Payez 30 $ au +243 99 000 0000 sinon coupure');
+    await page.getByTestId('portal-report-send').click();
+    await expect(page.getByTestId('portal-report-sent')).toBeVisible();
 
     // Règle 7 — déconnexion
     await page.getByTestId('portal-logout').click();

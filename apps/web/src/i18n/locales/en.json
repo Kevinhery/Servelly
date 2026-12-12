@@ -228,7 +228,8 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "noAccount": "No account yet?",
-    "createAccount": "Create my account"
+    "createAccount": "Create my account",
+    "securityReminder": "Servelly will never ask for your password or PIN by email, text, WhatsApp or phone."
   },
   "roles": {
     "owner": "Manager",
@@ -1997,14 +1998,16 @@
       "Z_NOT_FOUND": "Z report not found.",
       "INTERNAL": "Something went wrong. Try again.",
       "ACCOUNT_BLOCKED": "This account is suspended. Contact Servelly.",
-      "INVOICE_NOT_FOUND": "This invoice does not exist."
+      "INVOICE_NOT_FOUND": "This invoice does not exist.",
+      "TOO_MANY_REPORTS": "You have already sent 10 reports today. Try again tomorrow."
     },
     "tabs": {
       "establishments": "Businesses",
       "dashboard": "Dashboard",
       "subscriptions": "Subscriptions",
       "invoices": "Invoices",
-      "downloads": "Download"
+      "downloads": "Download",
+      "security": "Security"
     },
     "modules": {
       "table": "Servelly Table",
@@ -2129,6 +2132,44 @@
       },
       "requirements": "Till: Windows 10 or 11 computer. Waiters: Android 8 phone or newer.",
       "version": "Version {{version}} · {{size}} MB"
+    },
+    "security": {
+      "paymentWarning": "Never pay to any number other than those shown here, even if a message or a call asks you to.",
+      "phrase": {
+        "title": "Anti-scam phrase",
+        "help": "Choose a phrase only you know. It will appear at the top of every Servelly email: an email without it is not from us.",
+        "current": "Your phrase:",
+        "none": "You have not chosen a phrase yet.",
+        "choose": "Choose a phrase (4 to 40 characters)",
+        "change": "Change the phrase",
+        "placeholder": "e.g. blue mango 42",
+        "save": "Save",
+        "clear": "Remove the phrase"
+      },
+      "rules": {
+        "title": "Spotting a scam",
+        "never": "Servelly never asks for your password, PIN or activation code.",
+        "numbers": "Only pay to the Mobile Money numbers shown in the Subscriptions tab.",
+        "links": "Before signing in, check the address in the browser bar.",
+        "calls": "A \"Servelly technician\" calling about an urgent payment is a scammer: hang up.",
+        "pin": "Never give out a staff member's PIN, even to a manager on the phone."
+      },
+      "report": {
+        "title": "Report a suspicious message",
+        "help": "Did you get a message or call in Servelly's name that looks fake? Paste it here: we check it and warn other customers.",
+        "channel": "Received by",
+        "message": "The message (or what you were told)",
+        "placeholder": "Paste the text, the number or the sender's address…",
+        "send": "Send the report",
+        "sent": "Thank you, report sent.",
+        "channels": {
+          "email": "Email",
+          "sms": "Text message",
+          "call": "Call",
+          "whatsapp": "WhatsApp",
+          "other": "Other"
+        }
+      }
     }
   },
   "admin": {
@@ -2149,7 +2190,8 @@
       "overview": "Overview",
       "accounts": "Clients",
       "audit": "Log",
-      "prices": "Prices"
+      "prices": "Prices",
+      "security": "Security"
     },
     "overview": {
       "accounts": "Client accounts",
@@ -2268,7 +2310,8 @@
         "coupon.email": "Code resent by email",
         "price.set": "Price saved",
         "price.delete": "Price removed",
-        "settings.update": "Legal details changed"
+        "settings.update": "Legal details changed",
+        "security_report.handle": "Report handled"
       }
     },
     "errors": {
@@ -2335,6 +2378,14 @@
       "email": "Email",
       "save": "Save details",
       "saved": "Details saved: they apply to the next invoices."
+    },
+    "security": {
+      "reports": "Reported suspicious messages",
+      "reportsHelp_one": "{{count}} report to handle.",
+      "reportsHelp_other": "{{count}} reports to handle.",
+      "none": "No reports yet.",
+      "markHandled": "Mark as handled",
+      "handledOn": "Handled on {{date}}"
     }
   },
   "site": {

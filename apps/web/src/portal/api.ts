@@ -12,6 +12,7 @@ import {
   portalOverviewSchema,
   portalZDetailSchema,
   portalZListSchema,
+  type SecurityReportInput,
 } from '@restokasa/shared';
 
 const TOKEN_KEY = 'servelly.portal.token';
@@ -176,4 +177,22 @@ export async function openInvoicePdf(id: string) {
   const url = URL.createObjectURL(await res.blob());
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Sécurité, lot 1 — phrase anti-hameçonnage (null l'efface) */
+export function useSetPhrase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (phrase: string | null) =>
+      call('/v1/portal/security/phrase', { method: 'PUT', body: { phrase } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'overview'] }),
+  });
+}
+
+/** Sécurité, lot 1 — signaler un message suspect à Servelly */
+export function useReportSuspicious() {
+  return useMutation({
+    mutationFn: (body: SecurityReportInput) =>
+      call('/v1/portal/security/reports', { method: 'POST', body }),
+  });
 }
