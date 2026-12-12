@@ -9,6 +9,8 @@ import { LICENSED_MODULES } from './licence';
 import { portalStationSchema, portalSubscriptionSchema, UPLOAD_STATES } from './portal';
 
 const moduleList = z.array(z.enum(LICENSED_MODULES));
+/** Plafond d'un montant en cents (1 million de dollars) */
+const MAX_CENTS = 100_000_000;
 /** Motif obligatoire des actions sensibles (blocage, retrait, annulation) */
 const reason = z.string().trim().min(3).max(300);
 
@@ -72,6 +74,8 @@ export const adminAccountDetailSchema = adminAccountSummarySchema.extend({
   blockReason: z.string().nullable(),
   establishmentsList: z.array(adminEstablishmentSchema),
   coupons: z.array(adminCouponSchema),
+  /** F17.12 — factures et avoirs du compte, du plus récent au plus ancien */
+  invoices: z.array(z.lazy(() => invoiceSummarySchema)),
 });
 export type AdminAccountDetail = z.infer<typeof adminAccountDetailSchema>;
 
@@ -116,13 +120,38 @@ export const adminCouponIssueSchema = z.object({
   modules: moduleList.min(1),
   months: z.number().int().min(1).max(36),
   paymentRef: z.string().trim().max(80).optional(),
+  /** F17.12 règle 4 — remise HT en cents, avec motif obligatoire si > 0 */
+  discountCents: z.number().int().min(0).max(MAX_CENTS).optional(),
+  discountReason: reason.optional(),
 });
 export type AdminCouponIssue = z.infer<typeof adminCouponIssueSchema>;
+
+/** F17.12 — montant calculé avant d'émettre (même calcul que la facture) */
+export const adminQuoteSchema = adminCouponIssueSchema.pick({
+  modules: true,
+  months: true,
+  discountCents: true,
+});
+export const adminQuoteResponseSchema = z.object({
+  monthlyHtCents: z.number().int(),
+  source: z.enum(['combo', 'sum']),
+  grossHtCents: z.number().int(),
+  discountCents: z.number().int(),
+  htCents: z.number().int(),
+  vatRateBp: z.number().int(),
+  vatCents: z.number().int(),
+  ttcCents: z.number().int(),
+});
+export type AdminQuoteResponse = z.infer<typeof adminQuoteResponseSchema>;
 
 export const adminCouponIssuedSchema = z.object({
   coupon: adminCouponSchema,
   startsOn: z.string(),
   establishment: z.object({ id: z.string(), name: z.string() }),
+  /** F17.12 — e-mail du code envoyé au client (false : envoi raté, à renvoyer) */
+  emailed: z.boolean(),
+  emailTo: z.string(),
+  invoice: z.lazy(() => invoiceSummarySchema),
 });
 export type AdminCouponIssued = z.infer<typeof adminCouponIssuedSchema>;
 
@@ -133,6 +162,10 @@ export const ADMIN_ACTIONS = [
   'establishment.create',
   'coupon.issue',
   'coupon.revoke',
+  'coupon.email',
+  'price.set',
+  'price.delete',
+  'settings.update',
   'station.revoke',
 ] as const;
 
@@ -155,3 +188,59 @@ export const adminAuditListSchema = z.object({
   chainOk: z.boolean(),
 });
 export type AdminAuditList = z.infer<typeof adminAuditListSchema>;
+
+// --- F17.12 — tarifs, mentions légales et factures (règles validées le 2026-12-12) ---
+
+/** Facture ou avoir, vu de la console ou du portail du client */
+export const invoiceSummarySchema = z.object({
+  id: z.string(),
+  number: z.string(),
+  kind: z.enum(['invoice', 'credit']),
+  issuedAt: z.string(),
+  establishmentId: z.string(),
+  establishmentName: z.string(),
+  couponId: z.string().nullable(),
+  creditOf: z.string().nullable(),
+  /** Pour une facture : numéro de l'avoir qui l'annule */
+  creditedBy: z.string().nullable(),
+  currency: z.literal('USD'),
+  discountCents: z.number().int(),
+  htCents: z.number().int(),
+  vatCents: z.number().int(),
+  ttcCents: z.number().int(),
+  paymentRef: z.string().nullable(),
+});
+export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;
+export const invoiceListSchema = z.object({ invoices: z.array(invoiceSummarySchema) });
+export type InvoiceList = z.infer<typeof invoiceListSchema>;
+
+export const adminPriceSchema = z.object({
+  key: z.string(),
+  modules: moduleList,
+  monthlyHtCents: z.number().int(),
+  updatedAt: z.string(),
+});
+export type AdminPrice = z.infer<typeof adminPriceSchema>;
+export const adminPriceListSchema = z.object({
+  prices: z.array(adminPriceSchema),
+  vatRateBp: z.number().int(),
+});
+export type AdminPriceList = z.infer<typeof adminPriceListSchema>;
+export const adminPriceSetSchema = z.object({
+  modules: moduleList.min(1),
+  monthlyHtCents: z.number().int().min(0).max(MAX_CENTS),
+});
+
+/** Mentions légales de Servelly imprimées sur les factures */
+const legal = z.string().trim().max(200);
+export const companySchema = z.object({
+  name: legal.min(2),
+  address: legal,
+  rccm: legal,
+  idNat: legal,
+  nif: legal,
+  phone: legal,
+  email: legal,
+});
+export type Company = z.infer<typeof companySchema>;
+export const companyResponseSchema = z.object({ company: companySchema, sample: z.boolean() });

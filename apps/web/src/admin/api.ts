@@ -11,8 +11,13 @@ import {
   adminAuditListSchema,
   adminCouponIssuedSchema,
   adminOverviewSchema,
+  adminPriceListSchema,
+  adminQuoteResponseSchema,
   adminSessionResponseSchema,
+  companyResponseSchema,
   type AdminCouponIssue,
+  type Company,
+  type LicensedModule,
 } from '@restokasa/shared';
 
 const TOKEN_KEY = 'servelly.admin.token';
@@ -161,3 +166,59 @@ export const useRevokeStation = () =>
   useAction(({ id, reason }: { id: string; reason: string }) =>
     call(`/v1/admin/stations/${id}/revoke`, { method: 'POST', body: { reason } }),
   );
+
+// --- F17.12 — tarifs, mentions légales, factures ---
+
+export const usePrices = () =>
+  useQuery({
+    queryKey: ['admin', 'prices'],
+    queryFn: async () => adminPriceListSchema.parse(await call('/v1/admin/prices')),
+  });
+
+export const useSetPrice = () =>
+  useAction((body: { modules: LicensedModule[]; monthlyHtCents: number }) =>
+    call('/v1/admin/prices', { method: 'PUT', body }),
+  );
+
+export const useDeletePrice = () =>
+  useAction((key: string) => call(`/v1/admin/prices/${key}`, { method: 'DELETE' }));
+
+export const useCompany = () =>
+  useQuery({
+    queryKey: ['admin', 'company'],
+    queryFn: async () => companyResponseSchema.parse(await call('/v1/admin/company')),
+  });
+
+export const useSetCompany = () =>
+  useAction((body: Company) => call('/v1/admin/company', { method: 'PUT', body }));
+
+/** Montant calculé par le serveur (même calcul que la facture) */
+export const useQuote = (input: {
+  modules: LicensedModule[];
+  months: number;
+  discountCents: number;
+}) =>
+  useQuery({
+    queryKey: ['admin', 'quote', input],
+    enabled: input.modules.length > 0 && input.months >= 1 && input.months <= 36,
+    retry: false,
+    queryFn: async () =>
+      adminQuoteResponseSchema.parse(
+        await call('/v1/admin/coupons/quote', { method: 'POST', body: input }),
+      ),
+  });
+
+export const useResendCoupon = () =>
+  useAction((id: string) => call(`/v1/admin/coupons/${id}/email`, { method: 'POST', body: {} }));
+
+/** Ouvre le PDF d'une facture dans un nouvel onglet (jeton dans l'en-tête, pas dans l'adresse) */
+export async function openInvoicePdf(id: string) {
+  const token = getToken();
+  const res = await fetch(`/v1/admin/invoices/${id}/pdf`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new AdminError(res.status, 'INVOICE_NOT_FOUND');
+  const url = URL.createObjectURL(await res.blob());
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

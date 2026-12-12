@@ -197,3 +197,80 @@ export const adminAudit = pgTable(
   },
   (t) => [index('admin_audit_target_idx').on(t.targetType, t.targetId)],
 );
+
+/**
+ * F17.12 — tarifs mensuels hors taxe, en cents de dollar, saisis dans la
+ * console : un par module (« table ») ou par combinaison (« table+bar »).
+ * Modifier un prix ne change jamais une facture déjà faite.
+ */
+export const price = pgTable('price', {
+  key: text('key').primaryKey(),
+  monthlyHtCents: integer('monthly_ht_cents').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by').references(() => adminUser.id),
+});
+
+/** F17.12 — réglages de Servelly (mentions légales des factures…), en JSON */
+export const setting = pgTable('setting', {
+  key: text('key').primaryKey(),
+  valueJson: text('value_json').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * F17.12 — factures et avoirs, en ajout seul (déclencheur : ni UPDATE ni
+ * DELETE). Vendeur, client et lignes sont figés au moment de l'émission.
+ */
+export const invoice = pgTable(
+  'invoice',
+  {
+    id: uuid('id').primaryKey(),
+    /** SV-2026-0001 ou AV-2026-0001 */
+    number: text('number').notNull(),
+    kind: text('kind').notNull(),
+    year: integer('year').notNull(),
+    seq: integer('seq').notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id),
+    establishmentId: uuid('establishment_id')
+      .notNull()
+      .references(() => establishment.id),
+    couponId: text('coupon_id').references(() => coupon.id),
+    /** Pour un avoir : la facture annulée */
+    creditOf: uuid('credit_of'),
+    currency: text('currency').notNull().default('USD'),
+    grossHtCents: integer('gross_ht_cents').notNull(),
+    discountCents: integer('discount_cents').notNull(),
+    discountReason: text('discount_reason'),
+    htCents: integer('ht_cents').notNull(),
+    vatRateBp: integer('vat_rate_bp').notNull(),
+    vatCents: integer('vat_cents').notNull(),
+    ttcCents: integer('ttc_cents').notNull(),
+    paymentRef: text('payment_ref'),
+    /** Lignes, vendeur et client figés (JSON) */
+    linesJson: text('lines_json').notNull(),
+    sellerJson: text('seller_json').notNull(),
+    buyerJson: text('buyer_json').notNull(),
+    adminId: uuid('admin_id').references(() => adminUser.id),
+  },
+  (t) => [
+    uniqueIndex('invoice_number_idx').on(t.number),
+    uniqueIndex('invoice_kind_year_seq_idx').on(t.kind, t.year, t.seq),
+    index('invoice_account_idx').on(t.accountId),
+  ],
+);
+
+/** F17.12 — rappels de fin d'abonnement déjà envoyés (un seul par date de fin) */
+export const expiryReminder = pgTable(
+  'expiry_reminder',
+  {
+    establishmentId: uuid('establishment_id')
+      .notNull()
+      .references(() => establishment.id),
+    expiresOn: text('expires_on').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('expiry_reminder_idx').on(t.establishmentId, t.expiresOn)],
+);

@@ -18,6 +18,7 @@ import {
   portalEstablishmentCreateSchema,
   type CashReport,
   type LicensedModule,
+  type InvoiceList,
   type PortalCouponList,
   type PortalDashboard,
   type PortalEstablishment,
@@ -25,12 +26,14 @@ import {
   type PortalZDetail,
   type PortalZList,
 } from '@restokasa/shared';
+import { invoicePdf, invoiceSummaries } from './billing';
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
 import {
   account,
   coupon,
   establishment,
+  invoice,
   stationActivation,
   uploadedChange,
   zReceipt,
@@ -372,6 +375,29 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
         ),
       })),
     };
+  });
+
+  // F17.12 — factures et avoirs du titulaire (seulement les siens)
+  app.get('/v1/portal/invoices', async (request): Promise<InvoiceList> => {
+    const accountId = await sessionAccount(request);
+    return { invoices: await invoiceSummaries(db, [accountId]) };
+  });
+
+  app.get('/v1/portal/invoices/:id/pdf', async (request, reply) => {
+    const accountId = await sessionAccount(request);
+    const { id } = idParams.parse(request.params);
+    const [inv] = await db
+      .select()
+      .from(invoice)
+      .where(and(eq(invoice.id, id), eq(invoice.accountId, accountId)));
+    if (!inv) throw new CloudAppError(404, 'INVOICE_NOT_FOUND');
+    const original = inv.creditOf
+      ? ((await db.select().from(invoice).where(eq(invoice.id, inv.creditOf)))[0] ?? null)
+      : null;
+    return reply
+      .header('content-type', 'application/pdf')
+      .header('content-disposition', `inline; filename="${inv.number}.pdf"`)
+      .send(await invoicePdf(inv, original));
   });
 
   // Règle 6 — historique des coupons, sans leur code (F17.12 : Servelly l'envoie au client)

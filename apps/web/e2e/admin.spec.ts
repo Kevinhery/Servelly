@@ -28,6 +28,14 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-login-submit').click();
     await expect(page.getByTestId('admin-overview')).toBeVisible();
 
+    // F17.12 — tarifs : Bar à 20 $ HT par mois
+    await page.getByTestId('admin-tab-prices').click();
+    await page.getByTestId('admin-price-module-bar').check();
+    await page.getByTestId('admin-price-amount').fill('20');
+    await page.getByTestId('admin-price-save').click();
+    await expect(page.getByTestId('admin-price-bar')).toContainText('23,20');
+    await page.getByTestId('admin-tab-overview').click();
+
     // F17.12 — la boutique créée par le client attend son coupon
     const pending = page.getByTestId('admin-pending');
     await expect(pending).toContainText('Didier Lounge');
@@ -53,13 +61,18 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-module-bar').check();
     await page.getByTestId('admin-months').fill('3');
     await page.getByTestId('admin-payment-ref').fill('MP-E2E-1');
+    // 3 × 20 $ = 60 $ HT ; TVA 9,60 $ ; TTC 69,60 $
+    await expect(page.getByTestId('admin-quote-ttc')).toContainText('69,60');
     await page.getByTestId('admin-issue-submit').click();
     await expect(page.getByTestId('admin-coupon-issued')).toBeVisible();
+    await expect(page.getByTestId('admin-issued-invoice')).toContainText(/SV-\d{4}-\d{4}/);
+    await expect(page.getByTestId('admin-issued-email')).toContainText(email);
     await expect(
       page.getByTestId('admin-coupon-issued').getByTestId('admin-coupon-code'),
     ).toContainText('SVL1-');
     await page.getByRole('button', { name: 'Terminé' }).click();
     await expect(lounge).toContainText('Pas encore utilisé');
+    await expect(page.getByTestId('admin-invoices')).toContainText('69,60');
 
     // Règle 5 — blocage avec motif ; le client ne peut plus se connecter au portail
     await page.getByTestId('admin-block').click();

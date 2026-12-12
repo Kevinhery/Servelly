@@ -8,19 +8,35 @@ import type {
   AdminAuditList,
   AdminCouponIssued,
   AdminOverview,
+  AdminPriceList,
+  AdminQuoteResponse,
   AdminSessionResponse,
   CloudActivateResponse,
   CloudSessionResponse,
 } from '@restokasa/shared';
+import { sql } from 'drizzle-orm';
 import { createAdmin, verifyAdminAudit } from './admin';
+import { sendExpiryReminders } from './reminders';
 import { buildCloudApp } from './app';
 import { openCloudDb, type CloudDbHandle } from './db';
+import type { Mail, Mailer } from './mailer';
 import { referenceOf } from './portal';
 
 /** Console Servelly — les 7 règles validées par Nygma le 2026-12-11 */
 const keys = generateKeyPairSync('ed25519');
 const publicKey = keys.publicKey.export({ format: 'jwk' }).x as string;
 const privatePem = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+
+/** F17.12 — e-mails gardés en mémoire ; `failing` simule un service d'envoi en panne */
+const sent: Mail[] = [];
+const mailer: Mailer & { failing: boolean } = {
+  mode: 'file',
+  failing: false,
+  async send(mail) {
+    if (this.failing) throw new Error('SMTP indisponible');
+    sent.push(mail);
+  },
+};
 
 let handle: CloudDbHandle;
 let app: FastifyInstance;
@@ -36,6 +52,7 @@ beforeAll(async () => {
     couponPrivateKey: privatePem,
     now: () => clock.now,
     portalDir: null,
+    mailer,
   });
   await createAdmin(handle.db, ADMIN);
   admin = (
@@ -45,6 +62,19 @@ beforeAll(async () => {
       payload: { email: ADMIN.email, password: ADMIN.password },
     })
   ).json<AdminSessionResponse>();
+  // F17.12 — tarifs de départ (sinon pas de coupon : PRICE_MISSING)
+  for (const [modules, monthlyHtCents] of [
+    [['table'], 2500],
+    [['bar'], 2000],
+    [['stay'], 4000],
+  ] as const) {
+    await app.inject({
+      method: 'PUT',
+      url: '/v1/admin/prices',
+      headers: { authorization: `Bearer ${admin.token}` },
+      payload: { modules, monthlyHtCents },
+    });
+  }
 }, 60_000);
 afterAll(async () => {
   await app.close();
@@ -150,6 +180,19 @@ describe('Console Servelly', () => {
       redeemedAt: null,
     });
     expect(await pendingOf()).not.toContain(estId);
+    // F17.12 — le code part par e-mail à l'adresse du compte
+    expect(issued.body).toMatchObject({ emailed: true, emailTo: 'lounge@bar.test' });
+    const mail = sent.at(-1);
+    expect(mail?.to).toBe('lounge@bar.test');
+    expect(mail?.text).toContain(issued.body.coupon.code as string);
+    expect(mail?.text).toContain('Paramètres > Compte Servelly');
+    // Service d'envoi en panne : le coupon reste valable, renvoi refusé proprement
+    mailer.failing = true;
+    expect((await apost(`/v1/admin/coupons/${issued.body.coupon.id}/email`, {})).status).toBe(502);
+    mailer.failing = false;
+    const resend = await apost(`/v1/admin/coupons/${issued.body.coupon.id}/email`, {});
+    expect(resend.status).toBe(200);
+    expect(sent.at(-1)?.text).toContain('jusqu');
     const check = verifyCoupon(issued.body.coupon.code as string, publicKey);
     expect(check.ok && check.payload.establishmentId).toBe(estId);
 
@@ -254,5 +297,210 @@ describe('Console Servelly', () => {
     ).rejects.toThrow();
     await expect(handle.db.execute('DELETE FROM admin_audit' as never)).rejects.toThrow();
     expect(await verifyAdminAudit(handle.db)).toBe(true);
+  });
+});
+
+describe('F17.12 tarifs et factures', () => {
+  const aput = (url: string, payload: object) =>
+    app.inject({ method: 'PUT', url, headers: asAdmin(), payload });
+
+  it('règle 2 : prix ajoutés, modifiés, combinaison prioritaire ; prix manquant refusé', async () => {
+    expect(
+      (await aput('/v1/admin/prices', { modules: ['bar', 'table'], monthlyHtCents: 3900 }))
+        .statusCode,
+    ).toBe(200);
+    const list = await aget<AdminPriceList>('/v1/admin/prices');
+    expect(list.body.vatRateBp).toBe(1600);
+    expect(list.body.prices.find((p) => p.key === 'table+bar')?.monthlyHtCents).toBe(3900);
+    const quote = await apost<AdminQuoteResponse>('/v1/admin/coupons/quote', {
+      modules: ['table', 'bar'],
+      months: 3,
+    });
+    expect(quote.body).toMatchObject({
+      source: 'combo',
+      htCents: 11700,
+      vatCents: 1872,
+      ttcCents: 13572,
+    });
+    // Somme des modules sans prix spécial
+    const sumQuote = await apost<AdminQuoteResponse>('/v1/admin/coupons/quote', {
+      modules: ['table', 'stay'],
+      months: 1,
+    });
+    expect(sumQuote.body).toMatchObject({ source: 'sum', htCents: 6500 });
+    // Retirer un prix : la combinaison retombe sur la somme ; un module sans prix bloque
+    await app.inject({ method: 'DELETE', url: '/v1/admin/prices/table+bar', headers: asAdmin() });
+    expect(
+      (
+        await apost<AdminQuoteResponse>('/v1/admin/coupons/quote', {
+          modules: ['table', 'bar'],
+          months: 1,
+        })
+      ).body.source,
+    ).toBe('sum');
+    await app.inject({ method: 'DELETE', url: '/v1/admin/prices/stay', headers: asAdmin() });
+    const missing = await apost<{ error: { code: string } }>('/v1/admin/coupons/quote', {
+      modules: ['stay'],
+      months: 1,
+    });
+    expect(missing.body.error.code).toBe('PRICE_MISSING');
+    await aput('/v1/admin/prices', { modules: ['stay'], monthlyHtCents: 4000 });
+  });
+
+  it('règles 3 à 7 : facture payée à l’émission, remise avec motif, numéros sans trou, PDF joint, avoir', async () => {
+    const s = await signup('facture@resto.test', 'Resto Facture');
+    const estId = s.establishments[0]?.id as string;
+    // Remise sans motif : refusée
+    const noReason = await apost<{ error: { code: string } }>('/v1/admin/coupons', {
+      establishmentId: estId,
+      modules: ['table'],
+      months: 2,
+      discountCents: 500,
+    });
+    expect(noReason.status).toBe(400);
+    const before = sent.length;
+    const issued = await apost<AdminCouponIssued>('/v1/admin/coupons', {
+      establishmentId: estId,
+      modules: ['table'],
+      months: 2,
+      paymentRef: 'MP-FACT-1',
+      discountCents: 1000,
+      discountReason: 'Client pilote',
+    });
+    expect(issued.status).toBe(201);
+    const inv = issued.body.invoice;
+    // 2 × 25,00 = 50,00 ; remise 10,00 → HT 40,00 ; TVA 6,40 ; TTC 46,40
+    expect(inv).toMatchObject({
+      kind: 'invoice',
+      htCents: 4000,
+      vatCents: 640,
+      ttcCents: 4640,
+      discountCents: 1000,
+      paymentRef: 'MP-FACT-1',
+    });
+    expect(inv.number).toMatch(/^SV-2026-\d{4}$/);
+    const mail = sent.at(-1);
+    expect(sent.length).toBe(before + 1);
+    expect(mail?.attachments?.[0]?.filename).toBe(`Facture-${inv.number}.pdf`);
+    expect(mail?.attachments?.[0]?.content.subarray(0, 4).toString()).toBe('%PDF');
+
+    // Le numéro suivant suit sans trou
+    const second = await apost<AdminCouponIssued>('/v1/admin/coupons', {
+      establishmentId: estId,
+      modules: ['bar'],
+      months: 1,
+    });
+    const n1 = Number(inv.number.slice(-4));
+    expect(second.body.invoice.number).toBe(`SV-2026-${String(n1 + 1).padStart(4, '0')}`);
+
+    // PDF dans la console
+    const pdf = await app.inject({ url: `/v1/admin/invoices/${inv.id}/pdf`, headers: asAdmin() });
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.rawPayload.subarray(0, 4).toString()).toBe('%PDF');
+
+    // Règle 6 — annuler le coupon crée l'avoir du même montant
+    const revoke = await apost<{ credit: string | null }>(
+      `/v1/admin/coupons/${issued.body.coupon.id}/revoke`,
+      { reason: 'Paiement annulé' },
+    );
+    expect(revoke.body.credit).toMatch(/^AV-2026-\d{4}$/);
+    const detail = await aget<AdminAccountDetail>(`/v1/admin/accounts/${s.account.id}`);
+    const credit = detail.body.invoices.find((i) => i.kind === 'credit');
+    expect(credit).toMatchObject({ ttcCents: -4640, vatCents: -640, creditOf: inv.id });
+    expect(detail.body.invoices.find((i) => i.id === inv.id)?.creditedBy).toBe(credit?.number);
+
+    // Une facture n'est jamais modifiée ni supprimée (déclencheur)
+    await expect(
+      handle.db.execute(sql`update invoice set ttc_cents = 0 where id = ${inv.id}`),
+    ).rejects.toThrow();
+    await expect(
+      handle.db.execute(sql`delete from invoice where id = ${inv.id}`),
+    ).rejects.toThrow();
+
+    // Portail : le client voit ses factures, pas celles des autres
+    const own = await app.inject({
+      url: '/v1/portal/invoices',
+      headers: { authorization: `Bearer ${s.token}` },
+    });
+    expect(own.json<{ invoices: unknown[] }>().invoices).toHaveLength(3);
+    const other = await signup('autre@resto.test', 'Autre');
+    const peek = await app.inject({
+      url: `/v1/portal/invoices/${inv.id}/pdf`,
+      headers: { authorization: `Bearer ${other.token}` },
+    });
+    expect(peek.statusCode).toBe(404);
+    const mine = await app.inject({
+      url: `/v1/portal/invoices/${inv.id}/pdf`,
+      headers: { authorization: `Bearer ${s.token}` },
+    });
+    expect(mine.statusCode).toBe(200);
+  });
+
+  it('règle 5 : la numérotation repart à 0001 le 1er janvier', async () => {
+    const s = await signup('annee@resto.test', 'Resto Année');
+    const saved = clock.now;
+    clock.now = new Date('2027-01-02T09:00:00Z');
+    try {
+      // La session de 8 h a expiré : nouvelle connexion
+      const fresh = (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/admin/sessions',
+          payload: { email: ADMIN.email, password: ADMIN.password },
+        })
+      ).json<AdminSessionResponse>();
+      const issued = await app
+        .inject({
+          method: 'POST',
+          url: '/v1/admin/coupons',
+          headers: { authorization: `Bearer ${fresh.token}` },
+          payload: { establishmentId: s.establishments[0]?.id, modules: ['table'], months: 1 },
+        })
+        .then((r) => ({ body: r.json<AdminCouponIssued>() }));
+      expect(issued.body).toMatchObject({ invoice: { number: 'SV-2027-0001' } });
+    } finally {
+      clock.now = saved;
+    }
+  });
+
+  it('mentions légales : exemple au départ, puis celles saisies, figées sur les factures', async () => {
+    const start = await aget<{ sample: boolean }>('/v1/admin/company');
+    expect(start.body.sample).toBe(true);
+    const company = {
+      name: 'Servelly SARL',
+      address: 'Kinshasa',
+      rccm: 'CD/KNG/RCCM/26-B-1',
+      idNat: '01-1',
+      nif: 'A1',
+      phone: '+243 1',
+      email: 'contact@servelly.test',
+    };
+    expect((await aput('/v1/admin/company', company)).statusCode).toBe(200);
+    expect((await aget<{ company: { name: string } }>('/v1/admin/company')).body.company.name).toBe(
+      'Servelly SARL',
+    );
+  });
+
+  it('rappel par e-mail 15 jours avant la fin, une seule fois par date de fin', async () => {
+    const s = await signup('rappel@resto.test', 'Resto Rappel');
+    const issued = await apost<AdminCouponIssued>('/v1/admin/coupons', {
+      establishmentId: s.establishments[0]?.id,
+      modules: ['table'],
+      months: 1,
+    });
+    const end = issued.body.coupon.expiresOn;
+    const mine = () =>
+      sent.filter((m) => m.to === 'rappel@resto.test' && m.subject.includes('abonnement'));
+    // Trop tôt : rien
+    await sendExpiryReminders(handle.db, mailer, clock.now);
+    expect(mine()).toHaveLength(0);
+    const tenDaysBefore = new Date(`${end}T09:00:00Z`);
+    tenDaysBefore.setUTCDate(tenDaysBefore.getUTCDate() - 10);
+    await sendExpiryReminders(handle.db, mailer, tenDaysBefore);
+    expect(mine()).toHaveLength(1);
+    expect(mine()[0]?.text).toContain('dans 10 jours');
+    // Pas deux fois pour la même date de fin
+    await sendExpiryReminders(handle.db, mailer, tenDaysBefore);
+    expect(mine()).toHaveLength(1);
   });
 });

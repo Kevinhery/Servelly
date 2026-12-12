@@ -19,15 +19,20 @@ import { hash, verify } from '@node-rs/argon2';
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { uuidv7 } from '@restokasa/core';
-import type { ADMIN_ACTIONS } from '@restokasa/shared';
+import { invoiceTotals, moduleKey, monthlyPrice, uuidv7, VAT_RATE_BP } from '@restokasa/core';
+import type { ADMIN_ACTIONS, LicensedModule } from '@restokasa/shared';
 import {
   adminAccountQuerySchema,
   adminCouponIssueSchema,
   adminEstablishmentCreateSchema,
   adminLoginSchema,
   adminReasonSchema,
+  adminPriceSetSchema,
+  adminQuoteSchema,
+  companySchema,
   type AdminAccountDetail,
+  type AdminPriceList,
+  type AdminQuoteResponse,
   type AdminAccountList,
   type AdminAccountSummary,
   type AdminAuditList,
@@ -38,6 +43,19 @@ import {
   type AdminSessionResponse,
 } from '@restokasa/shared';
 import { issueCoupon } from './coupons';
+import {
+  createInvoice,
+  creditCouponInvoice,
+  getCompany,
+  invoicePdf,
+  invoiceSummaries,
+  listPrices,
+  MODULE_NAMES,
+  setCompany,
+  summaryOf as invoiceSummaryOf,
+} from './billing';
+import { couponMail } from './emails';
+import type { Mailer } from './mailer';
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
 import { isoDay, modulesOf, referenceOf, subscriptionAt, uploadsState } from './portal';
@@ -48,7 +66,9 @@ import {
   adminUser,
   coupon,
   establishment,
+  invoice,
   ownerSession,
+  price,
   stationActivation,
   zReceipt,
 } from './schema';
@@ -172,6 +192,8 @@ interface AdminOptions {
   now: () => Date;
   /** Clé privée des coupons (PEM) ; null : émission impossible depuis la page */
   couponPrivateKey: string | null;
+  /** F17.12 — envoi des e-mails aux clients (coupon, facture) */
+  mailer: Mailer;
 }
 
 function bearer(request: FastifyRequest): string {
@@ -448,6 +470,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       blockReason: acc.blockReason,
       establishmentsList: view,
       coupons: coupons.map(couponView),
+      invoices: await invoiceSummaries(db, [acc.id]),
     };
   });
 
@@ -518,18 +541,51 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
   });
 
   // Règle 4 — émettre un coupon depuis la page (après le paiement Mobile Money)
+  /** F17.12 règles 2 à 4 — prix mensuel et totaux ; 409 PRICE_MISSING si un module n'a pas de prix */
+  async function quoteOf(input: {
+    modules: LicensedModule[];
+    months: number;
+    discountCents?: number | undefined;
+  }): Promise<AdminQuoteResponse> {
+    const prices = await listPrices(db);
+    const monthly = monthlyPrice(prices, input.modules);
+    if (!monthly) throw new CloudAppError(409, 'PRICE_MISSING');
+    const discount = input.discountCents ?? 0;
+    const gross = monthly.monthlyHtCents * input.months;
+    if (discount > gross) throw new CloudAppError(400, 'DISCOUNT_TOO_HIGH');
+    const totals = invoiceTotals({
+      monthlyHtCents: monthly.monthlyHtCents,
+      months: input.months,
+      discountCents: discount,
+    });
+    return { ...monthly, ...totals, vatRateBp: VAT_RATE_BP };
+  }
+
+  app.post('/v1/admin/coupons/quote', async (request): Promise<AdminQuoteResponse> => {
+    await sessionAdmin(request);
+    return quoteOf(adminQuoteSchema.parse(request.body));
+  });
+
+  // Règle 4 + F17.12 — coupon, facture payée et journal dans la même transaction
   app.post('/v1/admin/coupons', async (request, reply): Promise<AdminCouponIssued> => {
     const adminId = await sessionAdmin(request);
     const input = adminCouponIssueSchema.parse(request.body);
     const privateKey = options.couponPrivateKey;
     if (!privateKey) throw new CloudAppError(503, 'COUPON_KEY_MISSING');
-    const [est] = await db
-      .select()
+    if ((input.discountCents ?? 0) > 0 && !input.discountReason)
+      throw new CloudAppError(400, 'DISCOUNT_REASON_REQUIRED');
+    const [r] = await db
+      .select({ est: establishment, acc: account })
       .from(establishment)
+      .innerJoin(account, eq(account.id, establishment.accountId))
       .where(eq(establishment.id, input.establishmentId));
-    if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
-    // Coupon et entrée du journal dans la même transaction
+    if (!r) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
+    const { est, acc } = r;
+    const quote = await quoteOf(input);
+    const { company } = await getCompany(db);
+    const modulesKey = moduleKey(input.modules);
     const issued = await db.transaction(async (tx) => {
+      const at = now();
       const c = await issueCoupon(
         tx as unknown as CloudDb,
         {
@@ -537,32 +593,142 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
           modules: input.modules,
           months: input.months,
           paymentRef: input.paymentRef || null,
-          today: now(),
+          today: at,
         },
         privateKey,
       );
+      const inv = await createInvoice(tx, {
+        kind: 'invoice',
+        at,
+        accountId: acc.id,
+        establishmentId: est.id,
+        couponId: c.couponId,
+        creditOf: null,
+        totals: quote,
+        discountReason: (quote.discountCents > 0 && input.discountReason) || null,
+        paymentRef: input.paymentRef || null,
+        lines: [
+          {
+            label: `Abonnement ${modulesKey
+              .split('+')
+              .map((m) => MODULE_NAMES[m as LicensedModule])
+              .join(' + ')} — du ${c.startsOn} au ${c.expiresOn}`,
+            months: input.months,
+            monthlyHtCents: quote.monthlyHtCents,
+            totalHtCents: quote.grossHtCents,
+          },
+        ],
+        seller: company,
+        buyer: {
+          accountName: acc.name,
+          email: acc.email,
+          establishmentName: est.name,
+          reference: referenceOf(est.id),
+        },
+        adminId,
+      });
       await appendAdminAudit(tx, {
-        at: now(),
+        at,
         adminId,
         action: 'coupon.issue',
         targetType: 'coupon',
         targetId: c.couponId,
+        reason: input.discountReason ?? null,
         details: {
           establishmentId: est.id,
           modules: input.modules,
           expiresOn: c.expiresOn,
           paymentRef: input.paymentRef ?? null,
+          invoice: inv.number,
+          ttcCents: inv.ttcCents,
+          discountCents: inv.discountCents,
         },
       });
-      return c;
+      return { c, inv };
     });
-    const [row] = await db.select().from(coupon).where(eq(coupon.id, issued.couponId));
+    const [row] = await db.select().from(coupon).where(eq(coupon.id, issued.c.couponId));
     if (!row) throw new CloudAppError(500, 'INTERNAL');
+    const mail = await emailCoupon(row.id, issued.c.startsOn);
     return reply.status(201).send({
       coupon: couponView(row),
-      startsOn: issued.startsOn,
-      establishment: issued.establishment,
+      startsOn: issued.c.startsOn,
+      establishment: issued.c.establishment,
+      ...mail,
+      invoice: invoiceSummaryOf(issued.inv, [issued.inv]),
     });
+  });
+
+  /**
+   * F17.12 — envoie le code au client par e-mail. Un envoi raté n'annule pas
+   * le coupon : la console le signale et propose de renvoyer.
+   */
+  async function emailCoupon(couponId: string, startsOn?: string) {
+    const [r] = await db
+      .select({ c: coupon, est: establishment, acc: account })
+      .from(coupon)
+      .innerJoin(establishment, eq(establishment.id, coupon.establishmentId))
+      .innerJoin(account, eq(account.id, establishment.accountId))
+      .where(eq(coupon.id, couponId));
+    if (!r?.c.code) throw new CloudAppError(404, 'COUPON_NOT_FOUND');
+    const code = r.c.code;
+    try {
+      await options.mailer.send(
+        couponMail({
+          to: r.acc.email,
+          accountName: r.acc.name,
+          establishmentName: r.est.name,
+          reference: referenceOf(r.est.id),
+          modules: modulesOf(r.c.modules),
+          startsOn: startsOn ?? null,
+          expiresOn: r.c.expiresOn,
+          code,
+          attachments: await invoiceAttachments(couponId),
+        }),
+      );
+      return { emailed: true, emailTo: r.acc.email };
+    } catch (err) {
+      // Jamais les identifiants SMTP : seulement le type d'erreur
+      app.log.warn({ couponId, err: (err as Error).name }, 'e-mail du coupon non envoyé');
+      return { emailed: false, emailTo: r.acc.email };
+    }
+  }
+
+  /** Facture du coupon en pièce jointe (rien pour un ancien coupon sans facture) */
+  async function invoiceAttachments(couponId: string) {
+    const [inv] = await db
+      .select()
+      .from(invoice)
+      .where(and(eq(invoice.couponId, couponId), eq(invoice.kind, 'invoice')));
+    if (!inv) return [];
+    return [
+      {
+        filename: `Facture-${inv.number}.pdf`,
+        content: await invoicePdf(inv),
+        contentType: 'application/pdf',
+      },
+    ];
+  }
+
+  // F17.12 — renvoyer le code par e-mail (coupon ni utilisé ni annulé)
+  app.post('/v1/admin/coupons/:id/email', async (request) => {
+    const adminId = await sessionAdmin(request);
+    const { id } = couponParams.parse(request.params);
+    const [c] = await db.select().from(coupon).where(eq(coupon.id, id));
+    if (!c) throw new CloudAppError(404, 'COUPON_NOT_FOUND');
+    if (c.revokedAt || c.redeemedAt) throw new CloudAppError(409, 'ALREADY_REVOKED');
+    const mail = await emailCoupon(id);
+    if (!mail.emailed) throw new CloudAppError(502, 'EMAIL_FAILED');
+    await db.transaction(async (tx) => {
+      await appendAdminAudit(tx, {
+        at: now(),
+        adminId,
+        action: 'coupon.email',
+        targetType: 'coupon',
+        targetId: id,
+        details: { to: mail.emailTo },
+      });
+    });
+    return mail;
   });
 
   // Règle 4 — annuler un coupon (motif obligatoire) : refusé au prochain contrôle en ligne
@@ -573,11 +739,13 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     const [c] = await db.select().from(coupon).where(eq(coupon.id, id));
     if (!c) throw new CloudAppError(404, 'COUPON_NOT_FOUND');
     if (c.revokedAt) throw new CloudAppError(409, 'ALREADY_REVOKED');
-    await db.transaction(async (tx) => {
+    const credit = await db.transaction(async (tx) => {
       await tx
         .update(coupon)
         .set({ revokedAt: now() })
         .where(and(eq(coupon.id, id), isNull(coupon.revokedAt)));
+      // F17.12 règle 6 — la facture n'est jamais modifiée : avoir du même montant
+      const credit = await creditCouponInvoice(tx, { couponId: id, at: now(), reason, adminId });
       await appendAdminAudit(tx, {
         at: now(),
         adminId,
@@ -585,10 +753,111 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
         targetType: 'coupon',
         targetId: id,
         reason,
-        details: { establishmentId: c.establishmentId },
+        details: { establishmentId: c.establishmentId, credit: credit?.number ?? null },
+      });
+      return credit;
+    });
+    return { ok: true, credit: credit?.number ?? null };
+  });
+
+  // F17.12 — tarifs : ajouter, modifier, retirer (les factures déjà faites ne changent pas)
+  app.get('/v1/admin/prices', async (request): Promise<AdminPriceList> => {
+    await sessionAdmin(request);
+    const rows = await listPrices(db);
+    return {
+      prices: rows.map((p) => ({
+        key: p.key,
+        modules: modulesOf(p.key.replace(/\+/g, ',')),
+        monthlyHtCents: p.monthlyHtCents,
+        updatedAt: p.updatedAt.toISOString(),
+      })),
+      vatRateBp: VAT_RATE_BP,
+    };
+  });
+
+  app.put('/v1/admin/prices', async (request) => {
+    const adminId = await sessionAdmin(request);
+    const input = adminPriceSetSchema.parse(request.body);
+    const key = moduleKey(input.modules);
+    await db.transaction(async (tx) => {
+      const at = now();
+      const [before] = await tx.select().from(price).where(eq(price.key, key));
+      await tx
+        .insert(price)
+        .values({ key, monthlyHtCents: input.monthlyHtCents, updatedAt: at, updatedBy: adminId })
+        .onConflictDoUpdate({
+          target: price.key,
+          set: { monthlyHtCents: input.monthlyHtCents, updatedAt: at, updatedBy: adminId },
+        });
+      await appendAdminAudit(tx, {
+        at,
+        adminId,
+        action: 'price.set',
+        targetType: 'price',
+        targetId: key,
+        details: { from: before?.monthlyHtCents ?? null, to: input.monthlyHtCents },
+      });
+    });
+    return { ok: true, key };
+  });
+
+  app.delete('/v1/admin/prices/:key', async (request) => {
+    const adminId = await sessionAdmin(request);
+    const { key } = z
+      .object({ key: z.string().regex(/^(table|bar|stay)(\+(table|bar|stay))*$/) })
+      .parse(request.params);
+    await db.transaction(async (tx) => {
+      const [before] = await tx.select().from(price).where(eq(price.key, key));
+      if (!before) throw new CloudAppError(404, 'PRICE_NOT_FOUND');
+      await tx.delete(price).where(eq(price.key, key));
+      await appendAdminAudit(tx, {
+        at: now(),
+        adminId,
+        action: 'price.delete',
+        targetType: 'price',
+        targetId: key,
+        details: { from: before.monthlyHtCents },
       });
     });
     return { ok: true };
+  });
+
+  // F17.12 — mentions légales de Servelly sur les factures
+  app.get('/v1/admin/company', async (request) => {
+    await sessionAdmin(request);
+    return getCompany(db);
+  });
+
+  app.put('/v1/admin/company', async (request) => {
+    const adminId = await sessionAdmin(request);
+    const company = companySchema.parse(request.body);
+    await db.transaction(async (tx) => {
+      await setCompany(tx, company, now());
+      await appendAdminAudit(tx, {
+        at: now(),
+        adminId,
+        action: 'settings.update',
+        targetType: 'setting',
+        targetId: 'company',
+        details: company,
+      });
+    });
+    return { company, sample: false };
+  });
+
+  // F17.12 — facture ou avoir en PDF
+  app.get('/v1/admin/invoices/:id/pdf', async (request, reply) => {
+    await sessionAdmin(request);
+    const { id } = idParams.parse(request.params);
+    const [inv] = await db.select().from(invoice).where(eq(invoice.id, id));
+    if (!inv) throw new CloudAppError(404, 'INVOICE_NOT_FOUND');
+    const original = inv.creditOf
+      ? ((await db.select().from(invoice).where(eq(invoice.id, inv.creditOf)))[0] ?? null)
+      : null;
+    return reply
+      .header('content-type', 'application/pdf')
+      .header('content-disposition', `inline; filename="${inv.number}.pdf"`)
+      .send(await invoicePdf(inv, original));
   });
 
   // Règle 5 — retirer un poste (motif obligatoire) : il ne peut plus rien envoyer

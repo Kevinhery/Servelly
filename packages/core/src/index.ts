@@ -19,3 +19,4 @@ export * from './stay/folio';
 export * from './stay/report';
 export * from './reservation/reservation';
 export * from './backup/backup';
+export * from './billing/billing';

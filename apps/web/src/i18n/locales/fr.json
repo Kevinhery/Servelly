@@ -528,10 +528,28 @@
         "amount": "Montant",
         "free": "Offert"
       },
-      "discountReasons": ["Client fidèle", "Retard du service", "Geste commercial", "Personnel"],
-      "freeReasons": ["Offert maison", "Erreur de commande", "Plat raté", "Client fidèle"],
-      "voidReasons": ["Erreur de saisie", "Client parti", "Plat raté", "Rupture"],
-      "cancelReasons": ["Erreur", "Changement d'avis"],
+      "discountReasons": [
+        "Client fidèle",
+        "Retard du service",
+        "Geste commercial",
+        "Personnel"
+      ],
+      "freeReasons": [
+        "Offert maison",
+        "Erreur de commande",
+        "Plat raté",
+        "Client fidèle"
+      ],
+      "voidReasons": [
+        "Erreur de saisie",
+        "Client parti",
+        "Plat raté",
+        "Rupture"
+      ],
+      "cancelReasons": [
+        "Erreur",
+        "Changement d'avis"
+      ],
       "stockOutcome": "Que devient l’article ?",
       "stock": {
         "restock": "Remis en stock",
@@ -625,7 +643,12 @@
     "submit": "Créer l'avoir",
     "done": "Avoir enregistré.",
     "giveBack": "Rendre au client : {{amount}}",
-    "reasons": ["Erreur de caisse", "Client mécontent", "Plat raté", "Article non servi"],
+    "reasons": [
+      "Erreur de caisse",
+      "Client mécontent",
+      "Plat raté",
+      "Article non servi"
+    ],
     "restock": "Remettre la marchandise en stock",
     "print": "Imprimer l'avoir",
     "printed": "Imprimé"
@@ -1945,12 +1968,14 @@
       "STATION_NOT_FOUND": "Poste introuvable.",
       "Z_NOT_FOUND": "Rapport Z introuvable.",
       "INTERNAL": "Une erreur est survenue. Réessayez.",
-      "ACCOUNT_BLOCKED": "Ce compte est suspendu. Contactez Servelly."
+      "ACCOUNT_BLOCKED": "Ce compte est suspendu. Contactez Servelly.",
+      "INVOICE_NOT_FOUND": "Cette facture n'existe pas."
     },
     "tabs": {
       "establishments": "Établissements",
       "dashboard": "Tableau de bord",
-      "subscriptions": "Abonnements"
+      "subscriptions": "Abonnements",
+      "invoices": "Factures"
     },
     "modules": {
       "table": "Servelly Table",
@@ -2024,12 +2049,12 @@
       "howTo": "Pour renouveler :",
       "step1": "Envoyez le montant de l'abonnement par Mobile Money à l'un des numéros ci-dessous.",
       "step2": "Indiquez la référence {{reference}} dans le message du paiement.",
-      "step3": "Dès réception, Servelly vous envoie le code d'activation par SMS. Saisissez-le dans la caisse : Paramètres > Compte Servelly.",
+      "step3": "Dès réception, Servelly vous envoie le code d'activation par e-mail (avec votre facture). Saisissez-le dans la caisse : Paramètres > Compte Servelly.",
       "exampleNumbers": "Numéros d'exemple : les vrais numéros seront affichés bientôt.",
       "activate": "Activer",
       "howToActivate": "Pour activer cet établissement :",
       "pending": "En attente d'activation",
-      "pendingHint": "Payez l'abonnement (onglet Abonnements) : Servelly vous envoie ensuite le code d'activation par SMS."
+      "pendingHint": "Payez l'abonnement (onglet Abonnements) : Servelly vous envoie ensuite le code d'activation par e-mail, avec votre facture."
     },
     "coupons": {
       "title": "Coupons",
@@ -2038,6 +2063,16 @@
       "used": "Utilisé le {{date}}",
       "unused": "Pas encore utilisé",
       "revoked": "Annulé"
+    },
+    "invoices": {
+      "none": "Aucune facture pour l'instant.",
+      "number": "N°",
+      "date": "Date",
+      "establishment": "Établissement",
+      "amount": "Montant TTC",
+      "credit": "Avoir",
+      "creditedBy": "annulée par l'avoir {{number}}",
+      "pdf": "Télécharger"
     }
   },
   "admin": {
@@ -2057,7 +2092,8 @@
     "tabs": {
       "overview": "Vue d'ensemble",
       "accounts": "Clients",
-      "audit": "Journal"
+      "audit": "Journal",
+      "prices": "Tarifs"
     },
     "overview": {
       "accounts": "Comptes clients",
@@ -2139,7 +2175,7 @@
       "renewHint": "Si un abonnement est en cours pour ces modules, le nouveau coupon commence le lendemain de sa fin.",
       "issueSubmit": "Émettre le coupon",
       "issuedFor": "Coupon émis : valable du {{from}} au {{to}} inclus.",
-      "sendHint": "Envoyez ce code au client par SMS ou WhatsApp. Il le colle dans sa caisse : Paramètres > Compte Servelly.",
+      "sendHint": "Vous pouvez aussi envoyer ce code par SMS ou WhatsApp. Le client le colle dans sa caisse : Paramètres > Compte Servelly.",
       "copy": "Copier",
       "copied": "Copié",
       "waiting": "Pas encore utilisé",
@@ -2149,7 +2185,14 @@
       "payment": "paiement {{ref}}",
       "revoke": "Annuler le coupon",
       "revokeTitle": "Annuler ce coupon",
-      "revokeHint": "Le coupon sera refusé au prochain contrôle en ligne de la caisse."
+      "revokeHint": "Le coupon sera refusé au prochain contrôle en ligne de la caisse.",
+      "discount": "Remise HT en dollars (facultatif)",
+      "discountReason": "Motif de la remise",
+      "discountInvalid": "Montant invalide : chiffres seulement, 2 décimales au plus (ex. 25 ou 25,50).",
+      "emailed": "Code et facture envoyés par e-mail à {{email}}.",
+      "emailFailed": "L'e-mail à {{email}} n'est pas parti. Copiez le code ci-dessous, ou renvoyez l'e-mail plus tard.",
+      "resend": "Renvoyer l'e-mail",
+      "resent": "E-mail renvoyé."
     },
     "audit": {
       "chainOk": "Journal intact : aucune entrée modifiée ni supprimée.",
@@ -2165,7 +2208,11 @@
         "establishment.create": "Boutique ajoutée",
         "coupon.issue": "Coupon émis",
         "coupon.revoke": "Coupon annulé",
-        "station.revoke": "Poste retiré"
+        "station.revoke": "Poste retiré",
+        "coupon.email": "Code renvoyé par e-mail",
+        "price.set": "Prix enregistré",
+        "price.delete": "Prix retiré",
+        "settings.update": "Mentions légales modifiées"
       }
     },
     "errors": {
@@ -2182,7 +2229,56 @@
       "ALREADY_BLOCKED": "Ce compte est déjà bloqué.",
       "NOT_BLOCKED": "Ce compte n'est pas bloqué.",
       "ALREADY_REVOKED": "Déjà retiré ou annulé.",
-      "INTERNAL": "Une erreur est survenue. Réessayez."
+      "INTERNAL": "Une erreur est survenue. Réessayez.",
+      "PRICE_MISSING": "Un des modules choisis n'a pas de prix : ajoutez-le dans l'onglet Tarifs.",
+      "PRICE_NOT_FOUND": "Ce prix n'existe plus.",
+      "DISCOUNT_TOO_HIGH": "La remise dépasse le montant hors taxe.",
+      "DISCOUNT_REASON_REQUIRED": "Indiquez le motif de la remise.",
+      "EMAIL_FAILED": "L'e-mail n'est pas parti. Réessayez plus tard.",
+      "INVOICE_NOT_FOUND": "Cette facture n'existe pas."
+    },
+    "quote": {
+      "monthlyCombo": "Prix mensuel HT (prix de l'offre)",
+      "monthlySum": "Prix mensuel HT (somme des modules)",
+      "discount": "Remise",
+      "ht": "Total HT",
+      "vat": "TVA {{rate}} %",
+      "ttc": "Total TTC à encaisser"
+    },
+    "invoices": {
+      "title": "Factures",
+      "none": "Aucune facture pour l'instant.",
+      "issued": "Facture {{number}} créée : {{amount}} TTC.",
+      "open": "Voir la facture",
+      "pdf": "PDF",
+      "creditedBy": "annulée par l'avoir {{number}}"
+    },
+    "prices": {
+      "title": "Tarifs mensuels",
+      "hint": "Prix par mois, hors taxe, en dollars. La TVA de {{rate}} % s'ajoute sur la facture. Un prix d'offre (plusieurs modules) passe avant la somme des modules. Changer un prix ne modifie jamais une facture déjà faite.",
+      "offer": "Module ou offre",
+      "monthlyHt": "Prix mensuel HT",
+      "monthlyTtc": "Soit TTC",
+      "none": "Aucun prix : ajoutez au moins un prix par module pour pouvoir émettre des coupons.",
+      "edit": "Modifier",
+      "delete": "Retirer",
+      "formTitle": "Ajouter ou modifier un prix",
+      "formHint": "Cochez un module, ou plusieurs pour une offre combinée.",
+      "amount": "Prix mensuel HT (dollars)",
+      "save": "Enregistrer le prix"
+    },
+    "company": {
+      "title": "Mentions légales sur les factures",
+      "sample": "Ce sont des mentions d'exemple : remplacez-les par celles de votre société.",
+      "name": "Nom de la société",
+      "address": "Adresse",
+      "rccm": "RCCM",
+      "idNat": "Id. Nat.",
+      "nif": "NIF",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "save": "Enregistrer les mentions",
+      "saved": "Mentions enregistrées : elles s'appliquent aux prochaines factures."
     }
   }
 }

@@ -329,6 +329,7 @@ Servelly (Internet requis à l'activation seulement, F17.3).
 | F17.6 | Portail en ligne du titulaire : établissements, postes activés, état des envois, rapports Z et tableau de bord à distance | S |
 | F17.7 | Données de chaque compte isolées (aucun compte ne voit les données d'un autre) ; échanges chiffrés (HTTPS) | M |
 | F17.12 | **Console Servelly** (`/admin`) réservée au propriétaire du SaaS : administrateurs créés par une commande sur le serveur, recherche des clients, boutiques, postes et abonnements, émission et annulation des coupons, blocage d'un compte et retrait d'un poste avec motif, journal des actions en ajout seul ; jamais le détail des ventes des clients. Le client crée lui-même ses établissements depuis son portail ; un établissement reste « en attente d'activation » (aucun module) jusqu'au coupon émis par Servelly, qui l'envoie au client par SMS : le portail du client n'affiche jamais les codes | M |
+| F17.13 | **Facturation des abonnements** : tarifs mensuels hors taxe par module ou par offre, saisis et modifiés dans la console ; à l'émission d'un coupon, facture payée en USD (HT, TVA 16 %, remise avec motif), numérotée SV-AAAA-NNNN sans trou, en PDF ; jamais modifiée, annulation par avoir AV-AAAA-NNNN ; code et facture envoyés par e-mail au client, factures téléchargeables dans son portail ; rappel par e-mail 15 jours avant la fin de l'abonnement | M |
 
 **Modules :**
 

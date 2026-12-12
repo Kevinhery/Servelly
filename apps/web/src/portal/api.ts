@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
   cloudSessionResponseSchema,
+  invoiceListSchema,
   portalCouponListSchema,
   portalDashboardSchema,
   portalOverviewSchema,
@@ -145,4 +146,23 @@ export function useRevokeStation() {
       call(`/v1/portal/stations/${id}/revoke`, { method: 'POST', body: {} }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'overview'] }),
   });
+}
+
+/** F17.12 — factures et avoirs du titulaire */
+export const useInvoices = () =>
+  useQuery({
+    queryKey: ['portal', 'invoices'],
+    queryFn: async () => invoiceListSchema.parse(await call('/v1/portal/invoices')),
+  });
+
+/** Ouvre le PDF (jeton dans l'en-tête, jamais dans l'adresse) */
+export async function openInvoicePdf(id: string) {
+  const token = getToken();
+  const res = await fetch(`/v1/portal/invoices/${id}/pdf`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new PortalError(res.status, 'INVOICE_NOT_FOUND');
+  const url = URL.createObjectURL(await res.blob());
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

@@ -4,7 +4,10 @@
  * SERVELLY_COUPON_KEY (clé privée des coupons, pour la console).
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildCloudApp } from './app';
+import { mailerFromEnv } from './mailer';
+import { sendExpiryReminders } from './reminders';
 import { openCloudDb } from './db';
 
 const port = Number(process.env['PORT'] ?? 4320);
@@ -20,10 +23,23 @@ const keyPath =
 const couponPrivateKey = existsSync(keyPath) ? readFileSync(keyPath, 'utf8') : null;
 if (!couponPrivateKey)
   console.warn(`Clé des coupons introuvable (${keyPath}) : émission impossible depuis la console.`);
-const app = await buildCloudApp({ db: handle.db, logger: true, couponPrivateKey });
+// F17.12 — e-mails : SMTP si SERVELLY_SMTP_URL est défini, sinon fichiers .eml (essai)
+const mailer = mailerFromEnv(process.env, join(process.env['DATA_DIR'] ?? '.data', 'mails'));
+if (mailer.mode === 'file')
+  console.warn('E-mails en mode essai : écrits dans le dossier « mails », rien n’est envoyé.');
+const app = await buildCloudApp({ db: handle.db, logger: true, couponPrivateKey, mailer });
 await app.listen({ host: '0.0.0.0', port });
 
+// F17.12 — rappels de fin d'abonnement : au démarrage, puis toutes les 6 heures
+const reminders = () =>
+  sendExpiryReminders(handle.db, mailer, new Date(), (m) => app.log.warn(m))
+    .then((n) => n > 0 && app.log.info(`${n} rappel(s) de fin d'abonnement envoyé(s)`))
+    .catch((err: unknown) => app.log.warn(`rappels : ${(err as Error).name}`));
+void reminders();
+const reminderTimer = setInterval(() => void reminders(), 6 * 3_600_000);
+
 const stop = async () => {
+  clearInterval(reminderTimer);
   await app.close();
   await handle.close();
   process.exit(0);

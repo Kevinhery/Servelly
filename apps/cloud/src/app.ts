@@ -15,7 +15,10 @@ import { CloudAppError } from './errors';
 import { registerUploads } from './uploads';
 import { paymentNumbersFrom, registerPortal, type PaymentNumbers } from './portal';
 import { registerPortalPage } from './portal-page';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { registerAdmin } from './admin';
+import { fileMailer, type Mailer } from './mailer';
 import { uuidv7 } from '@restokasa/core';
 import {
   APP_NAME,
@@ -43,6 +46,8 @@ export interface CloudAppOptions {
   portalDir?: string | null;
   /** Console Servelly — clé privée des coupons (PEM) ; absente : pas d'émission depuis la console */
   couponPrivateKey?: string | null;
+  /** F17.12 — envoi des e-mails ; par défaut, fichiers .eml dans le dossier temporaire */
+  mailer?: Mailer;
 }
 
 /** Paramètres OWASP argon2id, comme les PIN de la caisse */
@@ -250,7 +255,12 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
   });
   // Console Servelly — espace du propriétaire du SaaS
-  registerAdmin(app, { db, now, couponPrivateKey: options.couponPrivateKey ?? null });
+  registerAdmin(app, {
+    db,
+    now,
+    couponPrivateKey: options.couponPrivateKey ?? null,
+    mailer: options.mailer ?? fileMailer(join(tmpdir(), 'servelly-mails')),
+  });
   if (options.portalDir !== null) await registerPortalPage(app, options.portalDir);
 
   // E16 — réception des clôtures (changements + Z), envois signés par le poste

@@ -16,6 +16,7 @@ import {
   MonitorSmartphone,
   Plus,
   Printer,
+  Receipt,
 } from '../components/icons';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +40,9 @@ import { AreaChart } from '../components/charts';
 import { formatRate } from '../payments/format';
 import {
   PortalError,
+  openInvoicePdf,
   useAddEstablishment,
+  useInvoices,
   useCoupons,
   useDashboard,
   useLogin,
@@ -52,7 +55,7 @@ import {
 } from './api';
 
 type PerCurrency = { CDF: number; USD: number };
-type Tab = 'establishments' | 'dashboard' | 'subscriptions';
+type Tab = 'establishments' | 'dashboard' | 'subscriptions' | 'invoices';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -158,6 +161,7 @@ function Shell() {
     { id: 'establishments', icon: <Building2 size={18} aria-hidden="true" /> },
     { id: 'dashboard', icon: <BarChart3 size={18} aria-hidden="true" /> },
     { id: 'subscriptions', icon: <CreditCard size={18} aria-hidden="true" /> },
+    { id: 'invoices', icon: <Receipt size={18} aria-hidden="true" /> },
   ];
   return (
     <div className="min-h-screen bg-page text-ink">
@@ -209,6 +213,7 @@ function Shell() {
         {data && tab === 'establishments' && <Establishments overview={data} />}
         {data && tab === 'dashboard' && <Dashboard overview={data} />}
         {data && tab === 'subscriptions' && <Subscriptions overview={data} />}
+        {data && tab === 'invoices' && <Invoices />}
       </main>
     </div>
   );
@@ -908,5 +913,70 @@ function SubscriptionCard({
         </ul>
       </div>
     </article>
+  );
+}
+
+/** F17.12 — factures payées et avoirs, à télécharger en PDF */
+function Invoices() {
+  const { t } = useTranslation();
+  const { date, one } = useFormat();
+  const { data, error } = useInvoices();
+  const errorMessage = useErrorMessage();
+  return (
+    <section className="flex flex-col gap-4" data-testid="portal-invoices">
+      <h2 className="text-lg font-bold">{t('portal.tabs.invoices')}</h2>
+      {error && (
+        <p role="alert" className="text-sm text-danger-ink">
+          {errorMessage(error)}
+        </p>
+      )}
+      {data && data.invoices.length === 0 && (
+        <p className="text-sm text-muted">{t('portal.invoices.none')}</p>
+      )}
+      {data && data.invoices.length > 0 && (
+        <div className={`${cardCls} overflow-x-auto`}>
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line text-muted">
+              <tr>
+                <th className="p-3">{t('portal.invoices.number')}</th>
+                <th className="p-3">{t('portal.invoices.date')}</th>
+                <th className="p-3">{t('portal.invoices.establishment')}</th>
+                <th className="p-3 text-right">{t('portal.invoices.amount')}</th>
+                <th className="p-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {data.invoices.map((i) => (
+                <tr key={i.id} className="border-b border-line last:border-0">
+                  <td className="p-3 font-semibold">
+                    {i.number}
+                    {i.kind === 'credit' && (
+                      <span className="ml-2 text-xs text-muted">{t('portal.invoices.credit')}</span>
+                    )}
+                    {i.creditedBy && (
+                      <span className="block text-xs font-normal text-muted">
+                        {t('portal.invoices.creditedBy', { number: i.creditedBy })}
+                      </span>
+                    )}
+                  </td>
+                  <td className="p-3">{date(i.issuedAt)}</td>
+                  <td className="p-3">{i.establishmentName}</td>
+                  <td className="p-3 text-right">{one(i.ttcCents, 'USD')}</td>
+                  <td className="p-3 text-right">
+                    <button
+                      type="button"
+                      className="min-h-10 px-2 font-semibold text-primary"
+                      onClick={() => void openInvoicePdf(i.id)}
+                    >
+                      {t('portal.invoices.pdf')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

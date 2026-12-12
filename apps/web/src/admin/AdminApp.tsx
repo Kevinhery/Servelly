@@ -9,9 +9,13 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   LICENSED_MODULES,
+  formatMoney,
   type AdminAccountSummary,
   type AdminCoupon,
   type AdminEstablishment,
+  type AdminQuoteResponse,
+  type Company,
+  type InvoiceSummary,
   type LicensedModule,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
@@ -34,6 +38,7 @@ import {
   Copy,
   LogOut,
   Plus,
+  Receipt,
   Search,
   ShieldCheck,
   Users,
@@ -49,13 +54,21 @@ import {
   useIssueCoupon,
   useLogin,
   useLogout,
+  openInvoicePdf,
+  useCompany,
+  useDeletePrice,
   useOverview,
+  usePrices,
+  useQuote,
+  useResendCoupon,
   useRevokeCoupon,
   useRevokeStation,
+  useSetCompany,
+  useSetPrice,
   useToken,
 } from './api';
 
-type Tab = 'overview' | 'accounts' | 'audit';
+type Tab = 'overview' | 'accounts' | 'prices' | 'audit';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -162,6 +175,7 @@ function Shell() {
   const tabs: { id: Tab; icon: ReactNode }[] = [
     { id: 'overview', icon: <BarChart3 size={18} aria-hidden="true" /> },
     { id: 'accounts', icon: <Users size={18} aria-hidden="true" /> },
+    { id: 'prices', icon: <Receipt size={18} aria-hidden="true" /> },
     { id: 'audit', icon: <ClipboardList size={18} aria-hidden="true" /> },
   ];
   const open = (id: string) => {
@@ -222,6 +236,7 @@ function Shell() {
           ) : (
             <Accounts onOpen={setAccountId} />
           ))}
+        {tab === 'prices' && <Prices />}
         {tab === 'audit' && <Audit />}
       </main>
     </div>
@@ -516,6 +531,7 @@ function AccountDetail({ id, onBack }: { id: string; onBack: () => void }) {
               />
             ))}
           </div>
+          <Invoices invoices={data.invoices} />
           {blocking && (
             <ReasonModal
               title={t(
@@ -648,6 +664,7 @@ function EstablishmentCard({ e, coupons }: { e: AdminEstablishment; coupons: Adm
                   {c.paymentRef && ` · ${t('admin.coupons.payment', { ref: c.paymentRef })}`}
                 </span>
                 {c.code && <CopyCode code={c.code} />}
+                {c.code && <ResendButton couponId={c.id} />}
                 {!c.revokedAt && (
                   <button
                     type="button"
@@ -720,6 +737,11 @@ function IssueCoupon({ e, onClose }: { e: AdminEstablishment; onClose: () => voi
   const [modules, setModules] = useState<LicensedModule[]>(e.subscription.modules);
   const [months, setMonths] = useState(1);
   const [paymentRef, setPaymentRef] = useState('');
+  const [discount, setDiscount] = useState('');
+  const [discountReason, setDiscountReason] = useState('');
+  const discountCents = discount.trim() ? parseUsdToCents(discount) : 0;
+  const quote = useQuote({ modules, months, discountCents: discountCents ?? 0 });
+  const usd = useUsd();
   const issued = issue.data;
   return (
     <Modal title={t('admin.coupons.issueTitle', { name: e.name })} onClose={onClose}>
@@ -731,8 +753,30 @@ function IssueCoupon({ e, onClose }: { e: AdminEstablishment; onClose: () => voi
               to: date(issued.coupon.expiresOn),
             })}
           </p>
+          <p className="text-sm" data-testid="admin-issued-invoice">
+            {t('admin.invoices.issued', {
+              number: issued.invoice.number,
+              amount: usd(issued.invoice.ttcCents),
+            })}
+          </p>
+          <p
+            className={`text-sm ${issued.emailed ? 'text-muted' : 'font-semibold text-warning-ink'}`}
+            data-testid="admin-issued-email"
+          >
+            {t(issued.emailed ? 'admin.coupons.emailed' : 'admin.coupons.emailFailed', {
+              email: issued.emailTo,
+            })}
+          </p>
           <p className="text-sm text-muted">{t('admin.coupons.sendHint')}</p>
           {issued.coupon.code && <CopyCode code={issued.coupon.code} />}
+          <button
+            type="button"
+            className={`${secondaryBtn} self-start`}
+            onClick={() => void openInvoicePdf(issued.invoice.id)}
+          >
+            <Receipt size={16} aria-hidden="true" />
+            {t('admin.invoices.open')}
+          </button>
           <button type="button" className={`${primaryBtn} self-start`} onClick={onClose}>
             {t('admin.done')}
           </button>
@@ -747,6 +791,7 @@ function IssueCoupon({ e, onClose }: { e: AdminEstablishment; onClose: () => voi
               modules,
               months,
               ...(paymentRef.trim() ? { paymentRef: paymentRef.trim() } : {}),
+              ...(discountCents ? { discountCents, discountReason: discountReason.trim() } : {}),
             });
           }}
         >
@@ -793,12 +838,50 @@ function IssueCoupon({ e, onClose }: { e: AdminEstablishment; onClose: () => voi
               data-testid="admin-payment-ref"
             />
           </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('admin.coupons.discount')}>
+              <input
+                className={inputCls}
+                inputMode="decimal"
+                value={discount}
+                onChange={(ev) => setDiscount(ev.target.value)}
+                placeholder="0"
+                data-testid="admin-discount"
+              />
+            </Field>
+            {discountCents !== 0 && (
+              <Field label={t('admin.coupons.discountReason')}>
+                <input
+                  className={inputCls}
+                  value={discountReason}
+                  onChange={(ev) => setDiscountReason(ev.target.value)}
+                  minLength={3}
+                  maxLength={300}
+                  required
+                  data-testid="admin-discount-reason"
+                />
+              </Field>
+            )}
+          </div>
+          <QuoteBox
+            quote={quote.data}
+            error={quote.error}
+            invalidDiscount={discountCents === null}
+          />
           <p className="text-sm text-muted">{t('admin.coupons.renewHint')}</p>
           <ErrorLine error={issue.error} />
           <button
             type="submit"
             className={`${primaryBtn} self-start`}
-            disabled={issue.isPending || modules.length === 0 || months < 1 || months > 36}
+            disabled={
+              issue.isPending ||
+              modules.length === 0 ||
+              months < 1 ||
+              months > 36 ||
+              !quote.data ||
+              discountCents === null ||
+              (discountCents > 0 && discountReason.trim().length < 3)
+            }
             data-testid="admin-issue-submit"
           >
             {t('admin.coupons.issueSubmit')}
@@ -947,5 +1030,337 @@ function Audit() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Montants en dollars (cents entiers), avec la langue de la console */
+function useUsd() {
+  const { i18n } = useTranslation();
+  return (cents: number) => formatMoney(cents, 'USD', i18n.language);
+}
+
+/** Saisie en dollars (« 25 », « 25,50 ») → cents ; null si invalide. Jamais de nombre à virgule. */
+function parseUsdToCents(input: string): number | null {
+  const m = /^\s*(\d{1,7})(?:[.,](\d{1,2}))?\s*$/.exec(input);
+  if (!m) return null;
+  return Number(m[1]) * 100 + Number((m[2] ?? '0').padEnd(2, '0'));
+}
+
+/** F17.12 — montant calculé par le serveur avant d'émettre */
+function QuoteBox({
+  quote,
+  error,
+  invalidDiscount,
+}: {
+  quote: AdminQuoteResponse | undefined;
+  error: unknown;
+  invalidDiscount: boolean;
+}) {
+  const { t } = useTranslation();
+  const usd = useUsd();
+  if (invalidDiscount)
+    return <p className="text-sm text-danger-ink">{t('admin.coupons.discountInvalid')}</p>;
+  if (error) return <ErrorLine error={error} />;
+  if (!quote) return null;
+  return (
+    <dl
+      className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-sunken p-3 text-sm"
+      data-testid="admin-quote"
+    >
+      <dt className="text-muted">
+        {t(quote.source === 'combo' ? 'admin.quote.monthlyCombo' : 'admin.quote.monthlySum')}
+      </dt>
+      <dd className="text-right">{usd(quote.monthlyHtCents)}</dd>
+      {quote.discountCents > 0 && (
+        <>
+          <dt className="text-muted">{t('admin.quote.discount')}</dt>
+          <dd className="text-right">{usd(-quote.discountCents)}</dd>
+        </>
+      )}
+      <dt className="text-muted">{t('admin.quote.ht')}</dt>
+      <dd className="text-right">{usd(quote.htCents)}</dd>
+      <dt className="text-muted">{t('admin.quote.vat', { rate: quote.vatRateBp / 100 })}</dt>
+      <dd className="text-right">{usd(quote.vatCents)}</dd>
+      <dt className="font-semibold">{t('admin.quote.ttc')}</dt>
+      <dd className="text-right font-semibold" data-testid="admin-quote-ttc">
+        {usd(quote.ttcCents)}
+      </dd>
+    </dl>
+  );
+}
+
+function ResendButton({ couponId }: { couponId: string }) {
+  const { t } = useTranslation();
+  const resend = useResendCoupon();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        className="min-h-10 text-sm font-semibold text-primary"
+        disabled={resend.isPending}
+        onClick={() => resend.mutate(couponId)}
+      >
+        {t('admin.coupons.resend')}
+      </button>
+      {resend.isSuccess && (
+        <span className="text-xs text-success-ink">{t('admin.coupons.resent')}</span>
+      )}
+      <ErrorLine error={resend.error} />
+    </div>
+  );
+}
+
+/** F17.12 — factures et avoirs du client */
+function Invoices({ invoices }: { invoices: InvoiceSummary[] }) {
+  const { t } = useTranslation();
+  const { date } = useFormat();
+  const usd = useUsd();
+  return (
+    <section className={`${cardCls} flex flex-col gap-2 p-4`} data-testid="admin-invoices">
+      <h3 className="flex items-center gap-2 text-base font-bold">
+        <Receipt size={16} aria-hidden="true" />
+        {t('admin.invoices.title')}
+      </h3>
+      {invoices.length === 0 ? (
+        <p className="text-sm text-muted">{t('admin.invoices.none')}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {invoices.map((i) => (
+            <li
+              key={i.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+            >
+              <span>
+                <span className="font-semibold">{i.number}</span> · {date(i.issuedAt)} ·{' '}
+                {i.establishmentName}
+                {i.creditedBy && (
+                  <span className="ml-2 text-xs text-muted">
+                    {t('admin.invoices.creditedBy', { number: i.creditedBy })}
+                  </span>
+                )}
+              </span>
+              <span className="flex items-center gap-3">
+                <span className={i.kind === 'credit' ? 'text-danger-ink' : 'font-semibold'}>
+                  {usd(i.ttcCents)}
+                </span>
+                <button
+                  type="button"
+                  className="min-h-10 text-sm font-semibold text-primary"
+                  onClick={() => void openInvoicePdf(i.id)}
+                >
+                  {t('admin.invoices.pdf')}
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** F17.12 — onglet Tarifs : prix mensuels HT et mentions légales des factures */
+function Prices() {
+  const { t } = useTranslation();
+  const usd = useUsd();
+  const { data, error } = usePrices();
+  const setPrice = useSetPrice();
+  const del = useDeletePrice();
+  const [modules, setModules] = useState<LicensedModule[]>([]);
+  const [amount, setAmount] = useState('');
+  const cents = parseUsdToCents(amount);
+  const edit = (m: LicensedModule[], c: number) => {
+    setModules(m);
+    setAmount(String(c / 100).replace('.', ','));
+  };
+  const label = (m: LicensedModule[]) => m.map((x) => t(`portal.modules.${x}`)).join(' + ');
+  return (
+    <section className="flex flex-col gap-4" data-testid="admin-prices">
+      <div>
+        <h2 className="text-lg font-bold">{t('admin.prices.title')}</h2>
+        <p className="text-sm text-muted">
+          {t('admin.prices.hint', { rate: (data?.vatRateBp ?? 1600) / 100 })}
+        </p>
+      </div>
+      <ErrorLine error={error} />
+      {data && (
+        <div className={`${cardCls} overflow-x-auto`}>
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line text-muted">
+              <tr>
+                <th className="p-3">{t('admin.prices.offer')}</th>
+                <th className="p-3 text-right">{t('admin.prices.monthlyHt')}</th>
+                <th className="p-3 text-right">{t('admin.prices.monthlyTtc')}</th>
+                <th className="p-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {data.prices.length === 0 && (
+                <tr>
+                  <td className="p-3 text-muted" colSpan={4}>
+                    {t('admin.prices.none')}
+                  </td>
+                </tr>
+              )}
+              {data.prices.map((p) => (
+                <tr
+                  key={p.key}
+                  className="border-b border-line last:border-0"
+                  data-testid={`admin-price-${p.key}`}
+                >
+                  <td className="p-3 font-semibold">{label(p.modules)}</td>
+                  <td className="p-3 text-right">{usd(p.monthlyHtCents)}</td>
+                  <td className="p-3 text-right text-muted">
+                    {usd(
+                      p.monthlyHtCents +
+                        Math.floor((p.monthlyHtCents * data.vatRateBp + 5000) / 10000),
+                    )}
+                  </td>
+                  <td className="p-3 text-right">
+                    <button
+                      type="button"
+                      className="min-h-10 px-2 font-semibold text-primary"
+                      onClick={() => edit(p.modules, p.monthlyHtCents)}
+                    >
+                      {t('admin.prices.edit')}
+                    </button>
+                    <button
+                      type="button"
+                      className="min-h-10 px-2 font-semibold text-danger-ink"
+                      onClick={() => del.mutate(p.key)}
+                    >
+                      {t('admin.prices.delete')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <form
+        className={`${cardCls} flex flex-col gap-3 p-4`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (cents === null || modules.length === 0) return;
+          setPrice.mutate(
+            { modules, monthlyHtCents: cents },
+            {
+              onSuccess: () => {
+                setModules([]);
+                setAmount('');
+              },
+            },
+          );
+        }}
+      >
+        <h3 className="text-base font-bold">{t('admin.prices.formTitle')}</h3>
+        <fieldset className="flex flex-wrap gap-4">
+          <legend className="mb-1 text-sm text-muted">{t('admin.prices.formHint')}</legend>
+          {LICENSED_MODULES.map((m) => (
+            <label key={m} className="flex min-h-10 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                checked={modules.includes(m)}
+                onChange={(ev) =>
+                  setModules((cur) =>
+                    ev.target.checked
+                      ? LICENSED_MODULES.filter((x) => x === m || cur.includes(x))
+                      : cur.filter((x) => x !== m),
+                  )
+                }
+                data-testid={`admin-price-module-${m}`}
+              />
+              {t(`portal.modules.${m}`)}
+            </label>
+          ))}
+        </fieldset>
+        <Field label={t('admin.prices.amount')}>
+          <input
+            className={`${inputCls} max-w-48`}
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="25,00"
+            required
+            data-testid="admin-price-amount"
+          />
+        </Field>
+        {amount.trim() !== '' && cents === null && (
+          <p className="text-sm text-danger-ink">{t('admin.coupons.discountInvalid')}</p>
+        )}
+        <ErrorLine error={setPrice.error ?? del.error} />
+        <button
+          type="submit"
+          className={`${primaryBtn} self-start`}
+          disabled={setPrice.isPending || cents === null || modules.length === 0}
+          data-testid="admin-price-save"
+        >
+          {t('admin.prices.save')}
+        </button>
+      </form>
+      <CompanyForm />
+    </section>
+  );
+}
+
+const COMPANY_FIELDS: (keyof Company)[] = [
+  'name',
+  'address',
+  'rccm',
+  'idNat',
+  'nif',
+  'phone',
+  'email',
+];
+
+function CompanyForm() {
+  const { t } = useTranslation();
+  const { data } = useCompany();
+  const save = useSetCompany();
+  const [draft, setDraft] = useState<Company | null>(null);
+  const value = draft ?? data?.company;
+  if (!value) return null;
+  return (
+    <form
+      className={`${cardCls} flex flex-col gap-3 p-4`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(value, { onSuccess: () => setDraft(null) });
+      }}
+      data-testid="admin-company"
+    >
+      <h3 className="text-base font-bold">{t('admin.company.title')}</h3>
+      {data?.sample && !draft && (
+        <p className="text-sm font-semibold text-warning-ink">{t('admin.company.sample')}</p>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        {COMPANY_FIELDS.map((k) => (
+          <Field key={k} label={t(`admin.company.${k}`)}>
+            <input
+              className={inputCls}
+              value={value[k]}
+              onChange={(e) => setDraft({ ...value, [k]: e.target.value })}
+              maxLength={200}
+              required={k === 'name'}
+              data-testid={`admin-company-${k}`}
+            />
+          </Field>
+        ))}
+      </div>
+      <ErrorLine error={save.error} />
+      {save.isSuccess && !draft && (
+        <p className="text-sm text-success-ink">{t('admin.company.saved')}</p>
+      )}
+      <button
+        type="submit"
+        className={`${primaryBtn} self-start`}
+        disabled={save.isPending || !draft}
+        data-testid="admin-company-save"
+      >
+        {t('admin.company.save')}
+      </button>
+    </form>
   );
 }
