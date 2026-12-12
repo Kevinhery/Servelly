@@ -12,6 +12,8 @@ import {
   portalOverviewSchema,
   portalZDetailSchema,
   portalZListSchema,
+  portalLoginEventListSchema,
+  portalSessionListSchema,
   type SecurityReportInput,
 } from '@restokasa/shared';
 
@@ -194,5 +196,62 @@ export function useReportSuspicious() {
   return useMutation({
     mutationFn: (body: SecurityReportInput) =>
       call('/v1/portal/security/reports', { method: 'POST', body }),
+  });
+}
+
+// --- Sécurité, lot 2 — comptes ---
+
+/** Mot de passe oublié : la réponse est la même que le compte existe ou non */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (email: string) => call('/v1/password/forgot', { method: 'POST', body: { email } }),
+  });
+}
+
+/** Nouveau mot de passe avec le lien reçu : ouvre directement une session */
+export function useResetPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { token: string; password: string }) =>
+      cloudSessionResponseSchema.parse(await call('/v1/password/reset', { method: 'POST', body })),
+    onSuccess: (s) => {
+      qc.clear();
+      setToken(s.token);
+    },
+  });
+}
+
+export function useVerifyEmail() {
+  return useMutation({
+    mutationFn: (token: string) => call('/v1/email/verify', { method: 'POST', body: { token } }),
+  });
+}
+
+export function useResendVerification() {
+  return useMutation({
+    mutationFn: () => call('/v1/portal/email/resend', { method: 'POST' }),
+  });
+}
+
+export const useSessions = () =>
+  useQuery({
+    queryKey: ['portal', 'sessions'],
+    queryFn: async () => portalSessionListSchema.parse(await call('/v1/portal/sessions')),
+  });
+
+export const useLoginEvents = () =>
+  useQuery({
+    queryKey: ['portal', 'events'],
+    queryFn: async () => portalLoginEventListSchema.parse(await call('/v1/portal/security/events')),
+  });
+
+export function useRevokeSession() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string | 'others') =>
+      id === 'others'
+        ? call('/v1/portal/sessions/others/revoke', { method: 'POST' })
+        : call(`/v1/portal/sessions/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'sessions'] }),
   });
 }

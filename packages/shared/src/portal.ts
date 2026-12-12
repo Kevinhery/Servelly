@@ -61,6 +61,8 @@ export const portalOverviewSchema = z.object({
     email: z.string(),
     /** Sécurité, lot 1 — phrase reprise dans chaque e-mail Servelly (null : pas encore choisie) */
     antiPhishingPhrase: z.string().nullable().optional(),
+    /** Sécurité, lot 2 — adresse confirmée par le lien reçu */
+    emailVerified: z.boolean().optional(),
   }),
   establishments: z.array(portalEstablishmentSchema),
   payment: z.object({
@@ -197,3 +199,32 @@ export const securityReportInputSchema = z.object({
   message: z.string().trim().min(5).max(2000),
 });
 export type SecurityReportInput = z.infer<typeof securityReportInputSchema>;
+
+/** Sécurité, lot 2 — appareils connectés au portail */
+export const portalSessionListSchema = z.object({
+  sessions: z.array(
+    z.object({
+      id: z.string(),
+      createdAt: z.string(),
+      device: z.string(),
+      ip: z.string().nullable(),
+      current: z.boolean(),
+    }),
+  ),
+});
+export type PortalSessionList = z.infer<typeof portalSessionListSchema>;
+
+/** Sécurité, lot 2 — dernières connexions du compte */
+export const portalLoginEventListSchema = z.object({
+  events: z.array(
+    z.object({
+      at: z.string(),
+      ok: z.boolean(),
+      method: z.string(),
+      reason: z.string().nullable(),
+      device: z.string(),
+      ip: z.string().nullable(),
+    }),
+  ),
+});
+export type PortalLoginEventList = z.infer<typeof portalLoginEventListSchema>;

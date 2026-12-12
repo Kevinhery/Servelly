@@ -5,6 +5,7 @@
  */
 import {
   bigint,
+  boolean,
   index,
   integer,
   pgTable,
@@ -30,6 +31,8 @@ export const account = pgTable(
     blockReason: text('block_reason'),
     /** Sécurité, lot 1 — phrase choisie par le client, reprise dans chaque e-mail Servelly */
     antiPhishingPhrase: text('anti_phishing_phrase'),
+    /** Sécurité, lot 2 — adresse confirmée par le lien reçu (Google : confirmée d'office) */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   },
   (t) => [uniqueIndex('account_email_unique').on(t.email)],
 );
@@ -61,6 +64,9 @@ export const ownerSession = pgTable('owner_session', {
     .references(() => account.id),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Sécurité, lot 2 — appareil (navigateur) et adresse IP à l'ouverture, pour « Mes appareils » */
+  userAgent: text('user_agent'),
+  ip: text('ip'),
 });
 
 /** Poste principal activé (F17.3) ; le jeton sert aux échanges suivants (E16) */
@@ -300,4 +306,49 @@ export const securityReport = pgTable(
     handledBy: uuid('handled_by').references(() => adminUser.id),
   },
   (t) => [index('security_report_account_idx').on(t.accountId)],
+);
+
+/**
+ * Sécurité, lot 2 — jeton à usage unique envoyé par e-mail : mot de passe
+ * oublié (`reset`, 30 min) ou confirmation de l'adresse (`verify`, 7 jours).
+ * Seule son empreinte SHA-256 est gardée.
+ */
+export const accountToken = pgTable(
+  'account_token',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id),
+    kind: text('kind').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('account_token_account_idx').on(t.accountId)],
+);
+
+/**
+ * Sécurité, lots 2 et 4 — chaque essai de connexion au portail (réussi ou
+ * non) : alerte « nouvel appareil », onglet Sécurité, vagues d'essais.
+ */
+export const loginEvent = pgTable(
+  'login_event',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id').references(() => account.id),
+    email: text('email').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull(),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    ok: boolean('ok').notNull(),
+    /** password, google, reset */
+    method: text('method').notNull(),
+    /** Échec : INVALID_CREDENTIALS, TOO_MANY_ATTEMPTS, ACCOUNT_BLOCKED */
+    reason: text('reason'),
+  },
+  (t) => [
+    index('login_event_account_idx').on(t.accountId, t.at),
+    index('login_event_at_idx').on(t.at),
+  ],
 );

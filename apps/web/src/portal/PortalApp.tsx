@@ -25,10 +25,12 @@ import {
   Sparkles,
   Store,
 } from '../components/icons';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  PASSWORD_MIN_LENGTH,
   SECURITY_REPORT_CHANNELS,
+  passwordProblem,
   formatMoney,
   type PortalDashboard,
   type PortalEstablishment,
@@ -67,7 +69,14 @@ import {
   useLogin,
   useLogout,
   useOverview,
+  useForgotPassword,
+  useLoginEvents,
   useReportSuspicious,
+  useResendVerification,
+  useResetPassword,
+  useRevokeSession,
+  useSessions,
+  useVerifyEmail,
   useRevokeStation,
   useSetPhrase,
   useToken,
@@ -105,9 +114,181 @@ function useErrorMessage() {
   };
 }
 
+/**
+ * Sécurité, lot 2 — lien reçu par e-mail : « #token=… » lu une fois, puis
+ * effacé de la barre d'adresse (jamais envoyé dans l'adresse au serveur).
+ */
+function readLinkToken(): string {
+  const m = /^#token=([\w-]+)$/.exec(window.location.hash);
+  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+  return m?.[1] ?? '';
+}
+const backToPortal = () => window.history.replaceState(null, '', '/portal');
+
 export function PortalApp() {
   const token = useToken();
+  const [path, setPath] = useState(() => window.location.pathname);
+  const done = () => {
+    backToPortal();
+    setPath('/portal');
+  };
+  if (path.startsWith('/portal/nouveau-mot-de-passe')) return <ResetPassword onDone={done} />;
+  if (path.startsWith('/portal/verifier')) return <VerifyEmail onDone={done} />;
   return token ? <Shell /> : <Login />;
+}
+
+/** Sécurité, lot 2 — choisir un nouveau mot de passe avec le lien reçu */
+function ResetPassword({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const reset = useResetPassword();
+  const [token] = useState(readLinkToken);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const weak = passwordProblem(password);
+    if (weak) return setProblem(t(`auth.passwordProblems.${weak}`, { min: PASSWORD_MIN_LENGTH }));
+    if (password !== confirm) return setProblem(t('auth.passwordsDiffer'));
+    setProblem(null);
+    reset.mutate({ token, password }, { onSuccess: onDone });
+  };
+  return (
+    <AuthScene testId="portal-reset-page">
+      <AuthCard title={t('portal.reset.title')} lead={t('portal.reset.lead')}>
+        {!token ? (
+          <AuthError>{t('portal.errors.LINK_EXPIRED')}</AuthError>
+        ) : (
+          <form onSubmit={submit} className="flex flex-col gap-3.5" data-testid="portal-reset">
+            <PasswordInput
+              label={t('portal.reset.password')}
+              hint={t('auth.passwordRule', { min: PASSWORD_MIN_LENGTH })}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={PASSWORD_MIN_LENGTH}
+              data-testid="portal-reset-password"
+            />
+            <PasswordInput
+              label={t('portal.reset.confirm')}
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              required
+              data-testid="portal-reset-confirm"
+            />
+            {(problem ?? reset.isError) && (
+              <AuthError>{problem ?? errorMessage(reset.error)}</AuthError>
+            )}
+            <div className="mt-2">
+              <AuthSubmit pending={reset.isPending} testId="portal-reset-submit">
+                {t('portal.reset.submit')}
+              </AuthSubmit>
+            </div>
+          </form>
+        )}
+        <p className="mt-4 text-center text-sm">
+          <button
+            type="button"
+            className="font-bold text-primary-ink underline underline-offset-4"
+            onClick={onDone}
+          >
+            {t('portal.reset.backToLogin')}
+          </button>
+        </p>
+      </AuthCard>
+    </AuthScene>
+  );
+}
+
+/** Sécurité, lot 2 — confirmation de l'adresse e-mail par le lien reçu */
+function VerifyEmail({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const verify = useVerifyEmail();
+  const [token] = useState(readLinkToken);
+  const started = useRef(false);
+  const { mutate } = verify;
+  useEffect(() => {
+    // Une seule fois, même si React monte deux fois la page en développement
+    if (started.current || !token) return;
+    started.current = true;
+    mutate(token);
+  }, [mutate, token]);
+  return (
+    <AuthScene testId="portal-verify-page">
+      <AuthCard title={t('portal.verify.title')}>
+        <div className="flex flex-col gap-4" data-testid="portal-verify">
+          {verify.isPending && <p className="text-sm text-muted">{t('portal.verify.checking')}</p>}
+          {verify.isSuccess && (
+            <p className="text-sm font-semibold text-success-ink" data-testid="portal-verify-ok">
+              {t('portal.verify.ok')}
+            </p>
+          )}
+          {(!token || verify.isError) && (
+            <AuthError>
+              {token ? errorMessage(verify.error) : t('portal.errors.LINK_EXPIRED')}
+            </AuthError>
+          )}
+          <AuthSubmit onClick={onDone} testId="portal-verify-continue">
+            {t('portal.verify.continue')}
+          </AuthSubmit>
+        </div>
+      </AuthCard>
+    </AuthScene>
+  );
+}
+
+/** Sécurité, lot 2 — mot de passe oublié : un lien part par e-mail */
+function ForgotPassword({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const forgot = useForgotPassword();
+  const [email, setEmail] = useState(initialEmail);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    forgot.mutate(email.trim());
+  };
+  return (
+    <AuthCard title={t('portal.forgot.title')} lead={t('portal.forgot.lead')}>
+      {forgot.isSuccess ? (
+        <p className="rounded-2xl bg-accent-soft p-4 text-sm" data-testid="portal-forgot-sent">
+          {t('portal.forgot.sent', { email: email.trim() })}
+        </p>
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-3.5" data-testid="portal-forgot">
+          <PillInput
+            icon={<Mail size={15} />}
+            label={t('portal.login.email')}
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            data-testid="portal-forgot-email"
+          />
+          {forgot.isError && <AuthError>{errorMessage(forgot.error)}</AuthError>}
+          <div className="mt-2">
+            <AuthSubmit pending={forgot.isPending} testId="portal-forgot-submit">
+              {t('portal.forgot.submit')}
+            </AuthSubmit>
+          </div>
+        </form>
+      )}
+      <p className="mt-4 text-center text-sm">
+        <button
+          type="button"
+          className="font-bold text-primary-ink underline underline-offset-4"
+          onClick={onBack}
+          data-testid="portal-forgot-back"
+        >
+          {t('portal.reset.backToLogin')}
+        </button>
+      </p>
+    </AuthCard>
+  );
 }
 
 function Login() {
@@ -117,10 +298,17 @@ function Login() {
   const errorMessage = useErrorMessage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [forgotten, setForgotten] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     login.mutate({ email: email.trim(), password });
   };
+  if (forgotten)
+    return (
+      <AuthScene testId="portal-login-page">
+        <ForgotPassword initialEmail={email} onBack={() => setForgotten(false)} />
+      </AuthScene>
+    );
   return (
     <AuthScene testId="portal-login-page">
       <AuthCard title={t('portal.login.title')} lead={t('portal.login.hint')}>
@@ -153,6 +341,14 @@ function Login() {
             required
             data-testid="portal-password"
           />
+          <button
+            type="button"
+            className="-mt-1 self-end text-sm font-semibold text-primary-ink underline underline-offset-4"
+            onClick={() => setForgotten(true)}
+            data-testid="portal-forgot-link"
+          >
+            {t('portal.forgot.link')}
+          </button>
           {login.isError && <AuthError>{errorMessage(login.error)}</AuthError>}
           <div className="mt-2">
             <AuthSubmit pending={login.isPending} testId="portal-login-submit">
@@ -371,6 +567,9 @@ function Shell() {
           <p role="alert" className="text-sm text-danger-ink">
             {errorMessage(error)}
           </p>
+        )}
+        {data && data.account.emailVerified === false && (
+          <VerifyBanner email={data.account.email} />
         )}
         {data && <ExpiryAlerts overview={data} />}
         {data && tab === 'downloads' && <Downloads overview={data} />}
@@ -1044,10 +1243,7 @@ function SubscriptionCard({
             <p className="text-xs text-warning-ink">{t('portal.subscription.exampleNumbers')}</p>
           )}
           {/* Sécurité, lot 1 — seuls ces numéros sont ceux de Servelly */}
-          <p
-            className="text-xs font-semibold text-warning-ink"
-            data-testid="portal-payment-warning"
-          >
+          <p className="text-xs font-semibold text-accent-ink" data-testid="portal-payment-warning">
             {t('portal.security.paymentWarning')}
           </p>
         </div>
@@ -1153,6 +1349,125 @@ function Invoices() {
   );
 }
 
+/** Sécurité, lot 2 — adresse e-mail pas encore confirmée */
+function VerifyBanner({ email }: { email: string }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const resend = useResendVerification();
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent-soft p-4 text-sm"
+      data-testid="portal-verify-banner"
+    >
+      <p>
+        <strong>{t('portal.verify.bannerTitle')}</strong> {t('portal.verify.bannerText', { email })}
+      </p>
+      {resend.isSuccess ? (
+        <span className="font-semibold text-success-ink" data-testid="portal-verify-resent">
+          {t('portal.verify.resent')}
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={secondaryBtn}
+          disabled={resend.isPending}
+          onClick={() => resend.mutate()}
+          data-testid="portal-verify-resend"
+        >
+          {t('portal.verify.resend')}
+        </button>
+      )}
+      {resend.isError && (
+        <p role="alert" className="w-full text-danger-ink">
+          {errorMessage(resend.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Sécurité, lot 2 — appareils connectés et dernières connexions */
+function Devices() {
+  const { t, i18n } = useTranslation();
+  const sessions = useSessions();
+  const events = useLoginEvents();
+  const revoke = useRevokeSession();
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const others = (sessions.data?.sessions ?? []).filter((x) => !x.current).length;
+  return (
+    <>
+      <div className={`${cardCls} flex flex-col gap-3 p-5`} data-testid="portal-devices">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">{t('portal.security.devices.title')}</h3>
+          {others > 0 && (
+            <button
+              type="button"
+              className={dangerBtn}
+              disabled={revoke.isPending}
+              onClick={() => revoke.mutate('others')}
+              data-testid="portal-devices-revoke-others"
+            >
+              {t('portal.security.devices.revokeOthers')}
+            </button>
+          )}
+        </div>
+        <p className="text-sm text-muted">{t('portal.security.devices.help')}</p>
+        <ul className="flex flex-col divide-y divide-line">
+          {(sessions.data?.sessions ?? []).map((x) => (
+            <li
+              key={x.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+            >
+              <span>
+                <strong>{x.device}</strong>
+                {x.current && (
+                  <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success-ink">
+                    {t('portal.security.devices.current')}
+                  </span>
+                )}
+                <span className="block text-muted">
+                  {t('portal.security.devices.since', { date: when(x.createdAt) })}
+                  {x.ip ? ` · ${x.ip}` : ''}
+                </span>
+              </span>
+              {!x.current && (
+                <button
+                  type="button"
+                  className={secondaryBtn}
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(x.id)}
+                  data-testid={`portal-device-revoke-${x.id}`}
+                >
+                  {t('portal.security.devices.revoke')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={`${cardCls} flex flex-col gap-3 p-5`} data-testid="portal-login-events">
+        <h3 className="font-semibold">{t('portal.security.events.title')}</h3>
+        <ul className="flex flex-col divide-y divide-line">
+          {(events.data?.events ?? []).map((e, i) => (
+            <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span>
+                <strong className={e.ok ? 'text-success-ink' : 'text-danger-ink'}>
+                  {t(e.ok ? 'portal.security.events.ok' : 'portal.security.events.failed')}
+                </strong>{' '}
+                · {t(`portal.security.events.methods.${e.method}`, { defaultValue: e.method })} ·{' '}
+                {e.device}
+                {e.ip ? ` · ${e.ip}` : ''}
+              </span>
+              <span className="text-muted">{when(e.at)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
 /**
  * Sécurité, lot 1 — anti-hameçonnage : phrase reprise dans chaque e-mail,
  * règles simples pour reconnaître une arnaque, signalement d'un message suspect.
@@ -1193,7 +1508,7 @@ function Security({ overview }: { overview: PortalOverview }) {
             <strong className="text-accent-ink">« {current} »</strong>
           </p>
         ) : (
-          <p className="text-sm font-semibold text-warning-ink" data-testid="portal-phrase-none">
+          <p className="text-sm font-semibold text-accent-ink" data-testid="portal-phrase-none">
             {t('portal.security.phrase.none')}
           </p>
         )}
@@ -1236,6 +1551,8 @@ function Security({ overview }: { overview: PortalOverview }) {
           </p>
         )}
       </div>
+
+      <Devices />
 
       <div className={`${cardCls} flex flex-col gap-2 p-5`} data-testid="portal-security-rules">
         <h3 className="font-semibold">{t('portal.security.rules.title')}</h3>

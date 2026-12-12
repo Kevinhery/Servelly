@@ -9,13 +9,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { eq } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { uuidv7 } from '@restokasa/core';
-import { googleSignupSchema, type CloudSessionResponse } from '@restokasa/shared';
+import { googleSignupSchema, passwordProblem, type CloudSessionResponse } from '@restokasa/shared';
 import type { CloudDb } from './db';
 import { CloudAppError } from './errors';
 import { profileValues } from './profile';
 import { account, establishment } from './schema';
+import type { AccountSecurity } from './security';
 
 export interface GoogleConfig {
   clientId: string;
@@ -71,7 +72,9 @@ export function registerGoogle(
     now: () => Date;
     config: GoogleConfig | null;
     fetch?: GoogleFetch;
-    openSession: (accountId: string) => Promise<CloudSessionResponse>;
+    openSession: (accountId: string, request?: FastifyRequest) => Promise<CloudSessionResponse>;
+    /** Sécurité, lot 2 — journal des connexions */
+    security?: AccountSecurity;
   },
 ) {
   const { db, config } = options;
@@ -155,7 +158,13 @@ export function registerGoogle(
     const [acc] = await db.select().from(account).where(eq(account.email, email));
     if (acc) {
       if (acc.blockedAt) return fail('ACCOUNT_BLOCKED');
-      const session = await options.openSession(acc.id);
+      const session = await options.openSession(acc.id, request);
+      await options.security?.recordLogin(request, {
+        accountId: acc.id,
+        email: acc.email,
+        ok: true,
+        method: 'google',
+      });
       return reply.redirect(`/portal#session=${session.token}`);
     }
     // Nouveau : le site demande la boutique et le mot de passe de la caisse
@@ -181,6 +190,8 @@ export function registerGoogle(
       .from(account)
       .where(eq(account.email, who.email));
     if (existing) throw new CloudAppError(409, 'EMAIL_TAKEN');
+    if (passwordProblem(input.password, { email: who.email, name: who.name }))
+      throw new CloudAppError(400, 'WEAK_PASSWORD');
     const accountId = uuidv7();
     const passwordHash = await hash(input.password, ARGON);
     try {
@@ -191,6 +202,8 @@ export function registerGoogle(
           email: who.email,
           passwordHash,
           activity: input.activity,
+          // Adresse déjà vérifiée par Google
+          emailVerifiedAt: options.now(),
         });
         await tx.insert(establishment).values({
           id: uuidv7(),
@@ -203,6 +216,13 @@ export function registerGoogle(
       throw new CloudAppError(409, 'EMAIL_TAKEN');
     }
     pending.delete(key);
-    return reply.status(201).send(await options.openSession(accountId));
+    const session = await options.openSession(accountId, request);
+    await options.security?.recordLogin(request, {
+      accountId,
+      email: who.email,
+      ok: true,
+      method: 'google',
+    });
+    return reply.status(201).send(session);
   });
 }

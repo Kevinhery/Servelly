@@ -131,6 +131,9 @@ function cloudFailure(err: unknown): AppError {
       return new AppError(429, 'CLOUD_TOO_MANY_ATTEMPTS', 'errors.cloudTooManyAttempts');
     case 'EMAIL_TAKEN':
       return new AppError(409, 'CLOUD_EMAIL_TAKEN', 'errors.cloudEmailTaken');
+    // Sécurité, lot 2 — mot de passe trop courant ou tiré de l'e-mail
+    case 'WEAK_PASSWORD':
+      return new AppError(400, 'CLOUD_WEAK_PASSWORD', 'errors.cloudWeakPassword');
     case 'ESTABLISHMENT_NOT_FOUND':
       return new AppError(
         404,

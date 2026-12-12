@@ -31,6 +31,11 @@ test.describe('F17.14 — site vitrine de Servelly', () => {
     await expect(page.getByTestId('signup-stepper')).toHaveAttribute('data-step', '1');
     await page.getByTestId('signup-name').fill('Maman Jeanne');
     await page.getByTestId('signup-email').fill(email);
+    // Sécurité, lot 2 — un mot de passe courant est refusé avant l'étape suivante
+    await page.getByTestId('signup-password').fill('motdepasse123');
+    await page.getByTestId('signup-next').click();
+    await expect(page.getByRole('alert')).toContainText('trop courant');
+    await expect(page.getByTestId('signup-stepper')).toHaveAttribute('data-step', '1');
     await page.getByTestId('signup-password').fill('motdepasse-site');
     await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
     await expect(page.getByTestId('signup-password')).toHaveAttribute('type', 'text');

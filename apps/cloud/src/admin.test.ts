@@ -99,7 +99,7 @@ async function signup(email: string, establishmentName: string) {
     payload: {
       name: 'Client',
       email,
-      password: 'motdepasse1',
+      password: 'Caisse-Kin-2026',
       activity: 'restaurant',
       establishmentName,
     },
@@ -239,7 +239,7 @@ describe('Console Servelly', () => {
     const login = await app.inject({
       method: 'POST',
       url: '/v1/sessions',
-      payload: { email: 'bloque@client.test', password: 'motdepasse1' },
+      payload: { email: 'bloque@client.test', password: 'Caisse-Kin-2026' },
     });
     expect(login.json()).toMatchObject({ error: { code: 'ACCOUNT_BLOCKED' } });
     const detail = await aget<AdminAccountDetail>(`/v1/admin/accounts/${s.account.id}`);
@@ -251,7 +251,7 @@ describe('Console Servelly', () => {
     const again = await app.inject({
       method: 'POST',
       url: '/v1/sessions',
-      payload: { email: 'bloque@client.test', password: 'motdepasse1' },
+      payload: { email: 'bloque@client.test', password: 'Caisse-Kin-2026' },
     });
     expect(again.statusCode).toBe(200);
 

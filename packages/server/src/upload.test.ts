@@ -117,7 +117,7 @@ describe('E16 envoi des clôtures et ouverture de journée', () => {
       account: {
         name: 'Mama Lusamba',
         email: 'mama@exemple.cd',
-        password: 'motdepasse1',
+        password: 'Caisse-Kin-2026',
         activity: 'restaurant',
         establishmentName: 'Chez Mama',
       },

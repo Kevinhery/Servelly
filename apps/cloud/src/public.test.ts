@@ -219,7 +219,7 @@ describe('F17.14 site vitrine', () => {
       url: '/v1/accounts/google',
       payload: {
         googleToken: hash.get('google'),
-        password: 'x'.repeat(8),
+        password: 'autre-mot-de-passe',
         activity: 'bar',
         establishmentName: 'Bis',
       },

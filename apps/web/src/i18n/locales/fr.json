@@ -193,7 +193,8 @@
     "fiscalYear_year_not_over": "L'année n'est pas encore finie.",
     "fiscalYear_day_open": "Une journée de cette année est encore ouverte : faites d'abord son rapport Z.",
     "fiscalYear_previous_open": "Clôturez d'abord l'exercice de l'année précédente.",
-    "demoLocked": "Fermé dans la démonstration en ligne. Installez Servelly pour l’essayer en entier."
+    "demoLocked": "Fermé dans la démonstration en ligne. Installez Servelly pour l’essayer en entier.",
+    "cloudWeakPassword": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -229,7 +230,14 @@
     "hidePassword": "Masquer le mot de passe",
     "noAccount": "Pas encore de compte ?",
     "createAccount": "Créer mon compte",
-    "securityReminder": "Servelly ne vous demandera jamais votre mot de passe ni votre code PIN par e-mail, SMS, WhatsApp ou téléphone."
+    "securityReminder": "Servelly ne vous demandera jamais votre mot de passe ni votre code PIN par e-mail, SMS, WhatsApp ou téléphone.",
+    "passwordRule": "Au moins {{min}} caractères, pas un mot de passe courant.",
+    "passwordsDiffer": "Les deux mots de passe ne sont pas identiques.",
+    "passwordProblems": {
+      "TOO_SHORT": "Le mot de passe doit faire au moins {{min}} caractères.",
+      "TOO_COMMON": "Ce mot de passe est trop courant : les pirates l'essaient en premier. Choisissez-en un autre.",
+      "LOOKS_LIKE_EMAIL": "Le mot de passe ne doit pas reprendre votre e-mail ou votre nom."
+    }
   },
   "roles": {
     "owner": "Gérant",
@@ -1999,7 +2007,11 @@
       "INTERNAL": "Une erreur est survenue. Réessayez.",
       "ACCOUNT_BLOCKED": "Ce compte est suspendu. Contactez Servelly.",
       "INVOICE_NOT_FOUND": "Cette facture n'existe pas.",
-      "TOO_MANY_REPORTS": "Vous avez déjà envoyé 10 signalements aujourd'hui. Réessayez demain."
+      "TOO_MANY_REPORTS": "Vous avez déjà envoyé 10 signalements aujourd'hui. Réessayez demain.",
+      "WEAK_PASSWORD": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail.",
+      "LINK_EXPIRED": "Ce lien n'est plus valable (déjà utilisé ou trop ancien). Demandez-en un nouveau.",
+      "ALREADY_VERIFIED": "Votre adresse est déjà confirmée.",
+      "SESSION_NOT_FOUND": "Cet appareil est déjà déconnecté."
     },
     "tabs": {
       "establishments": "Établissements",
@@ -2169,7 +2181,50 @@
           "whatsapp": "WhatsApp",
           "other": "Autre"
         }
+      },
+      "devices": {
+        "title": "Appareils connectés",
+        "help": "Un appareil perdu ou que vous ne reconnaissez pas ? Déconnectez-le, puis changez votre mot de passe.",
+        "current": "Cet appareil",
+        "since": "Connecté le {{date}}",
+        "revoke": "Déconnecter",
+        "revokeOthers": "Déconnecter tous les autres"
+      },
+      "events": {
+        "title": "Dernières connexions",
+        "ok": "Réussie",
+        "failed": "Échouée",
+        "methods": {
+          "password": "mot de passe",
+          "google": "Google",
+          "reset": "nouveau mot de passe"
+        }
       }
+    },
+    "forgot": {
+      "link": "Mot de passe oublié ?",
+      "title": "Mot de passe oublié",
+      "lead": "Indiquez l'e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.",
+      "submit": "Envoyer le lien",
+      "sent": "Si un compte existe pour {{email}}, un e-mail vient de partir. Le lien est valable 30 minutes. Pensez à regarder dans les indésirables."
+    },
+    "reset": {
+      "title": "Nouveau mot de passe",
+      "lead": "Choisissez un nouveau mot de passe. Tous vos appareils seront déconnectés.",
+      "password": "Nouveau mot de passe",
+      "confirm": "Confirmation",
+      "submit": "Enregistrer et me connecter",
+      "backToLogin": "Retour à la connexion"
+    },
+    "verify": {
+      "title": "Confirmation de l'adresse",
+      "checking": "Vérification du lien…",
+      "ok": "Merci, votre adresse e-mail est confirmée.",
+      "continue": "Ouvrir mon portail",
+      "bannerTitle": "Confirmez votre adresse e-mail.",
+      "bannerText": "Nous avons envoyé un lien à {{email}}. Il sert aussi en cas de mot de passe oublié.",
+      "resend": "Renvoyer le lien",
+      "resent": "Lien renvoyé."
     }
   },
   "admin": {
@@ -2602,7 +2657,7 @@
         "cityPlaceholder": "Ville (ex. Kinshasa)",
         "phonePlaceholder": "Téléphone (+243 …)"
       },
-      "passwordHint": "Au moins 8 caractères. La caisse vous le demandera pour se connecter à votre compte.",
+      "passwordHint": "Au moins 10 caractères, pas un mot de passe courant. La caisse vous le demandera pour se connecter à votre compte.",
       "submit": "Créer mon compte",
       "creating": "Création en cours…",
       "already": "Déjà un compte ?",
@@ -2615,7 +2670,9 @@
         "ACCOUNT_BLOCKED": "Ce compte est suspendu. Contactez Servelly.",
         "NETWORK": "Pas de connexion. Vérifiez Internet puis réessayez.",
         "UNKNOWN": "Une erreur est survenue. Réessayez dans un instant.",
-        "VALIDATION": "Vérifiez les champs : un renseignement manque ou n’est pas valable."
+        "VALIDATION": "Vérifiez les champs : un renseignement manque ou n’est pas valable.",
+        "WEAK_PASSWORD": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail.",
+        "TOO_MANY_ATTEMPTS": "Trop d'essais depuis cette connexion. Réessayez dans une heure."
       },
       "step1": {
         "title": "Créer votre compte",

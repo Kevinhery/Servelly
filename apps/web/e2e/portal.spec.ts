@@ -13,7 +13,7 @@ test.describe('E17 — portail en ligne du titulaire', () => {
       data: {
         name: 'Maman Pauline',
         email,
-        password: 'motdepasse1',
+        password: 'Caisse-Kin-2026',
         activity: 'restaurant',
         establishmentName: 'Chez Pauline',
       },
@@ -26,7 +26,14 @@ test.describe('E17 — portail en ligne du titulaire', () => {
     await page.getByTestId('portal-password').fill('faux-mot-de-passe');
     await page.getByTestId('portal-login-submit').click();
     await expect(page.getByRole('alert')).toContainText('incorrect');
-    await page.getByTestId('portal-password').fill('motdepasse1');
+    // Sécurité, lot 2 — mot de passe oublié : même message, que le compte existe ou non
+    await page.getByTestId('portal-forgot-link').click();
+    await expect(page.getByTestId('portal-forgot-email')).toHaveValue(email);
+    await page.getByTestId('portal-forgot-submit').click();
+    await expect(page.getByTestId('portal-forgot-sent')).toContainText('30 minutes');
+    await page.getByTestId('portal-forgot-back').click();
+    await page.getByTestId('portal-email').fill(email);
+    await page.getByTestId('portal-password').fill('Caisse-Kin-2026');
     await page.getByTestId('portal-login-submit').click();
 
     await expect(page.getByTestId('portal-account')).toContainText('Maman Pauline');
@@ -79,6 +86,12 @@ test.describe('E17 — portail en ligne du titulaire', () => {
       .fill('Payez 30 $ au +243 99 000 0000 sinon coupure');
     await page.getByTestId('portal-report-send').click();
     await expect(page.getByTestId('portal-report-sent')).toBeVisible();
+    // Sécurité, lot 2 — cet appareil listé ; adresse pas encore confirmée
+    await expect(page.getByTestId('portal-devices')).toContainText('Cet appareil');
+    await expect(page.getByTestId('portal-login-events')).toContainText('Échouée');
+    await expect(page.getByTestId('portal-verify-banner')).toBeVisible();
+    await page.getByTestId('portal-verify-resend').click();
+    await expect(page.getByTestId('portal-verify-resent')).toBeVisible();
 
     // Règle 7 — déconnexion
     await page.getByTestId('portal-logout').click();

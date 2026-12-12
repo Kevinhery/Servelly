@@ -106,7 +106,7 @@ describe('E15 activation du poste principal et licences', () => {
       account: {
         name: 'Mama Lusamba',
         email: 'mama@exemple.cd',
-        password: 'motdepasse1',
+        password: 'Caisse-Kin-2026',
         activity: 'restaurant',
         establishmentName: 'Chez Mama',
         // F17.14 — fiche saisie sur le site
@@ -169,7 +169,7 @@ describe('E15 activation du poste principal et licences', () => {
       payload: {
         name: 'Autre',
         email: 'autre@exemple.cd',
-        password: 'motdepasse1',
+        password: 'Caisse-Kin-2026',
         activity: 'bar',
         establishmentName: 'Autre bar',
       },

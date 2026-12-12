@@ -24,7 +24,7 @@ test.describe('E15 — compte Servelly', () => {
     await expect(card.getByTestId('activation-site-hint')).toContainText('site Servelly');
     // Le serveur Servelly n'est pas joignable ici (adresse provisoire) : message simple
     await card.getByLabel('E-mail').fill('mama@exemple.cd');
-    await card.getByLabel('Mot de passe').fill('motdepasse1');
+    await card.getByLabel('Mot de passe').fill('Caisse-Kin-2026');
     await card.getByRole('button', { name: 'Se connecter et activer' }).click();
     await expect(card.getByRole('alert')).toContainText('Internet', { timeout: 20_000 });
   });

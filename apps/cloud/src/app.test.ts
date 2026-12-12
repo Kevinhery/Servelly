@@ -30,7 +30,7 @@ async function signup(email: string, establishmentName = 'Chez Mama') {
     payload: {
       name: 'Titulaire',
       email,
-      password: 'motdepasse1',
+      password: 'Caisse-Kin-2026',
       activity: 'restaurant',
       establishmentName,
     },
@@ -70,7 +70,7 @@ describe('F17.1 crÃ©ation de compte et connexion du titulaire', () => {
       payload: {
         name: 'Xavier',
         email: 'mama@exemple.cd',
-        password: 'motdepasse1',
+        password: 'Caisse-Kin-2026',
         activity: 'bar',
         establishmentName: 'Autre',
       },
@@ -98,7 +98,7 @@ describe('F17.1 crÃ©ation de compte et connexion du titulaire', () => {
     const ok = await app.inject({
       method: 'POST',
       url: '/v1/sessions',
-      payload: { email: 'login@exemple.cd', password: 'motdepasse1' },
+      payload: { email: 'login@exemple.cd', password: 'Caisse-Kin-2026' },
     });
     expect(ok.statusCode).toBe(200);
     for (let i = 0; i < 5; i++) {
@@ -112,7 +112,7 @@ describe('F17.1 crÃ©ation de compte et connexion du titulaire', () => {
     const locked = await app.inject({
       method: 'POST',
       url: '/v1/sessions',
-      payload: { email: 'login@exemple.cd', password: 'motdepasse1' },
+      payload: { email: 'login@exemple.cd', password: 'Caisse-Kin-2026' },
     });
     expect(locked.json()).toEqual({ error: { code: 'TOO_MANY_ATTEMPTS' } });
   });

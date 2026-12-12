@@ -10,7 +10,7 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
       data: {
         name: 'Papa Didier',
         email,
-        password: 'motdepasse1',
+        password: 'Caisse-Kin-2026',
         activity: 'bar',
         establishmentName: 'Didier Lounge',
       },
@@ -20,7 +20,7 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     // Règle 1 — un compte client n'ouvre pas la console
     await page.goto(`${CLOUD}/admin`);
     await page.getByTestId('admin-email').fill(email);
-    await page.getByTestId('admin-password').fill('motdepasse1');
+    await page.getByTestId('admin-password').fill('Caisse-Kin-2026');
     await page.getByTestId('admin-login-submit').click();
     await expect(page.getByRole('alert')).toContainText('incorrect');
     await page.getByTestId('admin-email').fill(E2E_ADMIN.email);
@@ -80,7 +80,7 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-reason-submit').click();
     await expect(page.getByTestId('admin-blocked')).toContainText('Impayé de novembre');
     const login = await request.post(`${CLOUD}/v1/sessions`, {
-      data: { email, password: 'motdepasse1' },
+      data: { email, password: 'Caisse-Kin-2026' },
     });
     expect(login.status()).toBe(403);
 

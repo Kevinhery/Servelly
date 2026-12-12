@@ -2,6 +2,7 @@
  * E15 — compte Servelly en ligne, licences par module et coupons
  * (F17.1–F17.10, règles validées par Nygma le 2026-12-07).
  */
+import { PASSWORD_MIN_LENGTH } from './password-policy';
 import { z } from 'zod';
 
 /** Modules vendus séparément (F17.5) */
@@ -77,7 +78,8 @@ const email = z
   .toLowerCase()
   .pipe(z.email())
   .refine((v) => v.length <= 200);
-const password = z.string().min(8).max(200);
+// Sécurité, lot 2 — 10 caractères au moins (voir password-policy : mots de passe courants refusés)
+const password = z.string().min(PASSWORD_MIN_LENGTH).max(200);
 
 const optionalText = (max: number) =>
   z
@@ -124,6 +126,16 @@ export const googleSignupSchema = z.object({
 export type GoogleSignupRequest = z.infer<typeof googleSignupSchema>;
 
 export const ownerLoginSchema = z.object({ email, password: z.string().min(1).max(200) });
+
+/** Sécurité, lot 2 — mot de passe oublié : la réponse est la même que l'e-mail existe ou non */
+export const forgotPasswordSchema = z.object({ email });
+/** Sécurité, lot 2 — nouveau mot de passe avec le jeton reçu par e-mail (30 min, une fois) */
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  password,
+});
+/** Sécurité, lot 2 — confirmation de l'adresse e-mail (lien reçu à l'inscription) */
+export const verifyEmailSchema = z.object({ token: z.string().min(20).max(200) });
 export type OwnerLoginRequest = z.infer<typeof ownerLoginSchema>;
 
 const profileField = z.string().nullable().optional();

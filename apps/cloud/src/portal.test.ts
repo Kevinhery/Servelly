@@ -48,7 +48,7 @@ async function signup(email: string, establishmentName: string) {
     payload: {
       name: 'Titulaire',
       email,
-      password: 'motdepasse1',
+      password: 'Caisse-Kin-2026',
       activity: 'bar',
       establishmentName,
     },
@@ -217,7 +217,7 @@ describe('E17 portail du titulaire', () => {
       const again = await app.inject({
         method: 'POST',
         url: '/v1/sessions',
-        payload: { email: 'portail@exemple.cd', password: 'motdepasse1' },
+        payload: { email: 'portail@exemple.cd', password: 'Caisse-Kin-2026' },
       });
       expect((await get(mama, '/v1/portal')).status).toBe(401);
       const late = await get<PortalOverview>(again.json<CloudSessionResponse>(), '/v1/portal');
@@ -276,7 +276,7 @@ describe('E17 portail du titulaire', () => {
     const s = await app.inject({
       method: 'POST',
       url: '/v1/sessions',
-      payload: { email: 'portail@exemple.cd', password: 'motdepasse1' },
+      payload: { email: 'portail@exemple.cd', password: 'Caisse-Kin-2026' },
     });
     const session = s.json<CloudSessionResponse>();
     expect((await get(session, '/v1/portal')).status).toBe(200);

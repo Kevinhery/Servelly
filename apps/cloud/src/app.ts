@@ -18,7 +18,8 @@ import { registerPortalPage } from './portal-page';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerAdmin } from './admin';
-import { registerSecurity } from './security';
+import { createAccountSecurity, registerSecurity, userAgentOf } from './security';
+import { RateLimiter } from './rate-limit';
 import { registerPublic } from './public';
 import { googleConfigFromEnv, registerGoogle, type GoogleConfig, type GoogleFetch } from './google';
 import { establishmentPublic, profileValues, publicOf } from './profile';
@@ -29,6 +30,7 @@ import {
   cloudActivateSchema,
   couponCodeSchema,
   ownerLoginSchema,
+  passwordProblem,
   signupSchema,
   type CloudRedeemResponse,
   type CloudSessionResponse,
@@ -59,6 +61,8 @@ export interface CloudAppOptions {
   couponPrivateKey?: string | null;
   /** F17.12 — envoi des e-mails ; par défaut, fichiers .eml dans le dossier temporaire */
   mailer?: Mailer;
+  /** Sécurité, lot 2 — adresse publique des liens des e-mails (sinon SERVELLY_PUBLIC_URL) */
+  publicUrl?: string;
 }
 
 /** Paramètres OWASP argon2id, comme les PIN de la caisse */
@@ -82,7 +86,29 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
   const { db } = options;
   const now = options.now ?? (() => new Date());
   const publicKey = options.couponPublicKey ?? COUPON_PUBLIC_KEY;
-  const app = Fastify({ logger: options.logger ?? false, bodyLimit: 64 * 1024 });
+  const app = Fastify({
+    logger: options.logger ?? false,
+    bodyLimit: 64 * 1024,
+    // Derrière le proxy HTTPS de l'hébergeur : la vraie adresse IP du client (limites d'essais)
+    trustProxy: process.env['SERVELLY_TRUST_PROXY'] === '1',
+  });
+  const mailer = options.mailer ?? fileMailer(join(tmpdir(), 'servelly-mails'));
+  const publicUrl = (
+    options.publicUrl ??
+    process.env['SERVELLY_PUBLIC_URL'] ??
+    'http://localhost:4320'
+  ).replace(/\/$/, '');
+  const security = createAccountSecurity({
+    db,
+    now,
+    mailer,
+    publicUrl,
+    log: (msg) => app.log.warn(msg),
+  });
+  // Sécurité, lot 2 — limites par adresse IP (un robot qui essaie beaucoup d'e-mails)
+  const loginByIp = new RateLimiter(30, 10 * 60 * 1000, now);
+  const signupByIp = new RateLimiter(10, 60 * 60 * 1000, now);
+  const redeemByIp = new RateLimiter(30, 10 * 60 * 1000, now);
 
   // Erreurs : jamais de détail interne renvoyé
   app.setErrorHandler((err: FastifyError | Error, request, reply) => {
@@ -98,12 +124,17 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
   // Trop d'essais de mot de passe : blocage temporaire par e-mail
   const failures = new Map<string, { count: number; until: number }>();
 
-  async function openSession(accountId: string): Promise<CloudSessionResponse> {
+  async function openSession(
+    accountId: string,
+    request?: FastifyRequest,
+  ): Promise<CloudSessionResponse> {
     const token = newToken();
     await db.insert(ownerSession).values({
       tokenHash: sha256(token),
       accountId,
       expiresAt: new Date(now().getTime() + SESSION_MS),
+      userAgent: request ? userAgentOf(request) : null,
+      ip: request?.ip ?? null,
     });
     const [acc] = await db.select().from(account).where(eq(account.id, accountId));
     const ests = await db
@@ -154,6 +185,9 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
   // F17.1 — création du compte et de son premier établissement
   app.post('/v1/accounts', async (request, reply) => {
     const input = signupSchema.parse(request.body);
+    if (!signupByIp.hit(request.ip)) throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
+    if (passwordProblem(input.password, { email: input.email, name: input.name }))
+      throw new CloudAppError(400, 'WEAK_PASSWORD');
     const [existing] = await db
       .select({ id: account.id })
       .from(account)
@@ -181,17 +215,39 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
       // Deux créations simultanées avec le même e-mail : l'index unique tranche
       throw new CloudAppError(409, 'EMAIL_TAKEN');
     }
-    return reply.status(201).send(await openSession(accountId));
+    // Sécurité, lot 2 — lien de confirmation de l'adresse
+    await security.sendVerification(accountId);
+    const session = await openSession(accountId, request);
+    await security.recordLogin(request, {
+      accountId,
+      email: input.email,
+      ok: true,
+      method: 'password',
+    });
+    return reply.status(201).send(session);
   });
 
   // Connexion du titulaire (e-mail + mot de passe)
   app.post('/v1/sessions', async (request) => {
     const input = ownerLoginSchema.parse(request.body);
     const f = failures.get(input.email);
-    if (f && f.until > now().getTime()) throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
+    const tooMany = (f && f.until > now().getTime()) || !loginByIp.hit(request.ip);
     const [acc] = await db.select().from(account).where(eq(account.email, input.email));
+    const fail = async (reason: string) =>
+      security.recordLogin(request, {
+        accountId: acc?.id ?? null,
+        email: input.email,
+        ok: false,
+        method: 'password',
+        reason,
+      });
+    if (tooMany) {
+      await fail('TOO_MANY_ATTEMPTS');
+      throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
+    }
     const ok = acc ? await verify(acc.passwordHash, input.password) : false;
     if (!acc || !ok) {
+      await fail('INVALID_CREDENTIALS');
       // Un blocage écoulé remet le compteur à zéro
       const count = (f && f.until === 0 ? f.count : 0) + 1;
       failures.set(input.email, {
@@ -202,8 +258,18 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     }
     failures.delete(input.email);
     // Console Servelly (règle 5) — compte bloqué par le fournisseur
-    if (acc.blockedAt) throw new CloudAppError(403, 'ACCOUNT_BLOCKED');
-    return openSession(acc.id);
+    if (acc.blockedAt) {
+      await fail('ACCOUNT_BLOCKED');
+      throw new CloudAppError(403, 'ACCOUNT_BLOCKED');
+    }
+    const session = await openSession(acc.id, request);
+    await security.recordLogin(request, {
+      accountId: acc.id,
+      email: acc.email,
+      ok: true,
+      method: 'password',
+    });
+    return session;
   });
 
   // F17.3 — activation du poste principal d'un établissement DU compte
@@ -232,6 +298,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
 
   // F17.9 — contrôle en ligne d'un coupon saisi sur la caisse (usage unique)
   app.post('/v1/coupons/redeem', async (request): Promise<CloudRedeemResponse> => {
+    if (!redeemByIp.hit(request.ip)) throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
     const station = await stationOf(request);
     const { code } = couponCodeSchema.parse(request.body);
     const checked = verifyCoupon(code, publicKey);
@@ -267,13 +334,13 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
   });
   // Sécurité, lot 1 — phrase anti-hameçonnage, signalements
-  registerSecurity(app, { db, now, sessionAccount });
+  registerSecurity(app, { db, now, sessionAccount, openSession, security });
   // Console Servelly — espace du propriétaire du SaaS
   registerAdmin(app, {
     db,
     now,
     couponPrivateKey: options.couponPrivateKey ?? null,
-    mailer: options.mailer ?? fileMailer(join(tmpdir(), 'servelly-mails')),
+    mailer,
   });
   registerGoogle(app, {
     db,
@@ -281,6 +348,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     config: options.google === undefined ? googleConfigFromEnv(process.env) : options.google,
     ...(options.googleFetch ? { fetch: options.googleFetch } : {}),
     openSession,
+    security,
   });
   // F17.14 — site vitrine : offres et téléchargement
   registerPublic(app, {

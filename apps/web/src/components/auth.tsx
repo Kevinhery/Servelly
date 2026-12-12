@@ -274,14 +274,18 @@ export function AuthSubmit({
   children,
   pending,
   testId,
+  onClick,
 }: {
   children: ReactNode;
   pending?: boolean;
   testId?: string;
+  /** Bouton hors formulaire (ex. « Continuer ») */
+  onClick?: () => void;
 }) {
   return (
     <button
-      type="submit"
+      type={onClick ? 'button' : 'submit'}
+      onClick={onClick}
       disabled={pending}
       className="inline-flex min-h-[52px] w-full items-center justify-center gap-3 rounded-full bg-primary px-6 text-[0.95rem] font-extrabold tracking-[0.06em] text-on-primary uppercase shadow-[0_14px_28px_-16px_rgb(15_61_76/0.8)] transition-[background-color,transform] hover:bg-primary-hover active:scale-[0.99] disabled:opacity-60"
       data-testid={testId}

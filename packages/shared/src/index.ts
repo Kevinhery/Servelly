@@ -123,3 +123,4 @@ export * from './backup';
 export * from './wizard';
 export * from './portal';
 export * from './admin';
+export * from './password-policy';

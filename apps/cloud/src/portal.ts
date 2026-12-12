@@ -250,7 +250,12 @@ export function registerPortal(app: FastifyInstance, options: PortalOptions): vo
       };
     });
     return {
-      account: { name: acc.name, email: acc.email, antiPhishingPhrase: acc.antiPhishingPhrase },
+      account: {
+        name: acc.name,
+        email: acc.email,
+        antiPhishingPhrase: acc.antiPhishingPhrase,
+        emailVerified: acc.emailVerifiedAt !== null,
+      },
       establishments,
       payment: options.payment,
     };

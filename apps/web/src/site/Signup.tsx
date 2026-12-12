@@ -6,7 +6,13 @@
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ACTIVITIES, type CloudSessionResponse } from '@restokasa/shared';
+import {
+  ACTIVITIES,
+  PASSWORD_MIN_LENGTH,
+  passwordProblem,
+  type CloudSessionResponse,
+  type PasswordProblem,
+} from '@restokasa/shared';
 import {
   AuthCard,
   AuthError,
@@ -53,7 +59,7 @@ type Step = 1 | 2 | 3;
 type Activity = (typeof ACTIVITIES)[number];
 
 /** Erreurs qui concernent l'étape 1 (e-mail, Google) : on y revient */
-const STEP1_ERRORS = new Set(['EMAIL_TAKEN', 'GOOGLE_EXPIRED', 'ACCOUNT_BLOCKED']);
+const STEP1_ERRORS = new Set(['EMAIL_TAKEN', 'GOOGLE_EXPIRED', 'ACCOUNT_BLOCKED', 'WEAK_PASSWORD']);
 
 export function Signup() {
   const { t } = useTranslation();
@@ -67,6 +73,8 @@ export function Signup() {
   const [name, setName] = useState(hash.google?.name ?? '');
   const [email, setEmail] = useState(hash.google?.email ?? '');
   const [password, setPassword] = useState('');
+  // Sécurité, lot 2 — mot de passe vérifié avant de passer à l'étape suivante
+  const [weak, setWeak] = useState<PasswordProblem | null>(null);
   const [activity, setActivity] = useState<Activity>('restaurant');
   const [shop, setShop] = useState('');
   const [city, setCity] = useState('');
@@ -78,18 +86,23 @@ export function Signup() {
   const pending = signup.isPending || googleSignup.isPending;
   const error = signup.error ?? googleSignup.error;
   const errorCode = error instanceof SiteError ? error.code : error ? 'UNKNOWN' : hash.error;
-  const errorText = errorCode
-    ? t(`site.signup.errors.${errorCode}`, { defaultValue: t('site.signup.errors.UNKNOWN') })
-    : null;
+  const errorText = weak
+    ? t(`auth.passwordProblems.${weak}`, { min: PASSWORD_MIN_LENGTH })
+    : errorCode
+      ? t(`site.signup.errors.${errorCode}`, { defaultValue: t('site.signup.errors.UNKNOWN') })
+      : null;
   // Une erreur s'affiche à l'étape qu'elle concerne
-  const errorStep: Step = errorCode && STEP1_ERRORS.has(errorCode) ? 1 : 3;
+  const errorStep: Step = weak || (errorCode && STEP1_ERRORS.has(errorCode)) ? 1 : 3;
 
   const next = (e: FormEvent) => {
     e.preventDefault();
     signup.reset();
     googleSignup.reset();
-    if (step === 1) setStep(2);
-    else if (step === 2) setStep(3);
+    if (step === 1) {
+      const problem = passwordProblem(password, { email: hash.google?.email ?? email, name });
+      setWeak(problem);
+      if (!problem) setStep(2);
+    } else if (step === 2) setStep(3);
     else create();
   };
 
@@ -187,9 +200,12 @@ export function Signup() {
                 )}
                 hint={t('site.signup.passwordHint')}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setWeak(null);
+                }}
                 required
-                minLength={8}
+                minLength={PASSWORD_MIN_LENGTH}
                 maxLength={200}
                 autoComplete="new-password"
                 data-testid="signup-password"

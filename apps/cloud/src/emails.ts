@@ -271,3 +271,112 @@ export function reminderMail(input: ReminderMailInput): Mail {
       .join('\n'),
   };
 }
+
+/**
+ * Sécurité, lot 2 — e-mail court de compte (mot de passe oublié, adresse à
+ * confirmer, mot de passe changé, nouvelle connexion). Même en-tête, même
+ * phrase anti-hameçonnage et même rappel que les autres e-mails.
+ */
+interface AccountMailInput {
+  to: string;
+  subject: string;
+  accountName: string;
+  antiPhishingPhrase?: string | null;
+  paragraphs: string[];
+  action?: { label: string; url: string };
+  /** Petit texte sous le bouton (durée de validité, que faire si ce n'est pas vous) */
+  note?: string;
+}
+
+function accountMail(input: AccountMailInput): Mail {
+  const text = [
+    phraseLine(input.antiPhishingPhrase),
+    '',
+    `Bonjour ${input.accountName},`,
+    '',
+    ...input.paragraphs.flatMap((p) => [p, '']),
+    ...(input.action ? [`${input.action.label} : ${input.action.url}`, ''] : []),
+    ...(input.note ? [input.note, ''] : []),
+    'L’équipe Servelly',
+    '',
+    SECURITY_REMINDER,
+  ].join('\n');
+  const button = input.action
+    ? `<tr><td style="padding:20px 32px 0"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;background:${C.blue};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:10px">${escapeHtml(input.action.label)}</a>
+  <div style="color:${C.slate};font-size:12px;margin-top:10px;word-break:break-all">${escapeHtml(input.action.url)}</div></td></tr>`
+    : '';
+  const html = `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Servelly</title></head>
+<body style="margin:0;padding:0;background:${C.cream};${FONT}">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${C.cream}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid ${C.line};border-radius:14px;overflow:hidden">
+<tr><td style="background:${C.blue};padding:20px 32px">
+  <span style="color:#ffffff;font-size:22px;font-weight:700;letter-spacing:.01em">Servelly</span>
+  <span style="color:${C.amber};font-size:13px;margin-left:8px">Servez mieux, gérez simplement</span>
+</td></tr>
+${phraseRowHtml(input.antiPhishingPhrase)}
+<tr><td style="padding:24px 32px 0;color:${C.ink};font-size:15px">Bonjour ${escapeHtml(input.accountName)},</td></tr>
+${input.paragraphs.map((p) => `<tr><td style="padding:12px 32px 0;color:${C.ink};font-size:15px;line-height:1.5">${escapeHtml(p)}</td></tr>`).join('\n')}
+${button}
+${input.note ? `<tr><td style="padding:14px 32px 0;color:${C.slate};font-size:13px;line-height:1.5">${escapeHtml(input.note)}</td></tr>` : ''}
+<tr><td style="padding:24px 32px 28px;color:${C.ink};font-size:14px">L’équipe Servelly</td></tr>
+${reminderRowHtml()}
+</table></td></tr></table></body></html>`;
+  return { to: input.to, subject: input.subject, text, html };
+}
+
+interface AccountMailBase {
+  to: string;
+  accountName: string;
+  antiPhishingPhrase?: string | null;
+}
+
+/** Sécurité, lot 2 — lien de nouveau mot de passe (30 minutes, une seule fois) */
+export function passwordResetMail(input: AccountMailBase & { url: string }): Mail {
+  return accountMail({
+    ...input,
+    subject: 'Choisir un nouveau mot de passe Servelly',
+    paragraphs: ['Vous avez demandé à changer le mot de passe de votre compte Servelly.'],
+    action: { label: 'Choisir un nouveau mot de passe', url: input.url },
+    note: 'Ce lien est valable 30 minutes et ne sert qu’une fois. Si vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas.',
+  });
+}
+
+/** Sécurité, lot 2 — confirmer l'adresse e-mail du compte (7 jours) */
+export function verifyEmailMail(input: AccountMailBase & { url: string }): Mail {
+  return accountMail({
+    ...input,
+    subject: 'Confirmez votre adresse e-mail Servelly',
+    paragraphs: [
+      'Bienvenue chez Servelly ! Confirmez votre adresse e-mail : c’est elle qui reçoit vos codes d’activation, vos factures et le lien en cas de mot de passe oublié.',
+    ],
+    action: { label: 'Confirmer mon adresse', url: input.url },
+    note: 'Ce lien est valable 7 jours. Si vous n’avez pas créé de compte Servelly, ignorez cet e-mail.',
+  });
+}
+
+/** Sécurité, lot 2 — prévenir après un changement de mot de passe */
+export function passwordChangedMail(input: AccountMailBase & { when: string }): Mail {
+  return accountMail({
+    ...input,
+    subject: 'Votre mot de passe Servelly a été changé',
+    paragraphs: [
+      `Le mot de passe de votre compte Servelly a été changé le ${input.when}. Tous vos appareils ont été déconnectés.`,
+    ],
+    note: 'Ce n’est pas vous ? Utilisez tout de suite « Mot de passe oublié » sur la page de connexion, puis signalez-le depuis l’onglet Sécurité de votre portail.',
+  });
+}
+
+/** Sécurité, lot 2 — connexion depuis un appareil jamais vu sur ce compte */
+export function newLoginMail(
+  input: AccountMailBase & { when: string; device: string; ip: string | null },
+): Mail {
+  return accountMail({
+    ...input,
+    subject: 'Nouvelle connexion à votre compte Servelly',
+    paragraphs: [
+      `Une connexion à votre compte a eu lieu le ${input.when} depuis un nouvel appareil : ${input.device}${input.ip ? ` (adresse ${input.ip})` : ''}.`,
+    ],
+    note: 'C’est vous ? Rien à faire. Sinon, changez votre mot de passe (« Mot de passe oublié ») et déconnectez les autres appareils depuis l’onglet Sécurité de votre portail.',
+  });
+}

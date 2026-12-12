@@ -193,7 +193,8 @@
     "fiscalYear_year_not_over": "The year is not over yet.",
     "fiscalYear_day_open": "A day of this year is still open: run its Z report first.",
     "fiscalYear_previous_open": "Close the previous year first.",
-    "demoLocked": "Closed in the online demo. Install Servelly to try everything."
+    "demoLocked": "Closed in the online demo. Install Servelly to try everything.",
+    "cloudWeakPassword": "This password is too simple: at least 10 characters, not a common password, without your email."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -229,7 +230,14 @@
     "hidePassword": "Hide password",
     "noAccount": "No account yet?",
     "createAccount": "Create my account",
-    "securityReminder": "Servelly will never ask for your password or PIN by email, text, WhatsApp or phone."
+    "securityReminder": "Servelly will never ask for your password or PIN by email, text, WhatsApp or phone.",
+    "passwordRule": "At least {{min}} characters, not a common password.",
+    "passwordsDiffer": "The two passwords do not match.",
+    "passwordProblems": {
+      "TOO_SHORT": "The password must be at least {{min}} characters long.",
+      "TOO_COMMON": "This password is too common: attackers try it first. Choose another one.",
+      "LOOKS_LIKE_EMAIL": "The password must not reuse your email or your name."
+    }
   },
   "roles": {
     "owner": "Manager",
@@ -1999,7 +2007,11 @@
       "INTERNAL": "Something went wrong. Try again.",
       "ACCOUNT_BLOCKED": "This account is suspended. Contact Servelly.",
       "INVOICE_NOT_FOUND": "This invoice does not exist.",
-      "TOO_MANY_REPORTS": "You have already sent 10 reports today. Try again tomorrow."
+      "TOO_MANY_REPORTS": "You have already sent 10 reports today. Try again tomorrow.",
+      "WEAK_PASSWORD": "This password is too simple: at least 10 characters, not a common password, without your email.",
+      "LINK_EXPIRED": "This link is no longer valid (already used or too old). Ask for a new one.",
+      "ALREADY_VERIFIED": "Your address is already confirmed.",
+      "SESSION_NOT_FOUND": "This device is already signed out."
     },
     "tabs": {
       "establishments": "Businesses",
@@ -2169,7 +2181,50 @@
           "whatsapp": "WhatsApp",
           "other": "Other"
         }
+      },
+      "devices": {
+        "title": "Signed-in devices",
+        "help": "A lost device or one you do not recognise? Sign it out, then change your password.",
+        "current": "This device",
+        "since": "Signed in on {{date}}",
+        "revoke": "Sign out",
+        "revokeOthers": "Sign out all others"
+      },
+      "events": {
+        "title": "Recent sign-ins",
+        "ok": "Successful",
+        "failed": "Failed",
+        "methods": {
+          "password": "password",
+          "google": "Google",
+          "reset": "new password"
+        }
       }
+    },
+    "forgot": {
+      "link": "Forgot your password?",
+      "title": "Forgot password",
+      "lead": "Enter your account email: we will send you a link to choose a new password.",
+      "submit": "Send the link",
+      "sent": "If an account exists for {{email}}, an email is on its way. The link is valid for 30 minutes. Check your spam folder too."
+    },
+    "reset": {
+      "title": "New password",
+      "lead": "Choose a new password. All your devices will be signed out.",
+      "password": "New password",
+      "confirm": "Confirm",
+      "submit": "Save and sign in",
+      "backToLogin": "Back to sign-in"
+    },
+    "verify": {
+      "title": "Address confirmation",
+      "checking": "Checking the link…",
+      "ok": "Thank you, your email address is confirmed.",
+      "continue": "Open my portal",
+      "bannerTitle": "Confirm your email address.",
+      "bannerText": "We sent a link to {{email}}. It is also used if you forget your password.",
+      "resend": "Resend the link",
+      "resent": "Link sent again."
     }
   },
   "admin": {
@@ -2602,7 +2657,7 @@
         "cityPlaceholder": "City (e.g. Kinshasa)",
         "phonePlaceholder": "Phone (+243 …)"
       },
-      "passwordHint": "At least 8 characters. The till will ask for it to connect to your account.",
+      "passwordHint": "At least 10 characters, not a common password. The till will ask for it to connect to your account.",
       "submit": "Create my account",
       "creating": "Creating…",
       "already": "Already have an account?",
@@ -2615,7 +2670,9 @@
         "ACCOUNT_BLOCKED": "This account is suspended. Contact Servelly.",
         "NETWORK": "No connection. Check the Internet and try again.",
         "UNKNOWN": "Something went wrong. Try again in a moment.",
-        "VALIDATION": "Check the fields: something is missing or not valid."
+        "VALIDATION": "Check the fields: something is missing or not valid.",
+        "WEAK_PASSWORD": "This password is too simple: at least 10 characters, not a common password, without your email.",
+        "TOO_MANY_ATTEMPTS": "Too many attempts from this connection. Try again in an hour."
       },
       "step1": {
         "title": "Create your account",

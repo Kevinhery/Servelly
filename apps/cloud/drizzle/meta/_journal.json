@@ -57,6 +57,13 @@
       "when": 1797095690799,
       "tag": "0007_security_phishing",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797096381374,
+      "tag": "0008_security_accounts",
+      "breakpoints": true
     }
   ]
 }
