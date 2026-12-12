@@ -166,3 +166,10 @@ export const publicDownloadSchema = z.object({
   url: z.string().nullable(),
 });
 export type PublicDownload = z.infer<typeof publicDownloadSchema>;
+
+/** Windows (caisse) et Android (téléphones des serveurs) ; debug = APK d'essai non signé */
+export const publicDownloadsSchema = z.object({
+  windows: publicDownloadSchema,
+  android: publicDownloadSchema.extend({ debug: z.boolean() }),
+});
+export type PublicDownloads = z.infer<typeof publicDownloadsSchema>;

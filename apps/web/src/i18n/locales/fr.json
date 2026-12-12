@@ -1975,7 +1975,8 @@
       "establishments": "Établissements",
       "dashboard": "Tableau de bord",
       "subscriptions": "Abonnements",
-      "invoices": "Factures"
+      "invoices": "Factures",
+      "downloads": "Télécharger"
     },
     "modules": {
       "table": "Servelly Table",
@@ -2073,6 +2074,32 @@
       "credit": "Avoir",
       "creditedBy": "annulée par l'avoir {{number}}",
       "pdf": "Télécharger"
+    },
+    "downloads": {
+      "title": "Installer Servelly",
+      "lead": "Commencez par la démo : vous essayez tout sur votre ordinateur avant de passer à votre boutique.",
+      "soon": "Bientôt disponible ici.",
+      "demo": {
+        "title": "Essayer en mode démo",
+        "text": "Installez Servelly sur l’ordinateur de la caisse et essayez-le avec la boutique de démonstration : commandes, cuisine, encaissement, clôture. Sans compte et sans Internet.",
+        "button": "Télécharger pour Windows",
+        "note": "Rien n’est envoyé en ligne pendant la démo."
+      },
+      "activate": {
+        "title": "Passer à votre boutique",
+        "text": "Quand vous êtes prêt, ouvrez Paramètres > Compte Servelly dans la caisse et connectez-vous. La fiche de « {{shop}} » y descend toute seule.",
+        "with": "Votre identifiant :",
+        "note": "Le code d’activation arrive par e-mail après le paiement (onglet Abonnements)."
+      },
+      "android": {
+        "title": "Téléphones des serveurs",
+        "text": "Installez l’application sur les téléphones Android des serveurs. Ils prennent les commandes à table et les envoient en cuisine par le Wi-Fi de la salle.",
+        "button": "Télécharger l’APK",
+        "debug": "Version d’essai : la version finale arrive bientôt.",
+        "note": "Sur le téléphone, autorisez l’installation depuis cette source quand Android le demande."
+      },
+      "requirements": "Caisse : ordinateur Windows 10 ou 11. Serveurs : téléphone Android 8 ou plus récent.",
+      "version": "Version {{version}} · {{size}} Mo"
     }
   },
   "admin": {

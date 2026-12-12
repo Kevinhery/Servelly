@@ -8,13 +8,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { VAT_RATE_BP, vatOf } from '@restokasa/core';
-import type { PublicDownload, PublicOffers } from '@restokasa/shared';
+import type { PublicDownload, PublicDownloads, PublicOffers } from '@restokasa/shared';
 import { LICENSED_MODULES, type LicensedModule } from '@restokasa/shared';
 import { listPrices } from './billing';
 import type { CloudDb } from './db';
 
 const DEFAULT_DOWNLOAD_DIR = fileURLToPath(new URL('../../desktop/release', import.meta.url));
 const INSTALLER = /^Servelly-Setup-(\d+\.\d+\.\d+)\.exe$/;
+/** APK des téléphones (copié par `pnpm build:apk`) ; « -debug » = version d'essai non signée */
+const ANDROID = /^Servelly-Android-(\d+\.\d+\.\d+)(-debug)?\.apk$/;
 
 /** Version la plus récente d'abord (1.10.0 après 1.9.0) */
 function byVersionDesc(a: string, b: string): number {
@@ -37,6 +39,27 @@ export function latestInstaller(
     file: found.f,
     version: found.m[1] as string,
     sizeBytes: statSync(join(dir, found.f)).size,
+  };
+}
+
+/** APK le plus récent ; à version égale, l'APK signé passe avant celui d'essai */
+export function latestApk(
+  dir: string,
+): { file: string; version: string; sizeBytes: number; debug: boolean } | null {
+  if (!existsSync(dir)) return null;
+  const found = readdirSync(dir)
+    .map((f) => ({ f, m: ANDROID.exec(f) }))
+    .filter((x): x is { f: string; m: RegExpExecArray } => x.m !== null)
+    .sort(
+      (a, b) =>
+        byVersionDesc(a.m[1] as string, b.m[1] as string) || Number(!!a.m[2]) - Number(!!b.m[2]),
+    )[0];
+  if (!found) return null;
+  return {
+    file: found.f,
+    version: found.m[1] as string,
+    sizeBytes: statSync(join(dir, found.f)).size,
+    debug: !!found.m[2],
   };
 }
 
@@ -82,6 +105,45 @@ export function registerPublic(
         .send('Installateur pas encore disponible.');
     return reply
       .header('content-type', 'application/vnd.microsoft.portable-executable')
+      .header('content-length', String(f.sizeBytes))
+      .header('content-disposition', `attachment; filename="${f.file}"`)
+      .send(createReadStream(join(downloadDir, f.file)));
+  });
+
+  /** Versions à télécharger : Windows (caisse, démarre en démo) et Android (serveurs) */
+  app.get('/v1/public/downloads', async (): Promise<PublicDownloads> => {
+    const w = latestInstaller(downloadDir);
+    const a = latestApk(downloadDir);
+    return {
+      windows: w
+        ? {
+            available: true,
+            version: w.version,
+            sizeBytes: w.sizeBytes,
+            url: '/telecharger/windows',
+          }
+        : { available: false, version: null, sizeBytes: null, url: null },
+      android: a
+        ? {
+            available: true,
+            version: a.version,
+            sizeBytes: a.sizeBytes,
+            url: '/telecharger/android',
+            debug: a.debug,
+          }
+        : { available: false, version: null, sizeBytes: null, url: null, debug: false },
+    };
+  });
+
+  app.get('/telecharger/android', async (_request, reply) => {
+    const f = latestApk(downloadDir);
+    if (!f)
+      return reply
+        .status(404)
+        .type('text/plain; charset=utf-8')
+        .send('Application Android pas encore disponible.');
+    return reply
+      .header('content-type', 'application/vnd.android.package-archive')
       .header('content-length', String(f.sizeBytes))
       .header('content-disposition', `attachment; filename="${f.file}"`)
       .send(createReadStream(join(downloadDir, f.file)));

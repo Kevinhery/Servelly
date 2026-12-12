@@ -17,7 +17,12 @@ import {
   Plus,
   Printer,
   Receipt,
+  Download,
   Mail,
+  MonitorSmartphone as Monitor,
+  Smartphone,
+  Sparkles,
+  Store,
 } from '../components/icons';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +43,7 @@ import {
   PasswordInput,
   PillInput,
 } from '../components/auth';
-import { useAuthOptions } from '../site/api';
+import { useAuthOptions, useDownloads } from '../site/api';
 import {
   Field,
   Modal,
@@ -67,7 +72,7 @@ import {
 } from './api';
 
 type PerCurrency = { CDF: number; USD: number };
-type Tab = 'establishments' | 'dashboard' | 'subscriptions' | 'invoices';
+type Tab = 'downloads' | 'establishments' | 'dashboard' | 'subscriptions' | 'invoices';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -165,13 +170,139 @@ function Login() {
   );
 }
 
+/**
+ * F17.14 — téléchargements, dans l'ordre où on les utilise : la démo d'abord
+ * (l'installateur Windows démarre en mode démo, sans compte ni Internet),
+ * puis le passage à sa boutique, puis l'application des serveurs (Android).
+ */
+function Downloads({ overview }: { overview: PortalOverview }) {
+  const { t } = useTranslation();
+  const dl = useDownloads();
+  const mb = (n: number | null) => (n ? Math.round(n / 1_000_000) : null);
+  const shop = overview.establishments[0]?.name ?? '';
+  const win = dl.data?.windows;
+  const apk = dl.data?.android;
+  const big =
+    'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-bold';
+  const soon = (
+    <p className="rounded-xl bg-sunken px-4 py-3 text-sm text-muted">
+      {t('portal.downloads.soon')}
+    </p>
+  );
+  return (
+    <section className="flex flex-col gap-4" data-testid="portal-downloads">
+      <div>
+        <h2 className="text-2xl font-extrabold text-primary-ink">{t('portal.downloads.title')}</h2>
+        <p className="text-muted">{t('portal.downloads.lead')}</p>
+      </div>
+      <ol className="grid gap-4 lg:grid-cols-3">
+        {/* 1. La démo d'abord */}
+        <li
+          className="flex flex-col gap-3 rounded-3xl border-2 border-accent bg-accent-soft/40 p-5"
+          data-testid="portal-download-demo"
+        >
+          <StepHead n={1} icon={<Sparkles size={20} aria-hidden="true" />}>
+            {t('portal.downloads.demo.title')}
+          </StepHead>
+          <p className="flex-1 text-sm">{t('portal.downloads.demo.text')}</p>
+          {win?.available ? (
+            <a
+              href={win.url ?? '#'}
+              className={`${big} bg-accent text-on-accent hover:brightness-105`}
+              data-testid="portal-download-windows"
+            >
+              <Download size={16} aria-hidden="true" />
+              {t('portal.downloads.demo.button')}
+            </a>
+          ) : (
+            soon
+          )}
+          {win?.available && (
+            <p className="text-center text-xs text-muted">
+              {t('portal.downloads.version', { version: win.version, size: mb(win.sizeBytes) })}
+            </p>
+          )}
+          <p className="text-xs text-muted">{t('portal.downloads.demo.note')}</p>
+        </li>
+        {/* 2. Sa vraie boutique */}
+        <li className={`${cardCls} flex flex-col gap-3 p-5`} data-testid="portal-download-activate">
+          <StepHead n={2} icon={<Store size={20} aria-hidden="true" />}>
+            {t('portal.downloads.activate.title')}
+          </StepHead>
+          <p className="text-sm">{t('portal.downloads.activate.text', { shop })}</p>
+          <p className="rounded-xl bg-sunken px-4 py-3 text-sm">
+            {t('portal.downloads.activate.with')}{' '}
+            <strong className="break-all">{overview.account.email}</strong>
+          </p>
+          <p className="text-xs text-muted">{t('portal.downloads.activate.note')}</p>
+        </li>
+        {/* 3. Les téléphones des serveurs */}
+        <li className={`${cardCls} flex flex-col gap-3 p-5`} data-testid="portal-download-android">
+          <StepHead n={3} icon={<Smartphone size={20} aria-hidden="true" />}>
+            {t('portal.downloads.android.title')}
+          </StepHead>
+          <p className="flex-1 text-sm">{t('portal.downloads.android.text')}</p>
+          {apk?.available ? (
+            <a
+              href={apk.url ?? '#'}
+              className={`${big} bg-primary text-on-primary hover:bg-primary-hover`}
+              data-testid="portal-download-apk"
+            >
+              <Download size={16} aria-hidden="true" />
+              {t('portal.downloads.android.button', {
+                version: apk.version,
+                size: mb(apk.sizeBytes),
+              })}
+            </a>
+          ) : (
+            soon
+          )}
+          {apk?.available && (
+            <p className="text-center text-xs text-muted">
+              {t('portal.downloads.version', { version: apk.version, size: mb(apk.sizeBytes) })}
+            </p>
+          )}
+          {apk?.debug && (
+            <p className="text-xs font-semibold text-accent-ink" data-testid="portal-apk-debug">
+              {t('portal.downloads.android.debug')}
+            </p>
+          )}
+          <p className="text-xs text-muted">{t('portal.downloads.android.note')}</p>
+        </li>
+      </ol>
+      <p className="flex items-center gap-2 text-sm text-muted">
+        <Monitor size={16} aria-hidden="true" />
+        {t('portal.downloads.requirements')}
+      </p>
+    </section>
+  );
+}
+
+function StepHead({ n, icon, children }: { n: number; icon: ReactNode; children: ReactNode }) {
+  return (
+    <h3 className="flex items-center gap-3 text-lg font-extrabold text-primary-ink">
+      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
+        {icon}
+      </span>
+      <span>
+        <span className="sr-only">{n}. </span>
+        {children}
+      </span>
+    </h3>
+  );
+}
+
 function Shell() {
   const { t } = useTranslation();
   const { data, isError, error } = useOverview();
   const logout = useLogout();
   const errorMessage = useErrorMessage();
-  const [tab, setTab] = useState<Tab>('establishments');
+  const [chosen, setTab] = useState<Tab | null>(null);
+  // Tant qu'aucune caisse n'est reliée, on commence par « Télécharger » (démo d'abord)
+  const hasStation = data?.establishments.some((e) => e.stations.some((s) => !s.revokedAt));
+  const tab: Tab = chosen ?? (data && !hasStation ? 'downloads' : 'establishments');
   const tabs: { id: Tab; icon: ReactNode }[] = [
+    { id: 'downloads', icon: <Download size={18} aria-hidden="true" /> },
     { id: 'establishments', icon: <Building2 size={18} aria-hidden="true" /> },
     { id: 'dashboard', icon: <BarChart3 size={18} aria-hidden="true" /> },
     { id: 'subscriptions', icon: <CreditCard size={18} aria-hidden="true" /> },
@@ -224,6 +355,7 @@ function Shell() {
           </p>
         )}
         {data && <ExpiryAlerts overview={data} />}
+        {data && tab === 'downloads' && <Downloads overview={data} />}
         {data && tab === 'establishments' && <Establishments overview={data} />}
         {data && tab === 'dashboard' && <Dashboard overview={data} />}
         {data && tab === 'subscriptions' && <Subscriptions overview={data} />}
@@ -320,7 +452,7 @@ function PendingNote({ id }: { id: string }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1" data-testid={`portal-pending-${id}`}>
-      <span className="self-start rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-warning-ink">
+      <span className="self-start rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-accent-ink">
         {t('portal.subscription.pending')}
       </span>
       <p className="text-sm text-muted">{t('portal.subscription.pendingHint')}</p>

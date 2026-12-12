@@ -30,6 +30,15 @@ test.describe('E17 — portail en ligne du titulaire', () => {
     await page.getByTestId('portal-login-submit').click();
 
     await expect(page.getByTestId('portal-account')).toContainText('Maman Pauline');
+    // F17.14 — aucune caisse reliée : on commence par « Télécharger », la démo d'abord
+    const downloads = page.getByTestId('portal-downloads');
+    await expect(downloads.locator('ol > li').first()).toHaveAttribute(
+      'data-testid',
+      'portal-download-demo',
+    );
+    await expect(page.getByTestId('portal-download-activate')).toContainText(email);
+    await expect(page.getByTestId('portal-download-android')).toBeVisible();
+    await page.getByTestId('portal-tab-establishments').click();
     await expect(page.getByText('Chez Pauline')).toBeVisible();
     await expect(page.getByText('Aucun envoi reçu')).toBeVisible();
     // F17.12 — sans coupon, l'établissement attend son activation par Servelly

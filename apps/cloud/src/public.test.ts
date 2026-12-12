@@ -7,6 +7,7 @@ import type {
   CloudActivateResponse,
   CloudSessionResponse,
   PublicDownload,
+  PublicDownloads,
   PublicOffers,
 } from '@restokasa/shared';
 import { buildCloudApp } from './app';
@@ -132,6 +133,30 @@ describe('F17.14 site vitrine', () => {
     expect(file.statusCode).toBe(200);
     expect(file.headers['content-disposition']).toContain('Servelly-Setup-1.10.0.exe');
     expect(file.body).toBe('récent!');
+  });
+
+  it('téléchargements : Windows et Android, l’APK signé passe avant celui d’essai', async () => {
+    let both = (await app.inject('/v1/public/downloads')).json<PublicDownloads>();
+    expect(both.android).toMatchObject({ available: false, debug: false });
+    expect((await app.inject('/telecharger/android')).statusCode).toBe(404);
+
+    writeFileSync(join(downloadDir, 'Servelly-Android-1.2.0-debug.apk'), 'essai');
+    both = (await app.inject('/v1/public/downloads')).json<PublicDownloads>();
+    expect(both.android).toMatchObject({ available: true, version: '1.2.0', debug: true });
+    expect(both.windows).toMatchObject({ available: true, version: '1.10.0' });
+
+    writeFileSync(join(downloadDir, 'Servelly-Android-1.2.0.apk'), 'signé');
+    writeFileSync(join(downloadDir, 'Servelly-Android-1.1.0.apk'), 'ancien');
+    both = (await app.inject('/v1/public/downloads')).json<PublicDownloads>();
+    expect(both.android).toMatchObject({
+      version: '1.2.0',
+      debug: false,
+      url: '/telecharger/android',
+    });
+    const apk = await app.inject('/telecharger/android');
+    expect(apk.headers['content-type']).toBe('application/vnd.android.package-archive');
+    expect(apk.headers['content-disposition']).toContain('Servelly-Android-1.2.0.apk');
+    expect(apk.body).toBe('signé');
   });
 
   it('connexion Google : état vérifié, nouveau compte terminé sur le site, puis connexion directe', async () => {

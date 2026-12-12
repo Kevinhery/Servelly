@@ -2,7 +2,7 @@
 // production signé ; sans elle : APK de debug, pour les essais.
 //   pnpm build:apk
 import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,3 +35,12 @@ execSync(`"${gradlew}" ${release ? 'assembleRelease' : 'assembleDebug'}`, {
 const out = release ? 'release/app-release.apk' : 'debug/app-debug.apk';
 console.warn(`APK prêt : ${join(here, 'android/app/build/outputs/apk', out)}`);
 if (!release) console.warn(`(APK de debug : clé de signature introuvable dans ${signing})`);
+
+// F17.14 — copie à côté de l'installateur Windows : le serveur Servelly la
+// propose au téléchargement (site et portail). « -debug » = version d'essai.
+const version = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version;
+const releaseDir = join(here, '..', 'desktop', 'release');
+mkdirSync(releaseDir, { recursive: true });
+const published = join(releaseDir, `Servelly-Android-${version}${release ? '' : '-debug'}.apk`);
+copyFileSync(join(here, 'android/app/build/outputs/apk', out), published);
+console.warn(`Copié pour le téléchargement : ${published}`);

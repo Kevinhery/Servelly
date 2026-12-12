@@ -1975,7 +1975,8 @@
       "establishments": "Businesses",
       "dashboard": "Dashboard",
       "subscriptions": "Subscriptions",
-      "invoices": "Invoices"
+      "invoices": "Invoices",
+      "downloads": "Download"
     },
     "modules": {
       "table": "Servelly Table",
@@ -2073,6 +2074,32 @@
       "credit": "Credit note",
       "creditedBy": "cancelled by credit note {{number}}",
       "pdf": "Download"
+    },
+    "downloads": {
+      "title": "Install Servelly",
+      "lead": "Start with the demo: try everything on your computer before switching to your shop.",
+      "soon": "Available here soon.",
+      "demo": {
+        "title": "Try the demo",
+        "text": "Install Servelly on the till computer and try it with the demo shop: orders, kitchen, payment, closing. No account and no Internet needed.",
+        "button": "Download for Windows",
+        "note": "Nothing is sent online during the demo."
+      },
+      "activate": {
+        "title": "Switch to your shop",
+        "text": "When you are ready, open Settings > Servelly account in the till and sign in. The details of “{{shop}}” come down on their own.",
+        "with": "Your sign-in:",
+        "note": "The activation code arrives by email after payment (Subscriptions tab)."
+      },
+      "android": {
+        "title": "Waiters’ phones",
+        "text": "Install the app on the waiters’ Android phones. They take orders at the table and send them to the kitchen over the floor Wi-Fi.",
+        "button": "Download the APK",
+        "debug": "Test version: the final version is coming soon.",
+        "note": "On the phone, allow installs from this source when Android asks."
+      },
+      "requirements": "Till: Windows 10 or 11 computer. Waiters: Android 8 phone or newer.",
+      "version": "Version {{version}} · {{size}} MB"
     }
   },
   "admin": {

@@ -6,6 +6,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   cloudSessionResponseSchema,
   publicDownloadSchema,
+  publicDownloadsSchema,
   publicOffersSchema,
   type CloudSessionResponse,
   type GoogleSignupRequest,
@@ -50,6 +51,14 @@ export function useDownload() {
   return useQuery({
     queryKey: ['site', 'download'],
     queryFn: async () => publicDownloadSchema.parse(await call('/v1/public/download')),
+  });
+}
+
+/** Windows (caisse, démarre en démo) et Android (téléphones des serveurs) */
+export function useDownloads() {
+  return useQuery({
+    queryKey: ['site', 'downloads'],
+    queryFn: async () => publicDownloadsSchema.parse(await call('/v1/public/downloads')),
   });
 }
 
