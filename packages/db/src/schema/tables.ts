@@ -15,8 +15,17 @@ export const establishment = sqliteTable('establishment', {
   /** Numéro d'identification fiscale (NIF) */
   taxId: text('tax_id'),
   rccm: text('rccm'),
-  /** Logo en data URL (PNG), imprimé sur le ticket */
+  /** Lot B — identification nationale (Id. Nat.) */
+  idNat: text('id_nat'),
+  /** Lot B — raison sociale, si elle diffère du nom commercial */
+  legalName: text('legal_name'),
+  city: text('city'),
+  phone: text('phone'),
+  email: text('email'),
+  /** Logo en data URL (PNG ou JPEG réduit) : écrans et pages A4 */
   logo: text('logo'),
+  /** Lot B — même logo en noir et blanc pour l'imprimante de tickets : « LxH:base64 » (1 bit par point) */
+  logoRaster: text('logo_raster'),
   mainCurrency: text('main_currency', { enum: ['CDF', 'USD'] })
     .notNull()
     .default('CDF'),
@@ -229,3 +238,31 @@ export const syncConflict = sqliteTable('sync_conflict', {
   error: text('error').notNull(),
   createdAt: text('created_at').notNull(),
 });
+
+/**
+ * Lot B — coordonnées de l'établissement au fil du temps, EN AJOUT SEUL :
+ * une ligne à chaque modification. Une facture réimprimée reprend celles qui
+ * étaient en vigueur le jour de la vente (« un ticket payé n'est jamais modifié »).
+ */
+export const establishmentProfile = sqliteTable(
+  'establishment_profile',
+  {
+    ...commonColumns,
+    establishmentId: text('establishment_id')
+      .notNull()
+      .references(() => establishment.id),
+    /** À partir de quand ces coordonnées s'appliquent (ISO 8601) */
+    effectiveFrom: text('effective_from').notNull(),
+    name: text('name').notNull(),
+    legalName: text('legal_name'),
+    address: text('address'),
+    city: text('city'),
+    phone: text('phone'),
+    email: text('email'),
+    taxId: text('tax_id'),
+    rccm: text('rccm'),
+    idNat: text('id_nat'),
+    logoRaster: text('logo_raster'),
+  },
+  (t) => [index('establishment_profile_from_idx').on(t.effectiveFrom)],
+);

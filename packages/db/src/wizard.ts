@@ -58,7 +58,7 @@ export async function createEstablishment(
       address: e.address || null,
       taxId: e.taxId || null,
       rccm: e.rccm || null,
-      receiptHeader: e.phone ? `Tél. ${e.phone}` : null,
+      phone: e.phone || null,
       mainCurrency: input.mainCurrency,
       cashRoundingCdf: input.cashRoundingCdf,
     });

@@ -129,8 +129,9 @@ describe('E15 activation du poste principal et licences', () => {
     const est = h.db.select().from(establishment).get();
     expect(est).toMatchObject({
       address: 'Avenue Mama Yemo, Lubumbashi',
+      city: 'Kinshasa',
       taxId: 'A7654321Z',
-      receiptHeader: 'Tél. +243 81 222 3333',
+      phone: '+243 81 222 3333',
     });
     expect(verifyAuditChain(h.db).ok).toBe(true);
     const again = await post('/api/licence/activate', signup);

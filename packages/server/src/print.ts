@@ -23,6 +23,9 @@ import {
   printCount,
   printingPrepStations,
   printSettingsRows,
+  establishmentProfileAt,
+  hasEstablishmentProfile,
+  establishmentProfile as establishmentProfileTable,
   retryPrintJob,
   station as stationTable,
   tableNameOf,
@@ -52,8 +55,13 @@ import {
   type ReportData,
 } from '@restokasa/printing';
 import {
+  establishmentLines,
+  establishmentSettingsSchema,
   formatMoney,
+  parseLogoRaster,
   printingSettingsSchema,
+  type EstablishmentPublic,
+  type EstablishmentSettings,
   printerTargetSchema,
   type CurrencyCode,
   type PrintingSettings,
@@ -143,17 +151,19 @@ export function createPrintService(options: PrintServiceOptions) {
   const now = options.now ?? (() => new Date());
   const transportFor = options.transportFor ?? printerTransport;
 
-  const settings = () => {
+  /**
+   * Réglages d'impression. `at` (date d'une facture) : coordonnées de ce
+   * jour-là (lot B), pour qu'une réimpression ressorte à l'identique.
+   */
+  const settings = (at?: string) => {
     const { establishment: est, station: st } = printSettingsRows(db, options.stationId);
+    const who = (at ? establishmentProfileAt(db, at) : null) ?? est;
+    const raster = who?.logoRaster ? parseLogoRaster(who.logoRaster) : null;
     return {
       branding: {
-        name: est?.name ?? 'Servelly',
-        headerLines: [
-          ...lines(est?.address),
-          ...(est?.rccm ? [`RCCM ${est.rccm}`] : []),
-          ...(est?.taxId ? [`NIF ${est.taxId}`] : []),
-          ...lines(est?.receiptHeader),
-        ],
+        name: who?.name ?? 'Servelly',
+        logo: raster,
+        headerLines: [...(who ? establishmentLines(who) : []), ...lines(est?.receiptHeader)],
         footerLines: lines(est?.receiptFooter),
       },
       width: (est?.paperWidth === 58 ? 58 : 80) as PaperWidth,
@@ -289,10 +299,10 @@ export function createPrintService(options: PrintServiceOptions) {
       }
     }
 
-    const s = settings();
     const kinds = kind === 'bill' ? (['bill'] as const) : (['receipt', 'invoice'] as const);
     // E13 — ticket payé : numéro de facture, date de la vente, TVA
     const invoice = kind === 'bill' ? undefined : invoiceOfTicket(db, t.id);
+    const s = settings(invoice?.issuedAt);
     const buyer = customerFiscalInfo(db, t.customerId);
     const who =
       customer ??
@@ -339,7 +349,7 @@ export function createPrintService(options: PrintServiceOptions) {
     const facts = creditFactsOfNote(db, note.id, note.ticketId);
     const original = invoiceOfTicket(db, note.ticketId);
     const buyer = customerFiscalInfo(db, t.customerId);
-    const s = settings();
+    const s = settings(note.createdAt);
     const totals: LabelValue[] = [];
     for (const c of ['CDF', 'USD'] as const) {
       const sum = facts.filter((f) => f.currency === c).reduce((a, f) => a + f.net, 0);
@@ -614,15 +624,97 @@ export function registerPrinting(
   });
 
   // E9 — en-tête des pages A4 (bon de commande, relevé client)
-  app.get('/api/establishment', { preHandler: auth.requireAuth }, async () => {
+  const publicView = (): EstablishmentPublic => {
     const { establishment: est } = printSettingsRows(deps.db, print.stationId);
     return {
       name: est?.name ?? 'Servelly',
+      legalName: est?.legalName ?? null,
       address: est?.address ?? null,
-      rccm: est?.rccm ?? null,
+      city: est?.city ?? null,
+      phone: est?.phone ?? null,
+      email: est?.email ?? null,
       taxId: est?.taxId ?? null,
+      rccm: est?.rccm ?? null,
+      idNat: est?.idNat ?? null,
+      logo: est?.logo ?? null,
     };
-  });
+  };
+  app.get('/api/establishment', { preHandler: auth.requireAuth }, async () => publicView());
+
+  // Lot B — écran « Mon établissement » : coordonnées et logo (gérant)
+  const settingsOf = (): EstablishmentSettings => {
+    const { establishment: est } = printSettingsRows(deps.db, print.stationId);
+    return { ...publicView(), logoRaster: est?.logoRaster ?? null };
+  };
+  app.get(
+    '/api/settings/establishment',
+    { preHandler: auth.requirePermission('settings.manage') },
+    async () => settingsOf(),
+  );
+  app.put(
+    '/api/settings/establishment',
+    {
+      preHandler: auth.requirePermission('settings.manage'),
+      // Le logo (deux versions) dépasse la limite ordinaire des requêtes
+      bodyLimit: 512 * 1024,
+    },
+    async (request) => {
+      const body = establishmentSettingsSchema.parse(request.body);
+      const { establishment: est } = printSettingsRows(deps.db, print.stationId);
+      if (!est) throw new AppError(404, 'NOT_FOUND', 'errors.notFound');
+      const before = settingsOf();
+      const at = (deps.now ?? (() => new Date()))().toISOString();
+      // Le journal note ce qui change, sans recopier les images
+      const forAudit = (v: EstablishmentSettings) => ({
+        ...v,
+        logo: v.logo ? `${v.logo.length} caractères` : null,
+        logoRaster: v.logoRaster ? v.logoRaster.split(':')[0] : null,
+      });
+      const profile = (v: EstablishmentSettings, from: string) => ({
+        establishmentId: est.id,
+        effectiveFrom: from,
+        name: v.name,
+        legalName: v.legalName,
+        address: v.address,
+        city: v.city,
+        phone: v.phone,
+        email: v.email,
+        taxId: v.taxId,
+        rccm: v.rccm,
+        idNat: v.idNat,
+        logoRaster: v.logoRaster,
+      });
+      deps.write(request, (tx) => {
+        // Première modification : on garde d'abord les coordonnées d'origine,
+        // valables pour toutes les factures déjà faites
+        if (!hasEstablishmentProfile(tx.db)) {
+          tx.insert(establishmentProfileTable, profile(before, '1970-01-01T00:00:00.000Z'));
+        }
+        tx.update(establishmentTable, est.id, {
+          name: body.name,
+          legalName: body.legalName,
+          address: body.address,
+          city: body.city,
+          phone: body.phone,
+          email: body.email,
+          taxId: body.taxId,
+          rccm: body.rccm,
+          idNat: body.idNat,
+          logo: body.logo,
+          logoRaster: body.logoRaster,
+        });
+        tx.insert(establishmentProfileTable, profile(body, at));
+        tx.audit({
+          action: 'settings.establishment',
+          entity: 'establishment',
+          entityId: est.id,
+          before: forAudit(before),
+          after: forAudit(body),
+        });
+      });
+      return settingsOf();
+    },
+  );
 
   // F14.3 — réglages d'impression : imprimante du poste, largeur, en-tête et pied de page
   const manage = { preHandler: auth.requirePermission('settings.manage') };

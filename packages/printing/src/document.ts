@@ -16,6 +16,8 @@ export type Block =
   | { kind: 'rule'; char?: string }
   | { kind: 'feed'; lines?: number }
   | { kind: 'qr'; data: string }
+  /** Lot B — logo : 1 bit par point (1 = noir), `width` multiple de 8 */
+  | { kind: 'image'; width: number; height: number; data: Uint8Array }
   | { kind: 'drawer' }
   | { kind: 'cut' };
 
@@ -97,6 +99,9 @@ export function renderText(doc: PrintDocument): string {
       case 'qr':
         out.push(alignLine(`[QR ${b.data}]`, 'center', width));
         break;
+      case 'image':
+        out.push(alignLine('[LOGO]', 'center', width));
+        break;
       case 'drawer':
       case 'cut':
         break;
@@ -133,6 +138,9 @@ export function renderEscPos(doc: PrintDocument): Uint8Array {
         break;
       case 'qr':
         p.align('center').qr(b.data).feed(1).align('left');
+        break;
+      case 'image':
+        p.align('center').image(b.width, b.height, b.data).align('left');
         break;
       case 'drawer':
         p.openDrawer();

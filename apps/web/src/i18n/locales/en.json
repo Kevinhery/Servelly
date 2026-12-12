@@ -2973,5 +2973,33 @@
     },
     "today": "Today",
     "yesterday": "Yesterday"
+  },
+  "establishment": {
+    "title": "My business",
+    "hint": "The name, contact details and logo printed on your receipts, invoices and A4 pages.",
+    "logo": "Logo",
+    "noLogo": "No logo",
+    "chooseLogo": "Choose a logo",
+    "changeLogo": "Change the logo",
+    "removeLogo": "Remove the logo",
+    "printPreview": "On the receipt",
+    "logoHint": "PNG or JPG image. A simple logo on a white background prints best in black and white.",
+    "logoTooBig": "This image is too heavy, even reduced. Try a simpler image.",
+    "logoUnreadable": "This image cannot be read. Choose a PNG or JPG file.",
+    "historyHint": "Invoices already issued keep the details of the day of sale, even when reprinted.",
+    "invalid": "Check the email address.",
+    "saved": "Saved. The next receipts carry these details.",
+    "save": "Save",
+    "fields": {
+      "name": "Trading name (large on the receipt)",
+      "legalName": "Registered name (if different)",
+      "address": "Address",
+      "city": "City",
+      "phone": "Phone",
+      "email": "Email",
+      "taxId": "Tax ID (NIF)",
+      "rccm": "Trade register (RCCM)",
+      "idNat": "National ID (Id. Nat.)"
+    }
   }
 }

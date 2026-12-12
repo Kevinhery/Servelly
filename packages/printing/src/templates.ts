@@ -8,6 +8,8 @@ import { columns, COLUMNS, type Block, type PaperWidth, type PrintDocument } fro
 /** F14.3 — personnalisation : nom, mentions (adresse, RCCM, NIF…), pied de page. */
 export interface ReceiptBranding {
   name: string;
+  /** Lot B — logo noir et blanc, imprimé au-dessus du nom */
+  logo?: { width: number; height: number; data: Uint8Array } | null;
   headerLines: string[];
   footerLines: string[];
 }
@@ -98,6 +100,9 @@ export const LABELS_EN: ReceiptLabels = {
   rate: 'Rate',
 };
 
+const logoBlocks = (branding: ReceiptBranding): Block[] =>
+  branding.logo ? [{ kind: 'image', ...branding.logo }, { kind: 'feed' }] : [];
+
 const pre = (lines: string[], bold = false): Block[] =>
   lines.map((text) => ({ kind: 'pre', text, bold }) as Block);
 
@@ -110,6 +115,7 @@ export function receiptDocument(
 ): PrintDocument {
   const w = COLUMNS[width];
   const b: Block[] = [
+    ...logoBlocks(branding),
     { kind: 'text', text: branding.name, align: 'center', bold: true, double: true },
     ...branding.headerLines.map((text) => ({ kind: 'text', text, align: 'center' }) as Block),
     { kind: 'feed' },

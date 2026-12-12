@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
+  establishmentLines,
   SUPPLIER_PAYMENT_METHODS,
   establishmentHeaderSchema,
   formatMoney,
@@ -769,11 +770,13 @@ export function SheetHeader({ title, children }: { title: string; children?: Rea
   const { data: est } = useEstablishment();
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8mm' }}>
-      <div>
-        <div style={{ fontSize: '16pt', fontWeight: 700 }}>{est?.name}</div>
-        {est?.address && <div style={{ whiteSpace: 'pre-line' }}>{est.address}</div>}
-        {est?.rccm && <div>RCCM {est.rccm}</div>}
-        {est?.taxId && <div>NIF {est.taxId}</div>}
+      <div style={{ display: 'flex', gap: '4mm', alignItems: 'flex-start' }}>
+        {/* Lot B — logo de l'établissement */}
+        {est?.logo && <img src={est.logo} alt="" style={{ maxHeight: '22mm', maxWidth: '40mm' }} />}
+        <div>
+          <div style={{ fontSize: '16pt', fontWeight: 700 }}>{est?.name}</div>
+          {est && establishmentLines(est).map((l) => <div key={l}>{l}</div>)}
+        </div>
       </div>
       <div style={{ textAlign: 'right' }}>
         <div style={{ fontSize: '14pt', fontWeight: 700 }}>{title}</div>

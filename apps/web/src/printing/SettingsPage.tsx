@@ -24,6 +24,7 @@ import { PRINT_JOBS_KEY } from './PrintButtons';
 import { DevicesSettings } from '../devices/DevicesSettings';
 import { StationsSettings } from '../sync/StationsSettings';
 import { LicenceSettings } from '../licence/licence';
+import { EstablishmentSettings } from '../settings/EstablishmentSettings';
 
 const SETTINGS_KEY = ['settings', 'printing'] as const;
 
@@ -285,6 +286,8 @@ export function SettingsPage() {
     <div className="flex w-full max-w-4xl flex-col gap-4 text-left" data-testid="settings-page">
       <PageHeader title={t('nav.settings')} subtitle={t('settings.subtitle')} icon={Settings} />
       <LicenceSettings />
+      {/* Lot B — nom, coordonnées et logo */}
+      <EstablishmentSettings />
       <StationPrinting />
       {/* E13 — appareil fiscal et factures en attente */}
       <FiscalSettings />

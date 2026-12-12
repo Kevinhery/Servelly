@@ -7,7 +7,15 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or } from 'drizzle
 import { uuidv7 } from '@restokasa/core';
 import type { Db } from '../connection';
 import type { PRINT_JOB_KINDS } from '../schema';
-import { diningTable, establishment, prepStation, printJob, station, user } from '../schema';
+import {
+  diningTable,
+  establishment,
+  establishmentProfile,
+  prepStation,
+  printJob,
+  station,
+  user,
+} from '../schema';
 
 export type PrintJobRow = typeof printJob.$inferSelect;
 export type PrintJobKind = (typeof PRINT_JOB_KINDS)[number];
@@ -166,4 +174,26 @@ export function printingPrepStations(db: Db) {
     .from(prepStation)
     .where(and(isNull(prepStation.deletedAt), isNotNull(prepStation.printer)))
     .all();
+}
+
+/**
+ * Lot B — coordonnées en vigueur à une date (réimpression d'une facture) ;
+ * null si elles n'ont jamais été modifiées (les coordonnées actuelles valent).
+ */
+export function establishmentProfileAt(db: Db, at: string) {
+  return (
+    db
+      .select()
+      .from(establishmentProfile)
+      .where(lte(establishmentProfile.effectiveFrom, at))
+      .orderBy(desc(establishmentProfile.effectiveFrom), desc(establishmentProfile.id))
+      .limit(1)
+      .get() ?? null
+  );
+}
+
+export function hasEstablishmentProfile(db: Db): boolean {
+  return (
+    db.select({ id: establishmentProfile.id }).from(establishmentProfile).limit(1).all().length > 0
+  );
 }

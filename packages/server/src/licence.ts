@@ -284,12 +284,14 @@ export function registerLicence(
       const local = tx.db.select().from(establishment).limit(1).get();
       if (local) {
         const patch: Partial<typeof establishment.$inferInsert> = {};
-        if (!local.address && (online.address || online.city)) {
-          patch.address = [online.address, online.city].filter(Boolean).join(', ');
-        }
+        if (!local.address && online.address) patch.address = online.address;
+        if (!local.city && online.city) patch.city = online.city;
         if (!local.taxId && online.taxId) patch.taxId = online.taxId;
         if (!local.rccm && online.rccm) patch.rccm = online.rccm;
-        if (!local.receiptHeader && online.phone) patch.receiptHeader = `Tél. ${online.phone}`;
+        // Lot B — le téléphone a sa propre case (avant : ajouté à l'en-tête du ticket)
+        if (!local.phone && !local.receiptHeader?.includes('Tél.') && online.phone) {
+          patch.phone = online.phone;
+        }
         if (Object.keys(patch).length > 0) {
           const after = tx.update(establishment, local.id, patch);
           tx.audit({

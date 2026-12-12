@@ -74,6 +74,16 @@ export class EscPos {
     return this;
   }
 
+  /**
+   * Lot B — image noir et blanc (logo) : `GS v 0`, 1 bit par point, ligne par
+   * ligne, `width` multiple de 8. Commande comprise par les imprimantes ESC/POS courantes.
+   */
+  image(width: number, height: number, data: ArrayLike<number>): this {
+    const x = width / 8;
+    this.bytes.push(GS, 0x76, 0x30, 0, x & 0xff, x >> 8, height & 0xff, height >> 8);
+    return this.raw(data);
+  }
+
   /** Octets bruts (extension : logo bitmap préparé ailleurs). */
   raw(data: ArrayLike<number>): this {
     for (let i = 0; i < data.length; i++) this.bytes.push((data[i] ?? 0) & 0xff);

@@ -253,3 +253,18 @@ describe('F11.4 gabarit des rapports X et Z', () => {
     expect(drawerDocument().blocks).toEqual([{ kind: 'drawer' }]);
   });
 });
+
+describe('Lot B — logo imprimé', () => {
+  it('GS v 0 centré au-dessus du nom, « [LOGO] » dans l’aperçu', () => {
+    const logo = { width: 16, height: 2, data: new Uint8Array([0xff, 0x00, 0x0f, 0xf0]) };
+    const doc = receiptDocument(sample, { ...branding, logo }, LABELS_FR, 58);
+    expect(renderText(doc).split('\n')[0]?.trim()).toBe('[LOGO]');
+    const bytes = Array.from(renderEscPos(doc));
+    const at = bytes.findIndex((b, i) => b === 0x1d && bytes[i + 1] === 0x76);
+    expect(bytes.slice(at, at + 12)).toEqual([
+      0x1d, 0x76, 0x30, 0, 2, 0, 2, 0, 0xff, 0, 0x0f, 0xf0,
+    ]);
+    // Alignement centré juste avant l'image
+    expect(bytes.slice(at - 3, at)).toEqual([0x1b, 0x61, 1]);
+  });
+});

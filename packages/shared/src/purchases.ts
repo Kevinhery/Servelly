@@ -4,6 +4,7 @@
  * (casier, carton…), `packFactor` = unités de base par unité d'achat.
  */
 import { z } from 'zod';
+import { establishmentPublicSchema, type EstablishmentPublic } from './establishment';
 
 const CURRENCY = z.enum(['CDF', 'USD']);
 const id = z.string().min(1);
@@ -379,11 +380,6 @@ export type CustomerHistory = z.infer<typeof customerHistorySchema>;
 /** Période d'un relevé : [from, to] en dates (AAAA-MM-JJ), fin incluse */
 export const statementQuerySchema = z.object({ from: isoDate, to: isoDate });
 
-/** En-tête des pages A4 */
-export const establishmentHeaderSchema = z.object({
-  name: z.string(),
-  address: z.string().nullable(),
-  rccm: z.string().nullable(),
-  taxId: z.string().nullable(),
-});
-export type EstablishmentHeader = z.infer<typeof establishmentHeaderSchema>;
+/** En-tête des pages A4 (lot B : toutes les coordonnées et le logo) */
+export const establishmentHeaderSchema = establishmentPublicSchema;
+export type EstablishmentHeader = EstablishmentPublic;

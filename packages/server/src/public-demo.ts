@@ -29,6 +29,8 @@ export function isLockedInPublicDemo(method: string, url: string): boolean {
   const path = url.split('?')[0] ?? url;
   // Lecture de l'état de la licence : la caisse l'affiche (« mode démonstration »)
   if (method === 'GET' && READABLE.has(path)) return false;
+  // Lot B — nom, coordonnées et logo : visibles, pas modifiables par les visiteurs
+  if (method !== 'GET' && path === '/api/settings/establishment') return true;
   return LOCKED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }
 

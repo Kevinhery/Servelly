@@ -2973,5 +2973,33 @@
     },
     "today": "Aujourd'hui",
     "yesterday": "Hier"
+  },
+  "establishment": {
+    "title": "Mon établissement",
+    "hint": "Le nom, les coordonnées et le logo imprimés sur vos tickets, factures et pages A4.",
+    "logo": "Logo",
+    "noLogo": "Pas de logo",
+    "chooseLogo": "Choisir un logo",
+    "changeLogo": "Changer le logo",
+    "removeLogo": "Retirer le logo",
+    "printPreview": "Sur le ticket",
+    "logoHint": "Image PNG ou JPG. Un logo simple, sur fond blanc, s'imprime le mieux en noir et blanc.",
+    "logoTooBig": "Cette image est trop lourde, même réduite. Essayez une image plus simple.",
+    "logoUnreadable": "Cette image ne peut pas être lue. Choisissez un fichier PNG ou JPG.",
+    "historyHint": "Les factures déjà faites gardent les coordonnées du jour de la vente, même réimprimées.",
+    "invalid": "Vérifiez l'adresse e-mail.",
+    "saved": "Enregistré. Les prochains tickets portent ces coordonnées.",
+    "save": "Enregistrer",
+    "fields": {
+      "name": "Nom commercial (en gros sur le ticket)",
+      "legalName": "Raison sociale (si différente)",
+      "address": "Adresse",
+      "city": "Ville",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "taxId": "NIF",
+      "rccm": "RCCM",
+      "idNat": "Id. Nat."
+    }
   }
 }
