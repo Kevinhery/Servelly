@@ -105,7 +105,7 @@ pnpm --filter @restokasa/cloud admin -- --email moi@servelly.cd --nom "Mon nom" 
 # connexion Google du site : SERVELLY_GOOGLE_CLIENT_ID, SERVELLY_GOOGLE_CLIENT_SECRET, SERVELLY_PUBLIC_URL (adresse publique, ex. https://servelly.cd)
 # sécurité : SERVELLY_PUBLIC_URL sert aussi aux liens des e-mails (mot de passe oublié, confirmation) ; derrière un proxy HTTPS, SERVELLY_TRUST_PROXY=1 (vraie adresse IP pour les limites d'essais)
 # e-mails : SERVELLY_SMTP_URL=smtp://identifiant:clé@hôte:587 et SERVELLY_MAIL_FROM ; sinon fichiers .eml dans apps/cloud/.data/mails
-# (numéros Mobile Money du renouvellement : SERVELLY_MOBILE_MONEY="M-Pesa=+243…;Airtel Money=+243…")
+# (numéros Mobile Money du renouvellement : SERVELLY_MOBILE_MONEY="M-Pesa=+243…;Airtel Money=+243…" ; les paiements déclarés par les clients arrivent dans la console, onglet Paiements, et par e-mail aux administrateurs)
 pnpm build:win          # installateur Windows → apps/desktop/release/Servelly-Setup-<version>.exe
 pnpm --filter @restokasa/desktop update-package -- --cle D:/Restokasa-secrets/coupon-private-key.pem   # paquet de mise à jour USB (.svupd)
 pnpm build:apk          # APK Android (signé si D:/Restokasa-secrets/android-signing.properties existe, sinon debug)

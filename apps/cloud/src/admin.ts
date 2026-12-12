@@ -19,7 +19,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { invoiceTotals, moduleKey, periodPrice, uuidv7, VAT_RATE_BP } from '@restokasa/core';
+import { moduleKey, uuidv7, VAT_RATE_BP } from '@restokasa/core';
 import type { ADMIN_ACTIONS, Company, LicensedModule } from '@restokasa/shared';
 import {
   adminAccountQuerySchema,
@@ -43,6 +43,7 @@ import {
   type AdminSecurityActivity,
   type AdminTotpSetup,
   type AdminCoupon,
+  type AdminCouponIssue,
   type AdminCouponIssued,
   type AdminEstablishment,
   type AdminOverview,
@@ -62,6 +63,8 @@ import {
   type InvoiceLine,
 } from './billing';
 import { couponMail } from './emails';
+import { quoteFor } from './billing';
+import { pendingPaymentCount, registerAdminPayments } from './payments';
 import { describeDevice } from './rate-limit';
 import { userAgentOf } from './security';
 import type { Surveillance } from './surveillance';
@@ -508,6 +511,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
       lateUploads: view.filter((e) => e.uploads === 'late').length,
       stations: view.reduce((n, e) => n + e.stations.filter((s) => !s.revokedAt).length, 0),
       couponIssuing: options.couponPrivateKey !== null,
+      pendingPayments: await pendingPaymentCount(db),
       // Aucun coupon en vigueur ni passé (hors annulés) : boutique en attente d'activation
       pending: view
         .filter((e) => e.subscription.expiresOn === null)
@@ -844,25 +848,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     months: number;
     discountCents?: number | undefined;
   }): Promise<AdminQuoteResponse> {
-    const prices = await listPrices(db);
-    // Tarif annuel propre pour 12 mois (Nygma, 2026-12-12)
-    const period = periodPrice(prices, input.modules, input.months);
-    if (!period) throw new CloudAppError(409, 'PRICE_MISSING');
-    const discount = input.discountCents ?? 0;
-    if (discount > period.grossHtCents) throw new CloudAppError(400, 'DISCOUNT_TOO_HIGH');
-    const totals = invoiceTotals({
-      monthlyHtCents: period.unitHtCents,
-      months: input.months,
-      discountCents: discount,
-      grossHtCents: period.grossHtCents,
-    });
-    return {
-      monthlyHtCents: period.unitHtCents,
-      source: period.source,
-      yearly: period.yearly,
-      ...totals,
-      vatRateBp: VAT_RATE_BP,
-    };
+    return quoteFor(db, input);
   }
 
   app.post('/v1/admin/coupons/quote', async (request): Promise<AdminQuoteResponse> => {
@@ -871,9 +857,15 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
   });
 
   // Règle 4 + F17.12 — coupon, facture payée et journal dans la même transaction
-  app.post('/v1/admin/coupons', async (request, reply): Promise<AdminCouponIssued> => {
-    const adminId = await sessionAdmin(request);
-    const input = adminCouponIssueSchema.parse(request.body);
+  /**
+   * Émission d'un coupon + facture payée + journal, dans une transaction.
+   * `inTx` ajoute une écriture dans la même transaction (validation d'un paiement déclaré).
+   */
+  async function issueFor(
+    adminId: string,
+    input: AdminCouponIssue,
+    inTx?: (tx: Tx, couponId: string) => Promise<void>,
+  ): Promise<AdminCouponIssued> {
     const privateKey = options.couponPrivateKey;
     if (!privateKey) throw new CloudAppError(503, 'COUPON_KEY_MISSING');
     if ((input.discountCents ?? 0) > 0 && !input.discountReason)
@@ -949,18 +941,25 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
           discountCents: inv.discountCents,
         },
       });
+      if (inTx) await inTx(tx, c.couponId);
       return { c, inv };
     });
     const [row] = await db.select().from(coupon).where(eq(coupon.id, issued.c.couponId));
     if (!row) throw new CloudAppError(500, 'INTERNAL');
     const mail = await emailCoupon(row.id, issued.c.startsOn);
-    return reply.status(201).send({
+    return {
       coupon: couponView(row),
       startsOn: issued.c.startsOn,
       establishment: issued.c.establishment,
       ...mail,
       invoice: invoiceSummaryOf(issued.inv, [issued.inv]),
-    });
+    };
+  }
+
+  app.post('/v1/admin/coupons', async (request, reply): Promise<AdminCouponIssued> => {
+    const adminId = await sessionAdmin(request);
+    const input = adminCouponIssueSchema.parse(request.body);
+    return reply.status(201).send(await issueFor(adminId, input));
   });
 
   /**
@@ -1289,5 +1288,16 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
         };
       }),
     };
+  });
+
+  // Paiements d'abonnement, lot 1 — déclarations des clients à valider ou refuser
+  registerAdminPayments(app, {
+    db,
+    now,
+    mailer: options.mailer,
+    sessionAdmin,
+    issueFor,
+    audit: (tx, entry) => appendAdminAudit(tx, { ...entry, targetType: 'payment' }),
+    log: (msg) => app.log.warn(msg),
   });
 }

@@ -33,6 +33,10 @@ import {
   SECURITY_REPORT_CHANNELS,
   passwordProblem,
   formatMoney,
+  LICENSED_MODULES,
+  SUBSCRIPTION_MONTHS,
+  type LicensedModule,
+  type PortalPayment,
   type PortalDashboard,
   type PortalEstablishment,
   type PortalOverview,
@@ -66,6 +70,10 @@ import {
   useAddEstablishment,
   useInvoices,
   useCoupons,
+  useCancelPayment,
+  useDeclarePayment,
+  usePaymentQuote,
+  usePayments,
   useDashboard,
   useLogin,
   useLogout,
@@ -1299,6 +1307,11 @@ function SubscriptionCard({
   const { date } = useFormat();
   const { data } = useCoupons(e.id);
   const pending = e.subscription.expiresOn === null;
+  const payments = usePayments();
+  // Un paiement déclaré en attente : le panneau reste ouvert pour en montrer l'état
+  const waiting = payments.data?.payments.some(
+    (p) => p.establishmentId === e.id && p.status === 'pending',
+  );
   const [renew, setRenew] = useState(pending);
   return (
     <article className={`${cardCls} flex flex-col gap-3 p-4`} data-testid={`portal-sub-${e.id}`}>
@@ -1322,35 +1335,7 @@ function SubscriptionCard({
             ` · ${t('portal.subscription.until', { date: date(e.subscription.expiresOn) })}`}
         </p>
       )}
-      {renew && (
-        <div
-          className="flex flex-col gap-2 rounded-xl border border-line bg-sunken p-3 text-sm"
-          data-testid={`portal-renew-help-${e.id}`}
-        >
-          <p className="font-semibold">
-            {t(pending ? 'portal.subscription.howToActivate' : 'portal.subscription.howTo')}
-          </p>
-          <ol className="list-decimal pl-5">
-            <li>{t('portal.subscription.step1')}</li>
-            <li>{t('portal.subscription.step2', { reference: e.reference })}</li>
-            <li>{t('portal.subscription.step3')}</li>
-          </ol>
-          <ul className="flex flex-col gap-1">
-            {payment.numbers.map((n) => (
-              <li key={n.network}>
-                <strong>{n.network}</strong> : <span className="tabular-nums">{n.number}</span>
-              </li>
-            ))}
-          </ul>
-          {payment.example && (
-            <p className="text-xs text-warning-ink">{t('portal.subscription.exampleNumbers')}</p>
-          )}
-          {/* Sécurité, lot 1 — seuls ces numéros sont ceux de Servelly */}
-          <p className="text-xs font-semibold text-accent-ink" data-testid="portal-payment-warning">
-            {t('portal.security.paymentWarning')}
-          </p>
-        </div>
-      )}
+      {(renew || waiting) && <RenewPanel e={e} payment={payment} pending={pending} />}
       <div className="overflow-x-auto border-t border-line pt-2">
         <p className="mb-1 text-sm font-semibold">{t('portal.coupons.title')}</p>
         {data && data.coupons.length === 0 && (
@@ -1900,5 +1885,380 @@ function Security({ overview }: { overview: PortalOverview }) {
         )}
       </form>
     </section>
+  );
+}
+
+/** « 290 », « 290,50 » ou « 290.5 » → cents ; null si illisible */
+function parseDollars(input: string): number | null {
+  const m = /^\s*(\d{1,7})(?:[.,](\d{1,2}))?\s*$/.exec(input);
+  if (!m) return null;
+  return Number(m[1]) * 100 + Number((m[2] ?? '0').padEnd(2, '0'));
+}
+/** Francs entiers, espaces permis (« 812 000 ») */
+function parseFrancs(input: string): number | null {
+  const v = input.replace(/[\s.]/g, '');
+  return /^\d{1,12}$/.test(v) && Number(v) > 0 ? Number(v) : null;
+}
+
+/**
+ * Paiements d'abonnement, lot 1 — le client choisit l'offre et la durée, voit
+ * le montant, paie par Mobile Money, puis déclare son paiement. Servelly
+ * vérifie et envoie le code par e-mail ; rien ne s'active tout seul.
+ */
+function RenewPanel({
+  e,
+  payment,
+  pending,
+}: {
+  e: PortalEstablishment;
+  payment: PortalOverview['payment'];
+  pending: boolean;
+}) {
+  const { t } = useTranslation();
+  const { one, dateTime } = useFormat();
+  const errorText = useErrorMessage();
+  const payments = usePayments();
+  const mine = (payments.data?.payments ?? []).filter((p) => p.establishmentId === e.id);
+  const waiting = mine.find((p) => p.status === 'pending');
+  const lastRejected = mine[0]?.status === 'rejected' ? mine[0] : undefined;
+  const [modules, setModules] = useState<LicensedModule[]>(
+    e.subscription.modules.length > 0 ? e.subscription.modules : ['table'],
+  );
+  const [months, setMonths] = useState<number>(12);
+  const quote = usePaymentQuote(e.id, modules, months);
+  const [declaring, setDeclaring] = useState(false);
+
+  if (waiting) return <WaitingPayment p={waiting} />;
+
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-xl border border-line bg-sunken p-3 text-sm"
+      data-testid={`portal-renew-help-${e.id}`}
+    >
+      {lastRejected && (
+        <p
+          className="rounded-lg bg-danger-soft p-2 text-danger-ink"
+          data-testid="portal-payment-rejected"
+        >
+          {t('portal.pay.rejected', { reason: lastRejected.reason ?? '' })}
+        </p>
+      )}
+      <p className="font-semibold">
+        {t(pending ? 'portal.subscription.howToActivate' : 'portal.subscription.howTo')}
+      </p>
+      {/* 1. Offre et durée */}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 font-semibold">{t('portal.pay.step1')}</legend>
+        <div className="flex flex-wrap gap-3">
+          {LICENSED_MODULES.map((m) => (
+            <label key={m} className="flex min-h-10 items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                checked={modules.includes(m)}
+                onChange={(ev) =>
+                  setModules((cur) =>
+                    ev.target.checked
+                      ? LICENSED_MODULES.filter((x) => x === m || cur.includes(x))
+                      : cur.filter((x) => x !== m),
+                  )
+                }
+                data-testid={`portal-pay-module-${m}`}
+              />
+              {t(`portal.modules.${m}`)}
+            </label>
+          ))}
+        </div>
+        <div
+          className="flex flex-wrap gap-2"
+          role="radiogroup"
+          aria-label={t('portal.pay.duration')}
+        >
+          {SUBSCRIPTION_MONTHS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={months === m}
+              onClick={() => setMonths(m)}
+              className={`min-h-10 rounded-full border px-4 font-semibold ${
+                months === m
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-line bg-surface text-ink'
+              }`}
+              data-testid={`portal-pay-months-${m}`}
+            >
+              {m === 12 ? t('portal.pay.oneYear') : t('portal.pay.months', { count: m })}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="rounded-lg bg-surface p-3" data-testid="portal-pay-amount">
+        {modules.length === 0 ? (
+          <p className="text-muted">{t('portal.pay.pickModule')}</p>
+        ) : quote.error ? (
+          <p className="text-danger-ink">{errorText(quote.error)}</p>
+        ) : quote.data ? (
+          <>
+            <p>
+              {t('portal.pay.toPay')}{' '}
+              <strong className="text-xl tabular-nums">{one(quote.data.ttcCents, 'USD')}</strong>
+            </p>
+            <p className="text-xs text-muted">
+              {t('portal.pay.detail', {
+                ht: one(quote.data.htCents, 'USD'),
+                vat: one(quote.data.vatCents, 'USD'),
+              })}
+            </p>
+            {quote.data.yearly &&
+              quote.data.monthlyTimes12TtcCents !== null &&
+              quote.data.monthlyTimes12TtcCents > quote.data.ttcCents && (
+                <p className="mt-1 font-semibold text-success-ink" data-testid="portal-pay-saving">
+                  {t('portal.pay.saving', {
+                    amount: one(quote.data.monthlyTimes12TtcCents - quote.data.ttcCents, 'USD'),
+                  })}
+                </p>
+              )}
+          </>
+        ) : (
+          <p className="text-muted">…</p>
+        )}
+      </div>
+      {/* 2. Payer */}
+      <div className="flex flex-col gap-1">
+        <p className="font-semibold">{t('portal.pay.step2')}</p>
+        <ul className="flex flex-col gap-1">
+          {payment.numbers.map((n) => (
+            <li key={n.network}>
+              <strong>{n.network}</strong> : <span className="tabular-nums">{n.number}</span>
+            </li>
+          ))}
+        </ul>
+        <p>{t('portal.subscription.step2', { reference: e.reference })}</p>
+        {payment.example && (
+          <p className="text-xs text-warning-ink">{t('portal.subscription.exampleNumbers')}</p>
+        )}
+        {/* Sécurité, lot 1 — seuls ces numéros sont ceux de Servelly */}
+        <p className="text-xs font-semibold text-accent-ink" data-testid="portal-payment-warning">
+          {t('portal.security.paymentWarning')}
+        </p>
+      </div>
+      {/* 3. Déclarer */}
+      <div className="flex flex-col gap-2">
+        <p className="font-semibold">{t('portal.pay.step3')}</p>
+        <button
+          type="button"
+          className={`${primaryBtn} self-start`}
+          disabled={!quote.data}
+          onClick={() => setDeclaring(true)}
+          data-testid={`portal-pay-declare-${e.id}`}
+        >
+          {t('portal.pay.iPaid')}
+        </button>
+      </div>
+      {declaring && quote.data && (
+        <DeclareModal
+          e={e}
+          modules={modules}
+          months={months}
+          expectedTtcCents={quote.data.ttcCents}
+          networks={payment.numbers.map((n) => n.network)}
+          onClose={() => setDeclaring(false)}
+        />
+      )}
+      {mine.length > 0 && (
+        <details className="text-xs text-muted">
+          <summary className="cursor-pointer">{t('portal.pay.history')}</summary>
+          <ul className="mt-1 flex flex-col gap-1">
+            {mine.slice(0, 5).map((p) => (
+              <li key={p.id}>
+                {dateTime(p.createdAt)} ·{' '}
+                {p.currency === 'USD' ? one(p.amount, 'USD') : one(p.amount, 'CDF')} ·{' '}
+                {t(`portal.pay.status.${p.status}`)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function WaitingPayment({ p }: { p: PortalPayment }) {
+  const { t } = useTranslation();
+  const { one, dateTime } = useFormat();
+  const errorText = useErrorMessage();
+  const cancel = useCancelPayment();
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-xl border border-line bg-sunken p-3 text-sm"
+      data-testid={`portal-pay-waiting-${p.establishmentId}`}
+    >
+      <span className="self-start rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-ink">
+        {t('portal.pay.status.pending')}
+      </span>
+      <p>
+        {t('portal.pay.waiting', {
+          amount: p.currency === 'USD' ? one(p.amount, 'USD') : one(p.amount, 'CDF'),
+          network: p.network,
+          ref: p.operatorRef,
+          date: dateTime(p.createdAt),
+        })}
+      </p>
+      <p className="text-muted">{t('portal.pay.waitingHint')}</p>
+      {cancel.error && <p className="text-danger-ink">{errorText(cancel.error)}</p>}
+      <button
+        type="button"
+        className={`${secondaryBtn} self-start`}
+        disabled={cancel.isPending}
+        onClick={() => cancel.mutate(p.id)}
+        data-testid="portal-pay-cancel"
+      >
+        {t('portal.pay.cancel')}
+      </button>
+    </div>
+  );
+}
+
+function DeclareModal({
+  e,
+  modules,
+  months,
+  expectedTtcCents,
+  networks,
+  onClose,
+}: {
+  e: PortalEstablishment;
+  modules: LicensedModule[];
+  months: number;
+  expectedTtcCents: number;
+  networks: string[];
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { one } = useFormat();
+  const errorText = useErrorMessage();
+  const declare = useDeclarePayment();
+  const [network, setNetwork] = useState(networks[0] ?? 'M-Pesa');
+  const [phone, setPhone] = useState('+243 ');
+  const [currency, setCurrency] = useState<'USD' | 'CDF'>('USD');
+  const [amountText, setAmountText] = useState(String(expectedTtcCents / 100).replace('.', ','));
+  const [ref, setRef] = useState('');
+  const [note, setNote] = useState('');
+  const amount = currency === 'USD' ? parseDollars(amountText) : parseFrancs(amountText);
+  const phoneOk = /^\+?[0-9 ]{8,20}$/.test(phone.trim());
+  const refOk = /^[\w.\- ]{4,40}$/.test(ref.trim());
+  const differs = currency === 'USD' && amount !== null && amount !== expectedTtcCents;
+  const submit = (ev: FormEvent) => {
+    ev.preventDefault();
+    if (amount === null || !phoneOk || !refOk) return;
+    declare.mutate(
+      {
+        establishmentId: e.id,
+        modules,
+        months,
+        network,
+        payerPhone: phone.trim(),
+        amount,
+        currency,
+        operatorRef: ref.trim(),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      },
+      { onSuccess: onClose },
+    );
+  };
+  return (
+    <Modal title={t('portal.pay.declareTitle')} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={submit} data-testid="portal-pay-form">
+        <p className="text-sm text-muted">
+          {t('portal.pay.declareHint', { amount: one(expectedTtcCents, 'USD') })}
+        </p>
+        <Field label={t('portal.pay.network')}>
+          <select
+            className={inputCls}
+            value={network}
+            onChange={(ev) => setNetwork(ev.target.value)}
+            data-testid="portal-pay-network"
+          >
+            {networks.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('portal.pay.phone')}>
+          <input
+            className={inputCls}
+            inputMode="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(ev) => setPhone(ev.target.value)}
+            data-testid="portal-pay-phone"
+          />
+        </Field>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={t('portal.pay.amount')}>
+            <input
+              className={`${inputCls} max-w-44`}
+              inputMode="decimal"
+              value={amountText}
+              onChange={(ev) => setAmountText(ev.target.value)}
+              data-testid="portal-pay-amount-input"
+            />
+          </Field>
+          <div className="flex gap-1" role="radiogroup" aria-label={t('portal.pay.currency')}>
+            {(['USD', 'CDF'] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={currency === c}
+                onClick={() => {
+                  setCurrency(c);
+                  if (c === 'CDF') setAmountText('');
+                  else setAmountText(String(expectedTtcCents / 100).replace('.', ','));
+                }}
+                className={`min-h-12 rounded-xl border px-4 font-semibold ${
+                  currency === c ? 'border-primary bg-primary text-on-primary' : 'border-line'
+                }`}
+              >
+                {c === 'USD' ? '$' : 'FC'}
+              </button>
+            ))}
+          </div>
+        </div>
+        {differs && <p className="text-sm text-warning-ink">{t('portal.pay.amountDiffers')}</p>}
+        {currency === 'CDF' && <p className="text-sm text-muted">{t('portal.pay.francsHint')}</p>}
+        <Field label={t('portal.pay.ref')}>
+          <input
+            className={inputCls}
+            value={ref}
+            onChange={(ev) => setRef(ev.target.value)}
+            placeholder="ex. MP241212.1530.A12345"
+            autoCapitalize="characters"
+            data-testid="portal-pay-ref"
+          />
+        </Field>
+        <p className="-mt-2 text-xs text-muted">{t('portal.pay.refHint')}</p>
+        <Field label={t('portal.pay.note')}>
+          <input
+            className={inputCls}
+            value={note}
+            maxLength={300}
+            onChange={(ev) => setNote(ev.target.value)}
+          />
+        </Field>
+        {declare.error && <p className="text-sm text-danger-ink">{errorText(declare.error)}</p>}
+        <button
+          type="submit"
+          className={primaryBtn}
+          disabled={declare.isPending || amount === null || !phoneOk || !refOk}
+          data-testid="portal-pay-submit"
+        >
+          {t('portal.pay.send')}
+        </button>
+      </form>
+    </Modal>
   );
 }

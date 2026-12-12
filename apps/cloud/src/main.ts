@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { buildCloudApp } from './app';
 import { mailerFromEnv } from './mailer';
 import { sendExpiryReminders } from './reminders';
+import { sendPaymentReminders } from './payments';
 import { openCloudDb } from './db';
 
 const port = Number(process.env['PORT'] ?? 4320);
@@ -38,8 +39,19 @@ const reminders = () =>
 void reminders();
 const reminderTimer = setInterval(() => void reminders(), 6 * 3_600_000);
 
+// Paiements d'abonnement — rappel aux administrateurs après 2 h d'attente (vérifié toutes les 15 min)
+const consoleUrl = `${(process.env['SERVELLY_PUBLIC_URL'] ?? 'http://localhost:4320').replace(/\/$/, '')}/admin`;
+const paymentTimer = setInterval(
+  () =>
+    void sendPaymentReminders(handle.db, mailer, new Date(), consoleUrl, (m) => app.log.warn(m))
+      .then((n) => n > 0 && app.log.info(`${n} paiement(s) en attente rappelé(s)`))
+      .catch((err: unknown) => app.log.warn(`rappel des paiements : ${(err as Error).name}`)),
+  15 * 60_000,
+);
+
 const stop = async () => {
   clearInterval(reminderTimer);
+  clearInterval(paymentTimer);
   await app.close();
   await handle.close();
   process.exit(0);

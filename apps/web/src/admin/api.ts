@@ -11,6 +11,7 @@ import {
   adminAuditListSchema,
   adminCouponIssuedSchema,
   adminOverviewSchema,
+  adminPaymentListSchema,
   adminPriceListSchema,
   adminQuoteResponseSchema,
   adminSecurityReportListSchema,
@@ -289,4 +290,26 @@ export const useBlockIp = () =>
 export const useUnblockIp = () =>
   useAction((ip: string) =>
     call(`/v1/admin/security/blocked-ips/${encodeURIComponent(ip)}`, { method: 'DELETE' }),
+  );
+
+// --- Paiements d'abonnement, lot 1 ---
+
+export const usePayments = (status: 'pending' | 'all') =>
+  useQuery({
+    queryKey: ['admin', 'payments', status],
+    queryFn: async () =>
+      adminPaymentListSchema.parse(await call(`/v1/admin/payments?status=${status}`)),
+    refetchInterval: 60_000,
+  });
+
+export const useApprovePayment = () =>
+  useAction(async (id: string) =>
+    adminCouponIssuedSchema.parse(
+      await call(`/v1/admin/payments/${id}/approve`, { method: 'POST', body: {} }),
+    ),
+  );
+
+export const useRejectPayment = () =>
+  useAction(({ id, reason }: { id: string; reason: string }) =>
+    call(`/v1/admin/payments/${id}/reject`, { method: 'POST', body: { reason } }),
   );

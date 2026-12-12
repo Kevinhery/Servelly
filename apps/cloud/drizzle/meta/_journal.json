@@ -92,6 +92,13 @@
       "when": 1797103611201,
       "tag": "0012_yearly_price",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797105001414,
+      "tag": "0013_payment_request",
+      "breakpoints": true
     }
   ]
 }

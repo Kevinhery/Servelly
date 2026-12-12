@@ -245,3 +245,70 @@ export const mfaLoginSchema = z.object({
   challenge: z.string().min(20).max(200),
   code: z.string().trim().min(6).max(20),
 });
+
+/** Paiements d'abonnement, lot 1 — durées proposées au client (12 mois : tarif annuel s'il est fixé) */
+export const SUBSCRIPTION_MONTHS = [1, 3, 6, 12] as const;
+const subscriptionMonths = z
+  .number()
+  .int()
+  .refine((m) => (SUBSCRIPTION_MONTHS as readonly number[]).includes(m));
+export const PAYMENT_CURRENCIES = ['USD', 'CDF'] as const;
+export const PAYMENT_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const;
+
+export const portalPaymentQuoteInputSchema = z.object({
+  establishmentId: z.uuid(),
+  modules: moduleList.min(1),
+  months: subscriptionMonths,
+});
+export const portalPaymentQuoteSchema = z.object({
+  monthlyHtCents: z.number().int(),
+  yearly: z.boolean(),
+  htCents: z.number().int(),
+  vatCents: z.number().int(),
+  ttcCents: z.number().int(),
+  /** Même offre au mois × 12 (pour montrer l'économie du tarif annuel) */
+  monthlyTimes12TtcCents: z.number().int().nullable(),
+});
+export type PortalPaymentQuote = z.infer<typeof portalPaymentQuoteSchema>;
+
+/** Déclaration faite APRÈS le paiement Mobile Money, avec la référence de l'opérateur */
+export const portalPaymentDeclareSchema = portalPaymentQuoteInputSchema.extend({
+  network: z.string().trim().min(2).max(40),
+  payerPhone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ]{8,20}$/),
+  /** USD : cents ; CDF : francs entiers */
+  amount: z.number().int().min(1).max(100_000_000_000),
+  currency: z.enum(PAYMENT_CURRENCIES),
+  operatorRef: z
+    .string()
+    .trim()
+    .min(4)
+    .max(40)
+    .regex(/^[\w.\- ]+$/),
+  note: z.string().trim().max(300).optional(),
+});
+export type PortalPaymentDeclare = z.infer<typeof portalPaymentDeclareSchema>;
+
+export const portalPaymentSchema = z.object({
+  id: z.string(),
+  establishmentId: z.string(),
+  establishmentName: z.string(),
+  modules: moduleList,
+  months: z.number().int(),
+  expectedTtcCents: z.number().int(),
+  yearly: z.boolean(),
+  network: z.string(),
+  payerPhone: z.string(),
+  amount: z.number().int(),
+  currency: z.enum(PAYMENT_CURRENCIES),
+  operatorRef: z.string(),
+  note: z.string().nullable(),
+  status: z.enum(PAYMENT_STATUSES),
+  reason: z.string().nullable(),
+  createdAt: z.string(),
+  decidedAt: z.string().nullable(),
+});
+export type PortalPayment = z.infer<typeof portalPaymentSchema>;
+export const portalPaymentListSchema = z.object({ payments: z.array(portalPaymentSchema) });

@@ -2022,7 +2022,12 @@
       "TOTP_ALREADY_ENABLED": "Le code à 6 chiffres est déjà actif.",
       "TOTP_NOT_ENABLED": "Le code à 6 chiffres n'est pas actif.",
       "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé.",
-      "IP_BLOCKED": "Votre réseau est temporairement bloqué après des essais suspects. Réessayez plus tard ou écrivez au support Servelly."
+      "IP_BLOCKED": "Votre réseau est temporairement bloqué après des essais suspects. Réessayez plus tard ou écrivez au support Servelly.",
+      "PAYMENT_PENDING": "Un paiement est déjà en cours de vérification pour cet établissement.",
+      "PAYMENT_LIMIT": "Trop de déclarations aujourd'hui. Réessayez demain ou contactez Servelly.",
+      "PAYMENT_REF_USED": "Cette référence de transaction a déjà été déclarée.",
+      "PAYMENT_NOT_PENDING": "Ce paiement a déjà été traité.",
+      "PRICE_MISSING": "Le prix de cette offre n'est pas encore fixé. Contactez Servelly."
     },
     "tabs": {
       "establishments": "Établissements",
@@ -2259,6 +2264,43 @@
       "disable": "Retirer le code",
       "loginTitle": "Code à 6 chiffres",
       "loginLead": "Votre compte est protégé. Tapez le code affiché par votre application d'authentification."
+    },
+    "pay": {
+      "step1": "1. Choisissez l'offre et la durée",
+      "duration": "Durée",
+      "months_one": "{{count}} mois",
+      "months_other": "{{count}} mois",
+      "oneYear": "1 an",
+      "pickModule": "Cochez au moins un module.",
+      "toPay": "Montant à payer :",
+      "detail": "dont {{ht}} hors taxe et {{vat}} de TVA",
+      "saving": "Tarif annuel : vous économisez {{amount}} par rapport au paiement mois par mois.",
+      "step2": "2. Envoyez ce montant par Mobile Money à l'un de ces numéros",
+      "step3": "3. Après le paiement, prévenez Servelly",
+      "iPaid": "J'ai payé",
+      "declareTitle": "Déclarer mon paiement",
+      "declareHint": "Recopiez les informations du SMS de confirmation de votre opérateur. Montant attendu : {{amount}}.",
+      "network": "Réseau utilisé",
+      "phone": "Numéro qui a payé",
+      "amount": "Montant envoyé",
+      "currency": "Devise",
+      "amountDiffers": "Ce montant est différent du montant attendu. Servelly le vérifiera avant d'activer.",
+      "francsHint": "Payé en francs : Servelly compare au taux du jour avant d'activer.",
+      "ref": "Référence de la transaction",
+      "refHint": "Elle figure dans le SMS de confirmation (par exemple « Réf. » ou « ID de transaction »).",
+      "note": "Message pour Servelly (facultatif)",
+      "send": "Envoyer à Servelly",
+      "waiting": "Paiement déclaré le {{date}} : {{amount}} par {{network}} (référence {{ref}}).",
+      "waitingHint": "Servelly vérifie le paiement. Vous recevrez le code d'activation et la facture par e-mail.",
+      "cancel": "Annuler cette déclaration",
+      "rejected": "Votre dernier paiement n'a pas été confirmé. Motif : {{reason}}",
+      "history": "Mes paiements déclarés",
+      "status": {
+        "pending": "En vérification",
+        "approved": "Validé",
+        "rejected": "Refusé",
+        "cancelled": "Annulé"
+      }
     }
   },
   "admin": {
@@ -2280,7 +2322,8 @@
       "accounts": "Clients",
       "audit": "Journal",
       "prices": "Tarifs",
-      "security": "Sécurité"
+      "security": "Sécurité",
+      "payments": "Paiements"
     },
     "overview": {
       "accounts": "Comptes clients",
@@ -2404,7 +2447,9 @@
         "admin.totp_enable": "Code à 6 chiffres activé",
         "admin.recovery_code_used": "Code de secours utilisé",
         "ip.block": "Adresse IP bloquée",
-        "ip.unblock": "Adresse IP débloquée"
+        "ip.unblock": "Adresse IP débloquée",
+        "payment.approve": "Paiement validé",
+        "payment.reject": "Paiement refusé"
       }
     },
     "errors": {
@@ -2433,7 +2478,9 @@
       "TOTP_SETUP_REQUIRED": "Activez d'abord le code à 6 chiffres.",
       "TOTP_ALREADY_ENABLED": "Le code à 6 chiffres est déjà actif.",
       "TOTP_NOT_STARTED": "Rechargez la page pour afficher la clé.",
-      "OWN_IP": "C'est votre propre adresse : vous ne pouvez pas la bloquer."
+      "OWN_IP": "C'est votre propre adresse : vous ne pouvez pas la bloquer.",
+      "PAYMENT_NOT_PENDING": "Ce paiement a déjà été traité (peut-être par un autre administrateur).",
+      "PAYMENT_NOT_FOUND": "Paiement introuvable."
     },
     "quote": {
       "monthlyCombo": "Prix mensuel HT (prix de l'offre)",
@@ -2547,8 +2594,42 @@
         "ACCOUNT_BLOCKED": "compte bloqué",
         "INVALID_CODE": "code à 6 chiffres faux",
         "TOTP_REQUIRED": "code manquant",
-        "OTHER": ""
+        "OTHER": "Échec"
       }
+    },
+    "payments": {
+      "badge_one": "{{count}} paiement à vérifier",
+      "badge_other": "{{count}} paiements à vérifier",
+      "toCheck_one": "{{count}} paiement déclaré attend votre vérification",
+      "toCheck_other": "{{count}} paiements déclarés attendent votre vérification",
+      "title": "Paiements déclarés",
+      "hint": "Les clients déclarent ici leurs paiements Mobile Money. Vérifiez sur votre téléphone que l'argent est arrivé, puis validez ou refusez.",
+      "filter": {
+        "pending": "À vérifier",
+        "all": "Tous"
+      },
+      "none": "Aucun paiement à afficher.",
+      "offer": "Offre",
+      "yearly": "tarif annuel",
+      "expected": "Montant attendu",
+      "declared": "Déclaré",
+      "ref": "Référence opérateur",
+      "note": "Message",
+      "reason": "Motif du refus",
+      "duplicate": "Cette référence a déjà servi pour un autre paiement ou une facture. Vérifiez bien avant de valider.",
+      "mismatch": "Le montant déclaré n'est pas le montant attendu.",
+      "francs": "Payé en francs : comparez au taux du jour.",
+      "checkPhone": "Validez seulement après avoir vu l'argent arriver sur votre téléphone Mobile Money.",
+      "approve": "Valider et envoyer le code",
+      "reject": "Refuser",
+      "approveTitle": "Valider le paiement de {{name}}",
+      "approveConfirm": "Vous confirmez avoir reçu {{amount}} par {{network}} (référence {{ref}}) ? Le coupon et la facture partent aussitôt au client par e-mail.",
+      "approveGo": "Oui, j'ai reçu l'argent",
+      "rejectTitle": "Refuser le paiement de {{name}}",
+      "rejectReason": "Motif (envoyé au client)",
+      "rejectPlaceholder": "ex. Aucun paiement reçu avec cette référence",
+      "rejectHint": "Le client reçoit le motif par e-mail et peut déclarer à nouveau.",
+      "rejectGo": "Refuser ce paiement"
     }
   },
   "site": {

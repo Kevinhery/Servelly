@@ -386,7 +386,17 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot 3 — Navigateur : en-têtes de sécurité (CSP sans ressource extérieure, HSTS en HTTPS, cadres interdits) sur le serveur en ligne, en-têtes de base sur la caisse, session du portail dans un cookie HttpOnly SameSite=Strict + en-tête anti-falsification
 - [x] Lot 4 — Surveillance : onglet Sécurité du portail (connexions), page Sécurité de la console (échecs sur 24 h, adresses les plus actives, blocage d'une adresse pour une durée limitée), alerte par e-mail aux administrateurs en cas de vague d'essais
 - [x] Lot 5 — Caisse : PIN trop faciles refusés à l'assistant (suites, répétitions, 1212, 2580…) ; verrouillage automatique déjà en place (F12.1, 2 min par défaut, réglable)
-- [ ] Lot 5 bis — Caisse : base chiffrée (better-sqlite3-multiple-ciphers, clé protégée par Windows, sauvegardes chiffrées) : en attente de validation
+- [ ] Lot 5 bis — Caisse : base chiffrée (better-sqlite3-multiple-ciphers, clé protégée par Windows, sauvegardes chiffrées) : validé par Nygma le 2026-12-12, prévu en lot 4 des paiements
+
+### Paiements d'abonnement (plan validé par Nygma le 2026-12-12)
+
+- [x] Tarif annuel propre : prix annuel HT par offre dans la console, appliqué aux factures de 12 mois, affiché sur le site
+- [x] Lot 1 — Le client choisit l'offre et la durée (1, 3, 6 mois, 1 an), voit le montant, paie par Mobile Money puis déclare son paiement (réseau, numéro, montant, référence)
+- [x] Lot 1 — E-mail à chaque administrateur et badge dans la console ; validation (coupon + facture envoyés au client) ou refus avec motif (e-mail au client) ; rien ne s'active seul
+- [x] Lot 1 — Garde-fous : une déclaration en attente par établissement, 5 par jour, référence d'opérateur unique, montant différent signalé, rappel aux administrateurs après 2 heures
+- [ ] Lot 2 — Portail d'échange : messages entre le client et Servelly (portail et console), captures d'écran, e-mails
+- [ ] Lot 3 — Notifications sur le téléphone de l'administrateur (console installable)
+- [ ] Lot 4 — Caisse : base chiffrée (voir Lot 5 bis ci-dessus)
 
 ## Version 2 (hors périmètre v1)
 

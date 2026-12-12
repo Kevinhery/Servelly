@@ -7,7 +7,7 @@ const CLOUD = `http://localhost:${CLOUD_PORT}`;
 test.describe('F17.12 — console Servelly du propriétaire', () => {
   test('connexion, recherche, boutique, coupon, blocage, journal', async ({ page, request }) => {
     // Lot 2 bis — on attend parfois le code suivant (30 s)
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const email = `client-${Date.now()}@exemple.cd`;
     const signup = await request.post(`${CLOUD}/v1/accounts`, {
       data: {
@@ -63,6 +63,65 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-price-amount').fill('20');
     await page.getByTestId('admin-price-save').click();
     await expect(page.getByTestId('admin-price-bar')).toContainText('23,20');
+    // Tarif annuel propre : 200 $ HT pour 12 mois (au lieu de 240 $)
+    await page.getByTestId('admin-price-module-bar').check();
+    await page.getByTestId('admin-price-amount').fill('20');
+    await page.getByTestId('admin-price-yearly').fill('200');
+    await page.getByTestId('admin-price-save').click();
+    await expect(page.getByTestId('admin-price-yearly-bar')).toContainText('232,00');
+
+    // Paiements d'abonnement, lot 1 — un client paie 1 an et le déclare dans son portail
+    const payer = `payeur-${Date.now()}@exemple.cd`;
+    expect(
+      (
+        await request.post(`${CLOUD}/v1/accounts`, {
+          data: {
+            name: 'Mama Rose',
+            email: payer,
+            password: 'Caisse-Kin-2026',
+            activity: 'bar',
+            establishmentName: 'Rose Bar',
+          },
+        })
+      ).status(),
+    ).toBe(201);
+    const client = await page.context().newPage();
+    await client.goto(`${CLOUD}/portal`);
+    await client.getByTestId('portal-email').fill(payer);
+    await client.getByTestId('portal-password').fill('Caisse-Kin-2026');
+    await client.getByTestId('portal-login-submit').click();
+    await client.getByTestId('portal-tab-subscriptions').click();
+    await client.getByTestId('portal-pay-module-table').uncheck();
+    await client.getByTestId('portal-pay-module-bar').check();
+    await client.getByTestId('portal-pay-months-12').click();
+    // 200 $ HT + TVA 32 $ = 232 $ ; 12 × 23,20 $ = 278,40 $ : 46,40 $ d'économie
+    await expect(client.getByTestId('portal-pay-amount')).toContainText('232,00');
+    await expect(client.getByTestId('portal-pay-saving')).toContainText('46,40');
+    await client.locator('[data-testid^="portal-pay-declare-"]').click();
+    await client.getByTestId('portal-pay-phone').fill('+243 81 555 1234');
+    await client.getByTestId('portal-pay-ref').fill('MP-E2E-ANNUEL');
+    await client.getByTestId('portal-pay-submit').click();
+    await expect(client.locator('[data-testid^="portal-pay-waiting-"]')).toContainText(
+      'MP-E2E-ANNUEL',
+    );
+
+    // Servelly voit le badge, vérifie et valide : coupon et facture partent au client
+    await page.getByTestId('admin-tab-overview').click();
+    await expect(page.getByTestId('admin-payments-badge')).toHaveText('1', { timeout: 70_000 });
+    await page.getByTestId('admin-tab-payments').click();
+    const declared = page.locator('[data-testid^="admin-payment-"]', { hasText: 'Rose Bar' });
+    await expect(declared).toContainText('MP-E2E-ANNUEL');
+    await expect(declared).toContainText('232,00');
+    await declared.locator('[data-testid^="admin-payment-approve-"]').click();
+    await page.getByTestId('admin-payment-approve-confirm').click();
+    await expect(page.getByTestId('admin-issued-invoice')).toContainText('232,00');
+    await expect(page.getByTestId('admin-issued-email')).toContainText(payer);
+    await page.getByRole('button', { name: 'Terminé' }).click();
+    await expect(page.getByTestId('admin-payments')).not.toContainText('Rose Bar');
+    await client.reload();
+    await client.getByTestId('portal-tab-subscriptions').click();
+    await expect(client.locator('[data-testid^="portal-pay-waiting-"]')).toHaveCount(0);
+    await client.close();
     await page.getByTestId('admin-tab-overview').click();
 
     // F17.12 — la boutique créée par le client attend son coupon

@@ -399,3 +399,88 @@ export function secondFactorMail(
     note: 'Ce n’est pas vous ? Changez tout de suite votre mot de passe (« Mot de passe oublié ») et signalez-le depuis l’onglet Sécurité de votre portail.',
   });
 }
+
+// --- Paiements d'abonnement, lot 1 ---
+
+export interface PaymentMailFacts {
+  establishmentName: string;
+  reference: string;
+  offer: string;
+  months: number;
+  yearly: boolean;
+  expected: string;
+  declared: string;
+  network: string;
+  payerPhone: string;
+  operatorRef: string;
+}
+
+const periodText = (f: PaymentMailFacts) =>
+  f.yearly ? '12 mois (tarif annuel)' : `${f.months} mois`;
+
+/** À l'administrateur : un client déclare avoir payé */
+export function paymentDeclaredAdminMail(
+  input: AccountMailBase &
+    PaymentMailFacts & {
+      clientName: string;
+      clientEmail: string;
+      warnings: string[];
+      consoleUrl: string;
+    },
+): Mail {
+  return accountMail({
+    to: input.to,
+    accountName: input.accountName,
+    subject: `Paiement à vérifier : ${input.establishmentName}, ${input.declared} (${input.network})`,
+    paragraphs: [
+      `${input.clientName} (${input.clientEmail}) déclare avoir payé l'abonnement de ${input.establishmentName} (référence ${input.reference}).`,
+      `Offre : ${input.offer}, ${periodText(input)}. Montant attendu : ${input.expected}.`,
+      `Déclaré : ${input.declared} par ${input.network}, depuis le ${input.payerPhone}, référence de l'opérateur ${input.operatorRef}.`,
+      ...input.warnings.map((w) => `Attention : ${w}`),
+      'Vérifiez sur votre téléphone Mobile Money que l’argent est bien arrivé, puis validez ou refusez dans la console.',
+    ],
+    action: { label: 'Ouvrir la console', url: input.consoleUrl },
+  });
+}
+
+/** Au client : sa déclaration est bien reçue */
+export function paymentReceivedMail(input: AccountMailBase & PaymentMailFacts): Mail {
+  return accountMail({
+    ...input,
+    subject: `Paiement reçu, en cours de vérification : ${input.establishmentName}`,
+    paragraphs: [
+      `Nous avons bien reçu votre déclaration de paiement pour ${input.establishmentName} : ${input.offer}, ${periodText(input)}, ${input.declared} par ${input.network} (référence ${input.operatorRef}).`,
+      'Servelly vérifie le paiement. Dès qu’il est confirmé, vous recevez par e-mail le code d’activation et votre facture.',
+    ],
+    note: 'Vous pouvez suivre l’état de votre paiement dans votre portail, onglet Abonnements.',
+  });
+}
+
+/** Au client : paiement refusé, avec le motif */
+export function paymentRejectedMail(
+  input: AccountMailBase & PaymentMailFacts & { reason: string },
+): Mail {
+  return accountMail({
+    ...input,
+    subject: `Paiement non confirmé : ${input.establishmentName}`,
+    paragraphs: [
+      `Nous n’avons pas pu confirmer votre paiement de ${input.declared} par ${input.network} (référence ${input.operatorRef}) pour ${input.establishmentName}.`,
+      `Motif : ${input.reason}`,
+      'Vous pouvez déclarer à nouveau votre paiement depuis votre portail, onglet Abonnements, avec les bonnes informations.',
+    ],
+    note: 'Servelly ne vous demandera jamais de payer sur un autre numéro que ceux affichés dans votre portail.',
+  });
+}
+
+/** À l'administrateur : des paiements attendent depuis plus de 2 heures */
+export function paymentReminderAdminMail(
+  input: AccountMailBase & { lines: string[]; consoleUrl: string },
+): Mail {
+  return accountMail({
+    to: input.to,
+    accountName: input.accountName,
+    subject: `Rappel : ${input.lines.length} paiement(s) attendent votre vérification`,
+    paragraphs: ['Ces paiements déclarés attendent depuis plus de 2 heures :', ...input.lines],
+    action: { label: 'Ouvrir la console', url: input.consoleUrl },
+  });
+}

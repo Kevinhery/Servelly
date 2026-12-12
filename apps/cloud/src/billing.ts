@@ -8,13 +8,21 @@ import PDFDocument from 'pdfkit';
 import {
   creditTotals,
   invoiceNumber,
+  invoiceTotals,
+  periodPrice,
   uuidv7,
   VAT_RATE_BP,
   type InvoiceKind,
   type InvoiceTotals,
 } from '@restokasa/core';
-import type { Company, InvoiceSummary, LicensedModule } from '@restokasa/shared';
+import type {
+  AdminQuoteResponse,
+  Company,
+  InvoiceSummary,
+  LicensedModule,
+} from '@restokasa/shared';
 import type { CloudDb } from './db';
+import { CloudAppError } from './errors';
 import { invoice, price, setting } from './schema';
 
 type Tx = Parameters<Parameters<CloudDb['transaction']>[0]>[0];
@@ -335,4 +343,34 @@ export function invoicePdf(
     });
   pdf.end();
   return done;
+}
+
+/** F17.12 règles 2 à 4 + tarif annuel — totaux d'un abonnement ; 409 PRICE_MISSING si un module n'a pas de prix */
+export async function quoteFor(
+  db: CloudDb,
+  input: {
+    modules: LicensedModule[];
+    months: number;
+    discountCents?: number | undefined;
+  },
+): Promise<AdminQuoteResponse> {
+  const prices = await listPrices(db);
+  // Tarif annuel propre pour 12 mois (Nygma, 2026-12-12)
+  const period = periodPrice(prices, input.modules, input.months);
+  if (!period) throw new CloudAppError(409, 'PRICE_MISSING');
+  const discount = input.discountCents ?? 0;
+  if (discount > period.grossHtCents) throw new CloudAppError(400, 'DISCOUNT_TOO_HIGH');
+  const totals = invoiceTotals({
+    monthlyHtCents: period.unitHtCents,
+    months: input.months,
+    discountCents: discount,
+    grossHtCents: period.grossHtCents,
+  });
+  return {
+    monthlyHtCents: period.unitHtCents,
+    source: period.source,
+    yearly: period.yearly,
+    ...totals,
+    vatRateBp: VAT_RATE_BP,
+  };
 }

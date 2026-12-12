@@ -12,6 +12,8 @@ import {
   formatMoney,
   type AdminAccountSummary,
   type AdminCoupon,
+  type AdminCouponIssued,
+  type AdminPayment,
   type AdminEstablishment,
   type AdminQuoteResponse,
   type Company,
@@ -44,6 +46,7 @@ import {
   ShieldCheck,
   Users,
   Mail,
+  Wallet,
 } from '../components/icons';
 import {
   AdminError,
@@ -62,6 +65,9 @@ import {
   useCompany,
   useDeletePrice,
   useOverview,
+  usePayments,
+  useApprovePayment,
+  useRejectPayment,
   usePrices,
   useQuote,
   useResendCoupon,
@@ -79,7 +85,7 @@ import {
   finishTotpSetup,
 } from './api';
 
-type Tab = 'overview' | 'accounts' | 'prices' | 'security' | 'audit';
+type Tab = 'overview' | 'payments' | 'accounts' | 'prices' | 'security' | 'audit';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -323,8 +329,11 @@ function Shell() {
   const logout = useLogout();
   const [tab, setTab] = useState<Tab>('overview');
   const [accountId, setAccountId] = useState<string | null>(null);
+  // Badge des paiements à vérifier (rafraîchi chaque minute)
+  const overview = useOverview();
   const tabs: { id: Tab; icon: ReactNode }[] = [
     { id: 'overview', icon: <BarChart3 size={18} aria-hidden="true" /> },
+    { id: 'payments', icon: <Wallet size={18} aria-hidden="true" /> },
     { id: 'accounts', icon: <Users size={18} aria-hidden="true" /> },
     { id: 'prices', icon: <Receipt size={18} aria-hidden="true" /> },
     { id: 'security', icon: <ShieldCheck size={18} aria-hidden="true" /> },
@@ -379,12 +388,24 @@ function Shell() {
             >
               {x.icon}
               {t(`admin.tabs.${x.id}`)}
+              {x.id === 'payments' && (overview.data?.pendingPayments ?? 0) > 0 && (
+                <span
+                  className="min-w-6 rounded-full bg-danger px-2 text-xs leading-6 text-white"
+                  data-testid="admin-payments-badge"
+                  aria-label={t('admin.payments.badge', {
+                    count: overview.data?.pendingPayments ?? 0,
+                  })}
+                >
+                  {overview.data?.pendingPayments}
+                </span>
+              )}
             </button>
           ))}
         </nav>
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
-        {tab === 'overview' && <Overview onOpen={open} />}
+        {tab === 'overview' && <Overview onOpen={open} onPayments={() => setTab('payments')} />}
+        {tab === 'payments' && <Payments onOpen={open} />}
         {tab === 'accounts' &&
           (accountId ? (
             <AccountDetail id={accountId} onBack={() => setAccountId(null)} />
@@ -418,7 +439,13 @@ function Stat({
   );
 }
 
-function Overview({ onOpen }: { onOpen: (id: string) => void }) {
+function Overview({
+  onOpen,
+  onPayments,
+}: {
+  onOpen: (id: string) => void;
+  onPayments: () => void;
+}) {
   const { t } = useTranslation();
   const { date } = useFormat();
   const { data, error } = useOverview();
@@ -433,6 +460,17 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
         <p role="alert" className={`${cardCls} p-3 text-sm font-semibold text-warning-ink`}>
           {t('admin.overview.noCouponKey')}
         </p>
+      )}
+      {data && (data.pendingPayments ?? 0) > 0 && (
+        <button
+          type="button"
+          onClick={onPayments}
+          className={`${cardCls} flex min-h-12 items-center gap-3 p-3 text-left font-semibold text-accent-ink`}
+          data-testid="admin-overview-payments"
+        >
+          <Wallet size={18} aria-hidden="true" />
+          {t('admin.payments.toCheck', { count: data.pendingPayments ?? 0 })}
+        </button>
       )}
       {data && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -886,9 +924,302 @@ function CopyCode({ code }: { code: string }) {
   );
 }
 
-function IssueCoupon({ e, onClose }: { e: AdminEstablishment; onClose: () => void }) {
+/**
+ * Paiements d'abonnement, lot 1 — paiements déclarés par les clients.
+ * Vérifier sur le téléphone Mobile Money, puis valider (coupon + facture,
+ * envoyés au client) ou refuser avec un motif (envoyé au client).
+ */
+function Payments({ onOpen }: { onOpen: (id: string) => void }) {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<'pending' | 'all'>('pending');
+  const { data, error } = usePayments(status);
+  const [approving, setApproving] = useState<AdminPayment | null>(null);
+  const [rejecting, setRejecting] = useState<AdminPayment | null>(null);
+  return (
+    <section className="flex flex-col gap-4" data-testid="admin-payments">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold">{t('admin.payments.title')}</h2>
+          <p className="text-sm text-muted">{t('admin.payments.hint')}</p>
+        </div>
+        <div className="flex gap-1" role="radiogroup">
+          {(['pending', 'all'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={status === s}
+              onClick={() => setStatus(s)}
+              className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${
+                status === s ? 'border-primary bg-primary text-on-primary' : 'border-line'
+              }`}
+            >
+              {t(`admin.payments.filter.${s}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ErrorLine error={error} />
+      {data && data.payments.length === 0 && (
+        <p className={`${cardCls} p-4 text-sm text-muted`}>{t('admin.payments.none')}</p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {(data?.payments ?? []).map((p) => (
+          <PaymentCard
+            key={p.id}
+            p={p}
+            onOpen={onOpen}
+            onApprove={() => setApproving(p)}
+            onReject={() => setRejecting(p)}
+          />
+        ))}
+      </ul>
+      {approving && <ApprovePayment p={approving} onClose={() => setApproving(null)} />}
+      {rejecting && <RejectPayment p={rejecting} onClose={() => setRejecting(null)} />}
+    </section>
+  );
+}
+
+function paidText(p: AdminPayment, locale: string) {
+  return formatMoney(p.amount, p.currency, locale);
+}
+
+function PaymentCard({
+  p,
+  onOpen,
+  onApprove,
+  onReject,
+}: {
+  p: AdminPayment;
+  onOpen: (id: string) => void;
+  onApprove: () => void;
+  onReject: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { dateTime } = useFormat();
+  const usd = useUsd();
+  const offer = p.modules.map((m) => t(`portal.modules.${m}`)).join(' + ');
+  const tone =
+    p.status === 'approved'
+      ? 'text-success-ink'
+      : p.status === 'rejected'
+        ? 'text-danger-ink'
+        : p.status === 'cancelled'
+          ? 'text-muted'
+          : 'text-accent-ink';
+  return (
+    <li className={`${cardCls} flex flex-col gap-2 p-4`} data-testid={`admin-payment-${p.id}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <button
+          type="button"
+          className="text-left text-base font-bold text-primary"
+          onClick={() => onOpen(p.accountId)}
+        >
+          {p.establishmentName}
+        </button>
+        <span className={`text-sm font-semibold ${tone}`}>
+          {t(`portal.pay.status.${p.status}`)}
+        </span>
+      </div>
+      <p className="text-sm text-muted">
+        {p.accountName} · {p.accountEmail} · {p.reference} · {dateTime(p.createdAt)}
+      </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted">{t('admin.payments.offer')}</dt>
+        <dd>
+          {offer} ·{' '}
+          {p.yearly ? t('portal.pay.oneYear') : t('portal.pay.months', { count: p.months })}
+          {p.yearly && ` (${t('admin.payments.yearly')})`}
+        </dd>
+        <dt className="text-muted">{t('admin.payments.expected')}</dt>
+        <dd className="tabular-nums">{usd(p.expectedTtcCents)}</dd>
+        <dt className="text-muted">{t('admin.payments.declared')}</dt>
+        <dd className="font-semibold tabular-nums">
+          {paidText(p, i18n.language)} · {p.network} · {p.payerPhone}
+        </dd>
+        <dt className="text-muted">{t('admin.payments.ref')}</dt>
+        <dd className="font-mono">{p.operatorRef}</dd>
+        {p.note && (
+          <>
+            <dt className="text-muted">{t('admin.payments.note')}</dt>
+            <dd>« {p.note} »</dd>
+          </>
+        )}
+        {p.reason && (
+          <>
+            <dt className="text-muted">{t('admin.payments.reason')}</dt>
+            <dd>{p.reason}</dd>
+          </>
+        )}
+      </dl>
+      {p.status === 'pending' && (
+        <>
+          {p.duplicateRef && (
+            <p
+              className="rounded-lg bg-danger-soft p-2 text-sm font-semibold text-danger-ink"
+              data-testid="admin-payment-duplicate"
+            >
+              {t('admin.payments.duplicate')}
+            </p>
+          )}
+          {p.amountMismatch === true && (
+            <p
+              className="rounded-lg bg-accent-soft p-2 text-sm font-semibold text-accent-ink"
+              data-testid="admin-payment-mismatch"
+            >
+              {t('admin.payments.mismatch')}
+            </p>
+          )}
+          {p.amountMismatch === null && (
+            <p className="rounded-lg bg-accent-soft p-2 text-sm text-accent-ink">
+              {t('admin.payments.francs')}
+            </p>
+          )}
+          <p className="text-xs text-muted">{t('admin.payments.checkPhone')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={primaryBtn}
+              onClick={onApprove}
+              data-testid={`admin-payment-approve-${p.id}`}
+            >
+              <Check size={16} aria-hidden="true" />
+              {t('admin.payments.approve')}
+            </button>
+            <button
+              type="button"
+              className={secondaryBtn}
+              onClick={onReject}
+              data-testid={`admin-payment-reject-${p.id}`}
+            >
+              {t('admin.payments.reject')}
+            </button>
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+function ApprovePayment({ p, onClose }: { p: AdminPayment; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const approve = useApprovePayment();
+  return (
+    <Modal
+      title={t('admin.payments.approveTitle', { name: p.establishmentName })}
+      onClose={onClose}
+    >
+      {approve.data ? (
+        <IssuedResult issued={approve.data} onClose={onClose} />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">
+            {t('admin.payments.approveConfirm', {
+              amount: paidText(p, i18n.language),
+              network: p.network,
+              ref: p.operatorRef,
+            })}
+          </p>
+          <ErrorLine error={approve.error} />
+          <button
+            type="button"
+            className={`${primaryBtn} self-start`}
+            disabled={approve.isPending}
+            onClick={() => approve.mutate(p.id)}
+            data-testid="admin-payment-approve-confirm"
+          >
+            {t('admin.payments.approveGo')}
+          </button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function RejectPayment({ p, onClose }: { p: AdminPayment; onClose: () => void }) {
+  const { t } = useTranslation();
+  const reject = useRejectPayment();
+  const [reason, setReason] = useState('');
+  return (
+    <Modal title={t('admin.payments.rejectTitle', { name: p.establishmentName })} onClose={onClose}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          reject.mutate({ id: p.id, reason: reason.trim() }, { onSuccess: onClose });
+        }}
+      >
+        <Field label={t('admin.payments.rejectReason')}>
+          <textarea
+            className={`${inputCls} min-h-24`}
+            value={reason}
+            maxLength={300}
+            onChange={(ev) => setReason(ev.target.value)}
+            placeholder={t('admin.payments.rejectPlaceholder')}
+            data-testid="admin-payment-reject-reason"
+          />
+        </Field>
+        <p className="text-xs text-muted">{t('admin.payments.rejectHint')}</p>
+        <ErrorLine error={reject.error} />
+        <button
+          type="submit"
+          className={`${dangerBtn} self-start`}
+          disabled={reject.isPending || reason.trim().length < 3}
+          data-testid="admin-payment-reject-confirm"
+        >
+          {t('admin.payments.rejectGo')}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+/** Coupon émis : dates, facture, e-mail parti ou non, code à copier */
+function IssuedResult({ issued, onClose }: { issued: AdminCouponIssued; onClose: () => void }) {
   const { t } = useTranslation();
   const { date } = useFormat();
+  const usd = useUsd();
+  return (
+    <div className="flex flex-col gap-3" data-testid="admin-coupon-issued">
+      <p className="text-sm font-semibold text-success-ink">
+        {t('admin.coupons.issuedFor', {
+          from: date(issued.startsOn),
+          to: date(issued.coupon.expiresOn),
+        })}
+      </p>
+      <p className="text-sm" data-testid="admin-issued-invoice">
+        {t('admin.invoices.issued', {
+          number: issued.invoice.number,
+          amount: usd(issued.invoice.ttcCents),
+        })}
+      </p>
+      <p
+        className={`text-sm ${issued.emailed ? 'text-muted' : 'font-semibold text-warning-ink'}`}
+        data-testid="admin-issued-email"
+      >
+        {t(issued.emailed ? 'admin.coupons.emailed' : 'admin.coupons.emailFailed', {
+          email: issued.emailTo,
+        })}
+      </p>
+      <p className="text-sm text-muted">{t('admin.coupons.sendHint')}</p>
+      {issued.coupon.code && <CopyCode code={issued.coupon.code} />}
+      <button
+        type="button"
+        className={`${secondaryBtn} self-start`}
+        onClick={() => void openInvoicePdf(issued.invoice.id)}
+      >
+        <Receipt size={16} aria-hidden="true" />
+        {t('admin.invoices.open')}
+      </button>
+      <button type="button" className={`${primaryBtn} self-start`} onClick={onClose}>
+        {t('admin.done')}
+      </button>
+    </div>
+  );
+}
+
+function IssueCoupon({ e, onClose }: { e: AdminEstablishment; onClose: () => void }) {
+  const { t } = useTranslation();
   const issue = useIssueCoupon();
   const [modules, setModules] = useState<LicensedModule[]>(e.subscription.modules);
   const [months, setMonths] = useState(1);
@@ -897,46 +1228,11 @@ function IssueCoupon({ e, onClose }: { e: AdminEstablishment; onClose: () => voi
   const [discountReason, setDiscountReason] = useState('');
   const discountCents = discount.trim() ? parseUsdToCents(discount) : 0;
   const quote = useQuote({ modules, months, discountCents: discountCents ?? 0 });
-  const usd = useUsd();
   const issued = issue.data;
   return (
     <Modal title={t('admin.coupons.issueTitle', { name: e.name })} onClose={onClose}>
       {issued ? (
-        <div className="flex flex-col gap-3" data-testid="admin-coupon-issued">
-          <p className="text-sm font-semibold text-success-ink">
-            {t('admin.coupons.issuedFor', {
-              from: date(issued.startsOn),
-              to: date(issued.coupon.expiresOn),
-            })}
-          </p>
-          <p className="text-sm" data-testid="admin-issued-invoice">
-            {t('admin.invoices.issued', {
-              number: issued.invoice.number,
-              amount: usd(issued.invoice.ttcCents),
-            })}
-          </p>
-          <p
-            className={`text-sm ${issued.emailed ? 'text-muted' : 'font-semibold text-warning-ink'}`}
-            data-testid="admin-issued-email"
-          >
-            {t(issued.emailed ? 'admin.coupons.emailed' : 'admin.coupons.emailFailed', {
-              email: issued.emailTo,
-            })}
-          </p>
-          <p className="text-sm text-muted">{t('admin.coupons.sendHint')}</p>
-          {issued.coupon.code && <CopyCode code={issued.coupon.code} />}
-          <button
-            type="button"
-            className={`${secondaryBtn} self-start`}
-            onClick={() => void openInvoicePdf(issued.invoice.id)}
-          >
-            <Receipt size={16} aria-hidden="true" />
-            {t('admin.invoices.open')}
-          </button>
-          <button type="button" className={`${primaryBtn} self-start`} onClick={onClose}>
-            {t('admin.done')}
-          </button>
-        </div>
+        <IssuedResult issued={issued} onClose={onClose} />
       ) : (
         <form
           className="flex flex-col gap-3"

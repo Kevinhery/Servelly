@@ -14,6 +14,7 @@ import { COUPON_PUBLIC_KEY, signingKeyOf, verifyCoupon } from '@restokasa/cloud-
 import { CloudAppError } from './errors';
 import { registerUploads } from './uploads';
 import { paymentNumbersFrom, registerPortal, type PaymentNumbers } from './portal';
+import { registerPortalPayments } from './payments';
 import { registerPortalPage } from './portal-page';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -429,6 +430,15 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     now,
     sessionAccount,
     payment: options.payment ?? paymentNumbersFrom(process.env['SERVELLY_MOBILE_MONEY']),
+  });
+  // Paiements d'abonnement, lot 1 — déclaration du paiement par le titulaire
+  registerPortalPayments(app, {
+    db,
+    now,
+    mailer,
+    sessionAccount,
+    consoleUrl: `${publicUrl}/admin`,
+    log: (msg) => app.log.warn(msg),
   });
   // Sécurité, lot 1 — phrase anti-hameçonnage, signalements
   registerSecondFactor(app, {

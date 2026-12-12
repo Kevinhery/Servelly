@@ -380,3 +380,47 @@ export const blockedIp = pgTable('blocked_ip', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdBy: uuid('created_by').references(() => adminUser.id),
 });
+
+/**
+ * Paiements d'abonnement, lot 1 — paiement Mobile Money déclaré par le
+ * titulaire (après avoir payé), validé ou refusé par un administrateur.
+ * Une déclaration n'active jamais rien : seule la validation émet le coupon.
+ */
+export const paymentRequest = pgTable(
+  'payment_request',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id),
+    establishmentId: uuid('establishment_id')
+      .notNull()
+      .references(() => establishment.id),
+    /** Modules (« table,bar ») et durée choisis */
+    modules: text('modules').notNull(),
+    months: integer('months').notNull(),
+    /** Montant attendu au moment de la déclaration (USD, cents, TTC) */
+    expectedTtcCents: integer('expected_ttc_cents').notNull(),
+    yearly: boolean('yearly').notNull().default(false),
+    /** Ce que le client déclare avoir envoyé */
+    network: text('network').notNull(),
+    payerPhone: text('payer_phone').notNull(),
+    amount: integer('amount').notNull(),
+    currency: text('currency').notNull(),
+    operatorRef: text('operator_ref').notNull(),
+    note: text('note'),
+    /** pending, approved, rejected, cancelled */
+    status: text('status').notNull().default('pending'),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedBy: uuid('decided_by').references(() => adminUser.id),
+    couponId: text('coupon_id').references(() => coupon.id),
+    remindedAt: timestamp('reminded_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('payment_request_status_idx').on(t.status, t.createdAt),
+    index('payment_request_account_idx').on(t.accountId, t.createdAt),
+    index('payment_request_ref_idx').on(t.operatorRef),
+  ],
+);

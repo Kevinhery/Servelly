@@ -2022,7 +2022,12 @@
       "TOTP_ALREADY_ENABLED": "The 6-digit code is already on.",
       "TOTP_NOT_ENABLED": "The 6-digit code is not on.",
       "TOTP_NOT_STARTED": "Reload the page to show the key.",
-      "IP_BLOCKED": "Your network is temporarily blocked after suspicious attempts. Try again later or write to Servelly support."
+      "IP_BLOCKED": "Your network is temporarily blocked after suspicious attempts. Try again later or write to Servelly support.",
+      "PAYMENT_PENDING": "A payment is already being checked for this establishment.",
+      "PAYMENT_LIMIT": "Too many declarations today. Try again tomorrow or contact Servelly.",
+      "PAYMENT_REF_USED": "This transaction reference has already been declared.",
+      "PAYMENT_NOT_PENDING": "This payment has already been handled.",
+      "PRICE_MISSING": "The price of this plan is not set yet. Contact Servelly."
     },
     "tabs": {
       "establishments": "Businesses",
@@ -2259,6 +2264,43 @@
       "disable": "Remove the code",
       "loginTitle": "6-digit code",
       "loginLead": "Your account is protected. Type the code shown by your authenticator app."
+    },
+    "pay": {
+      "step1": "1. Choose the plan and duration",
+      "duration": "Duration",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "oneYear": "1 year",
+      "pickModule": "Tick at least one module.",
+      "toPay": "Amount to pay:",
+      "detail": "of which {{ht}} before tax and {{vat}} VAT",
+      "saving": "Yearly price: you save {{amount}} compared with paying month by month.",
+      "step2": "2. Send this amount by Mobile Money to one of these numbers",
+      "step3": "3. After paying, let Servelly know",
+      "iPaid": "I have paid",
+      "declareTitle": "Declare my payment",
+      "declareHint": "Copy the details from your operator's confirmation SMS. Expected amount: {{amount}}.",
+      "network": "Network used",
+      "phone": "Number that paid",
+      "amount": "Amount sent",
+      "currency": "Currency",
+      "amountDiffers": "This amount differs from the expected amount. Servelly will check it before activating.",
+      "francsHint": "Paid in francs: Servelly compares with the day's rate before activating.",
+      "ref": "Transaction reference",
+      "refHint": "It appears in the confirmation SMS (for example “Ref.” or “Transaction ID”).",
+      "note": "Message for Servelly (optional)",
+      "send": "Send to Servelly",
+      "waiting": "Payment declared on {{date}}: {{amount}} via {{network}} (reference {{ref}}).",
+      "waitingHint": "Servelly is checking the payment. You will receive the activation code and the invoice by email.",
+      "cancel": "Cancel this declaration",
+      "rejected": "Your last payment was not confirmed. Reason: {{reason}}",
+      "history": "My declared payments",
+      "status": {
+        "pending": "Being checked",
+        "approved": "Approved",
+        "rejected": "Refused",
+        "cancelled": "Cancelled"
+      }
     }
   },
   "admin": {
@@ -2280,7 +2322,8 @@
       "accounts": "Clients",
       "audit": "Log",
       "prices": "Prices",
-      "security": "Security"
+      "security": "Security",
+      "payments": "Payments"
     },
     "overview": {
       "accounts": "Client accounts",
@@ -2404,7 +2447,9 @@
         "admin.totp_enable": "6-digit code turned on",
         "admin.recovery_code_used": "Recovery code used",
         "ip.block": "IP address blocked",
-        "ip.unblock": "IP address unblocked"
+        "ip.unblock": "IP address unblocked",
+        "payment.approve": "Payment approved",
+        "payment.reject": "Payment refused"
       }
     },
     "errors": {
@@ -2433,7 +2478,9 @@
       "TOTP_SETUP_REQUIRED": "Turn on the 6-digit code first.",
       "TOTP_ALREADY_ENABLED": "The 6-digit code is already on.",
       "TOTP_NOT_STARTED": "Reload the page to show the key.",
-      "OWN_IP": "This is your own address: you cannot block it."
+      "OWN_IP": "This is your own address: you cannot block it.",
+      "PAYMENT_NOT_PENDING": "This payment was already handled (maybe by another administrator).",
+      "PAYMENT_NOT_FOUND": "Payment not found."
     },
     "quote": {
       "monthlyCombo": "Monthly price before tax (offer price)",
@@ -2547,8 +2594,42 @@
         "ACCOUNT_BLOCKED": "account blocked",
         "INVALID_CODE": "wrong 6-digit code",
         "TOTP_REQUIRED": "missing code",
-        "OTHER": ""
+        "OTHER": "Failed"
       }
+    },
+    "payments": {
+      "badge_one": "{{count}} payment to check",
+      "badge_other": "{{count}} payments to check",
+      "toCheck_one": "{{count}} declared payment is waiting for your check",
+      "toCheck_other": "{{count}} declared payments are waiting for your check",
+      "title": "Declared payments",
+      "hint": "Customers declare their Mobile Money payments here. Check on your phone that the money arrived, then approve or refuse.",
+      "filter": {
+        "pending": "To check",
+        "all": "All"
+      },
+      "none": "No payment to show.",
+      "offer": "Plan",
+      "yearly": "yearly price",
+      "expected": "Expected amount",
+      "declared": "Declared",
+      "ref": "Operator reference",
+      "note": "Message",
+      "reason": "Reason for refusal",
+      "duplicate": "This reference was already used for another payment or invoice. Check carefully before approving.",
+      "mismatch": "The declared amount is not the expected amount.",
+      "francs": "Paid in francs: compare with the day's rate.",
+      "checkPhone": "Approve only after seeing the money arrive on your Mobile Money phone.",
+      "approve": "Approve and send the code",
+      "reject": "Refuse",
+      "approveTitle": "Approve the payment from {{name}}",
+      "approveConfirm": "Do you confirm you received {{amount}} via {{network}} (reference {{ref}})? The coupon and invoice are emailed to the customer right away.",
+      "approveGo": "Yes, I received the money",
+      "rejectTitle": "Refuse the payment from {{name}}",
+      "rejectReason": "Reason (sent to the customer)",
+      "rejectPlaceholder": "e.g. No payment received with this reference",
+      "rejectHint": "The customer receives the reason by email and can declare again.",
+      "rejectGo": "Refuse this payment"
     }
   },
   "site": {

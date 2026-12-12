@@ -16,6 +16,10 @@ import {
   portalZListSchema,
   portalLoginEventListSchema,
   portalSessionListSchema,
+  portalPaymentListSchema,
+  portalPaymentQuoteSchema,
+  type LicensedModule,
+  type PortalPaymentDeclare,
   type SecurityReportInput,
 } from '@restokasa/shared';
 
@@ -338,5 +342,50 @@ export function useMfaLogin() {
       qc.clear();
       setSignedIn(true);
     },
+  });
+}
+
+// --- Paiements d'abonnement, lot 1 ---
+
+/** Montant à payer pour l'offre et la durée choisies (12 mois : tarif annuel s'il existe) */
+export const usePaymentQuote = (
+  establishmentId: string,
+  modules: LicensedModule[],
+  months: number,
+) =>
+  useQuery({
+    queryKey: ['portal', 'payment-quote', establishmentId, modules.join('+'), months],
+    queryFn: async () =>
+      portalPaymentQuoteSchema.parse(
+        await call('/v1/portal/payments/quote', {
+          method: 'POST',
+          body: { establishmentId, modules, months },
+        }),
+      ),
+    enabled: modules.length > 0,
+    retry: false,
+  });
+
+export const usePayments = () =>
+  useQuery({
+    queryKey: ['portal', 'payments'],
+    queryFn: async () => portalPaymentListSchema.parse(await call('/v1/portal/payments')),
+    refetchInterval: 60_000,
+  });
+
+export function useDeclarePayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PortalPaymentDeclare) =>
+      call('/v1/portal/payments', { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'payments'] }),
+  });
+}
+
+export function useCancelPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => call(`/v1/portal/payments/${id}/cancel`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'payments'] }),
   });
 }

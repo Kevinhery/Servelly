@@ -6,7 +6,12 @@
  */
 import { z } from 'zod';
 import { LICENSED_MODULES } from './licence';
-import { portalStationSchema, portalSubscriptionSchema, UPLOAD_STATES } from './portal';
+import {
+  portalPaymentSchema,
+  portalStationSchema,
+  portalSubscriptionSchema,
+  UPLOAD_STATES,
+} from './portal';
 
 const moduleList = z.array(z.enum(LICENSED_MODULES));
 /** Plafond d'un montant en cents (1 million de dollars) */
@@ -102,6 +107,8 @@ export const adminOverviewSchema = z.object({
   lateUploads: z.number().int(),
   stations: z.number().int(),
   couponIssuing: z.boolean(),
+  /** Paiements d'abonnement, lot 1 — paiements déclarés à vérifier */
+  pendingPayments: z.number().int().optional(),
   /** F17.12 — boutiques créées par les clients, sans aucun coupon : à activer */
   pending: z.array(
     z.object({
@@ -185,6 +192,8 @@ export const ADMIN_ACTIONS = [
   'admin.recovery_code_used',
   'ip.block',
   'ip.unblock',
+  'payment.approve',
+  'payment.reject',
 ] as const;
 
 export const adminAuditEntrySchema = z.object({
@@ -325,4 +334,24 @@ export const adminBlockIpSchema = z.object({
     .regex(/^[0-9a-fA-F:.]{3,64}$/),
   reason: z.string().trim().min(3).max(200),
   hours: z.number().int().min(1).max(720).default(24),
+});
+
+/** Paiements d'abonnement, lot 1 — paiements déclarés, vus de la console */
+export const adminPaymentSchema = portalPaymentSchema.extend({
+  accountId: z.string(),
+  accountName: z.string(),
+  accountEmail: z.string(),
+  reference: z.string(),
+  /** Même référence d'opérateur déjà déclarée ou utilisée pour un coupon */
+  duplicateRef: z.boolean(),
+  /** Montant déclaré différent du montant attendu (null : en francs, à vérifier) */
+  amountMismatch: z.boolean().nullable(),
+  couponId: z.string().nullable(),
+});
+export type AdminPayment = z.infer<typeof adminPaymentSchema>;
+export const adminPaymentListSchema = z.object({ payments: z.array(adminPaymentSchema) });
+export const adminPaymentRejectSchema = z.object({ reason: z.string().trim().min(3).max(300) });
+export const adminPaymentApproveSchema = z.object({
+  discountCents: z.number().int().min(0).max(MAX_CENTS).optional(),
+  discountReason: z.string().trim().min(3).max(200).optional(),
 });
