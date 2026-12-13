@@ -128,9 +128,10 @@ haut (Salle, Terrasse, VIP…) changent d'espace.
 
 ![Nombre de couverts](images/couverts.jpg)
 
-**3. Ajouter les produits.** Touchez un produit pour l'ajouter. Les familles en
-haut (Boissons, Cuisine…) filtrent la liste. Un produit en rupture apparaît
-grisé.
+**3. Ajouter les produits.** Touchez un produit pour l'ajouter. Pour en mettre
+plusieurs, touchez-le plusieurs fois : la quantité de la ligne augmente
+(3 × Primus) au lieu de répéter le produit. Les familles en haut (Boissons,
+Cuisine…) filtrent la liste. Un produit en rupture apparaît grisé.
 
 ![Commande en cours](images/commande.jpg)
 

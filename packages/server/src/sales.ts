@@ -161,7 +161,10 @@ export function buildTicketDetail(
     net: totals.net,
     gross: totals.gross,
     discount: totals.discount,
-    pendingCount: lines.filter((l) => l.kitchenStatus === 'pending' && l.quantity > 0).length,
+    // Articles à envoyer (quantités ; une formule compte pour un article)
+    pendingCount: lines
+      .filter((l) => l.kitchenStatus === 'pending' && l.quantity > 0 && !l.parentLineId)
+      .reduce((n, l) => n + l.quantity, 0),
     lines,
     // Remises encore actives seulement (les annulations restent au journal)
     discounts: content.discounts
@@ -253,6 +256,57 @@ export function openTicketRow(
 }
 
 /**
+ * Le même produit ajouté plusieurs fois augmente la quantité au lieu d'empiler
+ * des lignes (demandé par Nygma le 2026-12-13). Seulement sur une ligne encore
+ * brouillon : pas envoyée, sans remise, sans annulation ni transfert, même prix
+ * figé, mêmes choix, même commentaire, même étape et même vendeur (commission).
+ * Une ligne envoyée n'est jamais modifiée : on en crée une nouvelle.
+ */
+function mergeableLine(
+  tx: BusinessTx,
+  ticketId: string,
+  want: {
+    productId: string;
+    variantId: string | null;
+    unitPrice: number;
+    currency: string;
+    course: number;
+    comment: string | null;
+    userId: string | null;
+    modifierIds: string[];
+  },
+): typeof orderLine.$inferSelect | undefined {
+  const lines = listLiveBy(tx.db, orderLine, orderLine.ticketId, ticketId);
+  const key = (ids: string[]) => [...ids].sort().join(',');
+  const wanted = key(want.modifierIds);
+  const discounted = new Set(
+    listLiveBy(tx.db, discount, discount.ticketId, ticketId).map((d) => d.lineId),
+  );
+  return lines.find(
+    (l) =>
+      l.kitchenStatus === 'pending' &&
+      l.productId === want.productId &&
+      l.variantId === want.variantId &&
+      l.comboId === null &&
+      l.parentLineId === null &&
+      l.reversesLineId === null &&
+      l.seat === null &&
+      l.unitPrice === want.unitPrice &&
+      l.currency === want.currency &&
+      l.course === want.course &&
+      (l.comment || null) === want.comment &&
+      l.userId === want.userId &&
+      !lines.some((o) => o.reversesLineId === l.id) &&
+      !discounted.has(l.id) &&
+      key(
+        listLiveBy(tx.db, orderLineModifier, orderLineModifier.lineId, l.id).map(
+          (m) => m.modifierId ?? '',
+        ),
+      ) === wanted,
+  );
+}
+
+/**
  * F2.5 / F2.6 / F2.7 — ajoute des articles à une addition dans la transaction
  * donnée (prix figés ici, côté serveur). Utilisé par la caisse et, en E11, par
  * l'acceptation des commandes du menu QR et de la borne.
@@ -276,6 +330,8 @@ export function addTicketItems(
       course: number;
       parentLineId?: string;
       unitPrice?: number;
+      /** Suppléments choisis : permet d'ajouter à une ligne identique pas encore envoyée */
+      modifierIds?: string[];
     },
   ) => {
     const p = findLive(tx.db, product, productId);
@@ -295,6 +351,24 @@ export function addTicketItems(
         zoneId: t.zoneId,
         at,
       }).price.amount;
+    const comment = extra.comment || null;
+    if (extra.modifierIds) {
+      const same = mergeableLine(tx, t.id, {
+        productId: p.id,
+        variantId: variant?.id ?? null,
+        unitPrice,
+        currency: p.currency,
+        course: extra.course,
+        comment,
+        userId,
+        modifierIds: extra.modifierIds,
+      });
+      if (same) {
+        const line = tx.update(orderLine, same.id, { quantity: same.quantity + quantity });
+        added.push({ name: line.name, quantity });
+        return { line, product: p, merged: true };
+      }
+    }
     const line = tx.insert(orderLine, {
       ticketId: t.id,
       productId: p.id,
@@ -307,13 +381,13 @@ export function addTicketItems(
       currency: p.currency,
       taxRateBp: tax?.rateBp ?? 0,
       course: extra.course,
-      comment: extra.comment,
+      comment,
       prepStationId: p.prepStationId,
       kitchenStatus: 'pending',
       userId,
     });
     added.push({ name: line.name, quantity });
-    return { line, product: p };
+    return { line, product: p, merged: false };
   };
 
   for (const item of items) {
@@ -366,12 +440,14 @@ export function addTicketItems(
       continue;
     }
 
-    const { line, product: p } = insertProductLine(item.productId, item.variantId, item.quantity, {
-      comment: item.comment,
-      course: item.course,
-    });
-    // F2.6 — suppléments : seulement ceux des groupes proposés pour ce produit
-    const links = listLiveBy(tx.db, productModifierGroup, productModifierGroup.productId, p.id);
+    // F2.6 — suppléments : seulement ceux des groupes proposés pour ce produit,
+    // vérifiés avant d'écrire la ligne
+    const links = listLiveBy(
+      tx.db,
+      productModifierGroup,
+      productModifierGroup.productId,
+      item.productId,
+    );
     const chosen = item.modifierIds.map((mid) => {
       const m = findLive(tx.db, modifier, mid);
       if (!m || !links.some((l) => l.groupId === m.groupId)) throw invalidReference('modifierIds');
@@ -387,6 +463,12 @@ export function addTicketItems(
         });
       }
     }
+    const { line, merged } = insertProductLine(item.productId, item.variantId, item.quantity, {
+      comment: item.comment,
+      course: item.course,
+      modifierIds: chosen.map((m) => m.id),
+    });
+    if (merged) continue;
     for (const m of chosen) {
       tx.insert(orderLineModifier, {
         lineId: line.id,

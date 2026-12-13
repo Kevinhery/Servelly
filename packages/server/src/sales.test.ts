@@ -126,7 +126,8 @@ describe('F2.3 / F2.4 / F2.13 ouverture', () => {
     ).json() as TicketSummary[];
     expect(list.find((x) => x.id === t.id)).toMatchObject({
       net: { CDF: 6000, USD: 500 },
-      pendingCount: 2,
+      // 2 Simba + 1 Whisky
+      pendingCount: 3,
     });
   });
 });
@@ -219,6 +220,66 @@ describe('F2.5 / F2.6 prise de commande, prix figés', () => {
       await addItems(salle.id, [{ productId: productId('Primus 72 cl') }])
     ).json() as TicketDetail;
     expect(r3.lines.map((l) => l.unitPrice)).toEqual([2500, 3000]);
+  });
+
+  it('le même produit ajouté plusieurs fois augmente la quantité au lieu d’empiler des lignes', async () => {
+    const t = (
+      await open({ type: 'table', tableId: tableId('4'), covers: 2 })
+    ).json() as TicketDetail;
+    const primus = productId('Primus 72 cl');
+    const chicken = productId('Poulet braisé');
+    const frites = catalog.modifiers.find((m) => m.name === 'Frites')?.id;
+    const mayo = catalog.modifiers.find((m) => m.name === 'Mayonnaise')?.id;
+    await addItems(t.id, [{ productId: primus }]);
+    await addItems(t.id, [{ productId: primus }]);
+    await addItems(t.id, [{ productId: primus, quantity: 3 }]);
+    await addItems(t.id, [{ productId: chicken, modifierIds: [frites] }]);
+    await addItems(t.id, [{ productId: chicken, modifierIds: [frites] }]);
+    // Choix différents, commentaire ou étape différents : lignes séparées
+    await addItems(t.id, [{ productId: chicken, modifierIds: [frites, mayo] }]);
+    await addItems(t.id, [{ productId: primus, comment: 'bien fraîche' }]);
+    let d = (await addItems(t.id, [{ productId: primus, course: 2 }])).json() as TicketDetail;
+    const rows = d.lines.map((l) => [l.name, l.quantity, l.comment, l.course]);
+    expect(rows).toEqual([
+      ['Primus 72 cl', 5, null, 1],
+      ['Poulet braisé', 2, null, 1],
+      ['Poulet braisé', 1, null, 1],
+      ['Primus 72 cl', 1, 'bien fraîche', 1],
+      ['Primus 72 cl', 1, null, 2],
+    ]);
+    expect(d.net.CDF).toBe(5 * 3000 + 2 * 15000 + 15000 + 500 + 3000 + 3000);
+    // Une ligne envoyée ne bouge plus : le nouvel ajout fait une nouvelle ligne
+    await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${t.id}/send`,
+      headers: as(),
+      payload: {},
+    });
+    d = (await addItems(t.id, [{ productId: primus }])).json() as TicketDetail;
+    expect(
+      d.lines.filter((l) => l.name === 'Primus 72 cl').map((l) => [l.quantity, l.kitchenStatus]),
+    ).toEqual([
+      [5, 'sent'],
+      [1, 'sent'],
+      [1, 'sent'],
+      [1, 'pending'],
+    ]);
+    // Une ligne déjà réduite (retrait avant envoi) n'est pas reprise
+    const coca = productId('Coca-Cola 33 cl');
+    d = (await addItems(t.id, [{ productId: coca, quantity: 2 }])).json() as TicketDetail;
+    const cocaLine = d.lines.find((l) => l.name === 'Coca-Cola 33 cl');
+    await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${t.id}/void`,
+      headers: as(),
+      payload: { lineId: cocaLine?.id, quantity: 1 },
+    });
+    d = (await addItems(t.id, [{ productId: coca }])).json() as TicketDetail;
+    expect(d.lines.filter((l) => l.name === 'Coca-Cola 33 cl').map((l) => l.quantity)).toEqual([
+      1, 1,
+    ]);
+    expect(d.net.CDF).toBe(5 * 3000 + 2 * 15000 + 15000 + 500 + 3000 + 3000 + 3000 + 2 * 2000);
+    expect(verifyAuditChain(h.db).ok).toBe(true);
   });
 
   it('variante et suppléments obligatoires', async () => {

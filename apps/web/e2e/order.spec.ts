@@ -104,6 +104,9 @@ test.describe('E3 — prise de commande', () => {
     await page.getByTestId('product-tile-Coca-Cola 33 cl').click();
     await page.getByTestId('product-tile-Coca-Cola 33 cl').click();
     await page.getByTestId('product-tile-Frites').click();
+    // Le même produit touché trois fois : une seule ligne, quantité 3
+    await expect(page.getByTestId('line-Coca-Cola 33 cl')).toHaveCount(1);
+    await expect(page.getByTestId('line-Coca-Cola 33 cl')).toContainText('3');
 
     // Partage en 3 parts égales : 10 000 FC → 3 333 + 3 333 + 3 334
     await page.getByTestId('ticket-split').click();
@@ -113,10 +116,10 @@ test.describe('E3 — prise de commande', () => {
     // Par personne : part 1 = 1 Coca, part 2 = le reste
     await page.getByTestId('split-mode-items').click();
     await page.getByTestId('split-dialog').getByRole('button', { name: '−' }).click();
-    await page.getByTestId('split-line-Coca-Cola 33 cl').nth(0).click();
+    await page.getByTestId('split-line-Coca-Cola 33 cl').click();
     await page.getByTestId('split-part-2').click();
-    await page.getByTestId('split-line-Coca-Cola 33 cl').nth(1).click();
-    await page.getByTestId('split-line-Coca-Cola 33 cl').nth(2).click();
+    await page.getByTestId('split-line-Coca-Cola 33 cl').click();
+    await page.getByTestId('split-line-Coca-Cola 33 cl').click();
     await page.getByTestId('split-line-Frites').click();
     await expect(page.getByTestId('split-result')).toContainText(/2\s000\sFC/);
     await expect(page.getByTestId('split-result')).toContainText(/8\s000\sFC/);
