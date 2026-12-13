@@ -127,6 +127,14 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await client.getByTestId('portal-tab-subscriptions').click();
     await expect(client.locator('[data-testid^="portal-pay-waiting-"]')).toHaveCount(0);
 
+    // La facture se télécharge depuis l'espace client (PDF)
+    await client.getByTestId('portal-tab-invoices').click();
+    const pdf = client.waitForEvent('download');
+    await client.locator('[data-testid^="portal-invoice-pdf-"]').first().click();
+    const file = await pdf;
+    expect(file.suggestedFilename()).toMatch(/^SV-\d{4}-\d{4}\.pdf$/);
+    expect((await file.failure()) ?? null).toBeNull();
+
     // Lot 2 — portail d'échange : le client écrit avec une capture, Servelly répond
     await client.getByTestId('portal-tab-messages').click();
     // Façon WhatsApp : l'onglet ouvre directement la conversation avec Servelly

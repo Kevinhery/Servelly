@@ -228,15 +228,24 @@ export const useInvoices = () =>
     queryFn: async () => invoiceListSchema.parse(await call('/v1/portal/invoices')),
   });
 
-/** Ouvre le PDF (jeton dans l'en-tête, jamais dans l'adresse) */
+/** Télécharge le PDF (session dans le cookie, jamais dans l'adresse) */
 export async function openInvoicePdf(id: string) {
   const res = await fetch(`/v1/portal/invoices/${id}/pdf`, {
     credentials: 'same-origin',
     headers: CSRF,
   });
   if (!res.ok) throw new PortalError(res.status, 'INVOICE_NOT_FOUND');
+  // Téléchargement direct : un onglet « blob: » hérite des règles de sécurité
+  // de la page (pas de lecteur PDF) et peut être bloqué comme fenêtre surgissante.
+  const name =
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'facture.pdf';
   const url = URL.createObjectURL(await res.blob());
-  window.open(url, '_blank', 'noopener');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 

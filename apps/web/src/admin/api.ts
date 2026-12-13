@@ -266,15 +266,24 @@ export const useQuote = (input: {
 export const useResendCoupon = () =>
   useAction((id: string) => call(`/v1/admin/coupons/${id}/email`, { method: 'POST', body: {} }));
 
-/** Ouvre le PDF d'une facture dans un nouvel onglet (jeton dans l'en-tête, pas dans l'adresse) */
+/** Télécharge le PDF d'une facture (jeton dans l'en-tête, pas dans l'adresse) */
 export async function openInvoicePdf(id: string) {
   const token = getToken();
   const res = await fetch(`/v1/admin/invoices/${id}/pdf`, {
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) throw new AdminError(res.status, 'INVOICE_NOT_FOUND');
+  // Téléchargement direct : un onglet « blob: » hérite des règles de sécurité
+  // de la page (pas de lecteur PDF) et peut être bloqué comme fenêtre surgissante.
+  const name =
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'facture.pdf';
   const url = URL.createObjectURL(await res.blob());
-  window.open(url, '_blank', 'noopener');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 

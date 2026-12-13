@@ -1611,12 +1611,25 @@ function Invoices() {
   const { date, one } = useFormat();
   const { data, error } = useInvoices();
   const errorMessage = useErrorMessage();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const download = async (id: string) => {
+    setBusy(id);
+    setFailed(null);
+    try {
+      await openInvoicePdf(id);
+    } catch (err) {
+      setFailed(err);
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <section className="flex flex-col gap-4" data-testid="portal-invoices">
       <h2 className="text-lg font-bold">{t('portal.tabs.invoices')}</h2>
-      {error && (
+      {(error ?? failed) != null && (
         <p role="alert" className="text-sm text-danger-ink">
-          {errorMessage(error)}
+          {errorMessage(error ?? failed)}
         </p>
       )}
       {data && data.invoices.length === 0 && (
@@ -1654,8 +1667,10 @@ function Invoices() {
                   <td className="p-3 text-right">
                     <button
                       type="button"
-                      className="min-h-10 px-2 font-semibold text-primary"
-                      onClick={() => void openInvoicePdf(i.id)}
+                      className="min-h-10 px-2 font-semibold text-primary disabled:opacity-50"
+                      disabled={busy === i.id}
+                      onClick={() => void download(i.id)}
+                      data-testid={`portal-invoice-pdf-${i.number}`}
                     >
                       {t('portal.invoices.pdf')}
                     </button>
