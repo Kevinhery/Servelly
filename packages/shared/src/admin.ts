@@ -448,6 +448,8 @@ export const adminConversationSummarySchema = z.object({
   status: z.enum(['open', 'closed']),
   /** Logo de sa boutique reçu de la caisse : photo de profil (GET /v1/admin/accounts/:id/logo) */
   hasLogo: z.boolean().default(false),
+  /** Première boutique du client : distingue deux clients au même nom */
+  shopName: z.string().nullable().default(null),
 });
 export type AdminConversationSummary = z.infer<typeof adminConversationSummarySchema>;
 export const adminConversationListSchema = z.object({

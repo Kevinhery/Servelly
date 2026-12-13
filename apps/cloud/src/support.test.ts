@@ -284,6 +284,33 @@ describe('Portail d’échange (lot 2)', () => {
     expect(await verifyAdminAudit(handle.db)).toBe(true);
   });
 
+  it('photo sans texte acceptée, message vide refusé ; deux clients au même nom distingués par la boutique', async () => {
+    const a = await signup('homonyme-a@resto.test');
+    const b = await signup('homonyme-b@resto.test');
+    const post = (h: Record<string, string>, payload: Record<string, unknown>) =>
+      app.inject({ method: 'POST', url: '/v1/portal/conversation', headers: h, payload });
+    expect((await post(a.h, { body: '   ' })).statusCode).toBe(400);
+    expect(
+      (await post(a.h, { attachment: { mime: 'image/png', dataBase64: PNG } })).statusCode,
+    ).toBe(201);
+    expect((await post(b.h, { body: 'Bonjour' })).statusCode).toBe(201);
+    const conv = (await app.inject({ url: '/v1/portal/conversation', headers: a.h })).json<{
+      messages: { body: string; attachments: unknown[] }[];
+    }>();
+    expect(conv.messages.at(-1)).toMatchObject({ body: '' });
+    expect(conv.messages.at(-1)?.attachments).toHaveLength(1);
+    const list = (await app.inject({ url: '/v1/admin/conversations', headers: asAdmin() })).json<{
+      conversations: AdminConversationSummary[];
+    }>().conversations;
+    const pa = list.find((x) => x.accountEmail === 'homonyme-a@resto.test');
+    const pb = list.find((x) => x.accountEmail === 'homonyme-b@resto.test');
+    // Aperçu vide = photo (l'écran affiche « Photo ») ; le nom de la boutique les distingue
+    expect(pa?.preview).toBe('');
+    expect(pa?.shopName).toMatch(/^Resto \d+$/);
+    expect(pb?.shopName).toMatch(/^Resto \d+$/);
+    expect(pa?.shopName).not.toBe(pb?.shopName);
+  });
+
   it('façon WhatsApp : une seule conversation par client, à son nom, anciens fils réunis', async () => {
     const c = await signup('whatsapp@resto.test');
     const post = (url: string, headers: Record<string, string>, payload: Record<string, unknown>) =>

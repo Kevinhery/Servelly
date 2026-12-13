@@ -3039,7 +3039,12 @@
     "yesterday": "Yesterday",
     "servellySubtitle": "Servelly team · reply here and by email",
     "searchClient": "Search for a client",
-    "pick": "Pick a client on the left to read and reply."
+    "pick": "Pick a client on the left to read and reply.",
+    "download": "Download",
+    "closeImage": "Close the photo",
+    "imageLoading": "Photo loading",
+    "photo": "Photo",
+    "caption": "Add a caption"
   },
   "establishment": {
     "title": "My business",

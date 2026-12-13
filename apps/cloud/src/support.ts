@@ -29,7 +29,7 @@ import {
   type SupportThreadSummary,
 } from '@restokasa/shared';
 import type { CloudDb } from './db';
-import { accountLogos, logoBytes } from './logos';
+import { accountLogos, logoBytes, shopNames } from './logos';
 import { supportAdminReplyMail, supportClientMessageMail } from './emails';
 import { CloudAppError } from './errors';
 import type { Mailer } from './mailer';
@@ -71,8 +71,13 @@ export function sniffImage(bytes: Buffer): 'image/png' | 'image/jpeg' | 'image/w
   return null;
 }
 
-function checkedImage(input: SupportReply['attachment']) {
-  if (!input) return null;
+function checkedImage(message: SupportReply) {
+  const input = message.attachment;
+  // Comme sur WhatsApp : une photo peut partir sans texte, mais pas un message vide
+  if (!input) {
+    if (!message.body) throw new CloudAppError(400, 'VALIDATION');
+    return null;
+  }
   const bytes = Buffer.from(input.dataBase64, 'base64');
   if (bytes.length === 0 || bytes.length > SUPPORT_IMAGE_MAX_BYTES)
     throw new CloudAppError(413, 'IMAGE_TOO_LARGE');
@@ -376,7 +381,7 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
           );
         if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
       }
-      const image = checkedImage(input.attachment);
+      const image = checkedImage(input);
       const at = now();
       const id = uuidv7();
       await db.transaction(async (tx) => {
@@ -400,7 +405,7 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
           at,
         });
       });
-      await notifyAdmins(accountId, input.subject, input.body, image !== null);
+      await notifyAdmins(accountId, input.subject, input.body || 'Photo', image !== null);
       const t = await ownThread(accountId, id);
       return reply.status(201).send({
         thread: summaryOf(t.t, t.estName, 'client'),
@@ -426,7 +431,7 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
     const { id } = idParams.parse(request.params);
     const input = supportReplySchema.parse(request.body);
     const t = await ownThread(accountId, id);
-    const image = checkedImage(input.attachment);
+    const image = checkedImage(input);
     const at = now();
     await db.transaction(async (tx) => {
       await checkQuota(tx, accountId, at);
@@ -439,7 +444,7 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
         at,
       });
     });
-    await notifyAdmins(accountId, t.t.subject, input.body, image !== null);
+    await notifyAdmins(accountId, t.t.subject, input.body || 'Photo', image !== null);
     return reply.status(201).send({ ok: true });
   });
 
@@ -478,7 +483,7 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
         );
       if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
     }
-    const image = checkedImage(input.attachment);
+    const image = checkedImage(input);
     const at = now();
     await db.transaction(async (tx) => {
       await checkQuota(tx, accountId, at);
@@ -498,7 +503,7 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
         at,
       });
     });
-    await notifyAdmins(accountId, CONVERSATION_SUBJECT, input.body, image !== null);
+    await notifyAdmins(accountId, CONVERSATION_SUBJECT, input.body || 'Photo', image !== null);
     return reply.status(201).send({ ok: true });
   });
 
@@ -609,7 +614,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       const input = supportThreadCreateSchema.parse(request.body);
       const [acc] = await db.select().from(account).where(eq(account.id, accountId));
       if (!acc) throw new CloudAppError(404, 'ACCOUNT_NOT_FOUND');
-      const image = checkedImage(input.attachment);
+      const image = checkedImage(input);
       const at = now();
       const id = uuidv7();
       await db.transaction(async (tx) => {
@@ -632,7 +637,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
           at,
         });
       });
-      const emailed = await notifyClient(acc, input.subject, input.body);
+      const emailed = await notifyClient(acc, input.subject, input.body || 'Photo');
       return reply.status(201).send({ id, emailed });
     },
   );
@@ -642,7 +647,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
     const { id } = idParams.parse(request.params);
     const input = supportReplySchema.parse(request.body);
     const r = await threadRow(id);
-    const image = checkedImage(input.attachment);
+    const image = checkedImage(input);
     await db.transaction(async (tx) =>
       addMessage(tx, {
         threadId: id,
@@ -653,7 +658,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
         at: now(),
       }),
     );
-    const emailed = await notifyClient(r.acc, r.t.subject, input.body);
+    const emailed = await notifyClient(r.acc, r.t.subject, input.body || 'Photo');
     return reply.status(201).send({ ok: true, emailed });
   });
 
@@ -700,6 +705,10 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       db,
       groups.map((g) => g.acc.id),
     );
+    const shops = await shopNames(
+      db,
+      groups.map((g) => g.acc.id),
+    );
     return {
       conversations: groups.map((g): AdminConversationSummary => ({
         accountId: g.acc.id,
@@ -711,6 +720,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
         unread: g.state.unread,
         status: g.state.status,
         hasLogo: logos.has(g.acc.id),
+        shopName: shops.get(g.acc.id) ?? null,
       })),
     };
   });
@@ -742,6 +752,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       unread: false,
       status: state.status,
       hasLogo: (await accountLogos(db, [acc.id])).has(acc.id),
+      shopName: (await shopNames(db, [acc.id])).get(acc.id) ?? null,
       messages: await messagesOf(
         db,
         threads.map((t) => t.id),
@@ -757,13 +768,13 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       const adminId = await sessionAdmin(request);
       const acc = await accountOf(idParams.parse(request.params).id);
       const input = supportReplySchema.parse(request.body);
-      const image = checkedImage(input.attachment);
+      const image = checkedImage(input);
       const at = now();
       await db.transaction(async (tx) => {
         const threadId = await conversationThread(tx, acc.id, 'admin', null, at);
         await addMessage(tx, { threadId, author: 'admin', adminId, body: input.body, image, at });
       });
-      const emailed = await notifyClient(acc, CONVERSATION_SUBJECT, input.body);
+      const emailed = await notifyClient(acc, CONVERSATION_SUBJECT, input.body || 'Photo');
       return reply.status(201).send({ ok: true, emailed });
     },
   );

@@ -20,7 +20,7 @@ import {
   SUPPORT_IMAGE_TYPES,
   type SupportMessage,
 } from '@restokasa/shared';
-import { Paperclip, Send } from '../components/icons';
+import { Camera, Download, Paperclip, Send, X } from '../components/icons';
 import { LogoMark } from '../brand/Logo';
 
 export type ImageAttachment = { mime: (typeof SUPPORT_IMAGE_TYPES)[number]; dataBase64: string };
@@ -37,12 +37,72 @@ export async function readImage(file: File): Promise<ImageAttachment> {
   return { mime: file.type as ImageAttachment['mime'], dataBase64: btoa(bin) };
 }
 
-/** Capture chargée avec la session (jamais d'adresse publique), affichée en blob */
-function AttachmentImage({ id, load }: { id: string; load: (id: string) => Promise<Blob> }) {
+/** Photo en plein écran sur fond noir, comme sur WhatsApp (Échap ou ✕ pour fermer) */
+function ImageViewer({ url, onClose }: { url: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('support.image')}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+      onClick={onClose}
+      data-testid="support-image-viewer"
+    >
+      <img
+        src={url}
+        alt={t('support.image')}
+        className="max-h-full max-w-full object-contain"
+        onClick={(e) => e.stopPropagation()}
+      />
+      <div className="absolute right-3 top-3 flex gap-2">
+        <a
+          href={url}
+          download
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex size-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          aria-label={t('support.download')}
+          title={t('support.download')}
+        >
+          <Download size={18} aria-hidden="true" />
+        </a>
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex size-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          aria-label={t('support.closeImage')}
+          data-testid="support-image-close"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Photo d'un message : chargée avec la session (jamais d'adresse publique),
+ * largeur fixe et bords arrondis dans la bulle ; un toucher l'ouvre en grand.
+ */
+function AttachmentImage({
+  id,
+  load,
+  time,
+}: {
+  id: string;
+  load: (id: string) => Promise<Blob>;
+  /** Heure posée sur la photo quand le message n'a pas de texte */
+  time?: string;
+}) {
   const { t } = useTranslation();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [big, setBig] = useState(false);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     let alive = true;
     let made: string | null = null;
@@ -58,21 +118,41 @@ function AttachmentImage({ id, load }: { id: string; load: (id: string) => Promi
       if (made) URL.revokeObjectURL(made);
     };
   }, [id, load]);
-  if (failed) return <p className="text-xs text-danger-ink">{t('support.imageFailed')}</p>;
-  if (!url) return <p className="text-xs text-muted">…</p>;
-  return (
-    <button
-      type="button"
-      onClick={() => setBig((v) => !v)}
-      className="self-start"
-      aria-label={t(big ? 'support.imageSmaller' : 'support.imageBigger')}
-    >
-      <img
-        src={url}
-        alt={t('support.image')}
-        className={`rounded-xl ${big ? 'max-w-full' : 'max-h-56 max-w-60 object-cover'}`}
+  if (failed)
+    return (
+      <p className="flex h-24 items-center justify-center rounded-xl bg-sunken px-3 text-xs text-danger-ink">
+        {t('support.imageFailed')}
+      </p>
+    );
+  if (!url)
+    return (
+      <span
+        className="block h-48 w-full animate-pulse rounded-xl bg-sunken"
+        aria-label={t('support.imageLoading')}
       />
-    </button>
+    );
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="relative block w-full overflow-hidden rounded-xl"
+        aria-label={t('support.imageBigger')}
+        data-testid="support-image"
+      >
+        <img
+          src={url}
+          alt={t('support.image')}
+          className="block max-h-80 min-h-24 w-full bg-sunken object-cover"
+        />
+        {time && (
+          <span className="absolute bottom-1.5 right-2 rounded-full bg-black/45 px-1.5 py-0.5 text-[11px] leading-none text-white">
+            {time}
+          </span>
+        )}
+      </button>
+      {open && <ImageViewer url={url} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -214,7 +294,14 @@ export function ThreadRow({
         <span className="flex items-center justify-between gap-2">
           <span className={`truncate text-sm ${unread ? 'text-ink' : 'text-muted'}`}>
             {closed ? `${t('support.closed')} · ` : ''}
-            {preview ?? ''}
+            {preview === '' ? (
+              <span className="inline-flex items-center gap-1">
+                <Camera size={13} aria-hidden="true" />
+                {t('support.photo')}
+              </span>
+            ) : (
+              (preview ?? '')
+            )}
           </span>
           {unread && (
             <span
@@ -305,12 +392,31 @@ export function MessageList({
   const dayLabel = useDayLabel();
   const time = useShortTime();
   const end = useRef<HTMLLIElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  // Suivre le bas du fil tant que l'utilisateur n'est pas remonté lire plus haut
+  const stick = useRef(true);
   useEffect(() => {
+    stick.current = true;
     end.current?.scrollIntoView({ block: 'nearest' });
+  }, [messages.length]);
+  // Les photos arrivent après le texte : la hauteur change, on reste en bas
+  useEffect(() => {
+    const el = list.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+    });
+    for (const child of Array.from(el.children)) ro.observe(child);
+    return () => ro.disconnect();
   }, [messages.length]);
   return (
     <ol
-      className={`flex flex-col gap-1 overflow-y-auto bg-sunken px-3 py-3 ${
+      ref={list}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      }}
+      className={`flex flex-col gap-1 overflow-y-auto bg-sunken px-3 py-3 [overflow-anchor:none] ${
         fill ? 'min-h-0 flex-1' : 'max-h-[62vh] min-h-64'
       }`}
       data-testid="support-messages"
@@ -326,6 +432,7 @@ export function MessageList({
         const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
         // Bulles d'un même auteur à la suite : moins d'espace, une seule « pointe »
         const first = newDay || prev?.author !== m.author;
+        const photo = m.attachments.length > 0;
         return (
           <li key={m.id} className="flex flex-col">
             {newDay && (
@@ -334,9 +441,9 @@ export function MessageList({
               </span>
             )}
             <div
-              className={`flex max-w-[82%] flex-col gap-1 px-2.5 pb-1.5 pt-1.5 text-[15px] shadow-sm ${
-                first ? 'mt-1.5' : ''
-              } ${
+              className={`flex flex-col gap-1 text-[15px] shadow-sm ${
+                photo ? 'w-[17rem] max-w-[82%] p-1 sm:w-72' : 'max-w-[82%] px-2.5 pb-1.5 pt-1.5'
+              } ${first ? 'mt-1.5' : ''} ${
                 mine
                   ? `self-end rounded-2xl bg-success-soft ${first ? 'rounded-tr-sm' : ''}`
                   : `self-start rounded-2xl bg-surface ${first ? 'rounded-tl-sm' : ''}`
@@ -344,16 +451,29 @@ export function MessageList({
             >
               {/* Discussion à deux, comme sur WhatsApp : pas de nom sur les bulles */}
               {m.attachments.map((a) => (
-                <AttachmentImage key={a.id} id={a.id} load={load} />
+                <AttachmentImage
+                  key={a.id}
+                  id={a.id}
+                  load={load}
+                  {...(m.body ? {} : { time: time(m.createdAt) })}
+                />
               ))}
-              <p className="whitespace-pre-wrap break-words">
-                {m.body}
-                {/* Place réservée pour l'heure, posée en bas à droite comme sur un téléphone */}
-                <span className="inline-block w-12" aria-hidden="true" />
-              </p>
-              <span className="-mt-4 self-end text-[11px] leading-none text-muted">
-                {time(m.createdAt)}
-              </span>
+              {m.body && (
+                <>
+                  <p className={`whitespace-pre-wrap break-words ${photo ? 'px-1.5 pt-0.5' : ''}`}>
+                    {m.body}
+                    {/* Place réservée pour l'heure, posée en bas à droite comme sur un téléphone */}
+                    <span className="inline-block w-12" aria-hidden="true" />
+                  </p>
+                  <span
+                    className={`-mt-4 self-end text-[11px] leading-none text-muted ${
+                      photo ? 'px-1.5 pb-1' : ''
+                    }`}
+                  >
+                    {time(m.createdAt)}
+                  </span>
+                </>
+              )}
             </div>
           </li>
         );
@@ -392,7 +512,7 @@ export function Composer({
     [image],
   );
   const send = () => {
-    if (!body.trim() || pending) return;
+    if ((!body.trim() && !image) || pending) return;
     onSend(body.trim(), image?.data, () => {
       setBody('');
       setImage(null);
@@ -420,7 +540,7 @@ export function Composer({
           className="flex items-center gap-3 rounded-xl bg-surface p-2"
           data-testid="support-file-name"
         >
-          <img src={image.url} alt="" className="size-14 rounded-lg object-cover" />
+          <img src={image.url} alt="" className="h-20 w-20 rounded-lg object-cover" />
           <span className="min-w-0 flex-1 truncate text-sm">{image.name}</span>
           <button
             type="button"
@@ -457,15 +577,15 @@ export function Composer({
               ev.target.style.height = `${Math.min(ev.target.scrollHeight, 144)}px`;
             }}
             onKeyDown={onKey}
-            placeholder={placeholder}
-            aria-label={placeholder}
+            placeholder={image ? t('support.caption') : placeholder}
+            aria-label={image ? t('support.caption') : placeholder}
             data-testid="support-body"
           />
         </div>
         <button
           type="submit"
           className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-success-strong text-white shadow-sm disabled:opacity-50"
-          disabled={pending || !body.trim()}
+          disabled={pending || (!body.trim() && !image)}
           aria-label={sendLabel ?? t('support.send')}
           title={sendLabel ?? t('support.send')}
           data-testid="support-send"

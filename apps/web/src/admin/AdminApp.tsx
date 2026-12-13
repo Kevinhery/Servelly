@@ -1674,7 +1674,7 @@ function AdminMessages({
               <li key={x.accountId}>
                 <ClientRow
                   title={x.accountName}
-                  subtitle={null}
+                  subtitle={x.shopName}
                   preview={x.preview}
                   at={x.lastMessageAt}
                   unread={x.unread}
@@ -1740,7 +1740,7 @@ function AdminChat({
     <div className="flex min-h-0 flex-1 flex-col" data-testid="admin-thread">
       <ChatHeader
         title={data?.accountName ?? '…'}
-        subtitle={data?.accountEmail ?? ''}
+        subtitle={[data?.shopName, data?.accountEmail].filter(Boolean).join(' · ')}
         image={logo}
         onBack={onBack}
         backOnlySmall

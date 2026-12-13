@@ -61,6 +61,19 @@ export async function accountLogos(
 }
 
 /** Image d'un logo (data URL) en octets, pour la servir comme fichier */
+/** Nom de la première boutique de chaque compte : distingue deux clients au même nom */
+export async function shopNames(db: CloudDb, accountIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!accountIds.length) return out;
+  const rows = await db
+    .select({ accountId: establishment.accountId, name: establishment.name })
+    .from(establishment)
+    .where(inArray(establishment.accountId, accountIds))
+    .orderBy(asc(establishment.createdAt), asc(establishment.id));
+  for (const r of rows) if (!out.has(r.accountId)) out.set(r.accountId, r.name);
+  return out;
+}
+
 export function logoBytes(dataUrl: string): { mime: string; bytes: Buffer } {
   const [head, data] = dataUrl.split(',', 2) as [string, string];
   return { mime: head.slice(5, head.indexOf(';')), bytes: Buffer.from(data, 'base64') };

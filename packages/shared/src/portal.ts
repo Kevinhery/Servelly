@@ -374,7 +374,8 @@ export const supportAttachmentInputSchema = z.object({
 });
 
 export const supportReplySchema = z.object({
-  body: z.string().trim().min(1).max(4000),
+  /** Vide seulement avec une photo (contrôlé par le serveur) */
+  body: z.string().trim().max(4000).default(''),
   attachment: supportAttachmentInputSchema.optional(),
 });
 export type SupportReply = z.infer<typeof supportReplySchema>;
