@@ -38,6 +38,12 @@ export const account = pgTable(
     totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
     totpLastStep: bigint('totp_last_step', { mode: 'number' }),
     recoveryCodesJson: text('recovery_codes_json').notNull().default('[]'),
+    /**
+     * Compte d'essai (commande `test-account`) : une caisse neuve qui s'y
+     * connecte est remplie avec les données d'essai, et ses envois remplacent
+     * ceux de la caisse d'essai précédente.
+     */
+    isTest: boolean('is_test').notNull().default(false),
   },
   (t) => [uniqueIndex('account_email_unique').on(t.email)],
 );

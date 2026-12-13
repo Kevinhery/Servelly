@@ -68,6 +68,8 @@ export interface ServerOptions {
   hlc?: HybridLogicalClock;
   /** Horloge injectable (tests) */
   now?: () => Date;
+  /** Verrouillage des sessions inactives (coupé pour fabriquer l'historique d'essai) */
+  autoLock?: boolean;
   /** Transport d'impression injectable (tests) */
   printTransport?: (target: string) => PrinterTransport;
   /** Relance automatique de la file d'impression (ms) ; `false` pour la couper (tests) */
@@ -176,6 +178,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     stationId: options.stationId,
     hlc,
     ...nowOption,
+    ...(options.autoLock === false ? { autoLock: false } : {}),
   });
   app.decorate('auth', auth);
   const realtime = createRealtimeHub();
@@ -211,7 +214,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   // E7 — premier démarrage : choix principal / secondaire (refusé une fois installé)
   registerSetup(app, {
     db: options.db,
-    role: options.role === undefined ? 'principal' : options.role,
+    role: options.role === null ? null : role,
     ...(options.onConfigured ? { onConfigured: options.onConfigured } : {}),
   });
   if (role === 'principal' && options.role !== null && options.announce) {
@@ -233,6 +236,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     auth,
     ...nowOption,
     ...cloudOptions,
+    role: options.role === null ? null : role,
+    version: options.version,
     // Seul le principal confirme les coupons en ligne
     ...(role !== 'principal' || options.role === null ? { recheckIntervalMs: false as const } : {}),
   });

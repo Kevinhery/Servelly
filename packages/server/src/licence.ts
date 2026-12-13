@@ -31,6 +31,8 @@ import {
   couponsToConfirm,
   currentActivation,
   findLicenceCoupon,
+  hasEstablishment,
+  seedDemo,
   licenceCoupon,
   listLicenceCoupons,
   openBusinessDay,
@@ -44,12 +46,14 @@ import {
 import {
   activateRequestSchema,
   couponCodeSchema,
+  ownerLoginSchema,
   type CloudSessionResponse,
   type LicenceResponse,
   type LicensedModule,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
 import { AppError } from './errors';
+import { isLoopback } from './devices';
 
 export interface LicenceOptions {
   db: Db;
@@ -63,6 +67,10 @@ export interface LicenceOptions {
   couponPublicKey?: string;
   /** Nouvel essai de confirmation en ligne des coupons (ms) ; `false` pour couper */
   recheckIntervalMs?: number | false;
+  /** Rôle du poste (compte d'essai : poste principal au premier démarrage seulement) */
+  role?: 'principal' | 'secondary' | null;
+  /** Version de l'application (serveur temporaire de l'historique d'essai) */
+  version?: string;
 }
 
 function grants(db: Db): Array<LicenceGrant & { row: LicenceCouponRow }> {
@@ -221,45 +229,13 @@ export function registerLicence(
     }
   }
 
-  // F17.3 — activation du poste principal (Internet requis une seule fois)
-  app.post('/api/licence/activate', manage, async (request) => {
-    if (currentActivation(db))
-      throw new AppError(409, 'ALREADY_ACTIVATED', 'errors.alreadyActivated');
-    const input = activateRequestSchema.parse(request.body);
-    let session: CloudSessionResponse;
-    // Choix de l'établissement juste après la connexion : on reprend la même
-    // session (un code à 6 chiffres ne sert qu'une fois)
-    const reuse =
-      input.mode === 'login' &&
-      input.establishmentId &&
-      chooser &&
-      chooser.email === input.email &&
-      chooser.until > now().getTime()
-        ? chooser.session
-        : null;
-    try {
-      session =
-        reuse ??
-        (input.mode === 'signup' ? await link().signup(input.account) : await link().login(input));
-    } catch (err) {
-      throw cloudFailure(err);
-    }
-    const wanted = input.mode === 'login' ? input.establishmentId : undefined;
-    const est = wanted
-      ? session.establishments.find((e) => e.id === wanted)
-      : session.establishments.length === 1
-        ? session.establishments[0]
-        : undefined;
-    // Plusieurs établissements : le titulaire choisit
-    if (!est) {
-      chooser = {
-        email: session.account.email,
-        session,
-        until: now().getTime() + CHOOSER_MS,
-      };
-      return { choose: session.establishments };
-    }
-    chooser = null;
+  /** Activation en ligne puis enregistrement local (connexion faite) */
+  async function finishActivation(
+    session: CloudSessionResponse,
+    est: CloudSessionResponse['establishments'][number],
+    mode: 'login' | 'signup',
+    request: FastifyRequest | null,
+  ) {
     const label = stationName(db, options.stationId) ?? options.stationId;
     let activated;
     try {
@@ -306,20 +282,104 @@ export function registerLicence(
       // Jeton du poste : table locale, jamais synchronisée
       saveCloudCredential(tx.db, activated.stationToken, link().baseUrl, at, activated.stationId);
       tx.audit({
-        action: input.mode === 'signup' ? 'licence.signup' : 'licence.activate',
+        action: mode === 'signup' ? 'licence.signup' : 'licence.activate',
         entity: 'activation',
         entityId: row.id,
         after: { establishment: activated.establishment.name, email: session.account.email },
       });
     });
+    return activated;
+  }
+
+  // Compte d'essai (demandé par Nygma le 2026-12-13) — premier démarrage du
+  // poste principal : connexion au compte d'essai, données d'essai avec
+  // 14 jours d'historique, activation et coupons d'office
+  app.post('/api/setup/test-account', async (request, reply) => {
+    if (!isLoopback(request.ip)) throw new AppError(403, 'FORBIDDEN', 'errors.forbidden');
+    if (options.role !== 'principal' || hasEstablishment(db) || currentActivation(db))
+      throw new AppError(409, 'ALREADY_CONFIGURED', 'errors.alreadyConfigured');
+    const input = ownerLoginSchema.parse(request.body);
+    let session: CloudSessionResponse;
+    try {
+      session = await link().login(input);
+    } catch (err) {
+      throw cloudFailure(err);
+    }
+    const est = session.establishments[0];
+    if (!session.account.test || !est)
+      throw new AppError(400, 'NOT_TEST_ACCOUNT', 'errors.notTestAccount');
+    await seedDemo(db);
+    const { generateTestHistory } = await import('./test-history');
+    await generateTestHistory({
+      db,
+      stationId: options.stationId,
+      version: options.version ?? 'test',
+      today: now(),
+      hlc: options.hlc,
+    });
+    const activated = await finishActivation(session, est, 'login', null);
+    const act = { cloudEstablishmentId: activated.establishment.id };
+    for (const code of activated.couponCodes ?? []) {
+      try {
+        recordCoupon(code, act, null);
+      } catch {
+        // Coupon refusé (expiré, autre clé) : la caisse reste utilisable en démonstration
+      }
+    }
+    await recheck().catch(() => undefined);
+    reply.status(201);
     return readLicence(db, now());
   });
 
-  // F17.9 — saisie d'un coupon : vérifié sans Internet, confirmé en ligne si possible
-  app.post('/api/licence/coupons', manage, async (request) => {
-    const act = currentActivation(db);
-    if (!act) throw new AppError(409, 'NOT_ACTIVATED', 'errors.licenceNotActivated');
-    const { code } = couponCodeSchema.parse(request.body);
+  // F17.3 — activation du poste principal (Internet requis une seule fois)
+  app.post('/api/licence/activate', manage, async (request) => {
+    if (currentActivation(db))
+      throw new AppError(409, 'ALREADY_ACTIVATED', 'errors.alreadyActivated');
+    const input = activateRequestSchema.parse(request.body);
+    let session: CloudSessionResponse;
+    // Choix de l'établissement juste après la connexion : on reprend la même
+    // session (un code à 6 chiffres ne sert qu'une fois)
+    const reuse =
+      input.mode === 'login' &&
+      input.establishmentId &&
+      chooser &&
+      chooser.email === input.email &&
+      chooser.until > now().getTime()
+        ? chooser.session
+        : null;
+    try {
+      session =
+        reuse ??
+        (input.mode === 'signup' ? await link().signup(input.account) : await link().login(input));
+    } catch (err) {
+      throw cloudFailure(err);
+    }
+    const wanted = input.mode === 'login' ? input.establishmentId : undefined;
+    const est = wanted
+      ? session.establishments.find((e) => e.id === wanted)
+      : session.establishments.length === 1
+        ? session.establishments[0]
+        : undefined;
+    // Plusieurs établissements : le titulaire choisit
+    if (!est) {
+      chooser = {
+        email: session.account.email,
+        session,
+        until: now().getTime() + CHOOSER_MS,
+      };
+      return { choose: session.establishments };
+    }
+    chooser = null;
+    await finishActivation(session, est, input.mode, request);
+    return readLicence(db, now());
+  });
+
+  /** F17.9 — coupon vérifié hors ligne (signature, établissement, date) puis noté */
+  function recordCoupon(
+    code: string,
+    act: { cloudEstablishmentId: string },
+    request: FastifyRequest | null,
+  ) {
     const checked = verifyCoupon(code, options.couponPublicKey);
     if (!checked.ok) throw new AppError(400, 'COUPON_INVALID', 'errors.couponInvalid');
     const p = checked.payload;
@@ -348,6 +408,14 @@ export function registerLicence(
         });
       });
     }
+  }
+
+  // F17.9 — saisie d'un coupon : vérifié sans Internet, confirmé en ligne si possible
+  app.post('/api/licence/coupons', manage, async (request) => {
+    const act = currentActivation(db);
+    if (!act) throw new AppError(409, 'NOT_ACTIVATED', 'errors.licenceNotActivated');
+    const { code } = couponCodeSchema.parse(request.body);
+    recordCoupon(code, act, request);
     await recheck();
     return readLicence(db, now());
   });

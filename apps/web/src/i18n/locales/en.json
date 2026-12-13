@@ -196,7 +196,8 @@
     "demoLocked": "Closed in the online demo. Install Servelly to try everything.",
     "cloudWeakPassword": "This password is too simple: at least 10 characters, not a common password, without your email.",
     "cloudTotpRequired": "This account is protected: also type the 6-digit code from your phone.",
-    "cloudInvalidCode": "Wrong or already used 6-digit code. Wait for the next one."
+    "cloudInvalidCode": "Wrong or already used 6-digit code. Wait for the next one.",
+    "notTestAccount": "This is not a test account. For a real business, choose “Set up my business”, then activate the till in Settings."
   },
   "auth": {
     "whoAreYou": "Who are you?",
@@ -1912,7 +1913,14 @@
       "weakPinStaff": "A staff PIN is too easy to guess (1234, 0000, 1212…). Choose another one."
     },
     "starterFamilies": "Prepare product families",
-    "starterFamiliesHint": "Drinks (beers, juices, wines…), Kitchen (dishes, grills, fish…), Snacks, Desserts. You can change them or add more in the catalog."
+    "starterFamiliesHint": "Drinks (beers, juices, wines…), Kitchen (dishes, grills, fish…), Snacks, Desserts. You can change them or add more in the catalog.",
+    "testAccount": "Servelly test account",
+    "testAccountHint": "Sign in with a test account: the till fills itself (14 days of sales) and gets activated.",
+    "testAccountExplain": "Enter the test account's email and password. The till is filled with test data (products, tables, staff, stock, hotel and 14 days of sales), then activated with every module. PINs: Gérant 1111, Caissier 2222, Serveur 3333, Serveuse 4444.",
+    "testEmail": "Test account email",
+    "testPassword": "Password",
+    "testSubmit": "Sign in and fill the till",
+    "testWorking": "Preparing the test data: about one minute, do not close Servelly…"
   },
   "recovery": {
     "title": "Recovery code",

@@ -161,7 +161,13 @@ export type CloudEstablishment = z.infer<typeof cloudEstablishmentSchema>;
 /** Réponse du serveur en ligne à la création du compte ou à la connexion */
 export const cloudSessionResponseSchema = z.object({
   token: z.string(),
-  account: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+  account: z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    /** Compte d'essai : la caisse neuve se remplit avec les données d'essai */
+    test: z.boolean().optional(),
+  }),
   establishments: z.array(cloudEstablishmentSchema),
 });
 export type CloudSessionResponse = z.infer<typeof cloudSessionResponseSchema>;
@@ -175,6 +181,8 @@ export const cloudActivateResponseSchema = z.object({
   stationId: z.string(),
   stationToken: z.string(),
   establishment: cloudEstablishmentSchema,
+  /** Compte d'essai seulement : codes des coupons à saisir d'office sur la caisse */
+  couponCodes: z.array(z.string()).optional(),
 });
 export type CloudActivateResponse = z.infer<typeof cloudActivateResponseSchema>;
 

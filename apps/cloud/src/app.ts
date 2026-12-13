@@ -26,6 +26,7 @@ import { createSurveillance } from './surveillance';
 import { hasSecondFactor, registerSecondFactor, useSecondFactor } from './second-factor';
 import { clearSessionCookie, requestToken, setSessionCookie } from './session-token';
 import { registerPublic } from './public';
+import { resetTestEstablishment, testCouponCodes } from './test-account';
 import { googleConfigFromEnv, registerGoogle, type GoogleConfig, type GoogleFetch } from './google';
 import { establishmentPublic, profileValues, publicOf } from './profile';
 import { fileMailer, type Mailer } from './mailer';
@@ -211,7 +212,12 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     if (!acc) throw new CloudAppError(404, 'ACCOUNT_NOT_FOUND');
     return {
       token,
-      account: { id: acc.id, name: acc.name, email: acc.email },
+      account: {
+        id: acc.id,
+        name: acc.name,
+        email: acc.email,
+        ...(acc.isTest ? { test: true } : {}),
+      },
       establishments: ests,
     };
   }
@@ -371,14 +377,30 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
     const token = newToken();
     const stationId = uuidv7();
-    await db.insert(stationActivation).values({
-      id: stationId,
-      establishmentId: est.id,
-      label: input.stationLabel,
-      tokenHash: sha256(token),
-      signingKey: signingKeyOf(token),
+    const [owner] = await db
+      .select({ isTest: account.isTest })
+      .from(account)
+      .where(eq(account.id, accountId));
+    const test = owner?.isTest === true;
+    await db.transaction(async (tx) => {
+      // Compte d'essai : la nouvelle caisse arrive avec son propre historique,
+      // celui de la caisse d'essai précédente est effacé (numéros de Z repris à 1)
+      if (test) await resetTestEstablishment(tx, est.id, now());
+      await tx.insert(stationActivation).values({
+        id: stationId,
+        establishmentId: est.id,
+        label: input.stationLabel,
+        tokenHash: sha256(token),
+        signingKey: signingKeyOf(token),
+      });
     });
-    return reply.status(201).send({ stationId, stationToken: token, establishment: publicOf(est) });
+    const couponCodes = test ? await testCouponCodes(db, est.id, now()) : undefined;
+    return reply.status(201).send({
+      stationId,
+      stationToken: token,
+      establishment: publicOf(est),
+      ...(couponCodes ? { couponCodes } : {}),
+    });
   });
 
   // F17.9 — contrôle en ligne d'un coupon saisi sur la caisse (usage unique)

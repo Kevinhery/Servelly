@@ -196,7 +196,8 @@
     "demoLocked": "Fermé dans la démonstration en ligne. Installez Servelly pour l’essayer en entier.",
     "cloudWeakPassword": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail.",
     "cloudTotpRequired": "Ce compte est protégé : tapez aussi le code à 6 chiffres de votre téléphone.",
-    "cloudInvalidCode": "Code à 6 chiffres incorrect ou déjà utilisé. Attendez le code suivant."
+    "cloudInvalidCode": "Code à 6 chiffres incorrect ou déjà utilisé. Attendez le code suivant.",
+    "notTestAccount": "Ce compte n'est pas un compte d'essai. Pour un vrai établissement, choisissez « Configurer mon établissement » puis activez la caisse dans Paramètres."
   },
   "auth": {
     "whoAreYou": "Qui êtes-vous ?",
@@ -1912,7 +1913,14 @@
       "weakPinStaff": "Un PIN du personnel est trop facile à deviner (1234, 0000, 1212…). Choisissez-en un autre."
     },
     "starterFamilies": "Préparer les familles de produits",
-    "starterFamiliesHint": "Boissons (bières, jus, vins…), Cuisine (plats, grillades, poissons…), À grignoter, Desserts. Vous pourrez les modifier ou en ajouter dans le catalogue."
+    "starterFamiliesHint": "Boissons (bières, jus, vins…), Cuisine (plats, grillades, poissons…), À grignoter, Desserts. Vous pourrez les modifier ou en ajouter dans le catalogue.",
+    "testAccount": "Compte d'essai Servelly",
+    "testAccountHint": "Se connecter avec un compte d'essai : la caisse se remplit toute seule (14 jours de ventes) et s'active.",
+    "testAccountExplain": "Tapez l'e-mail et le mot de passe du compte d'essai. La caisse est remplie avec des données d'essai (produits, tables, personnel, stock, hôtel et 14 jours de ventes), puis activée avec tous les modules. Codes PIN : Gérant 1111, Caissier 2222, Serveur 3333, Serveuse 4444.",
+    "testEmail": "E-mail du compte d'essai",
+    "testPassword": "Mot de passe",
+    "testSubmit": "Se connecter et remplir la caisse",
+    "testWorking": "Préparation des données d'essai : environ une minute, ne fermez pas Servelly…"
   },
   "recovery": {
     "title": "Code de secours",

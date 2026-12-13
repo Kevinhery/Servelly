@@ -404,5 +404,14 @@ signalez la rupture : le produit est grisé sur toutes les caisses.
 **Le taux est en orange « non mis à jour ».** Le gérant doit saisir le taux du
 jour (chapitre 5).
 
+**Je veux essayer Servelly avec des données toutes prêtes.** Sur une caisse
+neuve, au premier démarrage, choisissez **Compte d'essai Servelly** et tapez
+l'e-mail et le mot de passe du compte d'essai. En une minute environ, la caisse
+est remplie (produits, tables, personnel, stock, hôtel et 14 jours de ventes
+clôturées) et activée avec tous les modules ; les mêmes chiffres apparaissent
+sur le portail. Codes PIN : Gérant 1111, Caissier 2222, Serveur 3333,
+Serveuse 4444. Ces données sont fictives : n'utilisez pas ce compte pour un
+vrai établissement.
+
 **Qui contacter ?** Votre revendeur Servelly ou le support indiqué sur le
 portail.

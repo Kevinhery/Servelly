@@ -68,6 +68,8 @@ export interface AuthOptions {
   stationId: string;
   hlc: HybridLogicalClock;
   now?: () => Date;
+  /** Verrouillage après inactivité (coupé seulement pour fabriquer l'historique d'essai) */
+  autoLock?: boolean;
 }
 
 /** Durée de validité d'une validation responsable (usage unique). */
@@ -187,7 +189,10 @@ export function registerAuth(app: FastifyInstance, options: AuthOptions): AuthAp
     if (!session) throw new AppError(401, 'AUTH_REQUIRED', 'auth.required');
 
     const idleMs = now().getTime() - new Date(session.lastActivityAt).getTime();
-    if (idleMs > getEstablishmentSettings(db).autoLockSeconds * 1000) {
+    if (
+      options.autoLock !== false &&
+      idleMs > getEstablishmentSettings(db).autoLockSeconds * 1000
+    ) {
       endSession(db, session.id, now());
       throw new AppError(401, 'SESSION_EXPIRED', 'auth.sessionExpired');
     }

@@ -9,9 +9,10 @@
   },
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "test": "vitest run --exclude src/reports.perf.test.ts && vitest run src/reports.perf.test.ts",
+    "test": "vitest run --exclude src/reports.perf.test.ts --exclude src/test-history.test.ts --exclude src/test-account.test.ts && vitest run src/reports.perf.test.ts && vitest run src/test-history.test.ts src/test-account.test.ts --no-file-parallelism",
     "typecheck": "tsc -p tsconfig.json",
-    "demo": "tsx src/demo-main.ts"
+    "demo": "tsx src/demo-main.ts",
+    "test-account": "tsx src/test-account-cli.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

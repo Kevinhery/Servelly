@@ -9,6 +9,10 @@ test.describe('E12 — assistant de premier démarrage', () => {
   }) => {
     await page.goto('/pos');
     await expect(page).toHaveURL(/\/setup\/wizard$/);
+    // Compte d'essai : e-mail et mot de passe, puis retour au choix
+    await page.getByTestId('wizard-test-account').click();
+    await expect(page.getByTestId('test-account-submit')).toBeDisabled();
+    await page.getByRole('button', { name: 'Retour' }).click();
     await page.getByTestId('wizard-start').click();
 
     // Établissement : le nom est obligatoire

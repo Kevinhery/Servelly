@@ -6,7 +6,7 @@
  * données de démonstration » reste proposé (réponse de Nygma).
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import {
@@ -24,7 +24,15 @@ import { StationPrinting } from '../printing/SettingsPage';
 import { RecoveryCodeCard, useRecoveryCode } from './RecoveryCode';
 
 type Step =
-  'welcome' | 'establishment' | 'money' | 'owner' | 'staff' | 'floor' | 'printer' | 'recovery';
+  | 'test'
+  | 'welcome'
+  | 'establishment'
+  | 'money'
+  | 'owner'
+  | 'staff'
+  | 'floor'
+  | 'printer'
+  | 'recovery';
 const FORM_STEPS: Step[] = ['establishment', 'money', 'owner', 'staff', 'floor'];
 type StaffRole = (typeof WIZARD_STAFF_ROLES)[number];
 
@@ -203,7 +211,24 @@ export function WizardPage() {
               testId="wizard-demo"
               disabled={busy}
             />
+            <Choice
+              title={t('wizard.testAccount')}
+              hint={t('wizard.testAccountHint')}
+              onClick={() => go('test')}
+              testId="wizard-test-account"
+              disabled={busy}
+            />
           </div>
+        )}
+
+        {step === 'test' && (
+          <TestAccountForm
+            onBack={() => go('welcome')}
+            onDone={async () => {
+              await qc.invalidateQueries();
+              finish();
+            }}
+          />
         )}
 
         {step === 'establishment' && (
@@ -551,5 +576,79 @@ function Choice(props: {
       <span className="text-lg font-bold">{props.title}</span>
       <span className="text-sm text-muted">{props.hint}</span>
     </button>
+  );
+}
+
+/** Compte d'essai : connexion, puis la caisse se remplit et s'active d'un coup */
+function TestAccountForm(props: { onBack: () => void; onDone: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/api/setup/test-account', { method: 'POST', body: { email, password } });
+      await props.onDone();
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <form className={`${cardCls} flex flex-col gap-3 p-4`} onSubmit={(e) => void submit(e)}>
+      <h3 className="text-lg font-bold">{t('wizard.testAccount')}</h3>
+      <p className="text-sm text-muted">{t('wizard.testAccountExplain')}</p>
+      <Field label={t('wizard.testEmail')}>
+        <input
+          className={inputCls}
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          data-testid="test-account-email"
+          required
+          autoFocus
+        />
+      </Field>
+      <Field label={t('wizard.testPassword')}>
+        <input
+          className={inputCls}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          data-testid="test-account-password"
+          required
+        />
+      </Field>
+      {busy && (
+        <p className="text-sm text-muted" role="status" data-testid="test-account-working">
+          {t('wizard.testWorking')}
+        </p>
+      )}
+      {error && (
+        <p className="text-sm text-danger-ink" role="alert" data-testid="test-account-error">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={secondaryBtn} onClick={props.onBack} disabled={busy}>
+          {t('wizard.back')}
+        </button>
+        <button
+          type="submit"
+          className={primaryBtn}
+          disabled={busy || !email || !password}
+          data-testid="test-account-submit"
+        >
+          {t('wizard.testSubmit')}
+        </button>
+      </div>
+    </form>
   );
 }
