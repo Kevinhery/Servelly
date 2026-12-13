@@ -2,6 +2,7 @@
  * Catalogue (E2) : schémas partagés entre le serveur et l'interface.
  * Montants : entiers en unité mineure (CDF en francs, USD en cents), TTC.
  */
+import { galleryPhotoPattern } from './gallery';
 import { z } from 'zod';
 import { printerTargetSchema } from './printing';
 
@@ -13,10 +14,14 @@ const sortOrder = z.number().int().min(0).max(100_000).default(0);
 /** Montant TTC en unité mineure, plafonné pour rester un entier sûr */
 const price = z.number().int().min(0).max(1_000_000_000_000);
 /** Photo réduite côté interface (≈ 256 px) : data URL de 300 Ko au plus */
+// Photo prise ou choisie (data URL), ou image de la galerie (lot A) : « gallery:<clé> »
 const photo = z
   .string()
   .max(400_000)
-  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/);
+  .refine(
+    (v) =>
+      /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || galleryPhotoPattern.test(v),
+  );
 const barcode = z
   .string()
   .trim()

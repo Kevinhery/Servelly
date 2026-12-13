@@ -3049,5 +3049,42 @@
       "rccm": "RCCM",
       "idNat": "Id. Nat."
     }
+  },
+  "gallery": {
+    "choose": "Choisir dans la galerie",
+    "suggested": "Image proposée — toucher pour l'utiliser",
+    "images": {
+      "biere": "Bière",
+      "biere-verre": "Bière pression",
+      "soda": "Soda",
+      "jus": "Jus",
+      "eau": "Eau",
+      "vin": "Vin",
+      "whisky": "Alcool fort",
+      "cocktail": "Cocktail",
+      "cafe": "Café",
+      "the": "Thé",
+      "lait": "Lait, yaourt",
+      "poulet": "Poulet",
+      "poisson": "Poisson",
+      "brochette": "Brochette",
+      "viande": "Viande",
+      "frites": "Frites",
+      "riz": "Riz",
+      "plantain": "Banane plantain",
+      "chikwangue": "Chikwangue, fufu",
+      "legumes": "Légumes, pondu",
+      "soupe": "Soupe",
+      "salade": "Salade",
+      "pizza": "Pizza",
+      "burger": "Burger",
+      "sandwich": "Sandwich",
+      "oeuf": "Œufs",
+      "pain": "Pain",
+      "gateau": "Gâteau",
+      "glace": "Glace",
+      "fruits": "Fruits",
+      "crepe": "Crêpe"
+    }
   }
 }

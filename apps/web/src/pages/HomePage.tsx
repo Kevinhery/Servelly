@@ -42,6 +42,7 @@ import { RateWidget } from '../payments/RateWidget';
 import { NewOrderDialog } from '../sales/NewOrder';
 import { formatTotals } from '../sales/OrderScreen';
 import { useUiStore } from '../store';
+import { photoSrc } from '../gallery/gallery';
 
 /** Couleur de chaque moyen de paiement dans les graphiques (jetons du thème) */
 export const METHOD_STYLE: Record<
@@ -128,7 +129,7 @@ function ProductCard({
     >
       <span className="relative block aspect-[16/9] w-full overflow-hidden">
         {product.photo ? (
-          <img src={product.photo} alt="" className="h-full w-full object-cover" />
+          <img src={photoSrc(product.photo)} alt="" className="h-full w-full object-cover" />
         ) : (
           <span
             className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white/90"

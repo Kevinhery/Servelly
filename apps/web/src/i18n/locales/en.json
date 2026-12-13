@@ -3049,5 +3049,42 @@
       "rccm": "Trade register (RCCM)",
       "idNat": "National ID (Id. Nat.)"
     }
+  },
+  "gallery": {
+    "choose": "Pick from the gallery",
+    "suggested": "Suggested picture — tap to use it",
+    "images": {
+      "biere": "Beer",
+      "biere-verre": "Draught beer",
+      "soda": "Soda",
+      "jus": "Juice",
+      "eau": "Water",
+      "vin": "Wine",
+      "whisky": "Spirits",
+      "cocktail": "Cocktail",
+      "cafe": "Coffee",
+      "the": "Tea",
+      "lait": "Milk, yoghurt",
+      "poulet": "Chicken",
+      "poisson": "Fish",
+      "brochette": "Skewer",
+      "viande": "Meat",
+      "frites": "Fries",
+      "riz": "Rice",
+      "plantain": "Plantain",
+      "chikwangue": "Chikwangue, fufu",
+      "legumes": "Greens, pondu",
+      "soupe": "Soup",
+      "salade": "Salad",
+      "pizza": "Pizza",
+      "burger": "Burger",
+      "sandwich": "Sandwich",
+      "oeuf": "Eggs",
+      "pain": "Bread",
+      "gateau": "Cake",
+      "glace": "Ice cream",
+      "fruits": "Fruit",
+      "crepe": "Pancake"
+    }
   }
 }

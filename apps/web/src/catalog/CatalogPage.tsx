@@ -19,6 +19,7 @@ import { FamilyIconView } from './familyIcons';
 import { ModifierGroupsEditor } from './ProductExtras';
 import { familyLabel, ProductForm } from './ProductForm';
 import { Field, inputCls, primaryBtn, secondaryBtn, useErrorText } from './ui';
+import { photoSrc } from '../gallery/gallery';
 
 const TABS = ['products', 'availability', 'combos', 'families', 'settings', 'excel'] as const;
 type Tab = (typeof TABS)[number];
@@ -106,7 +107,7 @@ function ProductsTab({ catalog }: { catalog: CatalogResponse }) {
               onClick={() => setEditing(p)}
             >
               {p.photo ? (
-                <img src={p.photo} alt="" className="h-12 w-12 rounded-lg object-cover" />
+                <img src={photoSrc(p.photo)} alt="" className="h-12 w-12 rounded-lg object-cover" />
               ) : (
                 <span
                   className="h-12 w-12 rounded-lg"

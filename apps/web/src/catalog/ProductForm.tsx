@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Camera, ImagePlus } from '../components/icons';
+import { Camera, ImagePlus, Images } from '../components/icons';
 import { useTranslation } from 'react-i18next';
 import {
   formatMoney,
+  GALLERY_PREFIX,
+  suggestGalleryImage,
   minuteToTime,
   moneyToInput,
   parseMoneyInput,
@@ -22,6 +24,7 @@ import {
   secondaryBtn,
   useErrorText,
 } from './ui';
+import { GALLERY_IMAGES, galleryUrl, photoSrc } from '../gallery/gallery';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
@@ -72,6 +75,9 @@ export function ProductForm({
     featured: product?.featured ?? false,
   });
   const [error, setError] = useState<string | null>(null);
+  // Lot A — galerie d'images ouverte sous la photo ; image proposée d'après le nom
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const suggestion = form.photo ? null : suggestGalleryImage(form.name);
   const [addingFamily, setAddingFamily] = useState(false);
   const [familyName, setFamilyName] = useState('');
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -322,7 +328,7 @@ export function ProductForm({
             <div className="flex flex-wrap items-center gap-3">
               {form.photo ? (
                 <img
-                  src={form.photo}
+                  src={photoSrc(form.photo)}
                   alt=""
                   className="h-20 w-20 rounded-xl border border-line object-cover"
                   data-testid="product-photo-preview"
@@ -355,6 +361,16 @@ export function ProductForm({
                   onChange={(e) => void pickPhoto(e.currentTarget)}
                 />
               </label>
+              <button
+                type="button"
+                className={secondaryBtn}
+                aria-expanded={galleryOpen}
+                onClick={() => setGalleryOpen((o) => !o)}
+                data-testid="product-gallery-open"
+              >
+                <Images size={18} aria-hidden />
+                {t('gallery.choose')}
+              </button>
               {form.photo && (
                 <button type="button" className={secondaryBtn} onClick={() => set({ photo: null })}>
                   {t('catalog.removePhoto')}
@@ -362,6 +378,52 @@ export function ProductForm({
               )}
             </div>
           </Field>
+          {suggestion && (
+            <button
+              type="button"
+              className="mt-2 flex items-center gap-3 self-start rounded-xl border border-line bg-surface p-2 pr-4 text-left text-sm hover:bg-sunken"
+              onClick={() => set({ photo: `${GALLERY_PREFIX}${suggestion}` })}
+              data-testid="product-gallery-suggestion"
+            >
+              <img src={galleryUrl(suggestion)} alt="" className="size-12 rounded-lg" />
+              <span>
+                <span className="block font-semibold">{t('gallery.suggested')}</span>
+                <span className="text-muted">{t(`gallery.images.${suggestion}`)}</span>
+              </span>
+            </button>
+          )}
+          {galleryOpen && (
+            <ul
+              ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+              className="mt-2 grid grid-cols-4 gap-2 rounded-xl border border-line bg-sunken p-2 sm:grid-cols-6 lg:grid-cols-8"
+              data-testid="product-gallery"
+            >
+              {GALLERY_IMAGES.map((key) => {
+                const chosen = form.photo === `${GALLERY_PREFIX}${key}`;
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      className={`flex w-full flex-col items-center gap-1 rounded-lg p-1 text-xs ${
+                        chosen ? 'bg-surface ring-2 ring-primary' : 'hover:bg-surface'
+                      }`}
+                      aria-pressed={chosen}
+                      onClick={() => {
+                        set({ photo: `${GALLERY_PREFIX}${key}` });
+                        setGalleryOpen(false);
+                      }}
+                      data-testid={`product-gallery-${key}`}
+                    >
+                      <img src={galleryUrl(key)} alt="" className="size-14 rounded-lg" />
+                      <span className="w-full truncate text-center">
+                        {t(`gallery.images.${key}`)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
         {error && (

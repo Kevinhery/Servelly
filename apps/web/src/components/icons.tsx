@@ -85,6 +85,7 @@ import {
   faRightFromBracket,
   faDesktop,
   faImage,
+  faImages,
   faCamera,
   faUser,
   faEnvelope,
@@ -203,6 +204,8 @@ export const LogOut = fa(faRightFromBracket);
 export const MonitorSmartphone = fa(faDesktop);
 // Catalogue (photo) et pages de connexion / inscription
 export const ImagePlus = fa(faImage);
+// Lot A — galerie d'images
+export const Images = fa(faImages);
 // Paiements, lot 2 — portail d'échange
 export const Messages = fa(faComments);
 export const Paperclip = fa(faPaperclip);

@@ -103,6 +103,7 @@ export const auditVerifyResponseSchema = z.object({
 });
 export type AuditVerifyResponse = z.infer<typeof auditVerifyResponseSchema>;
 export * from './catalog';
+export * from './gallery';
 export * from './establishment';
 export * from './format';
 export * from './sales';

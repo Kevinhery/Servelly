@@ -27,6 +27,7 @@ import { ticketKey, useSalesMutations, useTicket } from './api';
 import { PrintBillButton } from '../printing/PrintButtons';
 import { TicketActions } from './TicketActions';
 import { BillDiscountDialog, LineDialog } from './TicketEdit';
+import { photoSrc } from '../gallery/gallery';
 
 /** Total par devise : « 25 000 FC + 12,00 $ » (règle validée : pas de conversion avant l'encaissement) */
 export function formatTotals(net: { CDF: number; USD: number }, locale: string): string {
@@ -300,7 +301,7 @@ function ProductGrid({
     >
       <span className="relative block aspect-[16/9] w-full" aria-hidden="true">
         {opts.photo ? (
-          <img src={opts.photo} alt="" className="h-full w-full object-cover" />
+          <img src={photoSrc(opts.photo)} alt="" className="h-full w-full object-cover" />
         ) : (
           <span
             className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white/90"

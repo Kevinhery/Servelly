@@ -50,6 +50,23 @@ test.describe('E2 — catalogue et rupture en temps réel', () => {
     await expect(page.getByTestId('product-row-Gin tonic')).toContainText('6,50 $');
   });
 
+  test('Lot A : image de la galerie proposée d’après le nom, ou choisie', async ({ page }) => {
+    await loginAs(page, 'Gérant', '1111');
+    await page.getByTestId('nav-catalog').click();
+    await page.getByTestId('new-product').click();
+    await page.getByTestId('product-name').fill('Brochettes maison');
+    await page.getByTestId('product-price').fill('5000');
+    await expect(page.getByTestId('product-gallery-suggestion')).toContainText('Brochette');
+    await page.getByTestId('product-gallery-open').click();
+    if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
+    await page.getByTestId('product-gallery-viande').click();
+    await expect(page.getByTestId('product-photo-preview')).toHaveAttribute('src', /a4161a/);
+    await expect(page.getByTestId('product-gallery-suggestion')).toHaveCount(0);
+    await page.getByTestId('product-save').click();
+    const row = page.getByTestId('product-row-Brochettes maison');
+    await expect(row.locator('img')).toHaveAttribute('src', /a4161a/);
+  });
+
   test('F7.1 : famille créée depuis la fiche produit et photo ajoutée', async ({ page }) => {
     await loginAs(page, 'Gérant', '1111');
     await page.getByTestId('nav-catalog').click();
