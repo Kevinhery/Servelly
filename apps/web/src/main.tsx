@@ -25,6 +25,7 @@ const SECTIONS: readonly Section[] = [
   'stock',
   'purchases',
   'customers',
+  'staff',
   'reports',
   'planning',
   'rooms',

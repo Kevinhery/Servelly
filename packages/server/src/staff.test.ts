@@ -1,0 +1,151 @@
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  auditLog,
+  openDatabase,
+  seedDemo,
+  verifyAuditChain,
+  type DatabaseHandle,
+} from '@restokasa/db';
+import type { LoginResponse, LoginUser, StaffMember } from '@restokasa/shared';
+import { buildServer } from './app';
+
+let h: DatabaseHandle;
+let app: FastifyInstance;
+let token = '';
+
+const loginAs = async (name: string, pin: string) => {
+  const users = (await app.inject('/api/auth/users')).json() as LoginUser[];
+  return app.inject({
+    method: 'POST',
+    url: '/api/auth/login',
+    payload: { userId: users.find((u) => u.name === name)?.id, pin },
+  });
+};
+
+beforeEach(async () => {
+  h = openDatabase(':memory:');
+  await seedDemo(h.db);
+  app = await buildServer({ db: h.db, stationId: 'P1', version: 'test', logger: false });
+  await app.ready();
+  token = ((await loginAs('Gérant', '1111')).json() as LoginResponse).token;
+});
+afterEach(async () => {
+  await app.close();
+  h.close();
+});
+
+const as = (t = token) => ({ authorization: `Bearer ${t}` });
+const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object, t = token) =>
+  app.inject({ method, url, headers: as(t), ...(payload ? { payload } : {}) });
+const staff = async () => (await call('GET', '/api/staff')).json() as StaffMember[];
+const idOf = async (name: string) => (await staff()).find((m) => m.name === name)?.id as string;
+
+describe('F12.1, F12.2 — écran Personnel', () => {
+  it('ajouter une personne : elle se connecte avec son PIN ; PIN faible ou déjà pris refusé', async () => {
+    expect(
+      (await call('POST', '/api/staff', { name: 'Ruth', role: 'waiter', pin: '1234' })).statusCode,
+    ).toBe(400);
+    const res = await call('POST', '/api/staff', { name: 'Ruth', role: 'waiter', pin: '4827' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({
+      name: 'Ruth',
+      role: 'waiter',
+      active: true,
+      hasBadge: false,
+    });
+    expect(JSON.stringify(res.json())).not.toContain('pin');
+    expect((await loginAs('Ruth', '4827')).statusCode).toBe(200);
+    expect(
+      (await call('POST', '/api/staff', { name: 'Paul', role: 'waiter', pin: '4827' })).json(),
+    ).toMatchObject({ error: { code: 'PIN_TAKEN' } });
+    // Le journal ne garde ni le PIN ni son hachage
+    const audit = h.db.select().from(auditLog).all();
+    expect(JSON.stringify(audit)).not.toContain('argon2');
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+  });
+
+  it('sans le droit « users.manage », rien n’est visible ni modifiable', async () => {
+    const waiter = ((await loginAs('Serveur', '3333')).json() as LoginResponse).token;
+    expect((await call('GET', '/api/staff', undefined, waiter)).statusCode).toBe(403);
+    expect(
+      (await call('POST', '/api/staff', { name: 'X', role: 'owner', pin: '4827' }, waiter))
+        .statusCode,
+    ).toBe(403);
+  });
+
+  it('nouveau PIN : l’ancien ne marche plus et le blocage est levé', async () => {
+    const id = await idOf('Serveur');
+    for (let i = 0; i < 5; i++) await loginAs('Serveur', '9999');
+    expect((await loginAs('Serveur', '3333')).statusCode).toBe(423);
+    expect((await staff()).find((m) => m.id === id)?.lockedUntil).not.toBeNull();
+    expect((await call('POST', `/api/staff/${id}/pin`, { pin: '5091' })).statusCode).toBe(200);
+    expect((await loginAs('Serveur', '3333')).statusCode).toBe(401);
+    expect((await loginAs('Serveur', '5091')).statusCode).toBe(200);
+  });
+
+  it('badge : connexion par badge ; un badge ne sert qu’à une personne ; retrait', async () => {
+    const id = await idOf('Serveur');
+    const caissier = await idOf('Caissier');
+    expect(
+      (await call('POST', `/api/staff/${id}/badge`, { badge: '900000000002' })).json(),
+    ).toMatchObject({ error: { code: 'BADGE_TAKEN' } });
+    expect(
+      (await call('POST', `/api/staff/${id}/badge`, { badge: '777000111' })).json(),
+    ).toMatchObject({ hasBadge: true });
+    const byBadge = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { badge: '777000111' },
+    });
+    expect((byBadge.json() as LoginResponse).user?.name).toBe('Serveur');
+    expect(
+      (await call('POST', `/api/staff/${caissier}/badge`, { badge: null })).json(),
+    ).toMatchObject({ hasBadge: false });
+  });
+
+  it('changer le nom et le rôle ; on ne change pas son propre rôle', async () => {
+    const id = await idOf('Serveur');
+    expect(
+      (await call('PUT', `/api/staff/${id}`, { name: 'Serveur chef', role: 'cashier' })).json(),
+    ).toMatchObject({ name: 'Serveur chef', role: 'cashier' });
+    const me = await idOf('Gérant');
+    expect(
+      (await call('PUT', `/api/staff/${me}`, { name: 'Gérant', role: 'waiter' })).json(),
+    ).toMatchObject({ error: { code: 'OWN_ROLE' } });
+    expect(
+      (await call('PUT', `/api/staff/${me}`, { name: 'Patron', role: 'owner' })).statusCode,
+    ).toBe(200);
+  });
+
+  it('désactiver : plus de connexion, plus sur l’écran de connexion ; réactiver ; jamais soi-même ni le dernier gérant', async () => {
+    const id = await idOf('Serveur');
+    expect((await call('POST', `/api/staff/${id}/deactivate`)).json()).toMatchObject({
+      active: false,
+    });
+    const tiles = (await app.inject('/api/auth/users')).json() as LoginUser[];
+    expect(tiles.some((u) => u.name === 'Serveur')).toBe(false);
+    expect((await staff()).find((m) => m.id === id)?.active).toBe(false);
+    expect((await call('POST', `/api/staff/${id}/reactivate`)).json()).toMatchObject({
+      active: true,
+    });
+    expect((await loginAs('Serveur', '3333')).statusCode).toBe(200);
+    const me = await idOf('Gérant');
+    expect((await call('POST', `/api/staff/${me}/deactivate`)).json()).toMatchObject({
+      error: { code: 'OWN_ACCOUNT' },
+    });
+    // Un second gérant ne peut pas retirer le dernier gérant restant
+    const other = (
+      await call('POST', '/api/staff', { name: 'Adjoint', role: 'owner', pin: '6047' })
+    ).json() as StaffMember;
+    const adj = ((await loginAs('Adjoint', '6047')).json() as LoginResponse).token;
+    expect((await call('POST', `/api/staff/${me}/deactivate`, undefined, adj)).statusCode).toBe(
+      200,
+    );
+    expect(
+      (
+        await call('PUT', `/api/staff/${other.id}`, { name: 'Adjoint', role: 'waiter' }, adj)
+      ).json(),
+    ).toMatchObject({ error: { code: 'OWN_ROLE' } });
+  });
+});

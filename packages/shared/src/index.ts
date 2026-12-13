@@ -124,6 +124,7 @@ export * from './customer-order';
 export * from './menu-page-text';
 export * from './backup';
 export * from './wizard';
+export * from './staff';
 export * from './portal';
 export * from './admin';
 export * from './password-policy';

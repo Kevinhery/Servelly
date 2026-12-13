@@ -16,6 +16,7 @@ import { SettingsPage } from '../printing/SettingsPage';
 import { StockPage } from '../stock/StockPage';
 import { PurchasesPage } from '../purchases/PurchasesPage';
 import { CustomersPage } from '../customers/CustomersPage';
+import { StaffPage } from '../staff/StaffPage';
 import { CashPage } from '../cash/CashPage';
 import { ReportsPage } from '../reports/ReportsPage';
 import { PlanningPage } from '../stay/PlanningPage';
@@ -43,6 +44,7 @@ export type Section =
   | 'stock'
   | 'purchases'
   | 'customers'
+  | 'staff'
   | 'reports'
   | 'planning'
   | 'rooms'
@@ -130,6 +132,8 @@ export function ProfilePage({ profile, section }: { profile: Profile; section?: 
             <StockPage />
           ) : section === 'purchases' ? (
             <PurchasesPage />
+          ) : section === 'staff' ? (
+            <StaffPage />
           ) : section === 'customers' ? (
             <CustomersPage />
           ) : section === 'reports' ? (

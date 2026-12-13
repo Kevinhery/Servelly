@@ -336,7 +336,7 @@ body {
  * Fenêtres (Modal) : la ligne des boutons d'un formulaire reste visible en bas
  * pendant que le contenu défile (écrans 768 px de haut, ou réglés à 125-150 %).
  */
-.sv-modal-body form > :last-child:has(button[type='submit']),
+.sv-modal-body form:not(.sv-inline-form) > :last-child:has(button[type='submit']),
 .sv-modal-body .sv-modal-actions {
   position: sticky;
   bottom: -1.5rem;

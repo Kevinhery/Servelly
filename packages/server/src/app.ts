@@ -32,6 +32,7 @@ import { registerUploads } from './upload';
 import { createStockService, registerStock } from './stock';
 import { registerPurchases } from './purchases';
 import { registerCustomers } from './customers';
+import { registerStaff } from './staff';
 import { registerReports } from './reports';
 import { registerStay } from './stay';
 import { registerReservations } from './reservations';
@@ -346,6 +347,9 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       realtime,
     });
   }
+
+  // F12.1, F12.2 — écran Personnel du gérant
+  registerStaff(app, { db: options.db, stationId: options.stationId, hlc, ...nowOption, auth });
 
   // E10 — rapports
   registerReports(app, {

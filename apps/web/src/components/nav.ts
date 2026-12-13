@@ -165,7 +165,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: 'guests',
     modules: STAY,
   },
-  { id: 'users', group: 'admin', icon: UserCog, permission: 'users.manage' },
+  { id: 'users', group: 'admin', icon: UserCog, permission: 'users.manage', to: 'staff' },
   { id: 'settings', group: 'admin', icon: Settings, permission: 'settings.manage', to: 'settings' },
 ];
 

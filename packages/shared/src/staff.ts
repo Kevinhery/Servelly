@@ -1,0 +1,53 @@
+/**
+ * Personnel (F12.1, F12.2) — écran du gérant : ajouter, modifier, nouveau PIN,
+ * badge, désactiver. Le PIN et le badge ne reviennent jamais du serveur.
+ */
+import { z } from 'zod';
+import { ROLES, type Role } from '@restokasa/core/permissions-public';
+import { isWeakPin } from './pin-policy';
+
+/** Rôles proposés à l'écran (la borne a son propre appairage, sans PIN) */
+export const STAFF_ROLES = [
+  'owner',
+  'cashier',
+  'waiter',
+  'kitchen',
+  'storekeeper',
+  'receptionist',
+  'housekeeping',
+] as const satisfies readonly Role[];
+const staffRoleSchema = z.enum(STAFF_ROLES);
+
+const name = z.string().trim().min(1).max(80);
+/** 4 chiffres, pas un PIN trop facile (Sécurité, lot 5) */
+export const newPinSchema = z
+  .string()
+  .regex(/^\d{4}$/)
+  .refine((p) => !isWeakPin(p), { message: 'weak_pin' });
+
+export const staffMemberSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: z.enum(ROLES),
+  active: z.boolean(),
+  hasBadge: z.boolean(),
+  /** Bloqué après trop de PIN faux (jusqu'à cette heure) */
+  lockedUntil: z.string().nullable(),
+  commissionBp: z.number().int(),
+  createdAt: z.string(),
+});
+export type StaffMember = z.infer<typeof staffMemberSchema>;
+export const staffListSchema = z.array(staffMemberSchema);
+
+export const staffCreateSchema = z.object({ name, role: staffRoleSchema, pin: newPinSchema });
+export type StaffCreate = z.input<typeof staffCreateSchema>;
+
+export const staffUpdateSchema = z.object({ name, role: staffRoleSchema });
+export type StaffUpdate = z.input<typeof staffUpdateSchema>;
+
+export const staffPinSchema = z.object({ pin: newPinSchema });
+
+/** Code lu par le lecteur de badge ; null retire le badge */
+export const staffBadgeSchema = z.object({
+  badge: z.string().trim().min(4).max(64).nullable(),
+});

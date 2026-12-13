@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import { effectivePermissions, uuidv7, type PermissionKey } from '@restokasa/core';
 import type { Db } from '../connection';
 import { authSession, establishment, user, userPermission } from '../schema';
@@ -59,6 +59,37 @@ export function findActiveUserByBadge(db: Db, badgeCode: string): UserRow | unde
       and(eq(user.badgeCode, hashBadge(badgeCode)), eq(user.active, true), isNull(user.deletedAt)),
     )
     .get();
+}
+
+/** Écran Personnel : tout le monde, actifs et désactivés (hors suppression logique) */
+export function listAllUsers(db: Db): UserRow[] {
+  return db.select().from(user).where(isNull(user.deletedAt)).orderBy(asc(user.name)).all();
+}
+
+/** Personnes actives, sauf une (contrôle des PIN en double, dernier gérant) */
+export function activeUsersExcept(db: Db, exceptId?: string): UserRow[] {
+  return db
+    .select()
+    .from(user)
+    .where(
+      and(
+        eq(user.active, true),
+        isNull(user.deletedAt),
+        ...(exceptId ? [ne(user.id, exceptId)] : []),
+      ),
+    )
+    .all();
+}
+
+/** Une autre personne a-t-elle déjà ce badge (empreinte) ? */
+export function badgeTakenByOther(db: Db, badgeCode: string, userId: string): boolean {
+  return (
+    db
+      .select({ id: user.id })
+      .from(user)
+      .where(and(eq(user.badgeCode, badgeCode), ne(user.id, userId)))
+      .get() !== undefined
+  );
 }
 
 /** Droits effectifs d'un utilisateur : modèle du rôle + droits individuels. */

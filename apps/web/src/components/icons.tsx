@@ -96,6 +96,9 @@ import {
   faLocationDot,
   faPhone,
   faDownload,
+  faUserPlus,
+  faKey,
+  faUserSlash,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
@@ -220,3 +223,6 @@ export const Store = fa(faStore);
 export const MapPin = fa(faLocationDot);
 export const Phone = fa(faPhone);
 export const Download = fa(faDownload);
+export const UserPlus = fa(faUserPlus);
+export const KeyRound = fa(faKey);
+export const UserSlash = fa(faUserSlash);
