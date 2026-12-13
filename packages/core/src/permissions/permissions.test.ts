@@ -4,6 +4,7 @@ import {
   effectivePermissions,
   hasPermission,
   isPermissionKey,
+  overridesFor,
   PERMISSION_KEYS,
   ROLE_TEMPLATES,
 } from './permissions';
@@ -82,5 +83,24 @@ describe('F12.1 blocage après 5 PIN faux', () => {
 
   it('pas de blocage sans date', () => {
     expect(isLocked(RESET_LOCKOUT, t0)).toBe(false);
+  });
+});
+
+describe('Personnel, lot 2 — écarts par rapport au rôle', () => {
+  it('ne garde que les ajouts et les retraits', () => {
+    const wanted = [
+      ...ROLE_TEMPLATES.waiter.filter((k) => k !== 'reservation.manage'),
+      'discount.apply',
+    ];
+    expect(overridesFor('waiter', wanted)).toEqual([
+      { key: 'discount.apply', granted: true },
+      { key: 'reservation.manage', granted: false },
+    ]);
+    expect(effectivePermissions('waiter', overridesFor('waiter', wanted)).sort()).toEqual(
+      [...wanted].sort(),
+    );
+  });
+  it('le modèle du rôle tel quel : aucun écart ; droits inconnus ignorés', () => {
+    expect(overridesFor('cashier', [...ROLE_TEMPLATES.cashier, 'nimporte.quoi'])).toEqual([]);
   });
 });

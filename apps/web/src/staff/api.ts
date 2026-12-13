@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   staffListSchema,
   staffMemberSchema,
+  staffPermissionsSchema,
+  type PermissionKey,
   type StaffCreate,
   type StaffUpdate,
 } from '@restokasa/shared';
@@ -65,4 +67,29 @@ export function useStaffMutation() {
       ...opts,
     }),
   };
+}
+
+/** Lot 2 — droits d'une personne (modèle du rôle, écarts, résultat) */
+export function useStaffPermissions(id: string) {
+  return useQuery({
+    queryKey: [...STAFF_KEY, 'permissions', id],
+    queryFn: async () => staffPermissionsSchema.parse(await api(`/api/staff/${id}/permissions`)),
+  });
+}
+
+export function useSaveStaffPermissions(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (permissions: PermissionKey[]) =>
+      withApproval(async (approvalToken) =>
+        staffPermissionsSchema.parse(
+          await api(`/api/staff/${id}/permissions`, {
+            method: 'PUT',
+            body: { permissions },
+            ...(approvalToken ? { approvalToken } : {}),
+          }),
+        ),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: STAFF_KEY }),
+  });
 }

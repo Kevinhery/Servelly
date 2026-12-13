@@ -3,7 +3,7 @@
  * badge, désactiver. Le PIN et le badge ne reviennent jamais du serveur.
  */
 import { z } from 'zod';
-import { ROLES, type Role } from '@restokasa/core/permissions-public';
+import { PERMISSION_KEYS, ROLES, type Role } from '@restokasa/core/permissions-public';
 import { isWeakPin } from './pin-policy';
 
 /** Rôles proposés à l'écran (la borne a son propre appairage, sans PIN) */
@@ -46,6 +46,20 @@ export const staffUpdateSchema = z.object({ name, role: staffRoleSchema });
 export type StaffUpdate = z.input<typeof staffUpdateSchema>;
 
 export const staffPinSchema = z.object({ pin: newPinSchema });
+
+/** Lot 2 — droits d'une personne : modèle du rôle, ajouts et retraits, résultat */
+export const staffPermissionsSchema = z.object({
+  role: z.enum(ROLES),
+  template: z.array(z.enum(PERMISSION_KEYS)),
+  overrides: z.array(z.object({ key: z.enum(PERMISSION_KEYS), granted: z.boolean() })),
+  effective: z.array(z.enum(PERMISSION_KEYS)),
+});
+export type StaffPermissions = z.infer<typeof staffPermissionsSchema>;
+
+/** La liste complète des droits voulus pour la personne (le serveur en déduit les écarts) */
+export const staffPermissionsInputSchema = z.object({
+  permissions: z.array(z.enum(PERMISSION_KEYS)).max(PERMISSION_KEYS.length),
+});
 
 /** Code lu par le lecteur de badge ; null retire le badge */
 export const staffBadgeSchema = z.object({

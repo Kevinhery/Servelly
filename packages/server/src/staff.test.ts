@@ -7,7 +7,7 @@ import {
   verifyAuditChain,
   type DatabaseHandle,
 } from '@restokasa/db';
-import type { LoginResponse, LoginUser, StaffMember } from '@restokasa/shared';
+import type { LoginResponse, LoginUser, StaffMember, StaffPermissions } from '@restokasa/shared';
 import { buildServer } from './app';
 
 let h: DatabaseHandle;
@@ -147,5 +147,61 @@ describe('F12.1, F12.2 — écran Personnel', () => {
         await call('PUT', `/api/staff/${other.id}`, { name: 'Adjoint', role: 'waiter' }, adj)
       ).json(),
     ).toMatchObject({ error: { code: 'OWN_ROLE' } });
+  });
+
+  it('lot 2 — droits sur mesure : ajout et retrait par rapport au rôle, appliqués au serveur', async () => {
+    const id = await idOf('Serveur');
+    const perms = (await call('GET', `/api/staff/${id}/permissions`)).json() as StaffPermissions;
+    expect(perms.role).toBe('waiter');
+    expect(perms.overrides).toEqual([]);
+    expect(perms.effective).toContain('pos.sell');
+    // On ajoute « voir les rapports », on retire « réservations de tables »
+    const wanted = [...perms.effective.filter((k) => k !== 'reservation.manage'), 'report.view'];
+    const after = (
+      await call('PUT', `/api/staff/${id}/permissions`, { permissions: wanted })
+    ).json() as StaffPermissions;
+    expect(after.overrides).toEqual([
+      { key: 'report.view', granted: true },
+      { key: 'reservation.manage', granted: false },
+    ]);
+    // La session suivante du serveur porte ces droits
+    const login = (await loginAs('Serveur', '3333')).json() as LoginResponse;
+    expect(login.permissions).toContain('report.view');
+    expect(login.permissions).not.toContain('reservation.manage');
+    // Revenir au modèle du rôle efface les écarts
+    const back = (
+      await call('PUT', `/api/staff/${id}/permissions`, { permissions: perms.template })
+    ).json() as StaffPermissions;
+    expect(back.overrides).toEqual([]);
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+  });
+
+  it('lot 2 — pas sur ses propres droits ; quelqu’un doit toujours pouvoir gérer le personnel', async () => {
+    const me = await idOf('Gérant');
+    expect(
+      (await call('PUT', `/api/staff/${me}/permissions`, { permissions: [] })).json(),
+    ).toMatchObject({ error: { code: 'OWN_RIGHTS' } });
+    const other = (
+      await call('POST', '/api/staff', { name: 'Adjoint', role: 'owner', pin: '6047' })
+    ).json() as StaffMember;
+    const adj = ((await loginAs('Adjoint', '6047')).json() as LoginResponse).token;
+    // L'adjoint retire « gérer le personnel » au gérant : possible, l'adjoint l'a encore
+    const all = (
+      (await call('GET', `/api/staff/${me}/permissions`, undefined, adj)).json() as StaffPermissions
+    ).effective;
+    expect(
+      (
+        await call(
+          'PUT',
+          `/api/staff/${me}/permissions`,
+          { permissions: all.filter((k) => k !== 'users.manage') },
+          adj,
+        )
+      ).statusCode,
+    ).toBe(200);
+    // Le gérant (sans le droit) ne peut plus rien faire ici
+    const fresh = ((await loginAs('Gérant', '1111')).json() as LoginResponse).token;
+    expect((await call('GET', '/api/staff', undefined, fresh)).statusCode).toBe(403);
+    void other;
   });
 });

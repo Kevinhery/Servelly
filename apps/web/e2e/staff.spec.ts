@@ -40,6 +40,18 @@ test.describe('F12.1, F12.2 — écran Personnel', () => {
 
     // Badge, puis départ : elle disparaît de l'écran de connexion
     await manager.getByTestId('staff-row-Aline').click();
+    // Lot 2 — un droit en plus pour elle seule : voir les rapports
+    await manager.getByTestId('staff-right-report.view').check();
+    await expect(manager.getByTestId('staff-rights')).toContainText('ajouté');
+    await manager.getByTestId('staff-rights-save').click();
+    await expect(manager.getByTestId('staff-sheet')).toContainText('Droits enregistrés');
+    if (process.env['SHOT'])
+      await manager
+        .getByTestId('staff-rights')
+        .screenshot({ path: `${process.env['SHOT']}-rights.png` });
+    await manager.getByTestId('staff-commission').fill('5');
+    await manager.getByTestId('staff-commission-save').click();
+    await expect(manager.getByTestId('staff-commission-save')).toBeDisabled();
     await manager.getByTestId('staff-badge').fill('555000777');
     await manager.getByTestId('staff-badge-save').click();
     await expect(manager.getByTestId('staff-badge-state')).toContainText('badge est enregistré');

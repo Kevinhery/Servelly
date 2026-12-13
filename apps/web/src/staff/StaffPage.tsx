@@ -5,7 +5,13 @@
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { STAFF_ROLES, isWeakPin, type StaffMember } from '@restokasa/shared';
+import {
+  PERMISSION_KEYS,
+  STAFF_ROLES,
+  isWeakPin,
+  type PermissionKey,
+  type StaffMember,
+} from '@restokasa/shared';
 import { ROLE_COLORS } from '../auth/LoginScreen';
 import { useAuthStore } from '../auth/store';
 import {
@@ -20,7 +26,15 @@ import {
 } from '../catalog/ui';
 import { IdCard, KeyRound, Lock, UserCog, UserPlus, UserSlash } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
-import { useStaff, useStaffMutation } from './api';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSetCommission } from '../reports/api';
+import {
+  STAFF_KEY,
+  useSaveStaffPermissions,
+  useStaff,
+  useStaffMutation,
+  useStaffPermissions,
+} from './api';
 
 type StaffRole = (typeof STAFF_ROLES)[number];
 
@@ -303,6 +317,8 @@ function MemberSheet({ member, onClose }: { member: StaffMember; onClose: () => 
           <p className="rounded-xl bg-sunken p-3 text-sm text-muted">{t('staff.inactiveHelp')}</p>
         )}
         <IdentitySection member={member} self={self} />
+        <RightsSection member={member} self={self} />
+        <CommissionSection member={member} />
         <PinSection member={member} />
         <BadgeSection member={member} />
         <ActiveSection member={member} self={self} />
@@ -569,6 +585,245 @@ function ActiveSection({ member, self }: { member: StaffMember; self: boolean })
           </button>
         </div>
       )}
+    </Section>
+  );
+}
+
+/** Les droits rangés par thème, dans des mots simples (clés i18n « permissions.* ») */
+const RIGHT_GROUPS: ReadonlyArray<{ id: string; keys: readonly PermissionKey[] }> = [
+  {
+    id: 'sales',
+    keys: [
+      'pos.sell',
+      'payment.take',
+      'discount.apply',
+      'line.void_after_send',
+      'ticket.reopen',
+      'credit_note.create',
+      'drawer.open',
+      'cash.outflow',
+      'cash.close',
+      'cash.close_all',
+      'day.emergency_open',
+      'exchange_rate.set',
+      'customer.manage',
+      'credit.over_limit',
+      'reservation.manage',
+    ],
+  },
+  {
+    id: 'manage',
+    keys: [
+      'report.view',
+      'catalog.manage',
+      'product.availability',
+      'kitchen.view',
+      'stock.manage',
+      'stock.inventory_validate',
+      'supplier.pay',
+    ],
+  },
+  {
+    id: 'hotel',
+    keys: [
+      'stay.manage',
+      'stay.book',
+      'stay.price_override',
+      'room.status',
+      'guest.id_view',
+      'payment.room',
+      'room_charge.over_limit',
+      'folio.correct',
+    ],
+  },
+  {
+    id: 'admin',
+    keys: ['users.manage', 'settings.manage', 'audit.verify', 'backup.manage', 'fiscal_year.close'],
+  },
+];
+// Un droit ajouté plus tard sans être rangé apparaît quand même, en Administration
+const ORPHANS = PERMISSION_KEYS.filter((k) => !RIGHT_GROUPS.some((g) => g.keys.includes(k)));
+
+/** Lot 2 — cocher ou décocher des droits par rapport au rôle de la personne */
+function RightsSection({ member, self }: { member: StaffMember; self: boolean }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const { data } = useStaffPermissions(member.id);
+  const save = useSaveStaffPermissions(member.id);
+  const [picked, setPicked] = useState<Set<PermissionKey> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  if (!data) return null;
+  const current = picked ?? new Set(data.effective);
+  const template = new Set<PermissionKey>(data.template);
+  const changed =
+    current.size !== data.effective.length || data.effective.some((k) => !current.has(k));
+  const custom = PERMISSION_KEYS.some((k) => current.has(k) !== template.has(k));
+  const toggle = (k: PermissionKey) => {
+    const next = new Set(current);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    setPicked(next);
+    setSaved(false);
+  };
+  const submit = (keys: PermissionKey[]) => {
+    setError(null);
+    save.mutate(keys, {
+      onSuccess: (r) => {
+        if (!r) return;
+        setPicked(null);
+        setSaved(true);
+      },
+      onError: (err) => setError(errorText(err)),
+    });
+  };
+  const groups = RIGHT_GROUPS.map((g) => ({
+    ...g,
+    keys: g.id === 'admin' ? [...g.keys, ...ORPHANS] : g.keys,
+  }));
+  return (
+    <Section title={t('staff.rights')}>
+      <p className="text-sm text-muted">
+        {self ? t('staff.ownRightsHelp') : t('staff.rightsHelp', { role: t(`roles.${data.role}`) })}
+      </p>
+      <div className="flex flex-col gap-4" data-testid="staff-rights">
+        {groups.map((g) => (
+          <fieldset key={g.id} className="flex flex-col gap-1" disabled={self}>
+            <legend className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
+              {t(`staff.rightGroups.${g.id}`)}
+            </legend>
+            <div className="grid gap-x-4 sm:grid-cols-2">
+              {g.keys.map((k) => {
+                const on = current.has(k);
+                const differs = on !== template.has(k);
+                return (
+                  <label
+                    key={k}
+                    className={`flex min-h-10 items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm hover:bg-sunken ${
+                      self ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0 accent-[var(--color-primary)]"
+                      checked={on}
+                      onChange={() => toggle(k)}
+                      data-testid={`staff-right-${k}`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      {t(`permissions.${k.replace('.', '_')}`)}
+                    </span>
+                    {differs && (
+                      <span
+                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                          on ? 'bg-success-soft text-success-ink' : 'bg-danger-soft text-danger-ink'
+                        }`}
+                      >
+                        {on ? t('staff.rightAdded') : t('staff.rightRemoved')}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+      </div>
+      <ErrorLine error={error} />
+      {!self && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={primaryBtn}
+            disabled={save.isPending || !changed}
+            onClick={() => submit([...current])}
+            data-testid="staff-rights-save"
+          >
+            {t('staff.rightsSave')}
+          </button>
+          {custom && (
+            <button
+              type="button"
+              className={secondaryBtn}
+              disabled={save.isPending}
+              onClick={() => submit([...template])}
+              data-testid="staff-rights-reset"
+            >
+              {t('staff.rightsReset')}
+            </button>
+          )}
+          {saved && !changed && (
+            <span role="status" className="text-sm font-semibold text-success-ink">
+              {t('staff.rightsSaved')}
+            </span>
+          )}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** Commission sur les ventes de la personne (F12.4), en pourcentage */
+function CommissionSection({ member }: { member: StaffMember }) {
+  const { t, i18n } = useTranslation();
+  const errorText = useErrorText();
+  const qc = useQueryClient();
+  const save = useSetCommission();
+  const [text, setText] = useState((member.commissionBp / 100).toLocaleString(i18n.language));
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const parsed = /^\d{1,3}([.,]\d{1,2})?$/.test(text.trim())
+    ? Math.round(Number(text.trim().replace(',', '.')) * 100)
+    : null;
+  const valid = parsed !== null && parsed <= 10_000;
+  return (
+    <Section title={t('staff.commission')}>
+      <p className="text-sm text-muted">{t('staff.commissionHelp')}</p>
+      <form
+        className="sv-inline-form flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid) return;
+          setError(null);
+          save.mutate(
+            { id: member.id, commissionBp: parsed },
+            {
+              onSuccess: () => {
+                setSaved(true);
+                void qc.invalidateQueries({ queryKey: STAFF_KEY });
+              },
+              onError: (err) => setError(errorText(err)),
+            },
+          );
+        }}
+      >
+        <input
+          className={`${inputCls} w-24`}
+          inputMode="decimal"
+          value={text}
+          aria-label={t('staff.commission')}
+          onChange={(e) => {
+            setText(e.target.value);
+            setSaved(false);
+          }}
+          data-testid="staff-commission"
+        />
+        <span>%</span>
+        <button
+          type="submit"
+          className={secondaryBtn}
+          disabled={!valid || parsed === member.commissionBp || save.isPending}
+          data-testid="staff-commission-save"
+        >
+          {t('catalog.save')}
+        </button>
+        {saved && (
+          <span role="status" className="text-sm font-semibold text-success-ink">
+            {t('staff.saved')}
+          </span>
+        )}
+      </form>
+      <ErrorLine error={error} />
     </Section>
   );
 }

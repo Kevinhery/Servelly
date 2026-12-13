@@ -271,7 +271,7 @@
     "catalog_manage": "Modifier les produits et les prix",
     "product_availability": "Déclarer une rupture",
     "stock_manage": "Gérer le stock",
-    "users_manage": "Gérer les utilisateurs",
+    "users_manage": "Gérer le personnel et ses droits",
     "settings_manage": "Modifier les paramètres",
     "audit_verify": "Vérifier le journal",
     "kitchen_view": "Écran cuisine",
@@ -3165,6 +3165,24 @@
       "storekeeper": "Gère le stock, les entrées et les inventaires.",
       "receptionist": "Hôtel : réservations, arrivées, départs et encaissement.",
       "housekeeping": "Hôtel : met à jour l'état des chambres."
-    }
+    },
+    "rights": "Droits",
+    "rightsHelp": "Cochés au départ : les droits du rôle « {{role}} ». Cochez ou décochez pour cette personne seulement.",
+    "ownRightsHelp": "Vos propres droits ne peuvent être changés que par un autre gérant.",
+    "ownRights": "Vous ne pouvez pas changer vos propres droits.",
+    "lastManager": "Quelqu'un d'actif doit toujours pouvoir gérer le personnel.",
+    "rightAdded": "ajouté",
+    "rightRemoved": "retiré",
+    "rightsSave": "Enregistrer les droits",
+    "rightsReset": "Revenir aux droits du rôle",
+    "rightsSaved": "Droits enregistrés. Ils comptent dès la prochaine connexion de la personne.",
+    "rightGroups": {
+      "sales": "Vente et caisse",
+      "manage": "Gestion",
+      "hotel": "Hôtel",
+      "admin": "Administration"
+    },
+    "commission": "Commission",
+    "commissionHelp": "Pourcentage gagné sur ses ventes, visible dans Rapports › Commissions. 0 si pas de commission."
   }
 }

@@ -367,7 +367,7 @@ Réf. F19.9–F19.12, F18
 ## Personnel (demandé par Nygma le 2026-12-13)
 
 - [x] Lot 1 — Écran Personnel (menu Administration, droit « users.manage ») : liste de l'équipe, ajout (nom, rôle expliqué en une phrase, PIN tapé deux fois, PIN trop facile ou déjà pris refusé), nom et rôle, nouveau PIN (lève le blocage), badge (enregistrer, remplacer, retirer), désactivation et réactivation ; jamais soi-même ni le dernier gérant ; tout au journal
-- [ ] Lot 2 — Droits sur mesure (ajouter ou retirer un droit par rapport au rôle) et commission
+- [x] Lot 2 — Droits sur mesure (cases à cocher rangées par thème, « ajouté »/« retiré » par rapport au rôle, retour aux droits du rôle ; jamais ses propres droits ; quelqu'un d'actif garde toujours « gérer le personnel ») et commission sur la fiche
 - [ ] Lot 3 — Pointage des heures d'arrivée et de départ (F12.5)
 
 ## Après la v1 — exigences « C » (souhaitables plus tard)

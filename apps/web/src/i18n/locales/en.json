@@ -271,7 +271,7 @@
     "catalog_manage": "Edit products and prices",
     "product_availability": "Mark items out of stock",
     "stock_manage": "Manage stock",
-    "users_manage": "Manage users",
+    "users_manage": "Manage staff and their rights",
     "settings_manage": "Change settings",
     "audit_verify": "Check the log",
     "kitchen_view": "Kitchen display",
@@ -3165,6 +3165,24 @@
       "storekeeper": "Manages stock, deliveries and stock counts.",
       "receptionist": "Hotel: bookings, check-in, check-out and payments.",
       "housekeeping": "Hotel: updates room status."
-    }
+    },
+    "rights": "Rights",
+    "rightsHelp": "Ticked at first: the rights of the « {{role}} » role. Tick or untick for this person only.",
+    "ownRightsHelp": "Only another manager can change your own rights.",
+    "ownRights": "You cannot change your own rights.",
+    "lastManager": "Someone active must always be able to manage staff.",
+    "rightAdded": "added",
+    "rightRemoved": "removed",
+    "rightsSave": "Save the rights",
+    "rightsReset": "Back to the role's rights",
+    "rightsSaved": "Rights saved. They apply from the person's next sign-in.",
+    "rightGroups": {
+      "sales": "Sales and till",
+      "manage": "Management",
+      "hotel": "Hotel",
+      "admin": "Administration"
+    },
+    "commission": "Commission",
+    "commissionHelp": "Percentage earned on their sales, shown in Reports › Commissions. 0 for no commission."
   }
 }

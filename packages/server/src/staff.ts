@@ -11,24 +11,34 @@
  *   le dernier gérant actif (sinon plus personne ne pourrait gérer la caisse).
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { HybridLogicalClock } from '@restokasa/core';
+import {
+  ROLE_TEMPLATES,
+  isPermissionKey,
+  overridesFor,
+  type HybridLogicalClock,
+} from '@restokasa/core';
 import {
   activeUsersExcept,
   badgeTakenByOther,
   findLive,
+  getUserPermissions,
   hashBadge,
   hashPin,
   listAllUsers,
   user,
+  userOverrides,
+  userPermission,
   verifyPin,
   type Db,
 } from '@restokasa/db';
 import {
   staffBadgeSchema,
   staffCreateSchema,
+  staffPermissionsInputSchema,
   staffPinSchema,
   staffUpdateSchema,
   type StaffMember,
+  type StaffPermissions,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
 import { createWriter, idParams, notFound } from './crud';
@@ -191,5 +201,58 @@ export function registerStaff(app: FastifyInstance, options: StaffOptions): void
       });
     }
     return memberOf(memberOr404(id));
+  });
+
+  // ——— Lot 2 : droits sur mesure (écarts par rapport au modèle du rôle) ———
+
+  const permissionsOf = (u: UserRow): StaffPermissions => ({
+    role: u.role,
+    template: [...ROLE_TEMPLATES[u.role]],
+    overrides: userOverrides(db, u.id).flatMap((o) =>
+      isPermissionKey(o.key) ? [{ key: o.key, granted: o.granted }] : [],
+    ),
+    effective: getUserPermissions(db, u),
+  });
+
+  app.get('/api/staff/:id/permissions', guard, async (request): Promise<StaffPermissions> => {
+    const { id } = idParams.parse(request.params);
+    return permissionsOf(memberOr404(id));
+  });
+
+  app.put('/api/staff/:id/permissions', guard, async (request): Promise<StaffPermissions> => {
+    const { id } = idParams.parse(request.params);
+    const { permissions } = staffPermissionsInputSchema.parse(request.body);
+    const u = memberOr404(id);
+    // On ne se donne pas de droits à soi-même (un autre gérant le fait)
+    if (id === selfId(request)) throw new AppError(409, 'OWN_RIGHTS', 'staff.ownRights');
+    // Quelqu'un d'actif doit toujours pouvoir gérer le personnel
+    if (
+      u.active &&
+      !permissions.includes('users.manage') &&
+      !activeUsers(id).some((o) => getUserPermissions(db, o).includes('users.manage'))
+    )
+      throw new AppError(409, 'LAST_MANAGER', 'staff.lastManager');
+    const before = permissionsOf(u);
+    const wanted = overridesFor(u.role, permissions);
+    const current = userOverrides(db, id);
+    write(request, (tx) => {
+      for (const row of current) {
+        const keep = wanted.find((w) => w.key === row.key);
+        if (!keep) tx.softDelete(userPermission, row.id);
+        else if (keep.granted !== row.granted)
+          tx.update(userPermission, row.id, { granted: keep.granted });
+      }
+      for (const w of wanted)
+        if (!current.some((row) => row.key === w.key))
+          tx.insert(userPermission, { userId: id, permissionKey: w.key, granted: w.granted });
+      tx.audit({
+        action: 'user.permissions',
+        entity: 'user',
+        entityId: id,
+        before: { overrides: before.overrides },
+        after: { overrides: wanted },
+      });
+    });
+    return permissionsOf(memberOr404(id));
   });
 }

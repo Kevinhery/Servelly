@@ -142,6 +142,20 @@ export function effectivePermissions(
   return PERMISSION_KEYS.filter((k) => set.has(k));
 }
 
+/**
+ * Personnel, lot 2 — à partir de la liste complète des droits voulus pour une
+ * personne, les seuls écarts à garder par rapport au modèle de son rôle.
+ */
+export function overridesFor(role: Role, wanted: readonly string[]): PermissionOverride[] {
+  const template = new Set<string>(ROLE_TEMPLATES[role]);
+  const want = new Set(wanted.filter(isPermissionKey));
+  return PERMISSION_KEYS.flatMap((key): PermissionOverride[] => {
+    if (want.has(key) && !template.has(key)) return [{ key, granted: true }];
+    if (!want.has(key) && template.has(key)) return [{ key, granted: false }];
+    return [];
+  });
+}
+
 export function hasPermission(granted: readonly string[], key: PermissionKey): boolean {
   return granted.includes(key);
 }

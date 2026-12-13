@@ -92,6 +92,19 @@ export function badgeTakenByOther(db: Db, badgeCode: string, userId: string): bo
   );
 }
 
+/** Droits individuels en vigueur d'une personne (lignes, pour les modifier) */
+export function userOverrides(db: Db, userId: string) {
+  return db
+    .select({
+      id: userPermission.id,
+      key: userPermission.permissionKey,
+      granted: userPermission.granted,
+    })
+    .from(userPermission)
+    .where(and(eq(userPermission.userId, userId), isNull(userPermission.deletedAt)))
+    .all();
+}
+
 /** Droits effectifs d'un utilisateur : modèle du rôle + droits individuels. */
 export function getUserPermissions(db: Db, u: Pick<UserRow, 'id' | 'role'>): PermissionKey[] {
   const overrides = db
