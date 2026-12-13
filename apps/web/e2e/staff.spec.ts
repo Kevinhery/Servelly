@@ -73,3 +73,36 @@ test.describe('F12.1, F12.2 — écran Personnel', () => {
     await expect(page.getByTestId('nav-users')).toHaveCount(0);
   });
 });
+
+test.describe('F12.5 — pointage des heures', () => {
+  test("la serveuse pointe son arrivée depuis l'écran de connexion, le gérant la voit au travail", async ({
+    browser,
+  }) => {
+    const till = await (await browser.newContext()).newPage();
+    await till.goto('/pos');
+    await till.getByTestId('user-tile-Serveuse').click();
+    await till.getByTestId('login-mode-punch').click();
+    for (const d of '4444') await till.getByRole('button', { name: d, exact: true }).click();
+    if (process.env['SHOT']) await till.screenshot({ path: `${process.env['SHOT']}-punch.png` });
+    await till.getByRole('button', { name: 'Valider' }).click();
+    await expect(till.getByTestId('login-punch-done')).toContainText(
+      /Serveuse : (arrivée|départ) pointé/,
+    );
+    // Aucune session ouverte : on est toujours sur « Qui êtes-vous ? »
+    await expect(till.getByTestId('current-user')).toHaveCount(0);
+    if (process.env['SHOT']) await till.screenshot({ path: `${process.env['SHOT']}-punched.png` });
+
+    const manager = await (await browser.newContext()).newPage();
+    await loginAs(manager, 'Gérant', '1111');
+    await manager.getByTestId('nav-users').click();
+    await manager.getByTestId('staff-tab-hours').click();
+    await expect(manager.getByTestId('staff-hours-row-Serveuse')).toBeVisible();
+    if (process.env['SHOT'])
+      await manager
+        .getByTestId('staff-hours')
+        .screenshot({ path: `${process.env['SHOT']}-hours.png` });
+    const download = manager.waitForEvent('download');
+    await manager.getByTestId('staff-hours-xlsx').click();
+    expect((await download).suggestedFilename()).toMatch(/^servelly-heures-.*\.xlsx$/);
+  });
+});

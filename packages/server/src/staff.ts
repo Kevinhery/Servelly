@@ -10,21 +10,26 @@
  * - on ne peut ni se désactiver soi-même, ni changer son propre rôle, ni retirer
  *   le dernier gérant actif (sinon plus personne ne pourrait gérer la caisse).
  */
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   ROLE_TEMPLATES,
   isPermissionKey,
+  MAX_SHIFT_HOURS,
   overridesFor,
+  shiftsOf,
+  totalMinutes,
   type HybridLogicalClock,
 } from '@restokasa/core';
 import {
   activeUsersExcept,
   badgeTakenByOther,
+  establishmentName,
   findLive,
   getUserPermissions,
   hashBadge,
   hashPin,
   listAllUsers,
+  punchesBetween,
   user,
   userOverrides,
   userPermission,
@@ -34,15 +39,18 @@ import {
 import {
   staffBadgeSchema,
   staffCreateSchema,
+  staffHoursQuerySchema,
   staffPermissionsInputSchema,
   staffPinSchema,
   staffUpdateSchema,
+  type StaffHours,
   type StaffMember,
   type StaffPermissions,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
 import { createWriter, idParams, notFound } from './crud';
 import { AppError } from './errors';
+import { toPdf, toXlsx, type ExportDocument } from './report-export';
 
 export interface StaffOptions {
   db: Db;
@@ -254,5 +262,120 @@ export function registerStaff(app: FastifyInstance, options: StaffOptions): void
       });
     });
     return permissionsOf(memberOr404(id));
+  });
+
+  // ——— Lot 3 : pointage (F12.5) — heures de chacun sur une période ———
+
+  const hoursOf = (from: string, to: string): StaffHours => {
+    // Les arrivées juste avant et les départs juste après la période comptent
+    // pour apparier ; une période appartient au jour de son arrivée.
+    const margin = MAX_SHIFT_HOURS * 3_600_000;
+    const punches = punchesBetween(
+      db,
+      new Date(new Date(from).getTime() - margin).toISOString(),
+      new Date(new Date(to).getTime() + margin).toISOString(),
+    );
+    const at = now();
+    const f = new Date(from).toISOString();
+    const t = new Date(to).toISOString();
+    const people = listAllUsers(db)
+      .filter((u) => u.role !== 'kiosk')
+      .flatMap((u) => {
+        const shifts = shiftsOf(
+          punches.filter((p) => p.userId === u.id),
+          at,
+        ).filter((s) => {
+          const anchor = s.inAt ?? s.outAt ?? '';
+          return anchor >= f && anchor < t;
+        });
+        if (shifts.length === 0 && !u.active) return [];
+        return [
+          {
+            userId: u.id,
+            name: u.name,
+            role: u.role,
+            active: u.active,
+            minutes: totalMinutes(shifts),
+            shifts,
+          },
+        ];
+      });
+    return { from, to, people };
+  };
+
+  app.get('/api/staff/hours', guard, async (request): Promise<StaffHours> => {
+    const { from, to } = staffHoursQuerySchema.parse(request.query);
+    return hoursOf(from, to);
+  });
+
+  const hhmm = (minutes: number) =>
+    `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+  const when = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  app.get('/api/staff/hours/export', guard, async (request, reply: FastifyReply) => {
+    const { from, to, format = 'xlsx' } = staffHoursQuerySchema.parse(request.query);
+    const h = hoursOf(from, to);
+    // La fin est exclue : la période affichée s'arrête la veille
+    const lastDay = new Date(new Date(to).getTime() - 1).toISOString();
+    const doc: ExportDocument = {
+      title: 'Heures du personnel',
+      subtitle: `${establishmentName(db) ?? 'Servelly'} · du ${day(from)} au ${day(lastDay)}`,
+      sections: [
+        {
+          title: 'Total par personne',
+          columns: [
+            { label: 'Personne', kind: 'text', width: 2.5 },
+            { label: 'Heures', kind: 'text' },
+            { label: 'Minutes', kind: 'int' },
+            { label: 'À vérifier', kind: 'int' },
+          ],
+          rows: h.people.map((p) => [
+            p.name,
+            hhmm(p.minutes),
+            p.minutes,
+            p.shifts.filter((s) => s.missingIn || s.missingOut).length,
+          ]),
+        },
+        {
+          title: 'Détail des pointages',
+          columns: [
+            { label: 'Personne', kind: 'text', width: 2 },
+            { label: 'Arrivée', kind: 'text', width: 1.5 },
+            { label: 'Départ', kind: 'text', width: 1.5 },
+            { label: 'Durée', kind: 'text' },
+            { label: 'Remarque', kind: 'text', width: 2 },
+          ],
+          rows: h.people.flatMap((p) =>
+            p.shifts.map((s) => [
+              p.name,
+              when(s.inAt),
+              when(s.outAt),
+              s.minutes === null ? '' : hhmm(s.minutes),
+              s.missingOut
+                ? 'Départ non pointé'
+                : s.missingIn
+                  ? 'Arrivée non pointée'
+                  : s.open
+                    ? 'Encore là'
+                    : '',
+            ]),
+          ),
+        },
+      ],
+    };
+    const body = format === 'pdf' ? await toPdf(doc) : await toXlsx(doc);
+    const file = `servelly-heures-${from.slice(0, 10)}_${lastDay.slice(0, 10)}.${format}`;
+    return reply
+      .header(
+        'content-type',
+        format === 'pdf'
+          ? 'application/pdf'
+          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      )
+      .header('content-disposition', `attachment; filename="${file}"`)
+      .send(body);
   });
 }

@@ -7,7 +7,13 @@ import {
   verifyAuditChain,
   type DatabaseHandle,
 } from '@restokasa/db';
-import type { LoginResponse, LoginUser, StaffMember, StaffPermissions } from '@restokasa/shared';
+import type {
+  LoginResponse,
+  LoginUser,
+  StaffHours,
+  StaffMember,
+  StaffPermissions,
+} from '@restokasa/shared';
 import { buildServer } from './app';
 
 let h: DatabaseHandle;
@@ -203,5 +209,97 @@ describe('F12.1, F12.2 — écran Personnel', () => {
     const fresh = ((await loginAs('Gérant', '1111')).json() as LoginResponse).token;
     expect((await call('GET', '/api/staff', undefined, fresh)).statusCode).toBe(403);
     void other;
+  });
+});
+
+describe('F12.5 — pointage des heures (lot 3)', () => {
+  let clock = new Date('2026-12-14T07:58:00Z');
+  let srv: FastifyInstance;
+  beforeEach(async () => {
+    clock = new Date('2026-12-14T07:58:00Z');
+    srv = await buildServer({
+      db: h.db,
+      stationId: 'P2',
+      version: 'test',
+      logger: false,
+      now: () => clock,
+    });
+    await srv.ready();
+  });
+  afterEach(async () => {
+    await srv.close();
+  });
+  const punch = async (name: string, pin: string) => {
+    const users = (await srv.inject('/api/auth/users')).json() as LoginUser[];
+    return srv.inject({
+      method: 'POST',
+      url: '/api/auth/punch',
+      payload: { userId: users.find((u) => u.name === name)?.id, pin },
+    });
+  };
+
+  it('arrivée puis départ avec le PIN, sans ouvrir de session ; heures de la semaine pour le gérant', async () => {
+    const a = await punch('Serveur', '3333');
+    expect(a.json()).toMatchObject({ name: 'Serveur', kind: 'in', minutes: null });
+    expect(JSON.stringify(a.json())).not.toContain('token');
+    clock = new Date('2026-12-14T16:28:00Z');
+    expect((await punch('Serveur', '3333')).json()).toMatchObject({ kind: 'out', minutes: 510 });
+    // Mauvais PIN : rien n'est pointé
+    expect((await punch('Serveur', '9999')).statusCode).toBe(401);
+    // Le lendemain, arrivée sans départ (encore là)
+    clock = new Date('2026-12-15T08:00:00Z');
+    await punch('Serveur', '3333');
+
+    const t = (
+      (
+        await srv.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          payload: {
+            userId: ((await srv.inject('/api/auth/users')).json() as LoginUser[]).find(
+              (u) => u.name === 'Gérant',
+            )?.id,
+            pin: '1111',
+          },
+        })
+      ).json() as LoginResponse
+    ).token;
+    const hours = (
+      await srv.inject({
+        url: '/api/staff/hours?from=2026-12-14T00:00:00Z&to=2026-12-21T00:00:00Z',
+        headers: { authorization: `Bearer ${t}` },
+      })
+    ).json() as StaffHours;
+    const waiter = hours.people.find((p) => p.name === 'Serveur');
+    expect(waiter?.minutes).toBe(510);
+    expect(waiter?.shifts).toMatchObject([{ minutes: 510 }, { open: true }]);
+    expect(
+      (
+        await srv.inject({
+          url: '/api/staff/hours/export?from=2026-12-14T00:00:00Z&to=2026-12-21T00:00:00Z',
+          headers: { authorization: `Bearer ${t}` },
+        })
+      ).headers['content-disposition'],
+    ).toContain('servelly-heures-2026-12-14_2026-12-20.xlsx');
+    // Réservé au gérant
+    const w = ((await loginAs('Serveur', '3333')).json() as LoginResponse).token;
+    expect(
+      (
+        await call(
+          'GET',
+          '/api/staff/hours?from=2026-12-14T00:00:00Z&to=2026-12-21T00:00:00Z',
+          undefined,
+          w,
+        )
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      h.db
+        .select()
+        .from(auditLog)
+        .all()
+        .some((e) => e.action === 'time_clock.out'),
+    ).toBe(true);
+    expect(verifyAuditChain(h.db).ok).toBe(true);
   });
 });

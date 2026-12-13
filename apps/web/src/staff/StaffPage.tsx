@@ -26,6 +26,7 @@ import {
 } from '../catalog/ui';
 import { IdCard, KeyRound, Lock, UserCog, UserPlus, UserSlash } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
+import { HoursTab } from './HoursTab';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSetCommission } from '../reports/api';
 import {
@@ -53,32 +54,54 @@ export function StaffPage() {
   const active = staff?.filter((m) => m.active) ?? [];
   const gone = staff?.filter((m) => !m.active) ?? [];
   const member = staff?.find((m) => m.id === open) ?? null;
+  const [tab, setTab] = useState<'team' | 'hours'>('team');
   return (
     <div className="flex w-full max-w-4xl flex-col gap-4 text-left" data-testid="staff-page">
       <PageHeader title={t('staff.title')} subtitle={t('staff.subtitle')} icon={UserCog} />
-      <div>
-        <button
-          type="button"
-          className={`${primaryBtn} min-h-12`}
-          onClick={() => setOpen('new')}
-          data-testid="staff-new"
-        >
-          <UserPlus size={18} aria-hidden="true" />
-          {t('staff.add')}
-        </button>
+      <div role="tablist" className="flex flex-wrap gap-2">
+        {(['team', 'hours'] as const).map((value) => (
+          <button
+            key={value}
+            role="tab"
+            type="button"
+            aria-selected={tab === value}
+            data-testid={`staff-tab-${value}`}
+            className="min-h-10 rounded-xl border-2 border-line px-4 text-sm font-medium aria-selected:border-primary aria-selected:bg-primary aria-selected:text-on-primary"
+            onClick={() => setTab(value)}
+          >
+            {t(`staff.tabs.${value}`)}
+          </button>
+        ))}
       </div>
-      {!staff ? (
-        <p className="text-sm text-muted">{t('catalog.loading')}</p>
+      {tab === 'hours' ? (
+        <HoursTab />
       ) : (
         <>
-          <StaffList members={active} onOpen={setOpen} />
-          {gone.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold text-muted">
-                {t('staff.inactiveTitle', { count: gone.length })}
-              </h2>
-              <StaffList members={gone} onOpen={setOpen} />
-            </section>
+          <div>
+            <button
+              type="button"
+              className={`${primaryBtn} min-h-12`}
+              onClick={() => setOpen('new')}
+              data-testid="staff-new"
+            >
+              <UserPlus size={18} aria-hidden="true" />
+              {t('staff.add')}
+            </button>
+          </div>
+          {!staff ? (
+            <p className="text-sm text-muted">{t('catalog.loading')}</p>
+          ) : (
+            <>
+              <StaffList members={active} onOpen={setOpen} />
+              {gone.length > 0 && (
+                <section className="flex flex-col gap-2">
+                  <h2 className="text-sm font-semibold text-muted">
+                    {t('staff.inactiveTitle', { count: gone.length })}
+                  </h2>
+                  <StaffList members={gone} onOpen={setOpen} />
+                </section>
+              )}
+            </>
           )}
         </>
       )}

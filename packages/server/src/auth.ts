@@ -11,6 +11,7 @@ import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from 'fas
 import {
   isLocked,
   isPermissionKey,
+  nextPunchKind,
   registerFailure,
   type HybridLogicalClock,
   type PermissionKey,
@@ -23,7 +24,9 @@ import {
   findOpenSession,
   getEstablishmentSettings,
   getUserPermissions,
+  lastPunch,
   listActiveUsers,
+  timePunch,
   touchSession,
   user as userTable,
   verifyPin,
@@ -41,6 +44,7 @@ import {
   type ApproveResponse,
   type LoginResponse,
   type LoginUser,
+  type PunchResponse,
   type SessionInfo,
 } from '@restokasa/shared';
 import { AppError } from './errors';
@@ -244,17 +248,20 @@ export function registerAuth(app: FastifyInstance, options: AuthOptions): AuthAp
   // Tuiles de l'écran de connexion (noms et rôles seulement)
   app.get('/api/auth/users', async (): Promise<LoginUser[]> => listActiveUsers(db).map(publicUser));
 
-  app.post('/api/auth/login', async (request): Promise<LoginResponse> => {
-    const body = loginRequestSchema.parse(request.body);
+  /** Identifie la personne par son PIN ou son badge (connexion et pointage) */
+  async function identify(
+    body: unknown,
+    context: 'login' | 'punch',
+  ): Promise<{ u: UserRow; method: 'pin' | 'badge' }> {
+    const parsed = loginRequestSchema.parse(body);
     let u: UserRow | undefined;
     let method: 'pin' | 'badge';
-
-    if ('badge' in body) {
+    if ('badge' in parsed) {
       method = 'badge';
-      u = findActiveUserByBadge(db, body.badge);
+      u = findActiveUserByBadge(db, parsed.badge);
       if (!u) {
         writeAudit(null, {
-          action: 'login.failed',
+          action: `${context}.failed`,
           entity: 'user',
           after: { reason: 'unknown_badge' },
         });
@@ -265,11 +272,42 @@ export function registerAuth(app: FastifyInstance, options: AuthOptions): AuthAp
       }
     } else {
       method = 'pin';
-      u = findActiveUser(db, body.userId);
+      u = findActiveUser(db, parsed.userId);
       if (!u) throw new AppError(401, 'INVALID_PIN', 'auth.invalidPin');
-      await checkPin(u, body.pin, 'login');
+      await checkPin(u, parsed.pin, 'login');
     }
+    return { u, method };
+  }
 
+  // F12.5 — pointage depuis l'écran de connexion, sans ouvrir de session
+  app.post('/api/auth/punch', async (request): Promise<PunchResponse> => {
+    const { u, method } = await identify(request.body, 'punch');
+    const at = now();
+    const last = lastPunch(db, u.id);
+    const kind = nextPunchKind(last ?? null, at);
+    const iso = at.toISOString();
+    withTransaction(
+      db,
+      { stationId: options.stationId, userId: u.id, hlc: options.hlc, now },
+      (tx) => {
+        tx.insert(timePunch, { userId: u.id, kind, at: iso, method });
+        tx.audit({
+          action: `time_clock.${kind}`,
+          entity: 'user',
+          entityId: u.id,
+          after: { at: iso, method },
+        });
+      },
+    );
+    const minutes =
+      kind === 'out' && last
+        ? Math.round((at.getTime() - new Date(last.at).getTime()) / 60_000)
+        : null;
+    return { name: u.name, kind, at: iso, minutes };
+  });
+
+  app.post('/api/auth/login', async (request): Promise<LoginResponse> => {
+    const { u, method } = await identify(request.body, 'login');
     const token = createSession(db, u.id, now());
     writeAudit(u.id, { action: 'login', entity: 'user', entityId: u.id, after: { method } });
     return { token, ...sessionInfo(u) };

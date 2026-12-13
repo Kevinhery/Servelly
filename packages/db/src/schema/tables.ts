@@ -122,6 +122,26 @@ export const userPermission = sqliteTable(
 );
 
 /**
+ * F12.5 — pointage des heures, EN AJOUT SEUL : une ligne par arrivée ou départ.
+ * Les heures travaillées se calculent (core `shiftsOf`), jamais stockées.
+ */
+export const timePunch = sqliteTable(
+  'time_punch',
+  {
+    ...commonColumns,
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    kind: text('kind', { enum: ['in', 'out'] }).notNull(),
+    /** Heure du pointage, ISO 8601 */
+    at: text('at').notNull(),
+    /** Comment la personne s'est identifiée */
+    method: text('method', { enum: ['pin', 'badge'] }).notNull(),
+  },
+  (t) => [index('time_punch_user_at').on(t.userId, t.at), index('time_punch_at').on(t.at)],
+);
+
+/**
  * Sessions de connexion, PROPRES AU POSTE (non synchronisées).
  * Le jeton n'est stocké que sous forme d'empreinte SHA-256.
  */

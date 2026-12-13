@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   staffListSchema,
   staffMemberSchema,
+  staffHoursSchema,
   staffPermissionsSchema,
   type PermissionKey,
   type StaffCreate,
@@ -10,6 +11,7 @@ import {
 } from '@restokasa/shared';
 import { api } from '../api';
 import { withApproval } from '../auth/approval';
+import { useAuthStore } from '../auth/store';
 
 export const STAFF_KEY = ['staff'] as const;
 
@@ -92,4 +94,33 @@ export function useSaveStaffPermissions(id: string) {
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: STAFF_KEY }),
   });
+}
+
+/** F12.5 — heures de chacun entre deux instants (fin exclue) */
+export function useStaffHours(from: Date, to: Date) {
+  const q = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+  return useQuery({
+    queryKey: [...STAFF_KEY, 'hours', q],
+    queryFn: async () => staffHoursSchema.parse(await api(`/api/staff/hours?${q}`)),
+  });
+}
+
+/** Téléchargement de l'Excel ou du PDF des heures (généré par le serveur local) */
+export async function downloadHours(from: Date, to: Date, format: 'xlsx' | 'pdf') {
+  const token = useAuthStore.getState().session?.token;
+  const q = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+  const res = await fetch(`/api/staff/hours/export?format=${format}&${q}`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  }).catch(() => null);
+  if (!res?.ok) return false;
+  const name =
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ??
+    `servelly-heures.${format}`;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+  return true;
 }

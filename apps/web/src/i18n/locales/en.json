@@ -794,6 +794,17 @@
     "publicDemo": {
       "title": "Online demo: tap a name, then type its code.",
       "codes": "Gérant (manager) 1111 · Caissier (cashier) 2222 · Serveur (waiter) 3333 · Serveuse 4444. Everything is reset every night."
+    },
+    "punch": {
+      "choose": "What do you want to do?",
+      "mode": {
+        "login": "Open the till",
+        "punch": "Clock in/out"
+      },
+      "enterPin": "{{name}}, type your code to clock in or out",
+      "doneIn": "{{name}}: clocked in at {{time}}",
+      "doneOut": "{{name}}: clocked out at {{time}}",
+      "worked": "{{hours}} worked"
     }
   },
   "newOrder": {
@@ -3183,6 +3194,27 @@
       "admin": "Administration"
     },
     "commission": "Commission",
-    "commissionHelp": "Percentage earned on their sales, shown in Reports › Commissions. 0 for no commission."
+    "commissionHelp": "Percentage earned on their sales, shown in Reports › Commissions. 0 for no commission.",
+    "tabs": {
+      "team": "Team",
+      "hours": "Hours"
+    },
+    "hours": {
+      "help": "Everyone clocks in and out on the sign-in screen: they tap their name, choose « Clock in/out » and type their code. Tap a name to see the details.",
+      "previous": "Previous week",
+      "next": "Next week",
+      "thisWeek": "This week",
+      "week": "{{from}} to {{to}}",
+      "person": "Person",
+      "total": "Total",
+      "here": "At work",
+      "toCheck_one": "{{count}} punch to check",
+      "toCheck_other": "{{count}} punches to check",
+      "missing": "Missed punch",
+      "missingOut": "Clock-out missing",
+      "missingIn": "Clock-in missing",
+      "downloadFailed": "The file could not be prepared. Try again.",
+      "since": "since {{time}}"
+    }
   }
 }

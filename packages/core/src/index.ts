@@ -21,3 +21,4 @@ export * from './reservation/reservation';
 export * from './backup/backup';
 export * from './billing/billing';
 export * from './catalog/starter-families';
+export * from './staff/time-clock';

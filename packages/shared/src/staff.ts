@@ -65,3 +65,48 @@ export const staffPermissionsInputSchema = z.object({
 export const staffBadgeSchema = z.object({
   badge: z.string().trim().min(4).max(64).nullable(),
 });
+
+// ——— F12.5 pointage (Personnel, lot 3) ———
+
+/** Réponse d'un pointage depuis l'écran de connexion */
+export const punchResponseSchema = z.object({
+  name: z.string(),
+  kind: z.enum(['in', 'out']),
+  at: z.string(),
+  /** Minutes depuis l'arrivée, pour un départ */
+  minutes: z.number().int().nullable(),
+});
+export type PunchResponse = z.infer<typeof punchResponseSchema>;
+
+export const shiftSchema = z.object({
+  inAt: z.string().nullable(),
+  outAt: z.string().nullable(),
+  minutes: z.number().int().nullable(),
+  missingOut: z.boolean(),
+  missingIn: z.boolean(),
+  open: z.boolean(),
+});
+export type ShiftView = z.infer<typeof shiftSchema>;
+
+export const staffHoursSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  people: z.array(
+    z.object({
+      userId: z.string(),
+      name: z.string(),
+      role: z.enum(ROLES),
+      active: z.boolean(),
+      minutes: z.number().int(),
+      shifts: z.array(shiftSchema),
+    }),
+  ),
+});
+export type StaffHours = z.infer<typeof staffHoursSchema>;
+
+/** Période demandée (instants ISO, fin exclue ; l'écran envoie ses jours locaux) */
+export const staffHoursQuerySchema = z.object({
+  from: z.iso.datetime({ offset: true }),
+  to: z.iso.datetime({ offset: true }),
+  format: z.enum(['xlsx', 'pdf']).optional(),
+});

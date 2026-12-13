@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lt, ne } from 'drizzle-orm';
 import { effectivePermissions, uuidv7, type PermissionKey } from '@restokasa/core';
 import type { Db } from '../connection';
-import { authSession, establishment, user, userPermission } from '../schema';
+import { authSession, establishment, timePunch, user, userPermission } from '../schema';
 
 export type UserRow = typeof user.$inferSelect;
 
@@ -150,4 +150,40 @@ export function touchSession(db: Db, id: string, now = new Date()): void {
 
 export function endSession(db: Db, id: string, now = new Date()): void {
   db.update(authSession).set({ endedAt: now.toISOString() }).where(eq(authSession.id, id)).run();
+}
+
+// ——— F12.5 pointage ———
+
+export type TimePunchRow = typeof timePunch.$inferSelect;
+
+/** Dernier pointage d'une personne */
+export function lastPunch(db: Db, userId: string): TimePunchRow | undefined {
+  return db
+    .select()
+    .from(timePunch)
+    .where(and(eq(timePunch.userId, userId), isNull(timePunch.deletedAt)))
+    .orderBy(desc(timePunch.at), desc(timePunch.id))
+    .get();
+}
+
+/** Pointages de tout le monde entre deux instants ISO (fin exclue) */
+export function punchesBetween(db: Db, from: string, to: string): TimePunchRow[] {
+  return db
+    .select()
+    .from(timePunch)
+    .where(and(gte(timePunch.at, from), lt(timePunch.at, to), isNull(timePunch.deletedAt)))
+    .orderBy(asc(timePunch.at), asc(timePunch.id))
+    .all();
+}
+
+/** Nom de l'établissement (en-tête des exports) */
+export function establishmentName(db: Db): string | null {
+  return (
+    db
+      .select({ name: establishment.name })
+      .from(establishment)
+      .where(isNull(establishment.deletedAt))
+      .limit(1)
+      .get()?.name ?? null
+  );
 }

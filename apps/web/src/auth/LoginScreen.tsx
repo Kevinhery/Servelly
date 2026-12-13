@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   loginResponseSchema,
+  punchResponseSchema,
+  type PunchResponse,
   loginUserSchema,
   type LoginRequest,
   type LoginUser,
@@ -56,6 +58,9 @@ export function useAuthErrorText() {
     return t(err.messageKey);
   };
 }
+
+/** « 8 h 05 » */
+const formatMinutes = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 
 /** Initiales d'un nom : « Marie Kabila » → « MK ». */
 function initials(name: string): string {
@@ -127,7 +132,7 @@ function ModuleTiles() {
 export function LoginScreen({ title }: { title?: string }) {
   // F17.15 — démonstration publique en ligne : les codes sont affichés
   const publicDemo = useHealth().data?.publicDemo === true;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Le nom du profil n'est plus affiché à l'écran, seulement dans l'onglet
   useEffect(() => {
     document.title = title ? `${title} · ${t('app.name')}` : t('app.name');
@@ -156,6 +161,8 @@ export function LoginScreen({ title }: { title?: string }) {
       className="flex min-h-14 items-center gap-2.5 rounded-xl border border-line bg-page p-2 text-left transition-colors hover:border-primary active:scale-95"
       onClick={() => {
         login.reset();
+        punch.reset();
+        setPunched(null);
         setSelected(u);
       }}
     >
@@ -191,9 +198,31 @@ export function LoginScreen({ title }: { title?: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [selected, login]);
 
+  // F12.5 — pointer son arrivée ou son départ sans ouvrir la caisse
+  const [mode, setMode] = useState<'login' | 'punch'>('login');
+  const [punched, setPunched] = useState<PunchResponse | null>(null);
+  const punch = useMutation({
+    mutationFn: async (body: LoginRequest) =>
+      punchResponseSchema.parse(await api('/api/auth/punch', { method: 'POST', body })),
+    onSuccess: (r) => {
+      setPunched(r);
+      setSelected(null);
+      setMode('login');
+    },
+    onSettled: () => setPin(''),
+  });
+  // Le message du pointage s'efface tout seul
+  useEffect(() => {
+    if (!punched) return;
+    const id = window.setTimeout(() => setPunched(null), 10_000);
+    return () => window.clearTimeout(id);
+  }, [punched]);
   const submitPin = () => {
-    if (selected && pin.length === PIN_LENGTH) login.mutate({ userId: selected.id, pin });
+    if (!selected || pin.length !== PIN_LENGTH) return;
+    if (mode === 'punch') punch.mutate({ userId: selected.id, pin });
+    else login.mutate({ userId: selected.id, pin });
   };
+  const failure = mode === 'punch' ? punch : login;
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-page text-ink">
@@ -247,6 +276,23 @@ export function LoginScreen({ title }: { title?: string }) {
 
           {!selected ? (
             <>
+              {punched && (
+                <p
+                  role="status"
+                  className="w-full rounded-xl bg-success-soft px-4 py-2.5 text-center font-semibold text-success-ink"
+                  data-testid="login-punch-done"
+                >
+                  {t(punched.kind === 'in' ? 'login.punch.doneIn' : 'login.punch.doneOut', {
+                    name: punched.name,
+                    time: new Date(punched.at).toLocaleTimeString(i18n.language, {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  })}
+                  {punched.minutes !== null &&
+                    ` · ${t('login.punch.worked', { hours: formatMinutes(punched.minutes) })}`}
+                </p>
+              )}
               <div className="flex w-full flex-col gap-1">
                 <h2 className="text-2xl font-extrabold">{t('auth.whoAreYou')}</h2>
                 <p className="text-sm text-muted">{t('login.pickName')}</p>
@@ -291,14 +337,39 @@ export function LoginScreen({ title }: { title?: string }) {
           ) : (
             <>
               <Avatar user={selected} size="lg" />
+              <div
+                role="radiogroup"
+                aria-label={t('login.punch.choose')}
+                className="grid w-full grid-cols-2 gap-1 rounded-xl bg-sunken p-1"
+              >
+                {(['login', 'punch'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === m}
+                    data-testid={`login-mode-${m}`}
+                    onClick={() => {
+                      setMode(m);
+                      login.reset();
+                      punch.reset();
+                    }}
+                    className="min-h-10 rounded-lg px-2 text-sm font-semibold text-muted aria-checked:bg-surface aria-checked:text-ink aria-checked:shadow-sm"
+                  >
+                    {t(`login.punch.mode.${m}`)}
+                  </button>
+                ))}
+              </div>
               <h2 className="text-center text-lg font-extrabold">
-                {t('auth.enterPin', { name: selected.name })}
+                {mode === 'punch'
+                  ? t('login.punch.enterPin', { name: selected.name })
+                  : t('auth.enterPin', { name: selected.name })}
               </h2>
               <PinPad
                 value={pin}
                 onChange={setPin}
                 onSubmit={submitPin}
-                disabled={login.isPending}
+                disabled={login.isPending || punch.isPending}
               />
               <button
                 type="button"
@@ -306,7 +377,9 @@ export function LoginScreen({ title }: { title?: string }) {
                 onClick={() => {
                   setSelected(null);
                   setPin('');
+                  setMode('login');
                   login.reset();
+                  punch.reset();
                 }}
               >
                 {t('auth.back')}
@@ -314,13 +387,13 @@ export function LoginScreen({ title }: { title?: string }) {
             </>
           )}
 
-          {login.isError && (
+          {failure.isError && (
             <p
               role="alert"
               className="text-base font-medium text-danger-ink"
               data-testid="login-error"
             >
-              {errorText(login.error)}
+              {errorText(failure.error)}
             </p>
           )}
         </section>

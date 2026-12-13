@@ -794,6 +794,17 @@
     "publicDemo": {
       "title": "Démonstration en ligne : touchez un nom, puis tapez son code.",
       "codes": "Gérant 1111 · Caissier 2222 · Serveur 3333 · Serveuse 4444. Tout est remis à zéro chaque nuit."
+    },
+    "punch": {
+      "choose": "Que voulez-vous faire ?",
+      "mode": {
+        "login": "Ouvrir la caisse",
+        "punch": "Pointer"
+      },
+      "enterPin": "{{name}}, tapez votre code pour pointer",
+      "doneIn": "{{name}} : arrivée pointée à {{time}}",
+      "doneOut": "{{name}} : départ pointé à {{time}}",
+      "worked": "{{hours}} de travail"
     }
   },
   "newOrder": {
@@ -3183,6 +3194,27 @@
       "admin": "Administration"
     },
     "commission": "Commission",
-    "commissionHelp": "Pourcentage gagné sur ses ventes, visible dans Rapports › Commissions. 0 si pas de commission."
+    "commissionHelp": "Pourcentage gagné sur ses ventes, visible dans Rapports › Commissions. 0 si pas de commission.",
+    "tabs": {
+      "team": "Équipe",
+      "hours": "Heures"
+    },
+    "hours": {
+      "help": "Chacun pointe son arrivée et son départ sur l'écran de connexion : il touche son nom, choisit « Pointer » et tape son code. Touchez un nom pour voir le détail.",
+      "previous": "Semaine précédente",
+      "next": "Semaine suivante",
+      "thisWeek": "Cette semaine",
+      "week": "Du {{from}} au {{to}}",
+      "person": "Personne",
+      "total": "Total",
+      "here": "Au travail",
+      "toCheck_one": "{{count}} pointage à vérifier",
+      "toCheck_other": "{{count}} pointages à vérifier",
+      "missing": "Pointage oublié",
+      "missingOut": "Départ non pointé",
+      "missingIn": "Arrivée non pointée",
+      "downloadFailed": "Le fichier n'a pas pu être préparé. Réessayez.",
+      "since": "depuis {{time}}"
+    }
   }
 }
