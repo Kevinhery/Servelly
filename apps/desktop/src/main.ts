@@ -3,7 +3,15 @@
  * dans le même processus, puis ouvre la fenêtre de caisse sur /pos.
  */
 import { join } from 'node:path';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { app, BrowserWindow, dialog, safeStorage, session } from 'electron';
 import {
   databaseKeyFromRecoveryCode,
@@ -15,7 +23,12 @@ import {
   verifyAuditChain,
   type DatabaseHandle,
 } from '@restokasa/db';
-import { buildServer, renewSyncEpoch, resolveStationConfig } from '@restokasa/server';
+import {
+  INTERNET_DRIVE,
+  buildServer,
+  renewSyncEpoch,
+  resolveStationConfig,
+} from '@restokasa/server';
 import { APP_NAME, DEFAULT_SERVER_PORT } from '@restokasa/shared';
 import { isAllowedUrl } from './network-guard';
 import { openRecoveryStore } from './secrets';
@@ -57,6 +70,22 @@ async function startServer(): Promise<void> {
   const dataDir = app.getPath('userData');
   const dbPath = process.env['RESTOKASA_DB'] ?? join(dataDir, 'restokasa.db');
   const backupDir = join(dataDir, 'backups');
+  // Mises à jour par Internet : paquets téléchargés (vérifiés à l'installation)
+  const downloadsDir = join(dataDir, 'downloads');
+  const downloadedFile = (version: string) =>
+    join(downloadsDir, `servelly-${version.replace(/[^0-9A-Za-z.-]/g, '_')}.svupd`);
+  const listDownloads = () => {
+    let names: string[];
+    try {
+      names = readdirSync(downloadsDir).filter((n) => n.endsWith('.svupd'));
+    } catch {
+      return [];
+    }
+    return names.flatMap((name) => {
+      const m = peekUpdateManifest(join(downloadsDir, name));
+      return m ? [{ drive: INTERNET_DRIVE, name, version: m.version }] : [];
+    });
+  };
   const nativeBinding = join(__dirname, 'native', 'better_sqlite3.node');
   const migrationsFolder = join(__dirname, 'drizzle');
 
@@ -134,8 +163,22 @@ async function startServer(): Promise<void> {
           lastError: st.lastError ?? null,
         };
       },
-      packages: () =>
-        removableDrives(dataDir).flatMap((drive) =>
+      // Mises à jour par Internet : le dernier paquet téléchargé, gardé à part
+      downloads: {
+        has: (version) => existsSync(downloadedFile(version)),
+        save: (version, data) => {
+          mkdirSync(downloadsDir, { recursive: true });
+          const file = downloadedFile(version);
+          writeFileSync(`${file}.part`, data);
+          renameSync(`${file}.part`, file);
+          // Un seul paquet gardé : le plus récent
+          for (const n of readdirSync(downloadsDir))
+            if (join(downloadsDir, n) !== file) rmSync(join(downloadsDir, n), { force: true });
+        },
+      },
+      packages: () => [
+        ...listDownloads(),
+        ...removableDrives(dataDir).flatMap((drive) =>
           [drive, join(drive, 'Servelly')].flatMap((folder) => {
             let names: string[];
             try {
@@ -149,8 +192,13 @@ async function startServer(): Promise<void> {
             });
           }),
         ),
+      ],
       install: async (drive, name) => {
-        const file = [join(drive, 'Servelly', name), join(drive, name)].find((p) => existsSync(p));
+        const file = (
+          drive === INTERNET_DRIVE
+            ? [join(downloadsDir, name)]
+            : [join(drive, 'Servelly', name), join(drive, name)]
+        ).find((p) => existsSync(p));
         if (!file) throw new Error('bad_file');
         const opts = { ...(key ? { key } : {}), nativeBinding };
         const result = await installUpdate(dataDir, VERSION, readFileSync(file), {

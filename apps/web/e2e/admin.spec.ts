@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { buildUpdatePackage } from '../../../packages/cloud-link/src/update-package';
 import { expect, test } from '@playwright/test';
 import { totpCode, totpStep } from '../../cloud/src/totp';
 import { CLOUD_PORT, E2E_ADMIN } from '../playwright.config';
@@ -230,6 +232,26 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
       data: { email, password: 'Caisse-Kin-2026' },
     });
     expect(login.status()).toBe(403);
+
+    // Mises à jour par Internet : un fichier qui n'est pas signé par Servelly est refusé
+    await page.getByTestId('admin-tab-updates').click();
+    await expect(page.getByTestId('admin-updates')).toContainText('Aucune version déposée');
+    await page.getByTestId('admin-update-file').setInputFiles({
+      name: 'servelly-9.9.9.svupd',
+      mimeType: 'application/octet-stream',
+      buffer: buildUpdatePackage(
+        '9.9.9',
+        [{ path: 'main.cjs', data: Buffer.from('// essai') }],
+        generateKeyPairSync('ed25519').privateKey,
+      ),
+    });
+    await page.getByTestId('admin-update-submit').click();
+    await expect(page.getByTestId('admin-updates')).toContainText('pas signé avec la clé Servelly');
+    await expect(page.getByTestId('admin-update-9.9.9')).toHaveCount(0);
+    if (process.env['SHOT'])
+      await page
+        .getByTestId('admin-updates')
+        .screenshot({ path: `${process.env['SHOT']}-updates.png` });
 
     // Règle 7 — journal chaîné
     await page.getByTestId('admin-tab-audit').click();

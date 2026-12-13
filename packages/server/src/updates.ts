@@ -9,6 +9,7 @@ import { updateInstallSchema, type UpdateResult, type UpdateStatus } from '@rest
 import type { AuthApi } from './auth';
 import { isLoopback } from './devices';
 import { AppError } from './errors';
+import type { OnlineUpdateCheck, OnlineUpdateStore } from './upload';
 
 export interface UpdateHostOptions {
   status(): Omit<UpdateStatus, 'enabled' | 'packages'>;
@@ -21,11 +22,21 @@ export interface UpdateHostOptions {
   rollback(): string;
   /** Redémarre l'appli sur la version choisie */
   restart(): void;
+  /** Mises à jour par Internet : dossier des paquets téléchargés */
+  downloads?: OnlineUpdateStore;
 }
+
+/** « Lecteur » des paquets téléchargés par Internet, dans la liste des paquets */
+export const INTERNET_DRIVE = 'internet';
 
 export function registerUpdates(
   app: FastifyInstance,
-  options: { auth: AuthApi; version: string; host?: UpdateHostOptions },
+  options: {
+    auth: AuthApi;
+    version: string;
+    host?: UpdateHostOptions;
+    checkOnline?: () => Promise<OnlineUpdateCheck>;
+  },
 ): void {
   const { auth, host } = options;
   const manage = { preHandler: auth.requirePermission('settings.manage') };
@@ -88,6 +99,13 @@ export function registerUpdates(
     return result.ok
       ? { ok: true, version: result.version, restart: true }
       : { ok: false, version: result.version, error: result.error, restart: true };
+  });
+
+  // Mises à jour par Internet : chercher tout de suite (sinon après chaque envoi de clôture)
+  app.post('/api/update/check', manage, async (request): Promise<OnlineUpdateCheck> => {
+    onStation(request);
+    if (!options.checkOnline) return { status: 'unavailable' };
+    return options.checkOnline();
   });
 
   app.post('/api/update/rollback', manage, async (request, reply) => {

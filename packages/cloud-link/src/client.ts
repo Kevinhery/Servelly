@@ -2,16 +2,19 @@
  * Client du serveur Servelly en ligne (E15, règle 8 : seul code autorisé à
  * joindre Internet, et seulement l'adresse du serveur Servelly).
  */
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import {
   cloudActivateResponseSchema,
   cloudRedeemResponseSchema,
   cloudSessionResponseSchema,
+  cloudUpdateCheckResponseSchema,
   cloudUploadChangesResponseSchema,
   cloudZResponseSchema,
   type CloudActivateResponse,
   type CloudRedeemResponse,
   type CloudSessionResponse,
+  type CloudUpdateInfo,
   type CloudZ,
   type CloudZResponse,
   type OwnerLoginRequest,
@@ -19,7 +22,13 @@ import {
   type SyncChange,
 } from '@restokasa/shared';
 import type { z } from 'zod';
-import { GZIP_CONTENT_TYPE, SIGNATURE_HEADER, STATION_HEADER, signBody, signingKeyOf } from './signing';
+import {
+  GZIP_CONTENT_TYPE,
+  SIGNATURE_HEADER,
+  STATION_HEADER,
+  signBody,
+  signingKeyOf,
+} from './signing';
 
 /**
  * Adresse provisoire : Nygma n'a pas encore de nom de domaine (2026-12-07).
@@ -67,12 +76,36 @@ export interface CloudLink {
   ): Promise<CloudActivateResponse>;
   redeem(stationToken: string, code: string): Promise<CloudRedeemResponse>;
   /** E16 — un lot de changements (compressé, signé) */
-  uploadChanges(cred: StationCredential, changes: SyncChange[]): Promise<{ received: number; duplicates: number }>;
+  uploadChanges(
+    cred: StationCredential,
+    changes: SyncChange[],
+  ): Promise<{ received: number; duplicates: number }>;
   /** E16 — le Z, après ses changements ; renvoie l'accusé */
   sendZ(cred: StationCredential, z: CloudZ): Promise<CloudZResponse>;
+  /** Mise à jour par Internet : une version plus récente que `version` ? */
+  checkUpdate(cred: StationCredential, version: string): Promise<CloudUpdateInfo | null>;
+  /**
+   * Télécharge le paquet ; sa taille et son empreinte sont comparées à
+   * l'annonce (la signature est vérifiée à l'installation, comme sur clé USB).
+   */
+  downloadUpdate(cred: StationCredential, info: CloudUpdateInfo): Promise<Buffer>;
 }
 
-export function createCloudLink(options: { baseUrl?: string; fetch?: CloudFetch } = {}): CloudLink {
+/** Téléchargement d'un fichier (corps binaire) */
+export type CloudDownload = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string },
+) => Promise<{ status: number; bytes(): Promise<Uint8Array> }>;
+
+const defaultDownload: CloudDownload = async (url, init) => {
+  // Connexions lentes : jusqu'à 30 minutes pour un paquet
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(30 * 60_000) });
+  return { status: res.status, bytes: async () => new Uint8Array(await res.arrayBuffer()) };
+};
+
+export function createCloudLink(
+  options: { baseUrl?: string; fetch?: CloudFetch; download?: CloudDownload } = {},
+): CloudLink {
   const baseUrl = (options.baseUrl ?? cloudUrl()).replace(/\/+$/, '');
   const doFetch = options.fetch ?? defaultFetch;
 
@@ -102,11 +135,20 @@ export function createCloudLink(options: { baseUrl?: string; fetch?: CloudFetch 
     send(
       path,
       JSON.stringify(body),
-      { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       schema,
     );
 
-  const signed = <T>(cred: StationCredential, path: string, body: string | Uint8Array, contentType: string, schema: z.ZodType<T>) =>
+  const signed = <T>(
+    cred: StationCredential,
+    path: string,
+    body: string | Uint8Array,
+    contentType: string,
+    schema: z.ZodType<T>,
+  ) =>
     send(
       path,
       body,
@@ -132,6 +174,47 @@ export function createCloudLink(options: { baseUrl?: string; fetch?: CloudFetch 
         GZIP_CONTENT_TYPE,
         cloudUploadChangesResponseSchema,
       ),
-    sendZ: (cred, zr) => signed(cred, '/v1/uploads/z', JSON.stringify(zr), 'application/json', cloudZResponseSchema),
+    checkUpdate: async (cred, version) =>
+      (
+        await signed(
+          cred,
+          '/v1/uploads/update',
+          JSON.stringify({ version }),
+          'application/json',
+          cloudUpdateCheckResponseSchema,
+        )
+      ).available,
+    downloadUpdate: async (cred, info) => {
+      const body = JSON.stringify({ version: info.version });
+      let res: Awaited<ReturnType<CloudDownload>>;
+      try {
+        res = await (options.download ?? defaultDownload)(`${baseUrl}/v1/uploads/update/file`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            [STATION_HEADER]: cred.stationId,
+            [SIGNATURE_HEADER]: signBody(signingKeyOf(cred.stationToken), body),
+          },
+          body,
+        });
+      } catch {
+        throw new CloudError(0, 'CLOUD_UNREACHABLE');
+      }
+      if (res.status >= 400) throw new CloudError(res.status, 'UPDATE_DOWNLOAD_FAILED');
+      let data: Buffer;
+      try {
+        data = Buffer.from(await res.bytes());
+      } catch {
+        throw new CloudError(0, 'CLOUD_UNREACHABLE');
+      }
+      if (
+        data.length !== info.size ||
+        createHash('sha256').update(data).digest('hex') !== info.sha256
+      )
+        throw new CloudError(502, 'UPDATE_CORRUPTED');
+      return data;
+    },
+    sendZ: (cred, zr) =>
+      signed(cred, '/v1/uploads/z', JSON.stringify(zr), 'application/json', cloudZResponseSchema),
   };
 }

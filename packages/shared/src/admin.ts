@@ -272,6 +272,8 @@ export const ADMIN_ACTIONS = [
   'support.close',
   'support.reopen',
   'admin.password_reset',
+  'update.publish',
+  'update.withdraw',
 ] as const;
 
 export const adminAuditEntrySchema = z.object({
@@ -475,3 +477,20 @@ export const adminSupportThreadDetailSchema = z.object({
   messages: z.array(supportMessageSchema),
 });
 export type AdminSupportThreadDetail = z.infer<typeof adminSupportThreadDetailSchema>;
+
+// ——— Mises à jour par Internet (demandé par Nygma le 2026-12-13) ———
+
+export const adminUpdateSchema = z.object({
+  id: z.uuid(),
+  version: z.string(),
+  size: z.number().int(),
+  sha256: z.string(),
+  notes: z.string().nullable(),
+  publishedAt: z.string(),
+  publishedBy: z.string().nullable(),
+  withdrawnAt: z.string().nullable(),
+  /** Postes qui ont téléchargé cette version */
+  downloads: z.number().int(),
+});
+export type AdminUpdate = z.infer<typeof adminUpdateSchema>;
+export const adminUpdateListSchema = z.object({ updates: z.array(adminUpdateSchema) });

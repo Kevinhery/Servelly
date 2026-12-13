@@ -24,13 +24,14 @@ import { cloudUploadChangesSchema, cloudZSchema, type CloudZResponse } from '@re
 import { CloudAppError } from './errors';
 import type { CloudDb } from './db';
 import { stationActivation, uploadedChange, zReceipt } from './schema';
+import { registerStationUpdates } from './updates';
 
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_UNZIPPED = 64 * 1024 * 1024;
 
 export function registerUploads(
   app: FastifyInstance,
-  options: { db: CloudDb; now: () => Date },
+  options: { db: CloudDb; now: () => Date; updatesDir: string },
 ): void {
   const { db, now } = options;
 
@@ -61,6 +62,9 @@ export function registerUploads(
       .where(eq(stationActivation.id, s.id));
     return { station: s, body };
   }
+
+  // Mises à jour par Internet : demande et téléchargement, signés comme les envois
+  registerStationUpdates(app, { db, now, dir: options.updatesDir, signedStation });
 
   app.post('/v1/uploads/changes', async (request) => {
     const { station, body } = await signedStation(request);

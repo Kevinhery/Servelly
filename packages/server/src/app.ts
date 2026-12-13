@@ -246,6 +246,10 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     ...nowOption,
     ...(cloudOptions.cloud ? { cloud: cloudOptions.cloud } : {}),
     ...(uploadIntervalMs !== undefined ? { intervalMs: uploadIntervalMs } : {}),
+    version: options.version,
+    ...(options.update?.downloads && !options.publicDemo
+      ? { downloads: options.update.downloads }
+      : {}),
   });
   // E6 — codes d'appairage, appareils, révocation
   registerDevices(app, {
@@ -395,6 +399,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   registerUpdates(app, {
     auth,
     version: options.version,
+    checkOnline: () => uploads.checkUpdate(),
     ...(options.update ? { host: options.update } : {}),
   });
 

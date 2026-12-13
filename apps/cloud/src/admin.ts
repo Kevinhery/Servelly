@@ -72,6 +72,7 @@ import { adminPasswordResetMail, couponMail, invoiceCopyMail } from './emails';
 import { buyerOf, quoteFor, usd } from './billing';
 import { pendingPaymentCount, registerAdminPayments } from './payments';
 import { registerAdminSupport, unreadSupportCount } from './support';
+import { registerAdminUpdates } from './updates';
 import { RateLimiter, describeDevice } from './rate-limit';
 import { userAgentOf } from './security';
 import type { Surveillance } from './surveillance';
@@ -225,6 +226,9 @@ interface AdminOptions {
   portalUrl?: string;
   /** Adresse de la console, pour le lien « mot de passe oublié » */
   consoleUrl?: string;
+  /** Mises à jour par Internet : dossier des paquets, clé publique de vérification */
+  updatesDir?: string;
+  couponPublicKey?: string;
 }
 
 /** 12/12/2026 — dates lisibles sur la facture */
@@ -1483,6 +1487,18 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     audit: (tx, entry) => appendAdminAudit(tx, { ...entry, targetType: 'payment' }),
     log: (msg) => app.log.warn(msg),
   });
+  // Mises à jour par Internet : dépôt d'un paquet signé, liste, retrait
+  void app.register(async (scope) =>
+    registerAdminUpdates(scope, {
+      db,
+      now,
+      dir: options.updatesDir ?? 'updates',
+      ...(options.couponPublicKey ? { publicKey: options.couponPublicKey } : {}),
+      sessionAdmin,
+      audit: (tx, entry) => appendAdminAudit(tx, { targetType: 'update', ...entry }),
+    }),
+  );
+
   // Paiements d'abonnement, lot 2 — portail d'échange
   registerAdminSupport(app, {
     db,

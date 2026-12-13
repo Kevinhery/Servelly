@@ -107,7 +107,7 @@ pnpm --filter @restokasa/cloud admin -- --email moi@servelly.cd --nom "Mon nom" 
 # e-mails : SERVELLY_SMTP_URL=smtp://identifiant:clé@hôte:587 et SERVELLY_MAIL_FROM ; sinon fichiers .eml dans apps/cloud/.data/mails
 # (numéros Mobile Money du renouvellement : SERVELLY_MOBILE_MONEY="M-Pesa=+243…;Airtel Money=+243…" ; les paiements déclarés par les clients arrivent dans la console, onglet Paiements, et par e-mail aux administrateurs)
 pnpm build:win          # installateur Windows → apps/desktop/release/Servelly-Setup-<version>.exe
-pnpm --filter @restokasa/desktop update-package -- --cle D:/Restokasa-secrets/coupon-private-key.pem   # paquet de mise à jour USB (.svupd)
+pnpm --filter @restokasa/desktop update-package -- --cle D:/Restokasa-secrets/coupon-private-key.pem   # paquet de mise à jour (.svupd) : clé USB, ou console › Mises à jour pour les caisses par Internet (monter d'abord la version dans apps/desktop/package.json)
 pnpm build:apk          # APK Android (signé si D:/Restokasa-secrets/android-signing.properties existe, sinon debug)
 pnpm guides:pdf         # guides PDF (docs/guides/*.md → *.pdf)
 ```

@@ -38,6 +38,7 @@ import {
   uploadSettingsSchema,
   type StationRole,
   type UploadItem,
+  type UpdateCheckResult,
   type UploadStatus,
 } from '@restokasa/shared';
 import type { AuthApi } from './auth';
@@ -57,7 +58,22 @@ export interface UploadOptions {
   cloud?: CloudLink;
   /** Reprise automatique (ms) ; `false` pour la couper (tests) */
   intervalMs?: number | false;
+  /** Version de la caisse qui tourne (mises à jour par Internet) */
+  version?: string;
+  /** Mises à jour par Internet : où l'hôte garde les paquets téléchargés */
+  downloads?: OnlineUpdateStore;
 }
+
+/** Fourni par l'hôte (Electron) : dossier des paquets téléchargés */
+export interface OnlineUpdateStore {
+  has(version: string): boolean;
+  save(version: string, data: Buffer): void;
+}
+
+export type OnlineUpdateCheck = UpdateCheckResult;
+
+/** Recherche automatique d'une nouvelle version : au plus une fois par heure */
+const UPDATE_CHECK_MS = 60 * 60_000;
 
 export interface UploadApi {
   gate: DayOpenGate;
@@ -65,6 +81,8 @@ export interface UploadApi {
   onDayClosed(zReportId: string): void;
   /** Envoie tout ce qui attend (sans erreur si Internet manque) */
   run(): Promise<void>;
+  /** Cherche une nouvelle version en ligne et la télécharge (vérifiée) */
+  checkUpdate(): Promise<OnlineUpdateCheck>;
 }
 
 const item = (u: CloudUploadRow): UploadItem => ({
@@ -82,7 +100,8 @@ export function registerUploads(app: FastifyInstance, options: UploadOptions): U
   let cloud = options.cloud ?? null;
   const link = () => (cloud ??= createCloudLink());
   let running: Promise<void> | null = null;
-  let emergencyGrant: { reason: string; approvedBy: string | null; expiresAt: number } | null = null;
+  let emergencyGrant: { reason: string; approvedBy: string | null; expiresAt: number } | null =
+    null;
 
   const ctx = (request: FastifyRequest | null) => ({
     stationId: options.stationId,
@@ -187,8 +206,60 @@ export function registerUploads(app: FastifyInstance, options: UploadOptions): U
     }
   }
 
+  // ——— Mises à jour par Internet (demandé par Nygma le 2026-12-13) ———
+  let lastUpdateCheck = 0;
+  let checking: Promise<OnlineUpdateCheck> | null = null;
+
+  async function checkUpdateNow(): Promise<OnlineUpdateCheck> {
+    const store = options.downloads;
+    if (!store || !options.version) return { status: 'unavailable' };
+    const cred = credential();
+    if (!cred?.cloudStationId) return { status: 'not_activated' };
+    lastUpdateCheck = now().getTime();
+    const identity = { stationId: cred.cloudStationId, stationToken: cred.stationToken };
+    try {
+      const info = await link().checkUpdate(identity, options.version);
+      if (!info) return { status: 'none' };
+      if (store.has(info.version))
+        return { status: 'ready', version: info.version, downloaded: false };
+      // Taille et empreinte comparées à l'annonce ; la signature sera vérifiée à l'installation
+      const data = await link().downloadUpdate(identity, info);
+      store.save(info.version, data);
+      withTransaction(db, ctx(null), (tx) =>
+        tx.audit({
+          action: 'update.downloaded',
+          entity: 'update',
+          after: {
+            version: info.version,
+            from: options.version,
+            size: info.size,
+            sha256: info.sha256,
+          },
+        }),
+      );
+      return { status: 'ready', version: info.version, downloaded: true };
+    } catch (err) {
+      return { status: 'offline', error: err instanceof CloudError ? err.code : 'UPDATE_ERROR' };
+    }
+  }
+
+  function checkUpdate(): Promise<OnlineUpdateCheck> {
+    checking ??= checkUpdateNow().finally(() => {
+      checking = null;
+    });
+    return checking;
+  }
+
+  /** Après un envoi réussi, et au plus une fois par heure */
+  const maybeCheckUpdate = () => {
+    if (now().getTime() - lastUpdateCheck >= UPDATE_CHECK_MS) void checkUpdate();
+  };
+
   function run(): Promise<void> {
     running ??= uploadAll()
+      .then(() => {
+        if (pendingUploads().length === 0) maybeCheckUpdate();
+      })
       .catch(() => undefined)
       .finally(() => {
         running = null;
@@ -201,7 +272,8 @@ export function registerUploads(app: FastifyInstance, options: UploadOptions): U
     const all = listCloudUploads(db);
     const pending = all.filter((u) => u.status === 'pending');
     const acked = all.filter((u) => u.status === 'acked');
-    const reminderHours = printSettingsRows(db, options.stationId).establishment?.uploadReminderHours ?? 2;
+    const reminderHours =
+      printSettingsRows(db, options.stationId).establishment?.uploadReminderHours ?? 2;
     const mode = options.role === 'secondary' ? 'secondary' : credential() ? 'activated' : 'demo';
     return {
       mode,
@@ -244,10 +316,16 @@ export function registerUploads(app: FastifyInstance, options: UploadOptions): U
       const { reason } = emergencyOpenSchema.parse(request.body);
       if (openBusinessDay(db)) throw new AppError(409, 'DAY_ALREADY_OPEN', 'errors.dayAlreadyOpen');
       const s = status();
-      if (s.pending.length === 0) throw new AppError(409, 'EMERGENCY_NOT_NEEDED', 'errors.emergencyNotNeeded');
-      if (!s.emergencyAllowed) throw new AppError(409, 'EMERGENCY_NOT_ALLOWED', 'errors.emergencyNotAllowed');
+      if (s.pending.length === 0)
+        throw new AppError(409, 'EMERGENCY_NOT_NEEDED', 'errors.emergencyNotNeeded');
+      if (!s.emergencyAllowed)
+        throw new AppError(409, 'EMERGENCY_NOT_ALLOWED', 'errors.emergencyNotAllowed');
       const user = request.auth?.approvedBy ?? request.auth?.user;
-      emergencyGrant = { reason, approvedBy: user?.id ?? null, expiresAt: now().getTime() + EMERGENCY_GRANT_MS };
+      emergencyGrant = {
+        reason,
+        approvedBy: user?.id ?? null,
+        expiresAt: now().getTime() + EMERGENCY_GRANT_MS,
+      };
       auth.audit(request, {
         action: 'day.emergency_grant',
         entity: 'business_day',
@@ -284,6 +362,7 @@ export function registerUploads(app: FastifyInstance, options: UploadOptions): U
     const timer = setInterval(() => {
       queueNew();
       if (pendingUploads().length > 0) void run();
+      else maybeCheckUpdate();
     }, options.intervalMs ?? 60_000);
     timer.unref();
     app.addHook('onClose', async () => clearInterval(timer));
@@ -292,6 +371,7 @@ export function registerUploads(app: FastifyInstance, options: UploadOptions): U
   return {
     gate,
     run,
+    checkUpdate,
     onDayClosed: () => {
       queueNew();
       void run();

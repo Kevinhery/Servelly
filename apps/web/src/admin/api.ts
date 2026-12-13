@@ -23,6 +23,7 @@ import {
   adminSecurityActivitySchema,
   adminTotpEnabledSchema,
   adminTotpSetupSchema,
+  adminUpdateListSchema,
   companyResponseSchema,
   type AdminCouponIssue,
   type Company,
@@ -399,3 +400,42 @@ export async function loadAttachment(id: string): Promise<Blob> {
   if (!res.ok) throw new AdminError(res.status, 'ATTACHMENT_NOT_FOUND');
   return res.blob();
 }
+
+// ——— Mises à jour par Internet (demandé par Nygma le 2026-12-13) ———
+
+export const useUpdates = () =>
+  useQuery({
+    queryKey: ['admin', 'updates'],
+    queryFn: async () => adminUpdateListSchema.parse(await call('/v1/admin/updates')),
+  });
+
+/** Dépose un paquet `.svupd` : le serveur vérifie sa signature avant de le garder */
+export const usePublishUpdate = () =>
+  useAction(async ({ file, notes }: { file: File; notes: string }) => {
+    const token = getToken();
+    let res: Response;
+    try {
+      res = await fetch('/v1/admin/updates', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/octet-stream',
+          ...(notes.trim() ? { 'x-update-notes': encodeURIComponent(notes.trim()) } : {}),
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        body: file,
+      });
+    } catch {
+      throw new AdminError(0, 'NETWORK');
+    }
+    const json: unknown = await res.json().catch(() => null);
+    if (!res.ok) {
+      const code = (json as { error?: { code?: string } } | null)?.error?.code ?? 'INTERNAL';
+      throw new AdminError(res.status, code);
+    }
+    return json;
+  });
+
+export const useWithdrawUpdate = () =>
+  useAction(({ id, reason }: { id: string; reason: string }) =>
+    call(`/v1/admin/updates/${id}/withdraw`, { method: 'POST', body: { reason } }),
+  );

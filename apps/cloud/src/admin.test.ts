@@ -1,4 +1,8 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildUpdatePackage } from '@restokasa/cloud-link/update-package';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifyCoupon } from '@restokasa/cloud-link';
@@ -14,6 +18,7 @@ import type {
   AdminSessionResponse,
   AdminTotpEnabled,
   AdminTotpSetup,
+  AdminUpdate,
   CloudActivateResponse,
   CloudSessionResponse,
 } from '@restokasa/shared';
@@ -48,6 +53,7 @@ let admin: AdminSessionResponse;
 let totpSecret = '';
 let recoveryCodes: string[] = [];
 const clock = { now: new Date('2026-12-11T09:00:00Z') };
+const updatesDir = mkdtempSync(join(tmpdir(), 'servelly-updates-'));
 const ADMIN = { name: 'Nygma', email: 'admin@servelly.test', password: 'une-phrase-tres-longue' };
 
 beforeAll(async () => {
@@ -59,6 +65,7 @@ beforeAll(async () => {
     now: () => clock.now,
     portalDir: null,
     mailer,
+    updatesDir,
   });
   await createAdmin(handle.db, ADMIN);
   admin = (
@@ -101,6 +108,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await handle.close();
+  rmSync(updatesDir, { recursive: true, force: true });
 });
 
 const asAdmin = () => ({ authorization: `Bearer ${admin.token}` });
@@ -800,5 +808,60 @@ describe('Sécurité, lot 2 bis — code à 6 chiffres de la console', () => {
     });
     expect(good.json<AdminTotpEnabled>().recoveryCodes).toHaveLength(8);
     expect((await app.inject({ url: '/v1/admin/accounts', headers: h })).statusCode).toBe(200);
+  });
+});
+
+describe('Mises à jour par Internet — dépôt depuis la console', () => {
+  const pkg = (version: string, key = keys.privateKey) =>
+    buildUpdatePackage(version, [{ path: 'main.cjs', data: Buffer.from(`// ${version}`) }], key);
+  const upload = (body: Buffer, notes?: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/admin/updates',
+      headers: {
+        ...asAdmin(),
+        'content-type': 'application/octet-stream',
+        ...(notes ? { 'x-update-notes': encodeURIComponent(notes) } : {}),
+      },
+      payload: body,
+    });
+
+  it('paquet signé : gardé et listé ; autre clé ou fichier abîmé refusés ; une version une seule fois ; retrait avec motif', async () => {
+    const ok = await upload(pkg('1.1.0'), 'Écran Personnel et pointage');
+    expect(ok.statusCode).toBe(201);
+    expect(existsSync(join(updatesDir, 'servelly-1.1.0.svupd'))).toBe(true);
+    expect((await upload(pkg('1.1.0'))).json()).toMatchObject({ error: { code: 'UPDATE_EXISTS' } });
+
+    const other = generateKeyPairSync('ed25519').privateKey;
+    expect((await upload(pkg('1.2.0', other))).json()).toMatchObject({
+      error: { code: 'UPDATE_BAD_SIGNATURE' },
+    });
+    const damaged = pkg('1.2.0');
+    damaged.writeUInt8(damaged.readUInt8(damaged.length - 1) ^ 0xff, damaged.length - 1);
+    expect((await upload(damaged)).json()).toMatchObject({ error: { code: 'UPDATE_BAD_FILE' } });
+
+    const list = (await aget<{ updates: AdminUpdate[] }>('/v1/admin/updates')).body.updates;
+    expect(list).toMatchObject([
+      {
+        version: '1.1.0',
+        notes: 'Écran Personnel et pointage',
+        publishedBy: 'Nygma',
+        withdrawnAt: null,
+        downloads: 0,
+      },
+    ]);
+    const id = list[0]?.id as string;
+    expect((await apost(`/v1/admin/updates/${id}/withdraw`, {})).status).toBe(400);
+    expect(
+      (await apost(`/v1/admin/updates/${id}/withdraw`, { reason: 'Bogue à l’impression' })).status,
+    ).toBe(200);
+    expect(
+      (await aget<{ updates: AdminUpdate[] }>('/v1/admin/updates')).body.updates[0]?.withdrawnAt,
+    ).not.toBeNull();
+    const audit = (await aget<AdminAuditList>('/v1/admin/audit')).body;
+    expect(audit.entries.map((e) => e.action)).toEqual(
+      expect.arrayContaining(['update.publish', 'update.withdraw']),
+    );
+    expect(await verifyAdminAudit(handle.db)).toBe(true);
   });
 });

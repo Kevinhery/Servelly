@@ -499,3 +499,37 @@ export const supportAttachment = pgTable(
   },
   (t) => [index('support_attachment_message_idx').on(t.messageId)],
 );
+
+/**
+ * Mises à jour par Internet (demandé par Nygma le 2026-12-13) : une version
+ * déposée par un administrateur depuis la console. Le fichier `.svupd` (signé
+ * avec la clé des coupons) est gardé sur le disque du serveur, jamais en base.
+ */
+export const updateRelease = pgTable('update_release', {
+  id: uuid('id').primaryKey(),
+  version: text('version').notNull().unique(),
+  size: bigint('size', { mode: 'number' }).notNull(),
+  sha256: text('sha256').notNull(),
+  notes: text('notes'),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  publishedBy: uuid('published_by')
+    .notNull()
+    .references(() => adminUser.id),
+  /** Retirée : plus proposée aux caisses (motif dans le journal) */
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+});
+
+/** Une caisse a téléchargé une version (une ligne par poste et par version) */
+export const updateDownload = pgTable(
+  'update_download',
+  {
+    releaseId: uuid('release_id')
+      .notNull()
+      .references(() => updateRelease.id),
+    stationActivationId: uuid('station_activation_id')
+      .notNull()
+      .references(() => stationActivation.id),
+    at: timestamp('at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('update_download_unique').on(t.releaseId, t.stationActivationId)],
+);

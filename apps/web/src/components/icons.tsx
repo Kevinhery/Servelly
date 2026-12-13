@@ -99,6 +99,7 @@ import {
   faUserPlus,
   faKey,
   faUserSlash,
+  faCloudArrowUp,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
@@ -226,3 +227,4 @@ export const Download = fa(faDownload);
 export const UserPlus = fa(faUserPlus);
 export const KeyRound = fa(faKey);
 export const UserSlash = fa(faUserSlash);
+export const CloudUpload = fa(faCloudArrowUp);

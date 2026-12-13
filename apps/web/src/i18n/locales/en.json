@@ -1963,14 +1963,26 @@
   "update": {
     "title": "Update",
     "current": "Installed version: {{version}}",
-    "none": "To update, plug in the USB stick holding the Servelly update file.",
+    "none": "No new version for now. The till looks for one online after each closing upload; without Internet, plug in the USB key that holds the Servelly update file.",
     "found": "Version {{version}} found on stick {{drive}}",
     "install": "Install",
     "safe": "A backup is made first. If something goes wrong, the till goes back to the old version by itself.",
     "restarting": "Version {{version}} installed. The till is restarting…",
     "failed": "Version {{version}} could not be installed: the till goes back to the old version and restarts.",
     "lastRolledBack": "The last update failed: the old version was put back.",
-    "rollback": "Go back to version {{version}}"
+    "rollback": "Go back to version {{version}}",
+    "foundOnline": "Version {{version}} downloaded from the Internet, ready to install",
+    "check": "Look for a new version",
+    "checking": "Looking…",
+    "checkReady": "Version {{version}} is ready to install.",
+    "checkResult": {
+      "none": "You already have the latest version.",
+      "offline": "No answer from the Servelly server. Check the Internet and try again.",
+      "not_activated": "This station is not activated yet: new versions come by USB key.",
+      "unavailable": "Online updates are not available on this station."
+    },
+    "banner": "New Servelly version {{version}} ready to install.",
+    "bannerLink": "Choose when to install it"
   },
   "fiscal": {
     "tab": "Financial years",
@@ -2374,7 +2386,8 @@
       "prices": "Prices",
       "security": "Security",
       "payments": "Payments",
-      "messages": "Messages"
+      "messages": "Messages",
+      "updates": "Updates"
     },
     "overview": {
       "accounts": "Client accounts",
@@ -2508,7 +2521,9 @@
         "payment.reject": "Payment refused",
         "support.close": "Conversation closed",
         "support.reopen": "Conversation reopened",
-        "admin.password_reset": "Console password changed (forgotten)"
+        "admin.password_reset": "Console password changed (forgotten)",
+        "update.publish": "New version uploaded",
+        "update.withdraw": "Version withdrawn"
       }
     },
     "errors": {
@@ -2544,7 +2559,11 @@
       "IMAGE_TOO_LARGE": "Image too large (1.5 MB at most).",
       "THREAD_NOT_FOUND": "Conversation not found.",
       "LINK_EXPIRED": "This link is no longer valid (already used or too old). Ask for a new one.",
-      "WEAK_PASSWORD": "This password is too simple: at least 10 characters, not a common password, without your email."
+      "WEAK_PASSWORD": "This password is too simple: at least 10 characters, not a common password, without your email.",
+      "UPDATE_BAD_SIGNATURE": "This file is not signed with the Servelly key: refused.",
+      "UPDATE_BAD_FILE": "This file is not a valid Servelly update package (damaged or incomplete).",
+      "UPDATE_EXISTS": "This version was already uploaded.",
+      "UPDATE_NOT_FOUND": "Version not found."
     },
     "quote": {
       "monthlyCombo": "Monthly price before tax (offer price)",
@@ -2728,6 +2747,27 @@
       "submit": "Save the password",
       "done": "Password changed. All your sessions were closed: please sign in again.",
       "toLogin": "Sign in"
+    },
+    "updates": {
+      "title": "Till updates",
+      "hint": "Upload the .svupd file built with the Servelly key. Activated tills download it after their closing upload, and the manager chooses when to install it. Without Internet, the USB key still works.",
+      "publish": "Upload a new version",
+      "file": "Update file (.svupd)",
+      "notes": "What is new (optional)",
+      "notesPlaceholder": "E.g.: Staff screen, time clock",
+      "send": "Upload",
+      "sending": "Uploading and checking…",
+      "published": "Version {{version}} uploaded: it is offered to the tills.",
+      "version": "Version",
+      "date": "Uploaded on",
+      "size": "Size",
+      "downloads": "Tills",
+      "none": "No version uploaded yet.",
+      "offered": "offered",
+      "withdrawn": "withdrawn",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw version {{version}}",
+      "withdrawHint": "It will no longer be offered to the tills. Tills that already downloaded it can still install it: warn them if it causes trouble."
     }
   },
   "site": {

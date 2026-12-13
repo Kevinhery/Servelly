@@ -12,6 +12,7 @@ import { LanguageSwitch, ThemeSwitch } from './Switches';
 import { syncLabel, useSyncStatus } from '../sync/StationsSettings';
 import { LicenceBanner } from '../licence/licence';
 import { UploadBanner, UploadReminder } from '../cash/uploads';
+import { UpdateBanner } from '../setup/Backups';
 
 export function ServerStatus() {
   const { t } = useTranslation();
@@ -130,6 +131,7 @@ export function Layout({
           {withNav && <LicenceBanner />}
           {/* E16 — clôture pas encore envoyée en ligne ; rappel au gérant */}
           {withNav && <UploadBanner />}
+          {withNav && <UpdateBanner />}
           {withNav && <UploadReminder />}
           <main
             className={`flex flex-1 flex-col items-center gap-4 p-4 text-center lg:p-6 ${

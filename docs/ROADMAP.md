@@ -370,6 +370,13 @@ Réf. F19.9–F19.12, F18
 - [x] Lot 2 — Droits sur mesure (cases à cocher rangées par thème, « ajouté »/« retiré » par rapport au rôle, retour aux droits du rôle ; jamais ses propres droits ; quelqu'un d'actif garde toujours « gérer le personnel ») et commission sur la fiche
 - [x] Lot 3 — Pointage des heures d'arrivée et de départ (F12.5) : « Pointer » sur l'écran de connexion (PIN, sans ouvrir la caisse), onglet Heures du Personnel (semaine jour par jour, oublis signalés, export Excel/PDF)
 
+## Mises à jour par Internet (demandé par Nygma le 2026-12-13)
+
+- [x] Format du paquet `.svupd` partagé (`packages/cloud-link/src/update-package.ts`) entre la caisse et le serveur en ligne
+- [x] Console › Mises à jour : dépôt du paquet (signature et empreintes vérifiées avant de le garder), nouveautés, liste, nombre de caisses qui l'ont téléchargé, retrait avec motif ; journal des administrateurs
+- [x] Caisse activée (poste principal) : recherche après chaque envoi de clôture réussi, au plus une fois par heure, et bouton « Rechercher une nouvelle version » ; téléchargement comparé à la taille et à l'empreinte annoncées ; un seul paquet gardé
+- [x] Le gérant voit un bandeau et choisit le moment d'installer ; l'installation reste celle de la clé USB (signature, sauvegarde, migrations, contrôle, retour arrière) ; la clé USB reste possible sans Internet
+
 ## Après la v1 — exigences « C » (souhaitables plus tard)
 
 Ne pas les développer avant la fin de E14, sauf demande explicite.

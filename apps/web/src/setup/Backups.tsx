@@ -4,20 +4,24 @@
  * se font que sur le poste principal lui-même ; le serveur le vérifie.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import {
   backupDrivesSchema,
   backupInfoSchema,
   backupListSchema,
+  updateCheckResultSchema,
   updateResultSchema,
   updateStatusSchema,
+  type UpdateCheckResult,
   type BackupInfoView,
   type BackupItem,
 } from '@restokasa/shared';
 import { api } from '../api';
 import { useCan } from '../auth/store';
 import { Field, cardCls, inputCls, primaryBtn, secondaryBtn, useErrorText } from '../catalog/ui';
+import { useProfileBase } from '../components/Sidebar';
 import { RecoveryCodeCard } from './RecoveryCode';
 
 const LIST_KEY = ['backups'] as const;
@@ -375,18 +379,76 @@ export function RestorePanel(props: {
   );
 }
 
-/** F14.6 — mise à jour depuis la clé USB, et retour à la version précédente (7 jours) */
-function UpdateSettings() {
-  const { t } = useTranslation();
-  const errorText = useErrorText();
-  const { data } = useQuery({
+/** Paquets téléchargés par Internet (et non trouvés sur une clé USB) */
+const INTERNET_DRIVE = 'internet';
+
+function useUpdateStatus(enabled = true) {
+  return useQuery({
     queryKey: ['update'],
     queryFn: async () => updateStatusSchema.parse(await api('/api/update')),
     refetchInterval: 10_000,
+    enabled,
   });
+}
+
+/**
+ * Mises à jour par Internet — bandeau du gérant : une nouvelle version a été
+ * téléchargée et attend qu'il choisisse le moment de l'installer.
+ */
+export function UpdateBanner() {
+  const { t } = useTranslation();
+  const can = useCan();
+  const base = useProfileBase();
+  const { data } = useUpdateStatus(can('settings.manage'));
+  const online = data?.enabled ? data.packages.find((p) => p.drive === INTERNET_DRIVE) : undefined;
+  if (!online) return null;
+  return (
+    <div
+      role="status"
+      data-testid="update-banner"
+      className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent-soft px-4 py-1.5 text-sm text-ink"
+    >
+      <span>{t('update.banner', { version: online.version })}</span>
+      <Link to={`${base}/settings#update`} className="font-semibold underline">
+        {t('update.bannerLink')}
+      </Link>
+    </div>
+  );
+}
+
+/** F14.6 — mise à jour par Internet ou clé USB, et retour à la version précédente (7 jours) */
+function UpdateSettings() {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const qc = useQueryClient();
+  const { data } = useUpdateStatus();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState<UpdateCheckResult | null>(null);
+  const [checking, setChecking] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const enabled = data?.enabled === true;
+  // Arrivée depuis le bandeau : la section se montre
+  useEffect(() => {
+    if (enabled && window.location.hash === '#update') ref.current?.scrollIntoView();
+  }, [enabled]);
   if (!data?.enabled) return null;
+
+  const check = async () => {
+    setChecking(true);
+    setChecked(null);
+    setMessage(null);
+    try {
+      setChecked(
+        updateCheckResultSchema.parse(await api('/api/update/check', { method: 'POST', body: {} })),
+      );
+      await qc.invalidateQueries({ queryKey: ['update'] });
+    } catch (e) {
+      setMessage(errorText(e));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const run = async (path: string, body: object) => {
     setBusy(true);
@@ -407,7 +469,12 @@ function UpdateSettings() {
   };
 
   return (
-    <section className={`${cardCls} flex flex-col gap-3 p-4`} data-testid="settings-update">
+    <section
+      ref={ref}
+      id="update"
+      className={`${cardCls} flex scroll-mt-4 flex-col gap-3 p-4`}
+      data-testid="settings-update"
+    >
       <h3 className="text-base font-bold">{t('update.title')}</h3>
       <p className="text-sm">{t('update.current', { version: data.version })}</p>
       {data.status === 'rolled_back' && (
@@ -420,7 +487,9 @@ function UpdateSettings() {
           {data.packages.map((p) => (
             <li key={`${p.drive}${p.name}`} className="flex flex-wrap items-center gap-2">
               <span className="text-sm">
-                {t('update.found', { version: p.version, drive: p.drive })}
+                {p.drive === INTERNET_DRIVE
+                  ? t('update.foundOnline', { version: p.version })
+                  : t('update.found', { version: p.version, drive: p.drive })}
               </span>
               <button
                 type="button"
@@ -435,6 +504,24 @@ function UpdateSettings() {
         </ul>
       )}
       <p className="text-sm text-muted">{t('update.safe')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={secondaryBtn}
+          disabled={checking || busy}
+          onClick={() => void check()}
+          data-testid="update-check"
+        >
+          {checking ? t('update.checking') : t('update.check')}
+        </button>
+        {checked && (
+          <span className="text-sm" role="status" data-testid="update-check-result">
+            {checked.status === 'ready'
+              ? t('update.checkReady', { version: checked.version })
+              : t(`update.checkResult.${checked.status}`)}
+          </span>
+        )}
+      </div>
       {data.canRollback && data.previous && (
         <div>
           <button

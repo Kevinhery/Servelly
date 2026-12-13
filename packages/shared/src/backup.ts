@@ -85,3 +85,11 @@ export const updateResultSchema = z.object({
   restart: z.boolean(),
 });
 export type UpdateResult = z.infer<typeof updateResultSchema>;
+
+/** Mises à jour par Internet : résultat de « Rechercher une nouvelle version » */
+export const updateCheckResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.enum(['not_activated', 'unavailable', 'none']) }),
+  z.object({ status: z.literal('offline'), error: z.string() }),
+  z.object({ status: z.literal('ready'), version: z.string(), downloaded: z.boolean() }),
+]);
+export type UpdateCheckResult = z.infer<typeof updateCheckResultSchema>;

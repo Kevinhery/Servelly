@@ -70,6 +70,8 @@ export interface CloudAppOptions {
   publicUrl?: string;
   /** Sécurité, lot 4 — échecs de connexion en 10 minutes avant l'alerte aux administrateurs */
   alertThreshold?: number;
+  /** Mises à jour par Internet — dossier des paquets déposés (par défaut .data/updates) */
+  updatesDir?: string;
 }
 
 /** Paramètres OWASP argon2id, comme les PIN de la caisse */
@@ -125,6 +127,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     trustProxy: process.env['SERVELLY_TRUST_PROXY'] === '1',
   });
   const mailer = options.mailer ?? fileMailer(join(tmpdir(), 'servelly-mails'));
+  const updatesDir = options.updatesDir ?? join(process.env['DATA_DIR'] ?? '.data', 'updates');
   const publicUrl = (
     options.publicUrl ??
     process.env['SERVELLY_PUBLIC_URL'] ??
@@ -478,6 +481,8 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     surveillance,
     portalUrl: `${publicUrl}/portal`,
     consoleUrl: `${publicUrl}/admin`,
+    updatesDir,
+    ...(options.couponPublicKey ? { couponPublicKey: options.couponPublicKey } : {}),
   });
   registerGoogle(app, {
     db,
@@ -497,7 +502,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
   if (options.portalDir !== null) await registerPortalPage(app, options.portalDir);
 
   // E16 — réception des clôtures (changements + Z), envois signés par le poste
-  await app.register(async (scope) => registerUploads(scope, { db, now }));
+  await app.register(async (scope) => registerUploads(scope, { db, now, updatesDir }));
 
   return app;
 }

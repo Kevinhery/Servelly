@@ -51,6 +51,7 @@ import {
   LogOut,
   Plus,
   Receipt,
+  CloudUpload,
   Search,
   ShieldCheck,
   Users,
@@ -98,12 +99,16 @@ import {
   useBlockIp,
   useUnblockIp,
   useEnableTotp,
+  usePublishUpdate,
   useSetupRequired,
+  useUpdates,
+  useWithdrawUpdate,
   useTotpSetup,
   finishTotpSetup,
 } from './api';
 
-type Tab = 'overview' | 'payments' | 'messages' | 'accounts' | 'prices' | 'security' | 'audit';
+type Tab =
+  'overview' | 'payments' | 'messages' | 'accounts' | 'prices' | 'updates' | 'security' | 'audit';
 
 function useFormat() {
   const { i18n } = useTranslation();
@@ -502,6 +507,7 @@ function Shell() {
     { id: 'messages', icon: <Messages size={18} aria-hidden="true" /> },
     { id: 'accounts', icon: <Users size={18} aria-hidden="true" /> },
     { id: 'prices', icon: <Receipt size={18} aria-hidden="true" /> },
+    { id: 'updates', icon: <CloudUpload size={18} aria-hidden="true" /> },
     { id: 'security', icon: <ShieldCheck size={18} aria-hidden="true" /> },
     { id: 'audit', icon: <ClipboardList size={18} aria-hidden="true" /> },
   ];
@@ -598,6 +604,7 @@ function Shell() {
             <Accounts onOpen={setAccountId} />
           ))}
         {tab === 'prices' && <Prices />}
+        {tab === 'updates' && <Updates />}
         {tab === 'security' && <Security onOpen={open} />}
         {tab === 'audit' && <Audit />}
       </main>
@@ -2744,5 +2751,172 @@ function CompanyForm() {
         {t('admin.company.save')}
       </button>
     </form>
+  );
+}
+
+/**
+ * Mises à jour par Internet : Servelly dépose le fichier `.svupd` fabriqué
+ * avec sa clé ; les caisses activées le téléchargent après leur envoi de
+ * clôture et le gérant choisit le moment de l'installer.
+ */
+function Updates() {
+  const { t, i18n } = useTranslation();
+  const { date } = useFormat();
+  const { data, error } = useUpdates();
+  const publish = usePublishUpdate();
+  const [file, setFile] = useState<File | null>(null);
+  const [notes, setNotes] = useState('');
+  const [done, setDone] = useState<string | null>(null);
+  const [withdraw, setWithdraw] = useState<{ id: string; version: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const size = (bytes: number) =>
+    `${(bytes / 1024 / 1024).toLocaleString(i18n.language, { maximumFractionDigits: 1 })} Mo`;
+  const current = data?.updates.find((u) => !u.withdrawnAt) ?? null;
+  return (
+    <section className="flex flex-col gap-4" data-testid="admin-updates">
+      <div>
+        <h2 className="text-lg font-bold">{t('admin.updates.title')}</h2>
+        <p className="text-sm text-muted">{t('admin.updates.hint')}</p>
+      </div>
+      <ErrorLine error={error} />
+
+      <form
+        className={`${cardCls} flex flex-col gap-3 p-4`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!file) return;
+          setDone(null);
+          publish.mutate(
+            { file, notes },
+            {
+              onSuccess: (r) => {
+                setDone((r as { version?: string }).version ?? '');
+                setFile(null);
+                setNotes('');
+                if (inputRef.current) inputRef.current.value = '';
+              },
+            },
+          );
+        }}
+      >
+        <h3 className="font-semibold">{t('admin.updates.publish')}</h3>
+        <Field label={t('admin.updates.file')}>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".svupd"
+            className="text-sm"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              setDone(null);
+              publish.reset();
+            }}
+            data-testid="admin-update-file"
+          />
+        </Field>
+        <Field label={t('admin.updates.notes')}>
+          <textarea
+            className={`${inputCls} min-h-20`}
+            value={notes}
+            maxLength={2000}
+            placeholder={t('admin.updates.notesPlaceholder')}
+            onChange={(e) => setNotes(e.target.value)}
+            data-testid="admin-update-notes"
+          />
+        </Field>
+        <ErrorLine error={publish.error} />
+        {done !== null && (
+          <p role="status" className="text-sm font-semibold text-success-ink">
+            {t('admin.updates.published', { version: done })}
+          </p>
+        )}
+        <button
+          type="submit"
+          className={`${primaryBtn} self-start`}
+          disabled={!file || publish.isPending}
+          data-testid="admin-update-submit"
+        >
+          <CloudUpload size={16} aria-hidden="true" />
+          {publish.isPending ? t('admin.updates.sending') : t('admin.updates.send')}
+        </button>
+      </form>
+
+      {data && (
+        <div className={`${cardCls} overflow-x-auto`}>
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line text-muted">
+              <tr>
+                <th className="p-3">{t('admin.updates.version')}</th>
+                <th className="p-3">{t('admin.updates.date')}</th>
+                <th className="p-3 text-right">{t('admin.updates.size')}</th>
+                <th className="p-3 text-right">{t('admin.updates.downloads')}</th>
+                <th className="p-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {data.updates.length === 0 && (
+                <tr>
+                  <td className="p-3 text-muted" colSpan={5}>
+                    {t('admin.updates.none')}
+                  </td>
+                </tr>
+              )}
+              {data.updates.map((u) => (
+                <tr
+                  key={u.id}
+                  className="border-b border-line last:border-0"
+                  data-testid={`admin-update-${u.version}`}
+                >
+                  <td className="p-3">
+                    <span className="font-semibold">{u.version}</span>
+                    {u.id === current?.id && (
+                      <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success-ink">
+                        {t('admin.updates.offered')}
+                      </span>
+                    )}
+                    {u.withdrawnAt && (
+                      <span className="ml-2 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger-ink">
+                        {t('admin.updates.withdrawn')}
+                      </span>
+                    )}
+                    {u.notes && <span className="block text-xs text-muted">{u.notes}</span>}
+                  </td>
+                  <td className="whitespace-nowrap p-3">
+                    {date(u.publishedAt)}
+                    {u.publishedBy && (
+                      <span className="block text-xs text-muted">{u.publishedBy}</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap p-3 text-right">{size(u.size)}</td>
+                  <td className="p-3 text-right tabular-nums">{u.downloads}</td>
+                  <td className="p-3 text-right">
+                    {!u.withdrawnAt && (
+                      <button
+                        type="button"
+                        className="min-h-10 px-2 text-sm font-semibold text-danger-ink"
+                        onClick={() => setWithdraw({ id: u.id, version: u.version })}
+                        data-testid={`admin-update-withdraw-${u.version}`}
+                      >
+                        {t('admin.updates.withdraw')}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {withdraw && (
+        <ReasonModal
+          title={t('admin.updates.withdrawTitle', { version: withdraw.version })}
+          hint={t('admin.updates.withdrawHint')}
+          danger
+          action={useWithdrawUpdate}
+          input={(reason) => ({ id: withdraw.id, reason })}
+          onClose={() => setWithdraw(null)}
+        />
+      )}
+    </section>
   );
 }

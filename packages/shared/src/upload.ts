@@ -63,3 +63,22 @@ export const cloudZResponseSchema = z.object({
   receivedAt: z.string(),
 });
 export type CloudZResponse = z.infer<typeof cloudZResponseSchema>;
+
+// ——— Mises à jour par Internet (demandé par Nygma le 2026-12-13) ———
+
+/** Une version publiée par Servelly (paquet `.svupd` signé) */
+export const cloudUpdateInfoSchema = z.object({
+  version: z.string().min(1).max(40),
+  size: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  notes: z.string().max(2000).nullable(),
+  publishedAt: z.string(),
+});
+export type CloudUpdateInfo = z.infer<typeof cloudUpdateInfoSchema>;
+
+/** Le poste demande s'il existe plus récent que sa version */
+export const cloudUpdateCheckSchema = z.object({ version: z.string().min(1).max(40) });
+export const cloudUpdateCheckResponseSchema = z.object({
+  available: cloudUpdateInfoSchema.nullable(),
+});
+export type CloudUpdateCheckResponse = z.infer<typeof cloudUpdateCheckResponseSchema>;

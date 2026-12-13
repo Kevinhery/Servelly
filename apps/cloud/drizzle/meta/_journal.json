@@ -120,6 +120,13 @@
       "when": 1797148408178,
       "tag": "0016_admin_password_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797160493135,
+      "tag": "0017_update_release",
+      "breakpoints": true
     }
   ]
 }

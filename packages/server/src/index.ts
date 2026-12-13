@@ -3,4 +3,4 @@ export { AppError } from './errors';
 export { resolveStationConfig, type StationConfigRow } from '@restokasa/sync';
 export type { BackupHostOptions } from './backups';
 export { renewSyncEpoch } from '@restokasa/sync';
-export type { UpdateHostOptions } from './updates';
+export { INTERNET_DRIVE, type UpdateHostOptions } from './updates';

@@ -1963,14 +1963,26 @@
   "update": {
     "title": "Mise à jour",
     "current": "Version installée : {{version}}",
-    "none": "Pour mettre à jour, branchez la clé USB qui contient le fichier de mise à jour Servelly.",
+    "none": "Aucune nouvelle version pour l'instant. La caisse en cherche par Internet après chaque envoi de clôture ; sans Internet, branchez la clé USB qui contient le fichier de mise à jour Servelly.",
     "found": "Version {{version}} trouvée sur la clé {{drive}}",
     "install": "Installer",
     "safe": "Une sauvegarde est faite avant. En cas de problème, le poste revient tout seul à l'ancienne version.",
     "restarting": "Version {{version}} installée. Le poste redémarre…",
     "failed": "La version {{version}} n'a pas pu être installée : le poste revient à l'ancienne version et redémarre.",
     "lastRolledBack": "La dernière mise à jour a échoué : l'ancienne version a été remise.",
-    "rollback": "Revenir à la version {{version}}"
+    "rollback": "Revenir à la version {{version}}",
+    "foundOnline": "Version {{version}} téléchargée par Internet, prête à installer",
+    "check": "Rechercher une nouvelle version",
+    "checking": "Recherche en cours…",
+    "checkReady": "La version {{version}} est prête à installer.",
+    "checkResult": {
+      "none": "Vous avez déjà la dernière version.",
+      "offline": "Pas de réponse du serveur Servelly. Vérifiez Internet et réessayez.",
+      "not_activated": "Ce poste n'est pas encore activé : les nouvelles versions arrivent par clé USB.",
+      "unavailable": "Les mises à jour par Internet ne sont pas disponibles sur ce poste."
+    },
+    "banner": "Nouvelle version Servelly {{version}} prête à installer.",
+    "bannerLink": "Choisir le moment de l'installer"
   },
   "fiscal": {
     "tab": "Exercices",
@@ -2374,7 +2386,8 @@
       "prices": "Tarifs",
       "security": "Sécurité",
       "payments": "Paiements",
-      "messages": "Messages"
+      "messages": "Messages",
+      "updates": "Mises à jour"
     },
     "overview": {
       "accounts": "Comptes clients",
@@ -2508,7 +2521,9 @@
         "payment.reject": "Paiement refusé",
         "support.close": "Conversation terminée",
         "support.reopen": "Conversation rouverte",
-        "admin.password_reset": "Mot de passe de la console changé (oubli)"
+        "admin.password_reset": "Mot de passe de la console changé (oubli)",
+        "update.publish": "Nouvelle version déposée",
+        "update.withdraw": "Version retirée"
       }
     },
     "errors": {
@@ -2544,7 +2559,11 @@
       "IMAGE_TOO_LARGE": "Image trop lourde (1,5 Mo au plus).",
       "THREAD_NOT_FOUND": "Conversation introuvable.",
       "LINK_EXPIRED": "Ce lien n'est plus valable (déjà utilisé ou trop ancien). Demandez-en un nouveau.",
-      "WEAK_PASSWORD": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail."
+      "WEAK_PASSWORD": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail.",
+      "UPDATE_BAD_SIGNATURE": "Ce fichier n'est pas signé avec la clé Servelly : il est refusé.",
+      "UPDATE_BAD_FILE": "Ce fichier n'est pas un paquet de mise à jour Servelly valable (abîmé ou incomplet).",
+      "UPDATE_EXISTS": "Cette version a déjà été déposée.",
+      "UPDATE_NOT_FOUND": "Version introuvable."
     },
     "quote": {
       "monthlyCombo": "Prix mensuel HT (prix de l'offre)",
@@ -2728,6 +2747,27 @@
       "submit": "Enregistrer le mot de passe",
       "done": "Mot de passe changé. Toutes vos sessions ont été fermées : reconnectez-vous.",
       "toLogin": "Se connecter"
+    },
+    "updates": {
+      "title": "Mises à jour des caisses",
+      "hint": "Déposez le fichier .svupd fabriqué avec la clé Servelly. Les caisses activées le téléchargent après leur envoi de clôture, et le gérant choisit le moment de l'installer. Sans Internet, la clé USB reste possible.",
+      "publish": "Déposer une nouvelle version",
+      "file": "Fichier de mise à jour (.svupd)",
+      "notes": "Nouveautés (facultatif)",
+      "notesPlaceholder": "Ex. : écran Personnel, pointage des heures",
+      "send": "Déposer",
+      "sending": "Envoi et vérification…",
+      "published": "Version {{version}} déposée : elle est proposée aux caisses.",
+      "version": "Version",
+      "date": "Déposée le",
+      "size": "Taille",
+      "downloads": "Caisses",
+      "none": "Aucune version déposée pour l’instant.",
+      "offered": "proposée",
+      "withdrawn": "retirée",
+      "withdraw": "Retirer",
+      "withdrawTitle": "Retirer la version {{version}}",
+      "withdrawHint": "Elle ne sera plus proposée aux caisses. Les caisses qui l'ont déjà téléchargée peuvent encore l'installer : prévenez-les si elle pose problème."
     }
   },
   "site": {

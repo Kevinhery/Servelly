@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Seul code autorisé à appeler Internet (serveur Servelly) : activation, coupons, envoi des clôtures — E15/E16",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./update-package": "./src/update-package.ts"
   },
   "scripts": {
     "test": "vitest run",
