@@ -2,12 +2,15 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
+  AdminConversationDetail,
+  AdminConversationSummary,
   AdminOverview,
   AdminSessionResponse,
   AdminSupportThread,
   AdminSupportThreadDetail,
   AdminTotpSetup,
   CloudSessionResponse,
+  SupportConversation,
   SupportThreadDetail,
   SupportThreadSummary,
 } from '@restokasa/shared';
@@ -279,5 +282,76 @@ describe('Portail d’échange (lot 2)', () => {
     }>();
     expect(open.threads.find((t) => t.id === id)).toMatchObject({ status: 'open', unread: true });
     expect(await verifyAdminAudit(handle.db)).toBe(true);
+  });
+
+  it('façon WhatsApp : une seule conversation par client, à son nom, anciens fils réunis', async () => {
+    const c = await signup('whatsapp@resto.test');
+    const post = (url: string, headers: Record<string, string>, payload: Record<string, unknown>) =>
+      app.inject({ method: 'POST', url, headers, payload });
+    // Un ancien fil par sujet, puis deux messages dans la conversation
+    expect(
+      (await post('/v1/portal/messages', c.h, { subject: 'Ancien sujet', body: 'Premier message' }))
+        .statusCode,
+    ).toBe(201);
+    expect(
+      (await post('/v1/portal/conversation', c.h, { body: 'Deuxième message' })).statusCode,
+    ).toBe(201);
+    const accountId = (
+      await app.inject({ url: '/v1/admin/conversations?status=all', headers: asAdmin() })
+    )
+      .json<{ conversations: AdminConversationSummary[] }>()
+      .conversations.find((x) => x.accountEmail === 'whatsapp@resto.test')?.accountId as string;
+    const list = (await app.inject({ url: '/v1/admin/conversations', headers: asAdmin() })).json<{
+      conversations: AdminConversationSummary[];
+    }>();
+    const mine = list.conversations.filter((x) => x.accountId === accountId);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({
+      accountName: 'Client',
+      unread: true,
+      preview: 'Deuxième message',
+    });
+
+    // Servelly répond dans la même conversation ; le client voit tout, dans l'ordre
+    expect(
+      (await post(`/v1/admin/conversations/${accountId}`, asAdmin(), { body: 'Bonjour !' }))
+        .statusCode,
+    ).toBe(201);
+    const detail = (
+      await app.inject({ url: `/v1/admin/conversations/${accountId}`, headers: asAdmin() })
+    ).json<AdminConversationDetail>();
+    expect(detail.messages.map((m) => m.body)).toEqual([
+      'Premier message',
+      'Deuxième message',
+      'Bonjour !',
+    ]);
+    const conv = (
+      await app.inject({ url: '/v1/portal/conversation', headers: c.h })
+    ).json<SupportConversation>();
+    expect(conv.unread).toBe(true);
+    expect(conv.messages.at(-1)).toMatchObject({ author: 'admin', authorName: 'Servelly' });
+    const again = (
+      await app.inject({ url: '/v1/portal/conversation', headers: c.h })
+    ).json<SupportConversation>();
+    expect(again.unread).toBe(false);
+
+    // Classer la conversation range tous les fils du client ; un message la rouvre
+    await post(`/v1/admin/conversations/${accountId}/close`, asAdmin(), {});
+    const closed = (await app.inject({ url: '/v1/admin/conversations', headers: asAdmin() })).json<{
+      conversations: AdminConversationSummary[];
+    }>();
+    expect(closed.conversations.some((x) => x.accountId === accountId)).toBe(false);
+    await post('/v1/portal/conversation', c.h, { body: 'Encore moi' });
+    const reopened = (
+      await app.inject({ url: `/v1/admin/conversations/${accountId}`, headers: asAdmin() })
+    ).json<AdminConversationDetail>();
+    expect(reopened.status).toBe('open');
+
+    // Un autre client ne lit pas cette conversation
+    const other = await signup('autre-whatsapp@resto.test');
+    const theirs = (
+      await app.inject({ url: '/v1/portal/conversation', headers: other.h })
+    ).json<SupportConversation>();
+    expect(theirs.messages).toHaveLength(0);
   });
 });

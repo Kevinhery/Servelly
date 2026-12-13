@@ -423,6 +423,27 @@ export const adminPaymentApproveSchema = z.object({
 });
 
 /** Lot 2 — conversation vue de la console : avec le client */
+/** Messagerie façon WhatsApp — une ligne par client dans la console */
+export const adminConversationSummarySchema = z.object({
+  accountId: z.string(),
+  accountName: z.string(),
+  accountEmail: z.string(),
+  lastMessageAt: z.string(),
+  lastFrom: z.enum(['client', 'admin']),
+  preview: z.string().nullable(),
+  /** Messages du client pas encore lus par Servelly */
+  unread: z.boolean(),
+  status: z.enum(['open', 'closed']),
+});
+export type AdminConversationSummary = z.infer<typeof adminConversationSummarySchema>;
+export const adminConversationListSchema = z.object({
+  conversations: z.array(adminConversationSummarySchema),
+});
+export const adminConversationDetailSchema = adminConversationSummarySchema.extend({
+  messages: z.array(supportMessageSchema),
+});
+export type AdminConversationDetail = z.infer<typeof adminConversationDetailSchema>;
+
 export const adminSupportThreadSchema = supportThreadSummarySchema.extend({
   accountId: z.string(),
   accountName: z.string(),

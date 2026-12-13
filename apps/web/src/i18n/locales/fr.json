@@ -3008,7 +3008,10 @@
       "IMAGE_TOO_LARGE": "Image trop lourde (1,5 Mo au plus)."
     },
     "today": "Aujourd'hui",
-    "yesterday": "Hier"
+    "yesterday": "Hier",
+    "servellySubtitle": "Équipe Servelly · réponse ici et par e-mail",
+    "searchClient": "Rechercher un client",
+    "pick": "Choisissez un client à gauche pour lire et répondre."
   },
   "establishment": {
     "title": "Mon établissement",

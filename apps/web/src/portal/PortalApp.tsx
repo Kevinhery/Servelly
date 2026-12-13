@@ -46,7 +46,7 @@ import {
   type BillingDetails,
 } from '@restokasa/shared';
 import { Logo } from '../brand/Logo';
-import { ChatHeader, Composer, MessageList, ThreadRow } from '../support/Conversation';
+import { ChatHeader, Composer, MessageList } from '../support/Conversation';
 import {
   AuthCard,
   AuthError,
@@ -76,9 +76,8 @@ import {
   useInvoices,
   useCoupons,
   useSupportThreads,
-  useSupportThread,
-  useCreateThread,
-  useReplyThread,
+  useConversation,
+  useSendMessage,
   loadAttachment,
   useCancelPayment,
   useDeclarePayment,
@@ -645,7 +644,8 @@ function Shell() {
   const tab: Tab = chosen ?? (data && !hasStation ? 'downloads' : 'establishments');
   // Lot 2 — réponses de Servelly pas encore lues
   const support = useSupportThreads();
-  const unread = support.data?.threads.filter((x) => x.unread).length ?? 0;
+  // Une seule conversation : pastille « 1 » tant qu'une réponse n'est pas lue
+  const unread = support.data?.threads.some((x) => x.unread) ? 1 : 0;
   const tabs: { id: Tab; icon: ReactNode }[] = [
     { id: 'downloads', icon: <Download size={18} aria-hidden="true" /> },
     { id: 'establishments', icon: <Building2 size={18} aria-hidden="true" /> },
@@ -721,7 +721,7 @@ function Shell() {
         {data && tab === 'establishments' && <Establishments overview={data} />}
         {data && tab === 'dashboard' && <Dashboard overview={data} />}
         {data && tab === 'subscriptions' && <Subscriptions overview={data} />}
-        {data && tab === 'messages' && <PortalMessages overview={data} />}
+        {data && tab === 'messages' && <PortalMessages />}
         {data && tab === 'invoices' && <Invoices />}
         {data && tab === 'security' && <Security overview={data} />}
       </main>
@@ -2497,174 +2497,48 @@ function DeclareModal({
 }
 
 /**
- * Paiements d'abonnement, lot 2 — portail d'échange, façon messagerie de
- * téléphone : liste des conversations, puis fil avec bulles et saisie en bas.
+ * Messagerie façon WhatsApp : le client a un seul interlocuteur, Servelly.
+ * L'onglet ouvre directement la conversation (bulles, jours, saisie en bas) ;
+ * ses anciens échanges par sujet y sont réunis dans l'ordre.
  */
-function PortalMessages({ overview }: { overview: PortalOverview }) {
-  const { t } = useTranslation();
-  const { data, error } = useSupportThreads();
-  const errorText = useErrorMessage();
-  const [open, setOpen] = useState<string | 'new' | null>(null);
-  if (open === 'new') return <NewThread overview={overview} onDone={setOpen} />;
-  if (open) return <PortalThread id={open} onBack={() => setOpen(null)} />;
-  return (
-    <section className="flex flex-col gap-3" data-testid="portal-messages">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold">{t('support.title')}</h2>
-          <p className="text-sm text-muted">{t('support.portalHint')}</p>
-        </div>
-        <button
-          type="button"
-          className={primaryBtn}
-          onClick={() => setOpen('new')}
-          data-testid="portal-message-new"
-        >
-          {t('support.new')}
-        </button>
-      </div>
-      {error && <p className="text-sm text-danger-ink">{errorText(error)}</p>}
-      <div className={`${cardCls} overflow-hidden`}>
-        {data && data.threads.length === 0 && (
-          <p className="p-4 text-sm text-muted">{t('support.none')}</p>
-        )}
-        <ul>
-          {(data?.threads ?? []).map((x) => (
-            <li key={x.id}>
-              <ThreadRow
-                title={x.subject}
-                subtitle={x.establishmentName}
-                preview={x.preview}
-                at={x.lastMessageAt}
-                unread={x.unread}
-                closed={x.status === 'closed'}
-                onClick={() => setOpen(x.id)}
-                testId={`portal-thread-${x.id}`}
-              />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function NewThread({
-  overview,
-  onDone,
-}: {
-  overview: PortalOverview;
-  onDone: (id: string | null) => void;
-}) {
+function PortalMessages() {
   const { t } = useTranslation();
   const errorText = useErrorMessage();
-  const create = useCreateThread();
-  const [subject, setSubject] = useState('');
-  const [tried, setTried] = useState(false);
-  const [establishmentId, setEstablishmentId] = useState(overview.establishments[0]?.id ?? '');
+  const { data, error } = useConversation();
+  const send = useSendMessage();
   return (
-    <section className={`${cardCls} overflow-hidden`} data-testid="portal-message-form">
-      <ChatHeader title="Servelly" subtitle={t('support.new')} onBack={() => onDone(null)} />
-      <div className="flex flex-col gap-3 p-3">
-        <Field label={t('support.subject')}>
-          <input
-            className={inputCls}
-            value={subject}
-            maxLength={120}
-            onChange={(ev) => setSubject(ev.target.value)}
-            placeholder={t('support.subjectPlaceholder')}
-            data-testid="portal-message-subject"
-          />
-        </Field>
-        {overview.establishments.length > 1 && (
-          <Field label={t('support.establishment')}>
-            <select
-              className={inputCls}
-              value={establishmentId}
-              onChange={(ev) => setEstablishmentId(ev.target.value)}
-            >
-              {overview.establishments.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        <p className="text-xs text-muted">{t('portal.security.paymentWarning')}</p>
-      </div>
-      <Composer
-        placeholder={t('support.bodyPlaceholder')}
-        pending={create.isPending}
-        error={
-          create.error
-            ? errorText(create.error)
-            : tried && subject.trim().length < 3
-              ? t('support.subjectShort')
-              : null
-        }
-        onSend={(body, attachment) => {
-          setTried(true);
-          if (subject.trim().length < 3) return;
-          create.mutate(
-            {
-              subject: subject.trim(),
-              body,
-              ...(establishmentId ? { establishmentId } : {}),
-              ...(attachment ? { attachment } : {}),
-            },
-            { onSuccess: (r) => onDone(r.thread.id) },
-          );
-        }}
-      />
-    </section>
-  );
-}
-
-function PortalThread({ id, onBack }: { id: string; onBack: () => void }) {
-  const { t } = useTranslation();
-  const errorText = useErrorMessage();
-  const { data, error } = useSupportThread(id);
-  const reply = useReplyThread(id);
-  const qc = useQueryClient();
-  return (
-    <section className={`${cardCls} overflow-hidden`} data-testid="portal-thread">
-      <ChatHeader
-        title="Servelly"
-        subtitle={
-          data
-            ? [data.thread.subject, data.thread.establishmentName].filter(Boolean).join(' · ')
-            : '…'
-        }
-        onBack={onBack}
-      />
+    <section
+      className={`${cardCls} flex h-[min(80vh,780px)] flex-col overflow-hidden`}
+      data-testid="portal-messages"
+    >
+      <ChatHeader title="Servelly" subtitle={t('support.servellySubtitle')} />
       {error && <p className="p-3 text-sm text-danger-ink">{errorText(error)}</p>}
-      {data && (
-        <>
-          <MessageList messages={data.messages} side="client" load={loadAttachment} />
-          {data.thread.status === 'closed' && (
-            <p className="bg-sunken px-3 pb-2 text-center text-xs text-muted">
-              {t('support.closedHint')}
-            </p>
-          )}
-          <Composer
-            placeholder={t('support.replyPlaceholder')}
-            pending={reply.isPending}
-            error={reply.error ? errorText(reply.error) : null}
-            onSend={(body, attachment, done) =>
-              reply.mutate(
-                { body, ...(attachment ? { attachment } : {}) },
-                {
-                  onSuccess: () => {
-                    done();
-                    void qc.invalidateQueries({ queryKey: ['portal', 'support', id] });
-                  },
-                },
-              )
-            }
-          />
-        </>
-      )}
+      <div className="flex min-h-0 flex-1 flex-col" data-testid="portal-thread">
+        <MessageList
+          fill
+          messages={data?.messages ?? []}
+          side="client"
+          load={loadAttachment}
+          notice={
+            <>
+              {t('support.portalHint')} {t('portal.security.paymentWarning')}
+            </>
+          }
+        />
+        {data?.status === 'closed' && data.messages.length > 0 && (
+          <p className="bg-sunken px-3 pb-2 text-center text-xs text-muted">
+            {t('support.closedHint')}
+          </p>
+        )}
+        <Composer
+          placeholder={t('support.bodyPlaceholder')}
+          pending={send.isPending}
+          error={send.error ? errorText(send.error) : null}
+          onSend={(body, attachment, done) =>
+            send.mutate({ body, ...(attachment ? { attachment } : {}) }, { onSuccess: done })
+          }
+        />
+      </div>
     </section>
   );
 }

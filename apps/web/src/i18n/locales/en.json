@@ -3008,7 +3008,10 @@
       "IMAGE_TOO_LARGE": "Image too large (1.5 MB at most)."
     },
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "servellySubtitle": "Servelly team · reply here and by email",
+    "searchClient": "Search for a client",
+    "pick": "Pick a client on the left to read and reply."
   },
   "establishment": {
     "title": "My business",

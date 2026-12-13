@@ -129,9 +129,9 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
 
     // Lot 2 — portail d'échange : le client écrit avec une capture, Servelly répond
     await client.getByTestId('portal-tab-messages').click();
-    await client.getByTestId('portal-message-new').click();
-    await client.getByTestId('portal-message-subject').fill('Merci pour le code');
-    await client.getByTestId('support-body').fill('Bien reçu, voici la capture de la caisse.');
+    // Façon WhatsApp : l'onglet ouvre directement la conversation avec Servelly
+    await expect(client.getByTestId('portal-messages')).toContainText('Servelly');
+    await client.getByTestId('support-body').fill('Merci pour le code, voici la capture.');
     await client.getByTestId('support-file').setInputFiles({
       name: 'caisse.png',
       mimeType: 'image/png',
@@ -142,13 +142,16 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     });
     await expect(client.getByTestId('support-file-name')).toContainText('caisse.png');
     await client.getByTestId('support-send').click();
-    await expect(client.getByTestId('portal-thread')).toContainText('Bien reçu');
+    await expect(client.getByTestId('portal-thread')).toContainText('Merci pour le code');
     await expect(client.getByTestId('support-messages').locator('img')).toBeVisible();
 
     await page.reload();
     await expect(page.getByTestId('admin-messages-badge')).toHaveText('1');
     await page.getByTestId('admin-tab-messages').click();
-    await page.locator('[data-testid^="admin-thread-"]', { hasText: 'Merci pour le code' }).click();
+    // Une ligne par client, à son nom, avec le début du dernier message
+    const row = page.locator('[data-testid^="admin-thread-"]', { hasText: 'Merci pour le code' });
+    await expect(row).toHaveCount(1);
+    await row.click();
     await expect(page.getByTestId('support-messages').locator('img')).toBeVisible();
     await page.getByTestId('support-body').fill('Avec plaisir, bonne vente !');
     await page.getByTestId('support-send').click();
@@ -157,9 +160,16 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await client.reload();
     await expect(client.getByTestId('portal-messages-badge')).toHaveText('1');
     await client.getByTestId('portal-tab-messages').click();
-    await client.locator('[data-testid^="portal-thread-"]').first().click();
     await expect(client.getByTestId('portal-thread')).toContainText('Avec plaisir');
-    await expect(client.getByTestId('portal-thread')).toContainText('Servelly');
+    if (process.env['SHOT']) {
+      await client
+        .getByTestId('portal-messages')
+        .screenshot({ path: `${process.env['SHOT']}-client.png` });
+      await page
+        .getByTestId('admin-messages')
+        .screenshot({ path: `${process.env['SHOT']}-admin.png` });
+    }
+    await expect(client.getByTestId('portal-messages')).toContainText('Servelly');
     await client.close();
     await page.getByTestId('admin-tab-overview').click();
 
@@ -226,7 +236,9 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await expect(page.getByTestId('admin-chart-revenue-value')).toContainText('$');
     await expect(page.getByTestId('admin-chart-revenue-value')).not.toHaveText(/^0,00/);
     if (process.env['SHOT']) {
-      await page.getByTestId('admin-trends').screenshot({ path: process.env['SHOT'] });
+      await page
+        .getByTestId('admin-trends')
+        .screenshot({ path: `${process.env['SHOT']}-trends.png` });
     }
 
     await page.getByTestId('admin-logout').click();

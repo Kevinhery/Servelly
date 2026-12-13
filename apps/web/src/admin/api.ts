@@ -13,10 +13,9 @@ import {
   adminCouponIssuedSchema,
   adminOverviewSchema,
   adminPaymentListSchema,
-  adminSupportThreadDetailSchema,
-  adminSupportThreadListSchema,
+  adminConversationDetailSchema,
+  adminConversationListSchema,
   type SupportReply,
-  type SupportThreadCreate,
   adminPriceListSchema,
   adminQuoteResponseSchema,
   adminSecurityReportListSchema,
@@ -325,36 +324,32 @@ export const useRejectPayment = () =>
     call(`/v1/admin/payments/${id}/reject`, { method: 'POST', body: { reason } }),
   );
 
-// --- Paiements d'abonnement, lot 2 — portail d'échange ---
-
-export const useSupportThreads = (status: 'open' | 'all') =>
+// Messagerie façon WhatsApp : une conversation par client
+export const useConversations = (status: 'open' | 'all') =>
   useQuery({
-    queryKey: ['admin', 'support', status],
+    queryKey: ['admin', 'conversations', status],
     queryFn: async () =>
-      adminSupportThreadListSchema.parse(await call(`/v1/admin/messages?status=${status}`)),
-    refetchInterval: 60_000,
-  });
-
-export const useSupportThread = (id: string | null) =>
-  useQuery({
-    queryKey: ['admin', 'support', 'thread', id],
-    queryFn: async () =>
-      adminSupportThreadDetailSchema.parse(await call(`/v1/admin/messages/${id}`)),
-    enabled: id !== null,
+      adminConversationListSchema.parse(await call(`/v1/admin/conversations?status=${status}`)),
     refetchInterval: 30_000,
   });
 
-export const useReplyThread = (id: string) =>
-  useAction((body: SupportReply) => call(`/v1/admin/messages/${id}`, { method: 'POST', body }));
+export const useConversation = (accountId: string | null) =>
+  useQuery({
+    queryKey: ['admin', 'conversation', accountId],
+    queryFn: async () =>
+      adminConversationDetailSchema.parse(await call(`/v1/admin/conversations/${accountId}`)),
+    enabled: accountId !== null,
+    refetchInterval: 20_000,
+  });
 
-export const useCloseThread = () =>
-  useAction(({ id, open }: { id: string; open: boolean }) =>
-    call(`/v1/admin/messages/${id}/${open ? 'reopen' : 'close'}`, { method: 'POST' }),
+export const useSendToClient = (accountId: string) =>
+  useAction((body: SupportReply) =>
+    call(`/v1/admin/conversations/${accountId}`, { method: 'POST', body }),
   );
 
-export const useWriteToClient = () =>
-  useAction(({ accountId, ...body }: SupportThreadCreate & { accountId: string }) =>
-    call(`/v1/admin/accounts/${accountId}/messages`, { method: 'POST', body }),
+export const useCloseConversation = () =>
+  useAction(({ accountId, open }: { accountId: string; open: boolean }) =>
+    call(`/v1/admin/conversations/${accountId}/${open ? 'reopen' : 'close'}`, { method: 'POST' }),
   );
 
 export async function loadAttachment(id: string): Promise<Blob> {

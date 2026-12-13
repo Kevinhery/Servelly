@@ -1381,7 +1381,7 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
     now,
     mailer: options.mailer,
     sessionAdmin,
-    audit: (tx, entry) => appendAdminAudit(tx, { ...entry, targetType: 'support_thread' }),
+    audit: (tx, entry) => appendAdminAudit(tx, { targetType: 'support_thread', ...entry }),
     portalUrl: options.portalUrl ?? 'http://localhost:4320/portal',
     log: (msg) => app.log.warn(msg),
   });

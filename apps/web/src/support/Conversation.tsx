@@ -134,6 +134,7 @@ export function ThreadRow({
   onClick,
   testId,
   tone,
+  selected = false,
 }: {
   title: string;
   subtitle: string | null;
@@ -144,6 +145,8 @@ export function ThreadRow({
   onClick: () => void;
   testId: string;
   tone?: 'primary' | 'accent';
+  /** Conversation ouverte à côté (écran large) */
+  selected?: boolean;
 }) {
   const { t } = useTranslation();
   const time = useShortTime();
@@ -151,7 +154,10 @@ export function ThreadRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-sunken"
+      aria-current={selected || undefined}
+      className={`flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-sunken ${
+        selected ? 'bg-sunken' : ''
+      }`}
       data-testid={testId}
     >
       <Avatar name={title} {...(tone ? { tone } : {})} />
@@ -194,26 +200,34 @@ export function ChatHeader({
   onTitleClick,
   action,
   tone,
+  backOnlySmall = false,
 }: {
   title: string;
   subtitle: string;
-  onBack: () => void;
+  /** Absent : rien à quoi revenir (conversation unique du client) */
+  onBack?: () => void;
+  /** Masquer le retour sur écran large (liste visible à côté) */
+  backOnlySmall?: boolean;
   onTitleClick?: () => void;
   action?: ReactNode;
   tone?: 'primary' | 'accent';
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-2 border-b border-line bg-surface px-2 py-2">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-xl hover:bg-sunken"
-        aria-label={t('support.back')}
-        data-testid="support-back"
-      >
-        ‹
-      </button>
+    <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-2 py-2">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full text-xl hover:bg-sunken ${
+            backOnlySmall ? 'lg:hidden' : ''
+          }`}
+          aria-label={t('support.back')}
+          data-testid="support-back"
+        >
+          ‹
+        </button>
+      )}
       <Avatar name={title} {...(tone ? { tone } : {})} />
       <button
         type="button"
@@ -233,13 +247,18 @@ export function MessageList({
   messages,
   side,
   load,
+  fill = false,
+  notice,
 }: {
+  /** Occupe toute la hauteur restante (fenêtre de discussion), sinon hauteur limitée */
+  fill?: boolean;
+  /** Bandeau en tête de fil, comme l'avis de sécurité de WhatsApp */
+  notice?: ReactNode;
   messages: SupportMessage[];
   /** Qui regarde : ses propres messages sont à droite, en vert */
   side: 'client' | 'admin';
   load: (id: string) => Promise<Blob>;
 }) {
-  const { t } = useTranslation();
   const dayLabel = useDayLabel();
   const time = useShortTime();
   const end = useRef<HTMLLIElement>(null);
@@ -248,9 +267,16 @@ export function MessageList({
   }, [messages.length]);
   return (
     <ol
-      className="flex max-h-[62vh] min-h-64 flex-col gap-1 overflow-y-auto bg-sunken px-3 py-3"
+      className={`flex flex-col gap-1 overflow-y-auto bg-sunken px-3 py-3 ${
+        fill ? 'min-h-0 flex-1' : 'max-h-[62vh] min-h-64'
+      }`}
       data-testid="support-messages"
     >
+      {notice && (
+        <li className="mx-auto mb-2 max-w-md rounded-lg bg-accent-soft px-3 py-2 text-center text-xs text-accent-ink">
+          {notice}
+        </li>
+      )}
       {messages.map((m, i) => {
         const mine = m.author === side;
         const prev = messages[i - 1];
@@ -273,11 +299,7 @@ export function MessageList({
                   : `self-start rounded-2xl bg-surface ${first ? 'rounded-tl-sm' : ''}`
               }`}
             >
-              {!mine && first && (
-                <span className="text-xs font-bold text-primary-ink">
-                  {m.author === 'client' ? t('support.client') : m.authorName}
-                </span>
-              )}
+              {/* Discussion à deux, comme sur WhatsApp : pas de nom sur les bulles */}
               {m.attachments.map((a) => (
                 <AttachmentImage key={a.id} id={a.id} load={load} />
               ))}

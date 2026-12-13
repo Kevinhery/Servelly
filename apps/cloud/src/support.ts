@@ -17,8 +17,12 @@ import {
   SUPPORT_IMAGE_MAX_BYTES,
   supportReplySchema,
   supportThreadCreateSchema,
+  supportSendSchema,
+  type AdminConversationDetail,
+  type AdminConversationSummary,
   type AdminSupportThread,
   type AdminSupportThreadDetail,
+  type SupportConversation,
   type SupportMessage,
   type SupportReply,
   type SupportThreadDetail,
@@ -117,14 +121,16 @@ async function previewsOf(db: CloudDb, ids: string[]): Promise<Map<string, strin
 
 async function messagesOf(
   db: CloudDb,
-  threadId: string,
+  threadId: string | string[],
   side: 'client' | 'admin',
 ): Promise<SupportMessage[]> {
+  const ids = Array.isArray(threadId) ? threadId : [threadId];
+  if (ids.length === 0) return [];
   const rows = await db
     .select({ m: supportMessage, adminName: adminUser.name })
     .from(supportMessage)
     .leftJoin(adminUser, eq(adminUser.id, supportMessage.adminId))
-    .where(eq(supportMessage.threadId, threadId))
+    .where(inArray(supportMessage.threadId, ids))
     .orderBy(asc(supportMessage.createdAt), asc(supportMessage.id));
   const files = rows.length
     ? await db
@@ -194,6 +200,56 @@ async function addMessage(
       ...(input.author === 'client' ? { clientReadAt: input.at } : { adminReadAt: input.at }),
     })
     .where(eq(supportThread.id, input.threadId));
+}
+
+/**
+ * Messagerie façon WhatsApp — une seule conversation par client : ses
+ * anciennes conversations par sujet sont réunies, et un nouveau message
+ * s'ajoute à la plus récente (créée au premier message).
+ */
+export const CONVERSATION_SUBJECT = 'Messagerie';
+
+async function threadsOfAccount(db: CloudDb | Tx, accountId: string) {
+  return db
+    .select()
+    .from(supportThread)
+    .where(eq(supportThread.accountId, accountId))
+    .orderBy(desc(supportThread.lastMessageAt), desc(supportThread.id));
+}
+
+/** Fil où ajouter le message : le plus récent, ou un nouveau */
+async function conversationThread(
+  tx: Tx,
+  accountId: string,
+  author: 'client' | 'admin',
+  establishmentId: string | null,
+  at: Date,
+): Promise<string> {
+  const [latest] = await threadsOfAccount(tx, accountId);
+  if (latest) return latest.id;
+  const id = uuidv7();
+  await tx.insert(supportThread).values({
+    id,
+    accountId,
+    establishmentId,
+    subject: CONVERSATION_SUBJECT,
+    createdAt: at,
+    lastMessageAt: at,
+    lastFrom: author,
+    ...(author === 'client' ? { clientReadAt: at } : { adminReadAt: at }),
+  });
+  return id;
+}
+
+/** Résumé d'une conversation (tous les fils d'un client) */
+function conversationState(threads: ThreadRow[], side: 'client' | 'admin') {
+  const latest = threads[0];
+  return {
+    status: threads.some((t) => t.status === 'open') ? ('open' as const) : ('closed' as const),
+    unread: threads.some((t) => unreadFor(t, side)),
+    lastMessageAt: latest?.lastMessageAt ?? null,
+    lastFrom: (latest?.lastFrom ?? 'client') as 'client' | 'admin',
+  };
 }
 
 async function sendAttachment(db: CloudDb, reply: FastifyReply, id: string, accountId?: string) {
@@ -386,6 +442,64 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
     return reply.status(201).send({ ok: true });
   });
 
+  // Messagerie façon WhatsApp : la conversation unique du client avec Servelly
+  app.get('/v1/portal/conversation', async (request): Promise<SupportConversation> => {
+    const accountId = await sessionAccount(request);
+    const threads = await threadsOfAccount(db, accountId);
+    const state = conversationState(threads, 'client');
+    const at = now();
+    if (threads.length)
+      await db
+        .update(supportThread)
+        .set({ clientReadAt: at })
+        .where(eq(supportThread.accountId, accountId));
+    return {
+      status: state.status,
+      unread: state.unread,
+      messages: await messagesOf(
+        db,
+        threads.map((t) => t.id),
+        'client',
+      ),
+    };
+  });
+
+  app.post('/v1/portal/conversation', { bodyLimit: MESSAGE_BODY_LIMIT }, async (request, reply) => {
+    const accountId = await sessionAccount(request);
+    const input = supportSendSchema.parse(request.body);
+    if (input.establishmentId) {
+      const [est] = await db
+        .select({ id: establishment.id })
+        .from(establishment)
+        .where(
+          and(eq(establishment.id, input.establishmentId), eq(establishment.accountId, accountId)),
+        );
+      if (!est) throw new CloudAppError(404, 'ESTABLISHMENT_NOT_FOUND');
+    }
+    const image = checkedImage(input.attachment);
+    const at = now();
+    await db.transaction(async (tx) => {
+      await checkQuota(tx, accountId, at);
+      const threadId = await conversationThread(
+        tx,
+        accountId,
+        'client',
+        input.establishmentId ?? null,
+        at,
+      );
+      await addMessage(tx, {
+        threadId,
+        author: 'client',
+        adminId: null,
+        body: input.body,
+        image,
+        at,
+      });
+    });
+    await notifyAdmins(accountId, CONVERSATION_SUBJECT, input.body, image !== null);
+    return reply.status(201).send({ ok: true });
+  });
+
   app.get('/v1/portal/attachments/:id', async (request, reply) => {
     const accountId = await sessionAccount(request);
     return sendAttachment(db, reply, idParams.parse(request.params).id, accountId);
@@ -404,6 +518,7 @@ interface AdminSupportOptions {
       adminId: string;
       action: 'support.close' | 'support.reopen';
       targetId: string;
+      targetType?: string;
     },
   ) => Promise<void>;
   portalUrl: string;
@@ -543,6 +658,116 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
     });
   }
 
+  // Messagerie façon WhatsApp : une ligne par client, la plus récente en haut
+  app.get('/v1/admin/conversations', async (request) => {
+    await sessionAdmin(request);
+    const { status } = listQuery.parse(request.query);
+    const rows = await db
+      .select({ t: supportThread, acc: account })
+      .from(supportThread)
+      .innerJoin(account, eq(account.id, supportThread.accountId))
+      .orderBy(desc(supportThread.lastMessageAt), desc(supportThread.id));
+    const byAccount = new Map<string, { acc: typeof account.$inferSelect; threads: ThreadRow[] }>();
+    for (const r of rows) {
+      const g = byAccount.get(r.acc.id) ?? { acc: r.acc, threads: [] };
+      g.threads.push(r.t);
+      byAccount.set(r.acc.id, g);
+    }
+    const groups = [...byAccount.values()]
+      .map((g) => ({ ...g, state: conversationState(g.threads, 'admin') }))
+      .filter((g) => status === 'all' || g.state.status === 'open')
+      .slice(0, 200);
+    const previews = await previewsOf(
+      db,
+      groups.map((g) => g.threads[0]?.id ?? '').filter(Boolean),
+    );
+    return {
+      conversations: groups.map((g): AdminConversationSummary => ({
+        accountId: g.acc.id,
+        accountName: g.acc.name,
+        accountEmail: g.acc.email,
+        lastMessageAt: (g.state.lastMessageAt ?? g.acc.createdAt).toISOString(),
+        lastFrom: g.state.lastFrom,
+        preview: previews.get(g.threads[0]?.id ?? '') ?? null,
+        unread: g.state.unread,
+        status: g.state.status,
+      })),
+    };
+  });
+
+  async function accountOf(id: string) {
+    const [acc] = await db.select().from(account).where(eq(account.id, id));
+    if (!acc) throw new CloudAppError(404, 'ACCOUNT_NOT_FOUND');
+    return acc;
+  }
+
+  app.get('/v1/admin/conversations/:id', async (request): Promise<AdminConversationDetail> => {
+    await sessionAdmin(request);
+    const acc = await accountOf(idParams.parse(request.params).id);
+    const threads = await threadsOfAccount(db, acc.id);
+    const state = conversationState(threads, 'admin');
+    if (threads.length)
+      await db
+        .update(supportThread)
+        .set({ adminReadAt: now() })
+        .where(eq(supportThread.accountId, acc.id));
+    const previews = await previewsOf(db, threads[0] ? [threads[0].id] : []);
+    return {
+      accountId: acc.id,
+      accountName: acc.name,
+      accountEmail: acc.email,
+      lastMessageAt: (state.lastMessageAt ?? acc.createdAt).toISOString(),
+      lastFrom: state.lastFrom,
+      preview: previews.get(threads[0]?.id ?? '') ?? null,
+      unread: false,
+      status: state.status,
+      messages: await messagesOf(
+        db,
+        threads.map((t) => t.id),
+        'admin',
+      ),
+    };
+  });
+
+  app.post(
+    '/v1/admin/conversations/:id',
+    { bodyLimit: MESSAGE_BODY_LIMIT },
+    async (request, reply) => {
+      const adminId = await sessionAdmin(request);
+      const acc = await accountOf(idParams.parse(request.params).id);
+      const input = supportReplySchema.parse(request.body);
+      const image = checkedImage(input.attachment);
+      const at = now();
+      await db.transaction(async (tx) => {
+        const threadId = await conversationThread(tx, acc.id, 'admin', null, at);
+        await addMessage(tx, { threadId, author: 'admin', adminId, body: input.body, image, at });
+      });
+      const emailed = await notifyClient(acc, CONVERSATION_SUBJECT, input.body);
+      return reply.status(201).send({ ok: true, emailed });
+    },
+  );
+
+  for (const [path, status, action] of [
+    ['close', 'closed', 'support.close'],
+    ['reopen', 'open', 'support.reopen'],
+  ] as const) {
+    app.post(`/v1/admin/conversations/:id/${path}`, async (request) => {
+      const adminId = await sessionAdmin(request);
+      const acc = await accountOf(idParams.parse(request.params).id);
+      await db.transaction(async (tx) => {
+        await tx.update(supportThread).set({ status }).where(eq(supportThread.accountId, acc.id));
+        await options.audit(tx, {
+          at: now(),
+          adminId,
+          action,
+          targetId: acc.id,
+          targetType: 'account',
+        });
+      });
+      return { ok: true };
+    });
+  }
+
   app.get('/v1/admin/attachments/:id', async (request, reply) => {
     await sessionAdmin(request);
     return sendAttachment(db, reply, idParams.parse(request.params).id);
@@ -571,7 +796,8 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
 /** Conversations avec un message du client non lu (badge de la console) */
 export async function unreadSupportCount(db: CloudDb): Promise<number> {
   const [r] = await db
-    .select({ n: sql<number>`count(*)` })
+    // Une conversation par client : on compte les clients, pas les anciens fils
+    .select({ n: sql<number>`count(distinct ${supportThread.accountId})` })
     .from(supportThread)
     .where(
       and(

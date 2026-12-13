@@ -420,3 +420,23 @@ export const supportThreadDetailSchema = z.object({
   messages: z.array(supportMessageSchema),
 });
 export type SupportThreadDetail = z.infer<typeof supportThreadDetailSchema>;
+
+/**
+ * Messagerie façon WhatsApp (demande de Nygma, 2026-12-13) : tous les
+ * échanges d'un client avec Servelly forment UNE conversation, à son nom.
+ * Les anciennes conversations par sujet sont réunies dans l'ordre des messages.
+ */
+export const supportConversationSchema = z.object({
+  /** Ouverte tant que Servelly ne l'a pas classée ; un nouveau message la rouvre */
+  status: z.enum(['open', 'closed']),
+  /** Réponse de Servelly pas encore lue */
+  unread: z.boolean(),
+  messages: z.array(supportMessageSchema),
+});
+export type SupportConversation = z.infer<typeof supportConversationSchema>;
+
+/** Message dans la conversation (sans sujet ; l'établissement concerné est facultatif) */
+export const supportSendSchema = supportReplySchema.extend({
+  establishmentId: z.uuid().optional(),
+});
+export type SupportSend = z.infer<typeof supportSendSchema>;

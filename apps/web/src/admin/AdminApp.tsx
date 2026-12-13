@@ -78,11 +78,10 @@ import {
   usePayments,
   useApprovePayment,
   useRejectPayment,
-  useSupportThreads,
-  useSupportThread,
-  useReplyThread,
-  useCloseThread,
-  useWriteToClient,
+  useConversations,
+  useConversation,
+  useSendToClient,
+  useCloseConversation,
   loadAttachment,
   usePrices,
   useQuote,
@@ -345,6 +344,8 @@ function Shell() {
   const logout = useLogout();
   const [tab, setTab] = useState<Tab>('overview');
   const [accountId, setAccountId] = useState<string | null>(null);
+  // Conversation à ouvrir dans l'onglet Messages (« Écrire au client »)
+  const [chatWith, setChatWith] = useState<string | null>(null);
   // Badge des paiements à vérifier (rafraîchi chaque minute)
   const overview = useOverview();
   const tabs: { id: Tab; icon: ReactNode }[] = [
@@ -432,10 +433,19 @@ function Shell() {
       <main className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
         {tab === 'overview' && <Overview onOpen={open} onPayments={() => setTab('payments')} />}
         {tab === 'payments' && <Payments onOpen={open} />}
-        {tab === 'messages' && <AdminMessages onOpen={open} />}
+        {tab === 'messages' && (
+          <AdminMessages onOpen={open} openId={chatWith} setOpenId={setChatWith} />
+        )}
         {tab === 'accounts' &&
           (accountId ? (
-            <AccountDetail id={accountId} onBack={() => setAccountId(null)} />
+            <AccountDetail
+              id={accountId}
+              onBack={() => setAccountId(null)}
+              onWrite={() => {
+                setChatWith(accountId);
+                setTab('messages');
+              }}
+            />
           ) : (
             <Accounts onOpen={setAccountId} />
           ))}
@@ -881,13 +891,21 @@ function Accounts({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function AccountDetail({ id, onBack }: { id: string; onBack: () => void }) {
+function AccountDetail({
+  id,
+  onBack,
+  onWrite,
+}: {
+  id: string;
+  onBack: () => void;
+  /** Ouvre la conversation du client dans l'onglet Messages */
+  onWrite: () => void;
+}) {
   const { t } = useTranslation();
   const { date } = useFormat();
   const { data, error } = useAccount(id);
   const [blocking, setBlocking] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [writing, setWriting] = useState(false);
   return (
     <section className="flex flex-col gap-4" data-testid="admin-account-detail">
       <button type="button" className={`${secondaryBtn} self-start`} onClick={onBack}>
@@ -921,7 +939,7 @@ function AccountDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <button
                 type="button"
                 className={secondaryBtn}
-                onClick={() => setWriting(true)}
+                onClick={onWrite}
                 data-testid="admin-write-client"
               >
                 <Messages size={16} aria-hidden="true" />
@@ -961,9 +979,6 @@ function AccountDetail({ id, onBack }: { id: string; onBack: () => void }) {
             ))}
           </div>
           <Invoices invoices={data.invoices} />
-          {writing && (
-            <WriteToClient accountId={data.id} name={data.name} onClose={() => setWriting(false)} />
-          )}
           {blocking && (
             <ReasonModal
               title={t(
@@ -1436,18 +1451,33 @@ function RejectPayment({ p, onClose }: { p: AdminPayment; onClose: () => void })
 }
 
 /**
- * Paiements d'abonnement, lot 2 — portail d'échange : conversations avec les
- * clients (questions, preuves de paiement). Le client voit « Servelly ».
+ * Messagerie façon WhatsApp : une conversation par client, à son nom. Sur
+ * écran large, la liste à gauche et la discussion à droite (WhatsApp Web) ;
+ * sur téléphone, l'une puis l'autre. Le client voit « Servelly ».
  */
-function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
+function AdminMessages({
+  onOpen,
+  openId,
+  setOpenId,
+}: {
+  onOpen: (id: string) => void;
+  openId: string | null;
+  setOpenId: (id: string | null) => void;
+}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<'open' | 'all'>('open');
-  const [openId, setOpenId] = useState<string | null>(null);
-  const { data, error } = useSupportThreads(status);
-  const paged = usePaged(data?.threads ?? []);
-  if (openId) return <AdminThread id={openId} onBack={() => setOpenId(null)} onOpen={onOpen} />;
+  const [q, setQ] = useState('');
+  const { data, error } = useConversations(status);
+  const term = q.trim().toLowerCase();
+  const list = (data?.conversations ?? []).filter(
+    (c) =>
+      !term ||
+      c.accountName.toLowerCase().includes(term) ||
+      c.accountEmail.toLowerCase().includes(term),
+  );
+  const paged = usePaged(list);
   return (
-    <section className="flex flex-col gap-4" data-testid="admin-messages">
+    <section className="flex flex-col gap-3" data-testid="admin-messages">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold">{t('support.title')}</h2>
@@ -1471,134 +1501,121 @@ function AdminMessages({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
       </div>
       <ErrorLine error={error} />
-      <div className={`${cardCls} overflow-hidden`}>
-        {data && data.threads.length === 0 && (
-          <p className="p-4 text-sm text-muted">{t('support.none')}</p>
-        )}
-        <ul>
-          {paged.items.map((x) => (
-            <li key={x.id}>
-              <ThreadRow
-                title={x.accountName}
-                subtitle={[x.subject, x.establishmentName].filter(Boolean).join(' · ')}
-                preview={x.preview}
-                at={x.lastMessageAt}
-                unread={x.unread}
-                closed={x.status === 'closed'}
-                onClick={() => setOpenId(x.id)}
-                testId={`admin-thread-${x.id}`}
-                tone="accent"
-              />
-            </li>
-          ))}
-        </ul>
+      <div
+        className={`${cardCls} grid h-[min(80vh,800px)] overflow-hidden lg:grid-cols-[22rem_1fr]`}
+      >
+        <div
+          className={`${openId ? 'hidden lg:flex' : 'flex'} min-h-0 flex-col border-line lg:border-r`}
+        >
+          <div className="shrink-0 border-b border-line p-2">
+            <input
+              className={`${inputCls} rounded-full`}
+              type="search"
+              value={q}
+              onChange={(ev) => setQ(ev.target.value)}
+              placeholder={t('support.searchClient')}
+              aria-label={t('support.searchClient')}
+              data-testid="admin-conversation-search"
+            />
+          </div>
+          <ul className="min-h-0 flex-1 overflow-y-auto">
+            {data && list.length === 0 && (
+              <li className="p-4 text-sm text-muted">{t('support.none')}</li>
+            )}
+            {paged.items.map((x) => (
+              <li key={x.accountId}>
+                <ThreadRow
+                  title={x.accountName}
+                  subtitle={null}
+                  preview={x.preview}
+                  at={x.lastMessageAt}
+                  unread={x.unread}
+                  closed={x.status === 'closed'}
+                  onClick={() => setOpenId(x.accountId)}
+                  testId={`admin-thread-${x.accountId}`}
+                  tone="accent"
+                  selected={x.accountId === openId}
+                />
+              </li>
+            ))}
+          </ul>
+          {list.length > 25 && <div className="shrink-0 px-2 pb-2">{paged.pager}</div>}
+        </div>
+        <div className={`${openId ? 'flex' : 'hidden lg:flex'} min-h-0 flex-col`}>
+          {openId ? (
+            <AdminChat
+              key={openId}
+              accountId={openId}
+              onBack={() => setOpenId(null)}
+              onOpen={onOpen}
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-sunken p-6 text-center text-sm text-muted">
+              <Messages size={40} aria-hidden="true" />
+              {t('support.pick')}
+            </div>
+          )}
+        </div>
       </div>
-      {paged.pager}
     </section>
   );
 }
 
-function AdminThread({
-  id,
+function AdminChat({
+  accountId,
   onBack,
   onOpen,
 }: {
-  id: string;
+  accountId: string;
   onBack: () => void;
   onOpen: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const errorText = useErrorMessage();
-  const { data, error } = useSupportThread(id);
-  const reply = useReplyThread(id);
-  const close = useCloseThread();
+  const { data, error } = useConversation(accountId);
+  const send = useSendToClient(accountId);
+  const close = useCloseConversation();
   return (
-    <section className={`${cardCls} overflow-hidden`} data-testid="admin-thread">
+    <div className="flex min-h-0 flex-1 flex-col" data-testid="admin-thread">
       <ChatHeader
-        title={data?.thread.accountName ?? '…'}
-        subtitle={
-          data
-            ? [data.thread.subject, data.thread.accountEmail, data.thread.establishmentName]
-                .filter(Boolean)
-                .join(' · ')
-            : ''
-        }
+        title={data?.accountName ?? '…'}
+        subtitle={data?.accountEmail ?? ''}
         onBack={onBack}
+        backOnlySmall
         tone="accent"
-        {...(data ? { onTitleClick: () => onOpen(data.thread.accountId) } : {})}
+        onTitleClick={() => onOpen(accountId)}
         action={
-          data && (
+          data &&
+          data.messages.length > 0 && (
             <button
               type="button"
               className="min-h-10 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-sunken"
               disabled={close.isPending}
-              onClick={() => close.mutate({ id, open: data.thread.status === 'closed' })}
+              onClick={() => close.mutate({ accountId, open: data.status === 'closed' })}
               data-testid="admin-thread-close"
             >
-              {t(data.thread.status === 'closed' ? 'support.reopen' : 'support.close')}
+              {t(data.status === 'closed' ? 'support.reopen' : 'support.close')}
             </button>
           )
         }
       />
       <ErrorLine error={error ?? close.error} />
-      {data && (
-        <>
-          <MessageList messages={data.messages} side="admin" load={loadAttachment} />
-          <Composer
-            placeholder={t('support.replyPlaceholder')}
-            pending={reply.isPending}
-            error={reply.error ? errorText(reply.error) : null}
-            sendLabel={t('support.sendToClient')}
-            onSend={(body, attachment, done) =>
-              reply.mutate({ body, ...(attachment ? { attachment } : {}) }, { onSuccess: done })
-            }
-          />
-        </>
+      <MessageList fill messages={data?.messages ?? []} side="admin" load={loadAttachment} />
+      {data?.status === 'closed' && data.messages.length > 0 && (
+        <p className="bg-sunken px-3 pb-2 text-center text-xs text-muted">
+          {t('support.closedHint')}
+        </p>
       )}
-    </section>
-  );
-}
-
-function WriteToClient({
-  accountId,
-  name,
-  onClose,
-}: {
-  accountId: string;
-  name: string;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const errorText = useErrorMessage();
-  const write = useWriteToClient();
-  const [subject, setSubject] = useState('');
-  return (
-    <Modal title={t('support.writeTitle', { name })} onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <Field label={t('support.subject')}>
-          <input
-            className={inputCls}
-            value={subject}
-            maxLength={120}
-            onChange={(ev) => setSubject(ev.target.value)}
-            data-testid="admin-write-subject"
-          />
-        </Field>
-        <Composer
-          placeholder={t('support.bodyPlaceholder')}
-          pending={write.isPending}
-          error={write.error ? errorText(write.error) : null}
-          sendLabel={t('support.sendToClient')}
-          onSend={(body, attachment) => {
-            if (subject.trim().length < 3) return;
-            write.mutate(
-              { accountId, subject: subject.trim(), body, ...(attachment ? { attachment } : {}) },
-              { onSuccess: onClose },
-            );
-          }}
-        />
-      </div>
-    </Modal>
+      <Composer
+        placeholder={t('support.replyPlaceholder')}
+        pending={send.isPending}
+        error={send.error ? errorText(send.error) : null}
+        sendLabel={t('support.sendToClient')}
+        onSend={(body, attachment, done) =>
+          send.mutate({ body, ...(attachment ? { attachment } : {}) }, { onSuccess: done })
+        }
+      />
+    </div>
   );
 }
 

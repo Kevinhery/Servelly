@@ -17,10 +17,9 @@ import {
   portalLoginEventListSchema,
   portalSessionListSchema,
   portalPaymentListSchema,
-  supportThreadDetailSchema,
+  supportConversationSchema,
   supportThreadListSchema,
-  type SupportReply,
-  type SupportThreadCreate,
+  type SupportSend,
   portalPaymentQuoteSchema,
   type LicensedModule,
   type PortalPaymentDeclare,
@@ -414,28 +413,23 @@ export const useSupportThreads = () =>
     refetchInterval: 60_000,
   });
 
-export const useSupportThread = (id: string | null) =>
+/** Messagerie façon WhatsApp — la conversation unique avec Servelly (l'ouvrir la marque lue) */
+export const useConversation = () =>
   useQuery({
-    queryKey: ['portal', 'support', id],
-    queryFn: async () => supportThreadDetailSchema.parse(await call(`/v1/portal/messages/${id}`)),
-    enabled: id !== null,
-    refetchInterval: 30_000,
+    queryKey: ['portal', 'conversation'],
+    queryFn: async () => supportConversationSchema.parse(await call('/v1/portal/conversation')),
+    refetchInterval: 20_000,
   });
 
-export function useCreateThread() {
+export function useSendMessage() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: SupportThreadCreate) =>
-      supportThreadDetailSchema.parse(await call('/v1/portal/messages', { method: 'POST', body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'support'] }),
-  });
-}
-
-export function useReplyThread(id: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: SupportReply) => call(`/v1/portal/messages/${id}`, { method: 'POST', body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal', 'support'] }),
+    mutationFn: (body: SupportSend) => call('/v1/portal/conversation', { method: 'POST', body }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['portal', 'conversation'] }),
+        qc.invalidateQueries({ queryKey: ['portal', 'support'] }),
+      ]),
   });
 }
 
