@@ -352,6 +352,22 @@ export const useCloseConversation = () =>
     call(`/v1/admin/conversations/${accountId}/${open ? 'reopen' : 'close'}`, { method: 'POST' }),
   );
 
+/** Logo de la boutique d'un client (photo de profil), gardé en mémoire 5 minutes */
+export const useClientLogo = (accountId: string, hasLogo: boolean) =>
+  useQuery({
+    queryKey: ['admin', 'logo', accountId],
+    queryFn: async () => {
+      const token = getToken();
+      const res = await fetch(`/v1/admin/accounts/${accountId}/logo`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) return null;
+      return URL.createObjectURL(await res.blob());
+    },
+    enabled: hasLogo,
+    staleTime: 300_000,
+  }).data ?? null;
+
 export async function loadAttachment(id: string): Promise<Blob> {
   const token = getToken();
   const res = await fetch(`/v1/admin/attachments/${id}`, {

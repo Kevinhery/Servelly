@@ -82,6 +82,7 @@ import {
   useConversation,
   useSendToClient,
   useCloseConversation,
+  useClientLogo,
   loadAttachment,
   usePrices,
   useQuote,
@@ -1524,7 +1525,7 @@ function AdminMessages({
             )}
             {paged.items.map((x) => (
               <li key={x.accountId}>
-                <ThreadRow
+                <ClientRow
                   title={x.accountName}
                   subtitle={null}
                   preview={x.preview}
@@ -1534,6 +1535,8 @@ function AdminMessages({
                   onClick={() => setOpenId(x.accountId)}
                   testId={`admin-thread-${x.accountId}`}
                   tone="accent"
+                  accountId={x.accountId}
+                  hasLogo={x.hasLogo}
                   selected={x.accountId === openId}
                 />
               </li>
@@ -1561,6 +1564,16 @@ function AdminMessages({
   );
 }
 
+/** Ligne d'un client : son logo en photo de profil, s'il a été reçu de la caisse */
+function ClientRow({
+  accountId,
+  hasLogo,
+  ...props
+}: Parameters<typeof ThreadRow>[0] & { accountId: string; hasLogo: boolean }) {
+  const logo = useClientLogo(accountId, hasLogo);
+  return <ThreadRow {...props} image={logo} />;
+}
+
 function AdminChat({
   accountId,
   onBack,
@@ -1573,6 +1586,7 @@ function AdminChat({
   const { t } = useTranslation();
   const errorText = useErrorMessage();
   const { data, error } = useConversation(accountId);
+  const logo = useClientLogo(accountId, data?.hasLogo ?? false);
   const send = useSendToClient(accountId);
   const close = useCloseConversation();
   return (
@@ -1580,6 +1594,7 @@ function AdminChat({
       <ChatHeader
         title={data?.accountName ?? '…'}
         subtitle={data?.accountEmail ?? ''}
+        image={logo}
         onBack={onBack}
         backOnlySmall
         tone="accent"

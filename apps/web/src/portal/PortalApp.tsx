@@ -2511,7 +2511,7 @@ function PortalMessages() {
       className={`${cardCls} flex h-[min(80vh,780px)] flex-col overflow-hidden`}
       data-testid="portal-messages"
     >
-      <ChatHeader title="Servelly" subtitle={t('support.servellySubtitle')} />
+      <ChatHeader title="Servelly" subtitle={t('support.servellySubtitle')} servelly />
       {error && <p className="p-3 text-sm text-danger-ink">{errorText(error)}</p>}
       <div className="flex min-h-0 flex-1 flex-col" data-testid="portal-thread">
         <MessageList

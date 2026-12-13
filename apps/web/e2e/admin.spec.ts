@@ -131,6 +131,7 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await client.getByTestId('portal-tab-messages').click();
     // Façon WhatsApp : l'onglet ouvre directement la conversation avec Servelly
     await expect(client.getByTestId('portal-messages')).toContainText('Servelly');
+    await expect(client.getByTestId('avatar-servelly')).toBeVisible();
     await client.getByTestId('support-body').fill('Merci pour le code, voici la capture.');
     await client.getByTestId('support-file').setInputFiles({
       name: 'caisse.png',

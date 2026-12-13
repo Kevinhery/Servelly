@@ -306,6 +306,13 @@ describe('Portail d’échange (lot 2)', () => {
     }>();
     const mine = list.conversations.filter((x) => x.accountId === accountId);
     expect(mine).toHaveLength(1);
+    // Pas encore de logo reçu de la caisse : initiales
+    expect(mine[0]?.hasLogo).toBe(false);
+    expect(
+      (await app.inject({ url: `/v1/admin/accounts/${accountId}/logo`, headers: asAdmin() }))
+        .statusCode,
+    ).toBe(404);
+    expect((await app.inject({ url: `/v1/admin/accounts/${accountId}/logo` })).statusCode).toBe(401);
     expect(mine[0]).toMatchObject({
       accountName: 'Client',
       unread: true,

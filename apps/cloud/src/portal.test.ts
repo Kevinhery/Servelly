@@ -231,6 +231,38 @@ describe('E17 portail du titulaire', () => {
     }
   });
 
+  it('messagerie : le logo envoyé par la caisse sert de photo de profil (dernière version)', async () => {
+    const PNG =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const before = await app.inject({ url: '/v1/portal/logo', headers: auth(mama) });
+    expect(before.statusCode).toBe(404);
+    const change = (hlc: string, logo: string | null) =>
+      handle.db.insert(uploadedChange).values({
+        establishmentId: estId,
+        changeId: uuidv7(),
+        stationActivationId: stationId,
+        seq: Number(hlc),
+        tableName: 'establishment',
+        rowId: estId,
+        op: 'update',
+        rowJson: JSON.stringify({ id: estId, name: 'Chez Mama', logo }),
+        hlc,
+        originStationId: 'P1',
+      });
+    await change('100', 'data:image/png;base64,AAAA');
+    await change('200', `data:image/png;base64,${PNG}`);
+    const res = await app.inject({ url: '/v1/portal/logo', headers: auth(mama) });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.rawPayload.equals(Buffer.from(PNG, 'base64'))).toBe(true);
+    const conv = await get<{ hasLogo: boolean }>(mama, '/v1/portal/conversation');
+    expect(conv.body.hasLogo).toBe(true);
+    // Un autre compte n'a pas ce logo
+    expect((await app.inject({ url: '/v1/portal/logo', headers: auth(other) })).statusCode).toBe(
+      404,
+    );
+  });
+
   it('règle 6 : abonnement d’après les coupons ; le client ne voit jamais le code (F17.12)', async () => {
     const c = await issueCoupon(
       handle.db,

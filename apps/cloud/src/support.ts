@@ -29,6 +29,7 @@ import {
   type SupportThreadSummary,
 } from '@restokasa/shared';
 import type { CloudDb } from './db';
+import { accountLogos, logoBytes } from './logos';
 import { supportAdminReplyMail, supportClientMessageMail } from './emails';
 import { CloudAppError } from './errors';
 import type { Mailer } from './mailer';
@@ -456,6 +457,7 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
     return {
       status: state.status,
       unread: state.unread,
+      hasLogo: (await accountLogos(db, [accountId])).has(accountId),
       messages: await messagesOf(
         db,
         threads.map((t) => t.id),
@@ -498,6 +500,19 @@ export function registerPortalSupport(app: FastifyInstance, options: PortalSuppo
     });
     await notifyAdmins(accountId, CONVERSATION_SUBJECT, input.body, image !== null);
     return reply.status(201).send({ ok: true });
+  });
+
+  // Photo de profil du client : le logo de sa boutique
+  app.get('/v1/portal/logo', async (request, reply) => {
+    const accountId = await sessionAccount(request);
+    const logo = (await accountLogos(db, [accountId])).get(accountId);
+    if (!logo) throw new CloudAppError(404, 'LOGO_NOT_FOUND');
+    const { mime, bytes } = logoBytes(logo);
+    return reply
+      .header('content-type', mime)
+      .header('x-content-type-options', 'nosniff')
+      .header('cache-control', 'private, max-age=300')
+      .send(bytes);
   });
 
   app.get('/v1/portal/attachments/:id', async (request, reply) => {
@@ -681,6 +696,10 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       db,
       groups.map((g) => g.threads[0]?.id ?? '').filter(Boolean),
     );
+    const logos = await accountLogos(
+      db,
+      groups.map((g) => g.acc.id),
+    );
     return {
       conversations: groups.map((g): AdminConversationSummary => ({
         accountId: g.acc.id,
@@ -691,6 +710,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
         preview: previews.get(g.threads[0]?.id ?? '') ?? null,
         unread: g.state.unread,
         status: g.state.status,
+        hasLogo: logos.has(g.acc.id),
       })),
     };
   });
@@ -721,6 +741,7 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       preview: previews.get(threads[0]?.id ?? '') ?? null,
       unread: false,
       status: state.status,
+      hasLogo: (await accountLogos(db, [acc.id])).has(acc.id),
       messages: await messagesOf(
         db,
         threads.map((t) => t.id),
@@ -767,6 +788,19 @@ export function registerAdminSupport(app: FastifyInstance, options: AdminSupport
       return { ok: true };
     });
   }
+
+  app.get('/v1/admin/accounts/:id/logo', async (request, reply) => {
+    await sessionAdmin(request);
+    const { id } = idParams.parse(request.params);
+    const logo = (await accountLogos(db, [id])).get(id);
+    if (!logo) throw new CloudAppError(404, 'LOGO_NOT_FOUND');
+    const { mime, bytes } = logoBytes(logo);
+    return reply
+      .header('content-type', mime)
+      .header('x-content-type-options', 'nosniff')
+      .header('cache-control', 'private, max-age=300')
+      .send(bytes);
+  });
 
   app.get('/v1/admin/attachments/:id', async (request, reply) => {
     await sessionAdmin(request);

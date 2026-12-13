@@ -21,6 +21,7 @@ import {
   type SupportMessage,
 } from '@restokasa/shared';
 import { Paperclip, Send } from '../components/icons';
+import { LogoMark } from '../brand/Logo';
 
 export type ImageAttachment = { mime: (typeof SUPPORT_IMAGE_TYPES)[number]; dataBase64: string };
 
@@ -102,8 +103,42 @@ export function useShortTime() {
   };
 }
 
-/** Pastille ronde avec les initiales */
-export function Avatar({ name, tone = 'primary' }: { name: string; tone?: 'primary' | 'accent' }) {
+/**
+ * Photo de profil : logo de la boutique (`image`), logo Servelly
+ * (`servelly`), sinon pastille ronde avec les initiales.
+ */
+export function Avatar({
+  name,
+  tone = 'primary',
+  image,
+  servelly = false,
+}: {
+  name: string;
+  tone?: 'primary' | 'accent';
+  image?: string | null;
+  servelly?: boolean;
+}) {
+  const [broken, setBroken] = useState(false);
+  if (servelly)
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface"
+        data-testid="avatar-servelly"
+      >
+        <LogoMark size={30} />
+      </span>
+    );
+  if (image && !broken)
+    return (
+      <img
+        src={image}
+        alt=""
+        onError={() => setBroken(true)}
+        className="size-11 shrink-0 rounded-full border border-line bg-white object-contain"
+        data-testid="avatar-logo"
+      />
+    );
   const initials =
     name
       .split(/[\s@.]+/)
@@ -135,7 +170,10 @@ export function ThreadRow({
   testId,
   tone,
   selected = false,
+  image,
 }: {
+  /** Logo de la boutique, en photo de profil */
+  image?: string | null;
   title: string;
   subtitle: string | null;
   preview: string | null;
@@ -160,7 +198,7 @@ export function ThreadRow({
       }`}
       data-testid={testId}
     >
-      <Avatar name={title} {...(tone ? { tone } : {})} />
+      <Avatar name={title} image={image} {...(tone ? { tone } : {})} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line pb-3">
         <span className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-base ${unread ? 'font-bold' : 'font-semibold'}`}>
@@ -201,7 +239,12 @@ export function ChatHeader({
   action,
   tone,
   backOnlySmall = false,
+  image,
+  servelly = false,
 }: {
+  image?: string | null;
+  /** Interlocuteur Servelly : son logo en photo de profil */
+  servelly?: boolean;
   title: string;
   subtitle: string;
   /** Absent : rien à quoi revenir (conversation unique du client) */
@@ -228,7 +271,7 @@ export function ChatHeader({
           ‹
         </button>
       )}
-      <Avatar name={title} {...(tone ? { tone } : {})} />
+      <Avatar name={title} image={image} servelly={servelly} {...(tone ? { tone } : {})} />
       <button
         type="button"
         className="flex min-w-0 flex-1 flex-col text-left"

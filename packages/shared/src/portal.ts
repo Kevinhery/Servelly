@@ -431,6 +431,8 @@ export const supportConversationSchema = z.object({
   status: z.enum(['open', 'closed']),
   /** Réponse de Servelly pas encore lue */
   unread: z.boolean(),
+  /** Logo de la boutique reçu de la caisse (GET /v1/portal/logo) */
+  hasLogo: z.boolean().default(false),
   messages: z.array(supportMessageSchema),
 });
 export type SupportConversation = z.infer<typeof supportConversationSchema>;

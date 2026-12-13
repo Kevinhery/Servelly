@@ -434,6 +434,8 @@ export const adminConversationSummarySchema = z.object({
   /** Messages du client pas encore lus par Servelly */
   unread: z.boolean(),
   status: z.enum(['open', 'closed']),
+  /** Logo de sa boutique reçu de la caisse : photo de profil (GET /v1/admin/accounts/:id/logo) */
+  hasLogo: z.boolean().default(false),
 });
 export type AdminConversationSummary = z.infer<typeof adminConversationSummarySchema>;
 export const adminConversationListSchema = z.object({
