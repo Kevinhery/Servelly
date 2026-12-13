@@ -28,6 +28,9 @@ import {
   adminCouponIssueSchema,
   adminEstablishmentCreateSchema,
   adminLoginSchema,
+  adminForgotSchema,
+  adminResetSchema,
+  passwordProblem,
   adminBlockIpSchema,
   adminTotpEnableSchema,
   adminReasonSchema,
@@ -65,11 +68,11 @@ import {
   summaryOf as invoiceSummaryOf,
   type InvoiceLine,
 } from './billing';
-import { couponMail, invoiceCopyMail } from './emails';
+import { adminPasswordResetMail, couponMail, invoiceCopyMail } from './emails';
 import { buyerOf, quoteFor, usd } from './billing';
 import { pendingPaymentCount, registerAdminPayments } from './payments';
 import { registerAdminSupport, unreadSupportCount } from './support';
-import { describeDevice } from './rate-limit';
+import { RateLimiter, describeDevice } from './rate-limit';
 import { userAgentOf } from './security';
 import type { Surveillance } from './surveillance';
 import { newRecoveryCodes, newTotpSecret, otpauthUrl, recoveryHash, verifyTotp } from './totp';
@@ -81,6 +84,7 @@ import {
   account,
   adminAudit,
   adminSession,
+  adminToken,
   adminUser,
   blockedIp,
   coupon,
@@ -219,6 +223,8 @@ interface AdminOptions {
   surveillance?: Surveillance;
   /** Lot 2 — lien du portail dans les e-mails de réponse */
   portalUrl?: string;
+  /** Adresse de la console, pour le lien « mot de passe oublié » */
+  consoleUrl?: string;
 }
 
 /** 12/12/2026 — dates lisibles sur la facture */
@@ -368,6 +374,108 @@ export function registerAdmin(app: FastifyInstance, options: AdminOptions): void
   }
 
   // Règle 1 — connexion d'un administrateur
+  // Mot de passe oublié : lien par e-mail (30 min), puis nouveau mot de passe + code à 6 chiffres
+  const forgotByIp = new RateLimiter(10, 60 * 60 * 1000, now);
+  const forgotByEmail = new RateLimiter(3, 60 * 60 * 1000, now);
+  const resetByIp = new RateLimiter(20, 10 * 60 * 1000, now);
+  app.post('/v1/admin/password/forgot', async (request) => {
+    const { email } = adminForgotSchema.parse(request.body);
+    if (!forgotByIp.hit(request.ip) || !forgotByEmail.hit(email))
+      throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
+    const [admin] = await db.select().from(adminUser).where(eq(adminUser.email, email));
+    if (admin && !admin.disabledAt) {
+      const token = randomBytes(32).toString('base64url');
+      await db.insert(adminToken).values({
+        tokenHash: sha256(token),
+        adminId: admin.id,
+        createdAt: now(),
+        expiresAt: new Date(now().getTime() + 30 * 60 * 1000),
+      });
+      const base = options.consoleUrl ?? 'http://localhost:4320/admin';
+      try {
+        await options.mailer.send(
+          adminPasswordResetMail({
+            to: admin.email,
+            name: admin.name,
+            url: `${base}#reset=${token}`,
+          }),
+        );
+      } catch (err) {
+        app.log.warn(
+          `e-mail « mot de passe oublié » (console) non envoyé : ${(err as Error).name}`,
+        );
+      }
+    }
+    // Même réponse que l'adresse existe ou non
+    return { ok: true };
+  });
+
+  app.post('/v1/admin/password/reset', async (request) => {
+    if (!resetByIp.hit(request.ip)) throw new CloudAppError(429, 'TOO_MANY_ATTEMPTS');
+    const input = adminResetSchema.parse(request.body);
+    const [t] = await db
+      .select()
+      .from(adminToken)
+      .where(
+        and(
+          eq(adminToken.tokenHash, sha256(input.token)),
+          isNull(adminToken.usedAt),
+          gt(adminToken.expiresAt, now()),
+        ),
+      );
+    if (!t) throw new CloudAppError(400, 'LINK_EXPIRED');
+    const [admin] = await db.select().from(adminUser).where(eq(adminUser.id, t.adminId));
+    if (!admin || admin.disabledAt) throw new CloudAppError(400, 'LINK_EXPIRED');
+    if (passwordProblem(input.password, { email: admin.email, name: admin.name }))
+      throw new CloudAppError(400, 'WEAK_PASSWORD');
+    // L'e-mail seul ne suffit pas : code à 6 chiffres ou code de secours
+    let step: number | null = null;
+    let recoveryUsed: string | null = null;
+    if (admin.totpEnabledAt && admin.totpSecret) {
+      if (!input.code) throw new CloudAppError(401, 'TOTP_REQUIRED');
+      step = verifyTotp(admin.totpSecret, input.code, now(), admin.totpLastStep);
+      if (step === null) {
+        const h = recoveryHash(input.code);
+        if (!(JSON.parse(admin.recoveryCodesJson) as string[]).includes(h))
+          throw new CloudAppError(401, 'INVALID_CODE');
+        recoveryUsed = h;
+      }
+    }
+    const passwordHash = await hash(input.password, ADMIN_ARGON);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(adminUser)
+        .set({
+          passwordHash,
+          ...(step !== null ? { totpLastStep: step } : {}),
+          ...(recoveryUsed
+            ? {
+                recoveryCodesJson: JSON.stringify(
+                  (JSON.parse(admin.recoveryCodesJson) as string[]).filter(
+                    (c) => c !== recoveryUsed,
+                  ),
+                ),
+              }
+            : {}),
+        })
+        .where(eq(adminUser.id, admin.id));
+      await tx
+        .update(adminToken)
+        .set({ usedAt: now() })
+        .where(and(eq(adminToken.adminId, admin.id), isNull(adminToken.usedAt)));
+      // Toutes les sessions de cet administrateur sont fermées
+      await tx.delete(adminSession).where(eq(adminSession.adminId, admin.id));
+      await appendAdminAudit(tx, {
+        at: now(),
+        adminId: admin.id,
+        action: 'admin.password_reset',
+        targetType: 'admin',
+        targetId: admin.id,
+      });
+    });
+    return { ok: true };
+  });
+
   app.post('/v1/admin/sessions', async (request): Promise<AdminSessionResponse> => {
     const input = adminLoginSchema.parse(request.body);
     const f = failures.get(input.email);

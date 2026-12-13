@@ -196,6 +196,17 @@ export const adminUser = pgTable(
   (t) => [uniqueIndex('admin_user_email_unique').on(t.email)],
 );
 
+/** Mot de passe oublié d'un administrateur : lien de 30 minutes, une seule fois (empreinte seule) */
+export const adminToken = pgTable('admin_token', {
+  tokenHash: text('token_hash').primaryKey(),
+  adminId: uuid('admin_id')
+    .notNull()
+    .references(() => adminUser.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+});
+
 /** Session d'un administrateur (seule l'empreinte SHA-256 du jeton est gardée) */
 export const adminSession = pgTable('admin_session', {
   tokenHash: text('token_hash').primaryKey(),

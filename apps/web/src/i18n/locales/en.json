@@ -2353,7 +2353,8 @@
       "hint": "For the owner of Servelly only.",
       "email": "Email",
       "password": "Password",
-      "submit": "Sign in"
+      "submit": "Sign in",
+      "forgot": "Forgot your password?"
     },
     "tabs": {
       "overview": "Overview",
@@ -2495,7 +2496,8 @@
         "payment.approve": "Payment approved",
         "payment.reject": "Payment refused",
         "support.close": "Conversation closed",
-        "support.reopen": "Conversation reopened"
+        "support.reopen": "Conversation reopened",
+        "admin.password_reset": "Console password changed (forgotten)"
       }
     },
     "errors": {
@@ -2529,7 +2531,9 @@
       "PAYMENT_NOT_FOUND": "Payment not found.",
       "IMAGE_INVALID": "This attachment is not a PNG, JPEG or WebP image.",
       "IMAGE_TOO_LARGE": "Image too large (1.5 MB at most).",
-      "THREAD_NOT_FOUND": "Conversation not found."
+      "THREAD_NOT_FOUND": "Conversation not found.",
+      "LINK_EXPIRED": "This link is no longer valid (already used or too old). Ask for a new one.",
+      "WEAK_PASSWORD": "This password is too simple: at least 10 characters, not a common password, without your email."
     },
     "quote": {
       "monthlyCombo": "Monthly price before tax (offer price)",
@@ -2698,6 +2702,21 @@
       "newAccounts": "New clients per month",
       "accountsCount_one": "{{count}} client",
       "accountsCount_other": "{{count}} clients"
+    },
+    "forgot": {
+      "title": "Forgot password",
+      "lead": "Type the email of your console account. You will receive a link to choose a new password.",
+      "submit": "Send me the link",
+      "sent": "If a console account uses {{email}}, a link was just sent to it. It is valid for 30 minutes.",
+      "back": "Back to sign-in"
+    },
+    "reset": {
+      "title": "New password",
+      "lead": "Choose your new password, then type the 6-digit code from your phone (or a recovery code).",
+      "password": "New password",
+      "submit": "Save the password",
+      "done": "Password changed. All your sessions were closed: please sign in again.",
+      "toLogin": "Sign in"
     }
   },
   "site": {

@@ -2353,7 +2353,8 @@
       "hint": "Réservée au propriétaire de Servelly.",
       "email": "E-mail",
       "password": "Mot de passe",
-      "submit": "Se connecter"
+      "submit": "Se connecter",
+      "forgot": "Mot de passe oublié ?"
     },
     "tabs": {
       "overview": "Vue d'ensemble",
@@ -2495,7 +2496,8 @@
         "payment.approve": "Paiement validé",
         "payment.reject": "Paiement refusé",
         "support.close": "Conversation terminée",
-        "support.reopen": "Conversation rouverte"
+        "support.reopen": "Conversation rouverte",
+        "admin.password_reset": "Mot de passe de la console changé (oubli)"
       }
     },
     "errors": {
@@ -2529,7 +2531,9 @@
       "PAYMENT_NOT_FOUND": "Paiement introuvable.",
       "IMAGE_INVALID": "Cette pièce jointe n'est pas une image PNG, JPEG ou WebP.",
       "IMAGE_TOO_LARGE": "Image trop lourde (1,5 Mo au plus).",
-      "THREAD_NOT_FOUND": "Conversation introuvable."
+      "THREAD_NOT_FOUND": "Conversation introuvable.",
+      "LINK_EXPIRED": "Ce lien n'est plus valable (déjà utilisé ou trop ancien). Demandez-en un nouveau.",
+      "WEAK_PASSWORD": "Ce mot de passe est trop simple : au moins 10 caractères, pas un mot de passe courant, sans votre e-mail."
     },
     "quote": {
       "monthlyCombo": "Prix mensuel HT (prix de l'offre)",
@@ -2698,6 +2702,21 @@
       "newAccounts": "Nouveaux clients par mois",
       "accountsCount_one": "{{count}} client",
       "accountsCount_other": "{{count}} clients"
+    },
+    "forgot": {
+      "title": "Mot de passe oublié",
+      "lead": "Tapez l'e-mail de votre compte de la console. Vous recevrez un lien pour choisir un nouveau mot de passe.",
+      "submit": "Recevoir le lien",
+      "sent": "Si un compte de la console utilise {{email}}, un lien vient d'y être envoyé. Il est valable 30 minutes.",
+      "back": "Retour à la connexion"
+    },
+    "reset": {
+      "title": "Nouveau mot de passe",
+      "lead": "Choisissez votre nouveau mot de passe, puis tapez le code à 6 chiffres de votre téléphone (ou un code de secours).",
+      "password": "Nouveau mot de passe",
+      "submit": "Enregistrer le mot de passe",
+      "done": "Mot de passe changé. Toutes vos sessions ont été fermées : reconnectez-vous.",
+      "toLogin": "Se connecter"
     }
   },
   "site": {

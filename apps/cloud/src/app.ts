@@ -477,6 +477,7 @@ export async function buildCloudApp(options: CloudAppOptions): Promise<FastifyIn
     mailer,
     surveillance,
     portalUrl: `${publicUrl}/portal`,
+    consoleUrl: `${publicUrl}/admin`,
   });
   registerGoogle(app, {
     db,

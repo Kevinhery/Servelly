@@ -113,6 +113,13 @@
       "when": 1797117522033,
       "tag": "0015_billing_details",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797148408178,
+      "tag": "0016_admin_password_reset",
+      "breakpoints": true
     }
   ]
 }

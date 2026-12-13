@@ -5,7 +5,7 @@
  * postes, coupons, blocage) et journal des actions. Jamais le détail des
  * ventes des clients (F17.7).
  */
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   LICENSED_MODULES,
@@ -70,6 +70,8 @@ import {
   useBlock,
   useIssueCoupon,
   useLogin,
+  useAdminForgot,
+  useAdminReset,
   useLogout,
   openInvoicePdf,
   useCompany,
@@ -139,7 +141,7 @@ function ErrorLine({ error }: { error: unknown }) {
 export function AdminApp() {
   const token = useToken();
   const setup = useSetupRequired();
-  if (!token) return <Login />;
+  if (!token) return <LoginGate />;
   return setup ? <TotpSetup /> : <Shell />;
 }
 
@@ -263,7 +265,142 @@ function TotpSetup() {
   );
 }
 
-function Login() {
+/** Connexion, mot de passe oublié, ou nouveau mot de passe (lien « #reset=… » reçu par e-mail) */
+function LoginGate() {
+  const [resetToken, setResetToken] = useState(
+    () => /^#reset=([A-Za-z0-9_-]{20,200})$/.exec(window.location.hash)?.[1] ?? null,
+  );
+  const [forgot, setForgot] = useState(false);
+  // Lien collé dans un onglet déjà ouvert sur la console
+  useEffect(() => {
+    const onHash = () => {
+      const m = /^#reset=([A-Za-z0-9_-]{20,200})$/.exec(window.location.hash);
+      if (m?.[1]) setResetToken(m[1]);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const back = () => {
+    if (window.location.hash) history.replaceState(null, '', window.location.pathname);
+    setResetToken(null);
+    setForgot(false);
+  };
+  if (resetToken) return <ResetPassword token={resetToken} onDone={back} />;
+  if (forgot) return <ForgotPassword onBack={back} />;
+  return <Login onForgot={() => setForgot(true)} />;
+}
+
+function ForgotPassword({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation();
+  const forgot = useAdminForgot();
+  const [email, setEmail] = useState('');
+  return (
+    <AuthScene testId="admin-forgot-page">
+      <AuthCard title={t('admin.forgot.title')} lead={t('admin.forgot.lead')}>
+        {forgot.isSuccess ? (
+          <p className="rounded-2xl bg-accent-soft p-4 text-sm" data-testid="admin-forgot-sent">
+            {t('admin.forgot.sent', { email: email.trim() })}
+          </p>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              forgot.mutate(email.trim());
+            }}
+            className="flex flex-col gap-3.5"
+          >
+            <PillInput
+              icon={<Mail size={15} />}
+              label={t('admin.login.email')}
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              data-testid="admin-forgot-email"
+            />
+            <ErrorLine error={forgot.error} />
+            <div className="mt-2">
+              <AuthSubmit pending={forgot.isPending} testId="admin-forgot-submit">
+                {t('admin.forgot.submit')}
+              </AuthSubmit>
+            </div>
+          </form>
+        )}
+        <p className="mt-4 text-center text-sm">
+          <button
+            type="button"
+            className="font-bold text-primary-ink underline underline-offset-4"
+            onClick={onBack}
+            data-testid="admin-forgot-back"
+          >
+            {t('admin.forgot.back')}
+          </button>
+        </p>
+      </AuthCard>
+    </AuthScene>
+  );
+}
+
+function ResetPassword({ token, onDone }: { token: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const reset = useAdminReset();
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  return (
+    <AuthScene testId="admin-reset-page">
+      <AuthCard title={t('admin.reset.title')} lead={t('admin.reset.lead')}>
+        {reset.isSuccess ? (
+          <div className="flex flex-col gap-3">
+            <p className="rounded-2xl bg-success-soft p-4 text-sm" data-testid="admin-reset-done">
+              {t('admin.reset.done')}
+            </p>
+            <AuthSubmit pending={false} testId="admin-reset-login" onClick={onDone}>
+              {t('admin.reset.toLogin')}
+            </AuthSubmit>
+          </div>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              reset.mutate({ token, password, code: code.trim() });
+            }}
+            className="flex flex-col gap-3.5"
+          >
+            <PasswordInput
+              label={t('admin.reset.password')}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              data-testid="admin-reset-password"
+            />
+            <PillInput
+              icon={<ShieldCheck size={15} />}
+              label={t('admin.totp.code')}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={11}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              required
+              data-testid="admin-reset-code"
+            />
+            <p className="text-xs text-muted">{t('admin.totp.codeHelp')}</p>
+            <ErrorLine error={reset.error} />
+            <div className="mt-2">
+              <AuthSubmit pending={reset.isPending} testId="admin-reset-submit">
+                {t('admin.reset.submit')}
+              </AuthSubmit>
+            </div>
+          </form>
+        )}
+      </AuthCard>
+    </AuthScene>
+  );
+}
+
+function Login({ onForgot }: { onForgot: () => void }) {
   const { t } = useTranslation();
   const login = useLogin();
   const [email, setEmail] = useState('');
@@ -335,6 +472,16 @@ function Login() {
             </AuthSubmit>
           </div>
         </form>
+        <p className="mt-4 text-center text-sm">
+          <button
+            type="button"
+            className="font-bold text-primary-ink underline underline-offset-4"
+            onClick={onForgot}
+            data-testid="admin-forgot-link"
+          >
+            {t('admin.login.forgot')}
+          </button>
+        </p>
       </AuthCard>
     </AuthScene>
   );

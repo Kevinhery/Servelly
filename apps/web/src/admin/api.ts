@@ -115,6 +115,20 @@ export function useLogin() {
   });
 }
 
+/** Mot de passe oublié de la console : lien par e-mail */
+export const useAdminForgot = () =>
+  useMutation({
+    mutationFn: (email: string) =>
+      call('/v1/admin/password/forgot', { method: 'POST', body: { email } }),
+  });
+
+/** Nouveau mot de passe depuis le lien (avec le code à 6 chiffres) */
+export const useAdminReset = () =>
+  useMutation({
+    mutationFn: (body: { token: string; password: string; code?: string }) =>
+      call('/v1/admin/password/reset', { method: 'POST', body }),
+  });
+
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({

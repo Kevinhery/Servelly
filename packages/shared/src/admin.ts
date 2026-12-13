@@ -22,6 +22,17 @@ const MAX_CENTS = 100_000_000;
 /** Motif obligatoire des actions sensibles (blocage, retrait, annulation) */
 const reason = z.string().trim().min(3).max(300);
 
+/** Mot de passe oublié de la console : la réponse est la même que l'adresse existe ou non */
+export const adminForgotSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+});
+/** Nouveau mot de passe : le lien reçu par e-mail ET le code à 6 chiffres (ou un code de secours) */
+export const adminResetSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(1).max(200),
+  code: z.string().trim().max(20).optional(),
+});
+
 export const adminLoginSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(1).max(200),
@@ -260,6 +271,7 @@ export const ADMIN_ACTIONS = [
   'payment.reject',
   'support.close',
   'support.reopen',
+  'admin.password_reset',
 ] as const;
 
 export const adminAuditEntrySchema = z.object({

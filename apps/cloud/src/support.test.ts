@@ -312,7 +312,9 @@ describe('Portail d’échange (lot 2)', () => {
       (await app.inject({ url: `/v1/admin/accounts/${accountId}/logo`, headers: asAdmin() }))
         .statusCode,
     ).toBe(404);
-    expect((await app.inject({ url: `/v1/admin/accounts/${accountId}/logo` })).statusCode).toBe(401);
+    expect((await app.inject({ url: `/v1/admin/accounts/${accountId}/logo` })).statusCode).toBe(
+      401,
+    );
     expect(mine[0]).toMatchObject({
       accountName: 'Client',
       unread: true,

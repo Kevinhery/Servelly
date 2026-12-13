@@ -245,4 +245,20 @@ test.describe('F17.12 — console Servelly du propriétaire', () => {
     await page.getByTestId('admin-logout').click();
     await expect(page.getByTestId('admin-login')).toBeVisible();
   });
+
+  test('mot de passe oublié : lien demandé ; lien périmé refusé', async ({ page }) => {
+    await page.goto(`${CLOUD}/admin`);
+    await page.getByTestId('admin-forgot-link').click();
+    await page.getByTestId('admin-forgot-email').fill('personne@servelly.test');
+    await page.getByTestId('admin-forgot-submit').click();
+    await expect(page.getByTestId('admin-forgot-sent')).toContainText('30 minutes');
+    if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-forgot.png` });
+    await page.getByTestId('admin-forgot-back').click();
+    await expect(page.getByTestId('admin-login')).toBeVisible();
+    await page.goto(`${CLOUD}/admin#reset=${'x'.repeat(43)}`);
+    await page.getByTestId('admin-reset-password').fill('un-nouveau-mot-de-passe-solide');
+    await page.getByTestId('admin-reset-code').fill('123456');
+    await page.getByTestId('admin-reset-submit').click();
+    await expect(page.getByTestId('admin-reset-page')).toContainText('plus valable');
+  });
 });

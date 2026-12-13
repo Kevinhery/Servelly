@@ -343,6 +343,20 @@ export function passwordResetMail(input: AccountMailBase & { url: string }): Mai
   });
 }
 
+/** Console — lien de nouveau mot de passe d'un administrateur (30 minutes, une seule fois) */
+export function adminPasswordResetMail(input: { to: string; name: string; url: string }): Mail {
+  return accountMail({
+    to: input.to,
+    accountName: input.name,
+    subject: 'Console Servelly : choisir un nouveau mot de passe',
+    paragraphs: [
+      'Vous avez demandé à changer le mot de passe de la console Servelly. Le code à 6 chiffres de votre application (ou un code de secours) vous sera aussi demandé.',
+    ],
+    action: { label: 'Choisir un nouveau mot de passe', url: input.url },
+    note: 'Ce lien est valable 30 minutes et ne sert qu’une fois. Si vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas.',
+  });
+}
+
 /** Sécurité, lot 2 — confirmer l'adresse e-mail du compte (7 jours) */
 export function verifyEmailMail(input: AccountMailBase & { url: string }): Mail {
   return accountMail({
