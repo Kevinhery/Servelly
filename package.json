@@ -19,7 +19,8 @@
     "db:seed": "pnpm --filter @restokasa/db db:seed",
     "build:apk": "pnpm --filter @restokasa/mobile build:apk",
     "build:win": "pnpm --filter @restokasa/web build && pnpm --filter @restokasa/desktop package",
-    "guides:pdf": "node scripts/guides-pdf.mjs"
+    "guides:pdf": "node scripts/guides-pdf.mjs",
+    "guides:manuel": "node scripts/manuel-pdf.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -110,6 +110,7 @@ pnpm build:win          # installateur Windows → apps/desktop/release/Servelly
 pnpm --filter @restokasa/desktop update-package -- --cle D:/Restokasa-secrets/coupon-private-key.pem   # paquet de mise à jour (.svupd) : clé USB, ou console › Mises à jour pour les caisses par Internet (monter d'abord la version dans apps/desktop/package.json)
 pnpm build:apk          # APK Android (signé si D:/Restokasa-secrets/android-signing.properties existe, sinon debug)
 pnpm guides:pdf         # guides PDF (docs/guides/*.md → *.pdf)
+pnpm guides:manuel      # manuel d'utilisation illustré (docs/guides/manuel.md + images → manuel.pdf)
 ```
 
 Node : pnpm utilise automatiquement Node 24 LTS (`use-node-version` dans `.npmrc`).

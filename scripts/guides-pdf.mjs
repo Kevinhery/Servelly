@@ -154,7 +154,8 @@ function render(markdown, file) {
   doc.end();
 }
 
-for (const name of readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+// Le manuel illustré a son propre script (pnpm guides:manuel)
+for (const name of readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'manuel.md')) {
   const out = join(dir, name.replace(/\.md$/, '.pdf'));
   render(readFileSync(join(dir, name), 'utf8'), out);
   console.warn(`${out}`);
