@@ -34,6 +34,7 @@ import {
   taxRate,
   zone,
   type Db,
+  addStarterFamilies,
 } from '@restokasa/db';
 import {
   availabilityInputSchema,
@@ -383,6 +384,13 @@ export function registerCatalog(app: FastifyInstance, options: CatalogOptions): 
     },
     entities,
   );
+
+  // Lot D — ajoute les familles et sous-familles proposées qui manquent
+  app.post('/api/catalog/starter-families', manage, async (request) => {
+    const result = write(request, (tx) => addStarterFamilies(tx));
+    if (result.added > 0) realtime.broadcast({ type: 'catalog.changed' });
+    return result;
+  });
 
   // F7.6 — export Excel du catalogue
   app.get('/api/catalog/export', manage, async (request, reply) => {

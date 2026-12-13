@@ -21,3 +21,4 @@ export * from './repositories/customer-orders';
 export * from './repositories/fiscal';
 export * from './backup';
 export * from './wizard';
+export * from './starter-families';

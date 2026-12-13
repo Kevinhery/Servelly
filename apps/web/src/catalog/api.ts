@@ -76,3 +76,19 @@ export function useCatalogMutation() {
   });
   return { save, remove, availability };
 }
+
+/** Lot D — ajoute les familles et sous-familles proposées qui manquent (null : validation annulée) */
+export function useStarterFamilies() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      withApproval((approvalToken) =>
+        api<{ added: number }>('/api/catalog/starter-families', {
+          method: 'POST',
+          body: {},
+          ...(approvalToken ? { approvalToken } : {}),
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: CATALOG_KEY }),
+  });
+}

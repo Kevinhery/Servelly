@@ -405,7 +405,7 @@ Plan validé en 5 lots ; chaque lot se livre seul, avec ses tests.
 - [x] Lot B — Caisse : écran « Mon établissement » (coordonnées, Id. Nat., logo imprimé sur les tickets et sur les pages A4), coordonnées figées sur chaque facture
 - [x] Lot C — Portail : coordonnées de facturation du client (raison sociale, adresse, NIF, RCCM, Id. Nat., e-mail du comptable), reprises sur les factures Servelly ; copie de la facture au comptable, sans le code
 - [x] Lot F — Graphiques : console (encaissements et nouveaux clients par mois, abonnements par module) ; portail (ventes des 30 jours, par mois sur un an, par moyen de paiement). Meilleurs produits : impossible tant que le Z envoyé ne contient pas le détail par produit
-- [ ] Lot D — Familles et sous-familles proposées à l'installation et dans le catalogue
+- [x] Lot D — Familles proposées : 4 familles (Boissons, Cuisine, À grignoter, Desserts) et 21 sous-familles créées par l'assistant (case cochée par défaut) ; bouton « Ajouter les familles proposées » dans Catalogue › Familles, qui n'ajoute que celles qui manquent
 - [ ] Lot A — Galerie d'images par défaut, légère, livrée avec le logiciel
 
 ## Version 2 (hors périmètre v1)

@@ -43,7 +43,8 @@ test.describe('E12 — assistant de premier démarrage', () => {
     await row.locator('input').nth(1).fill('1470');
     await page.getByTestId('wizard-next').click();
 
-    // Salle : 10 tables proposées
+    // Salle : 10 tables proposées ; familles de produits proposées cochées
+    await expect(page.getByTestId('wizard-starter-families')).toBeChecked();
     await page.getByTestId('wizard-next').click();
 
     // Créé : imprimante (facultative), puis la caisse, connecté comme gérant
@@ -56,5 +57,12 @@ test.describe('E12 — assistant de premier démarrage', () => {
     expect(users.map((u: { name: string }) => u.name).sort()).toEqual(['Didier', 'Pauline']);
     const health = await (await page.request.get('/api/health')).json();
     expect(health.needsWizard).toBe(false);
+    // Lot D — le catalogue a déjà ses familles et sous-familles
+    await page.getByTestId('nav-catalog').click();
+    await page.getByTestId('catalog-tab-families').click();
+    await expect(page.getByText('Boissons › Bières')).toBeVisible();
+    await page.getByTestId('catalog-starter-families').click();
+    await expect(page.getByTestId('catalog-starter-result')).toContainText('Rien à ajouter');
+    if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'], fullPage: false });
   });
 });

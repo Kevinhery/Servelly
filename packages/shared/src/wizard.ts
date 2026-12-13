@@ -33,6 +33,8 @@ export const wizardInputSchema = z
     owner: z.object({ name, pin }),
     users: z.array(z.object({ name, role: z.enum(WIZARD_STAFF_ROLES), pin })).max(30),
     zones: z.array(z.object({ name, tables: z.number().int().min(0).max(60) })).max(10),
+    /** Lot D — familles et sous-familles proposées, modifiables ensuite */
+    starterFamilies: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
     const pins = [v.owner.pin, ...v.users.map((u) => u.pin)];

@@ -10,7 +10,7 @@ import {
   type Product,
 } from '@restokasa/shared';
 import { useCan } from '../auth/store';
-import { useCatalog, useCatalogMutation, type CatalogEntity } from './api';
+import { useCatalog, useCatalogMutation, useStarterFamilies, type CatalogEntity } from './api';
 import { CombosTab } from './CombosTab';
 import { ListChecks } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
@@ -202,6 +202,7 @@ function FamiliesTab({ catalog }: { catalog: CatalogResponse }) {
   const tops = catalog.families.filter((f) => !f.parentId);
   return (
     <div className="flex flex-col gap-4">
+      <StarterFamilies />
       <SimpleEditor
         catalog={catalog}
         entity="families"
@@ -239,6 +240,41 @@ function FamiliesTab({ catalog }: { catalog: CatalogResponse }) {
         })}
         rowExtra={(f) => <FamilyIconPicker family={f} />}
       />
+    </div>
+  );
+}
+
+/**
+ * Lot D — familles prêtes à l'emploi (Boissons › Bières, Cuisine › Grillades…).
+ * N'ajoute que celles qui manquent ; rien n'est renommé ni supprimé.
+ */
+function StarterFamilies() {
+  const { t } = useTranslation();
+  const add = useStarterFamilies();
+  const added = add.data?.added;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3">
+      <p className="min-w-0 flex-1 text-sm text-muted">{t('catalog.starter.hint')}</p>
+      <div className="flex flex-col items-end gap-1">
+        <button
+          type="button"
+          className={secondaryBtn}
+          disabled={add.isPending}
+          onClick={() => add.mutate()}
+          data-testid="catalog-starter-families"
+        >
+          {t('catalog.starter.add')}
+        </button>
+        {added !== undefined && (
+          <span
+            className="text-xs font-semibold text-success-ink"
+            role="status"
+            data-testid="catalog-starter-result"
+          >
+            {added > 0 ? t('catalog.starter.added', { count: added }) : t('catalog.starter.none')}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

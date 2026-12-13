@@ -412,7 +412,14 @@
     "choosePhoto": "Choisir une photo",
     "changePhoto": "Changer la photo",
     "takePhoto": "Prendre une photo",
-    "photoUnreadable": "Cette image ne peut pas être lue. Choisissez une photo JPEG ou PNG."
+    "photoUnreadable": "Cette image ne peut pas être lue. Choisissez une photo JPEG ou PNG.",
+    "starter": {
+      "hint": "Familles prêtes à l'emploi : Boissons (bières, jus, vins…), Cuisine (plats, grillades, poissons…), À grignoter, Desserts. Seules celles qui manquent sont ajoutées ; vous pouvez ensuite les renommer ou les supprimer.",
+      "add": "Ajouter les familles proposées",
+      "added_one": "{{count}} famille ajoutée.",
+      "added_other": "{{count}} familles ajoutées.",
+      "none": "Rien à ajouter : vous avez déjà toutes ces familles."
+    }
   },
   "import": {
     "title": "Import / export Excel",
@@ -1892,7 +1899,9 @@
       "zone": "Chaque espace doit avoir un nom.",
       "weakPin": "Ce PIN est trop facile à deviner (suite, chiffres répétés…). Choisissez-en un autre, par exemple 4 chiffres sans rapport entre eux.",
       "weakPinStaff": "Un PIN du personnel est trop facile à deviner (1234, 0000, 1212…). Choisissez-en un autre."
-    }
+    },
+    "starterFamilies": "Préparer les familles de produits",
+    "starterFamiliesHint": "Boissons (bières, jus, vins…), Cuisine (plats, grillades, poissons…), À grignoter, Desserts. Vous pourrez les modifier ou en ajouter dans le catalogue."
   },
   "recovery": {
     "title": "Code de secours",

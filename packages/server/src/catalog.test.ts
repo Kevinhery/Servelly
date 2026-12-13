@@ -126,6 +126,27 @@ describe('F7.1 catalogue', () => {
     expect(verifyAuditChain(h.db).ok).toBe(true);
   });
 
+  it('Lot D — ajoute seulement les familles proposées qui manquent ; droit catalogue', async () => {
+    expect((await send('POST', '/api/catalog/starter-families', {}, waiter)).statusCode).toBe(403);
+    const before = await catalog();
+    const res = await send('POST', '/api/catalog/starter-families', {});
+    expect(res.statusCode).toBe(200);
+    const { added } = res.json() as { added: number };
+    expect(added).toBeGreaterThan(0);
+    const after = await catalog();
+    expect(after.families).toHaveLength(before.families.length + added);
+    // « Boissons » et « Cocktails » existaient : réutilisées, pas en double
+    const drinks = after.families.filter((f) => f.name === 'Boissons' && f.parentId === null);
+    expect(drinks).toHaveLength(1);
+    expect(
+      after.families.filter((f) => f.name === 'Cocktails' && f.parentId === drinks[0]?.id),
+    ).toHaveLength(1);
+    expect(after.families.some((f) => f.name === 'Glaces')).toBe(true);
+    // Deuxième appel : rien à ajouter
+    expect((await send('POST', '/api/catalog/starter-families', {})).json()).toEqual({ added: 0 });
+    expect(verifyAuditChain(h.db).ok).toBe(true);
+  });
+
   it('refuse un prix décimal (jamais de flottant pour l’argent)', async () => {
     const c = await catalog();
     const res = await send('POST', '/api/catalog/products', {

@@ -217,6 +217,9 @@ describe('F14.2 assistant de premier démarrage (règle 1)', () => {
     expect(n('select count(*) as n from dining_table')).toBe(8);
     expect(n('select rate_scaled as n from exchange_rate')).toBe(28_000_000);
     expect(n('select count(*) as n from tax_rate where rate_bp = 1600')).toBe(1);
+    // Lot D — familles et sous-familles proposées, déjà prêtes
+    expect(n('select count(*) as n from product_family where parent_id is null')).toBe(4);
+    expect(n('select count(*) as n from product_family where parent_id is not null')).toBe(21);
     // Une seule fois
     expect(
       (await app.inject({ method: 'POST', url: '/api/setup/wizard', payload: body })).statusCode,

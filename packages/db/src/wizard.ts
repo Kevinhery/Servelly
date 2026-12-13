@@ -17,6 +17,7 @@ import {
   zone,
 } from './schema';
 import { newQrToken } from './seed';
+import { addStarterFamilies } from './starter-families';
 import { withTransaction } from './transaction';
 
 export interface EstablishmentSetup {
@@ -28,6 +29,8 @@ export interface EstablishmentSetup {
   owner: { name: string; pin: string };
   users: ReadonlyArray<{ name: string; role: (typeof user.$inferInsert)['role']; pin: string }>;
   zones: ReadonlyArray<{ name: string; tables: number }>;
+  /** Lot D — créer les familles et sous-familles proposées (modifiables ensuite) */
+  starterFamilies?: boolean;
 }
 
 const ZONE_COLORS = ['#0369a1', '#15803d', '#a16207', '#7c3aed', '#be123c', '#0f766e'];
@@ -97,6 +100,7 @@ export async function createEstablishment(
     tx.insert(prepStation, { name: 'Bar', warnMinutes: 5, lateMinutes: 10, sortOrder: 1 });
     tx.insert(prepStation, { name: 'Cuisine', warnMinutes: 15, lateMinutes: 25, sortOrder: 2 });
     tx.insert(warehouse, { name: 'Magasin', isDefault: true, sortOrder: 1 });
+    if (input.starterFamilies ?? true) addStarterFamilies(tx);
 
     if (input.rateScaled !== null) {
       const rate = tx.insert(exchangeRate, {

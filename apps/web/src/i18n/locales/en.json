@@ -412,7 +412,14 @@
     "choosePhoto": "Choose a photo",
     "changePhoto": "Change photo",
     "takePhoto": "Take a photo",
-    "photoUnreadable": "This image can’t be read. Choose a JPEG or PNG photo."
+    "photoUnreadable": "This image can’t be read. Choose a JPEG or PNG photo.",
+    "starter": {
+      "hint": "Ready-made families: Drinks (beers, juices, wines…), Kitchen (dishes, grills, fish…), Snacks, Desserts. Only missing ones are added; you can rename or delete them afterwards.",
+      "add": "Add suggested families",
+      "added_one": "{{count}} family added.",
+      "added_other": "{{count}} families added.",
+      "none": "Nothing to add: you already have all these families."
+    }
   },
   "import": {
     "title": "Excel import / export",
@@ -1892,7 +1899,9 @@
       "zone": "Each area needs a name.",
       "weakPin": "This PIN is too easy to guess (sequence, repeated digits…). Choose another one, for example 4 unrelated digits.",
       "weakPinStaff": "A staff PIN is too easy to guess (1234, 0000, 1212…). Choose another one."
-    }
+    },
+    "starterFamilies": "Prepare product families",
+    "starterFamiliesHint": "Drinks (beers, juices, wines…), Kitchen (dishes, grills, fish…), Snacks, Desserts. You can change them or add more in the catalog."
   },
   "recovery": {
     "title": "Recovery code",

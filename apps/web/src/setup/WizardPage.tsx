@@ -58,6 +58,8 @@ export function WizardPage() {
   });
   const [owner, setOwner] = useState({ name: '', pin: '', confirm: '' });
   const [staff, setStaff] = useState<Array<{ name: string; role: StaffRole; pin: string }>>([]);
+  // Lot D — familles et sous-familles proposées (modifiables ensuite dans le catalogue)
+  const [starterFamilies, setStarterFamilies] = useState(true);
   const [zones, setZones] = useState<Array<{ name: string; tables: string }>>([
     { name: t('wizard.defaultZone'), tables: '10' },
   ]);
@@ -135,6 +137,7 @@ export function WizardPage() {
         name: z.name.trim(),
         tables: Math.min(60, Number(z.tables) || 0),
       })),
+      starterFamilies,
     };
     try {
       const { ownerId } = wizardResultSchema.parse(
@@ -459,6 +462,19 @@ export function WizardPage() {
                 {t('wizard.floor.add')}
               </button>
             </div>
+            <label className="flex min-h-12 items-start gap-3 rounded-xl border border-line p-3">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-[var(--sv-primary)]"
+                checked={starterFamilies}
+                onChange={(e) => setStarterFamilies(e.target.checked)}
+                data-testid="wizard-starter-families"
+              />
+              <span className="flex flex-col gap-0.5">
+                <span className="font-semibold">{t('wizard.starterFamilies')}</span>
+                <span className="text-sm text-muted">{t('wizard.starterFamiliesHint')}</span>
+              </span>
+            </label>
           </Panel>
         )}
 
